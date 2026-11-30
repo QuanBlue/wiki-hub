@@ -81,33 +81,95 @@ describe("GroupUsagePanel", () => {
     expect(screen.getByText("Edit")).toBeInTheDocument();
   });
 
-  it("removes one space grant, deleting each of its permissions", async () => {
+  it("removes one space grant, deleting siblings before view", async () => {
     const { actor, onUsageChanged } = renderPanel();
+    let releaseSibling: () => void = () => {};
+    const siblingDone = new Promise<void>((resolve) => (releaseSibling = resolve));
+    mocked.delete.mockImplementation(async (path: string) => {
+      if (!path.endsWith("/view")) await siblingDone;
+      return undefined;
+    });
 
     await actor.click(screen.getByRole("button", { name: 'Remove from "Engineering"' }));
     await actor.click(screen.getByRole("button", { name: "Remove" }));
 
     await waitFor(() =>
+      expect(mocked.delete).toHaveBeenCalledWith("/api/v1/spaces/ENG/permissions/groups/g1/add"),
+    );
+    expect(mocked.delete).not.toHaveBeenCalledWith("/api/v1/spaces/ENG/permissions/groups/g1/view");
+    releaseSibling();
+
+    await waitFor(() =>
       expect(onUsageChanged).toHaveBeenCalledWith({ ...USAGE, spaces: [USAGE.spaces[1]] }),
     );
     expect(mocked.delete).toHaveBeenCalledWith("/api/v1/spaces/ENG/permissions/groups/g1/view");
-    expect(mocked.delete).toHaveBeenCalledWith("/api/v1/spaces/ENG/permissions/groups/g1/add");
     expect(toastSuccess).toHaveBeenCalledWith('Removed from "Engineering".');
   });
 
-  it("removes a page restriction, clearing a block through its own endpoint", async () => {
-    const { actor, onUsageChanged } = renderPanel();
-    await actor.click(screen.getByRole("tab", { name: /Pages/ }));
+  it("removes a page restriction, deleting blocks and siblings before allow-list view", async () => {
+    const blockedPage = {
+      page_id: "p2",
+      page_title: "Blocked",
+      page_slug: "blocked",
+      space_id: "s1",
+      space_key: "ENG",
+      space_name: "Engineering",
+      entries: [{ permission: "edit" as const, denied: true }],
+    };
+    const { actor, onUsageChanged } = renderPanel({
+      spaces: [],
+      pages: [
+        {
+          page_id: "p1",
+          page_title: "Runbook",
+          page_slug: "run book",
+          space_id: "s1",
+          space_key: "ENG",
+          space_name: "Engineering",
+          entries: [
+            { permission: "view", denied: false },
+            { permission: "edit", denied: false },
+          ],
+        },
+        blockedPage,
+      ],
+    });
+    let releaseEdit: () => void = () => {};
+    const editDone = new Promise<void>((resolve) => (releaseEdit = resolve));
+    mocked.delete.mockImplementation(async (path: string) => {
+      if (path.endsWith("/edit")) await editDone;
+      return undefined;
+    });
 
+    await actor.click(screen.getByRole("tab", { name: /Pages/ }));
     await actor.click(screen.getByRole("button", { name: 'Remove from "Runbook"' }));
     await actor.click(screen.getByRole("button", { name: "Remove" }));
 
-    await waitFor(() => expect(onUsageChanged).toHaveBeenCalledWith({ ...USAGE, pages: [] }));
-    expect(mocked.delete).toHaveBeenCalledWith(
+    await waitFor(() =>
+      expect(mocked.delete).toHaveBeenCalledWith(
+        "/api/v1/spaces/ENG/pages/run%20book/restrictions/groups/g1/edit",
+      ),
+    );
+    expect(mocked.delete).not.toHaveBeenCalledWith(
       "/api/v1/spaces/ENG/pages/run%20book/restrictions/groups/g1/view",
     );
-    expect(mocked.delete).toHaveBeenCalledWith(
-      "/api/v1/spaces/ENG/pages/run%20book/restrictions/groups/g1/edit/block",
+    releaseEdit();
+
+    await waitFor(() =>
+      expect(mocked.delete).toHaveBeenCalledWith(
+        "/api/v1/spaces/ENG/pages/run%20book/restrictions/groups/g1/view",
+      ),
+    );
+    await waitFor(() =>
+      expect(onUsageChanged).toHaveBeenCalledWith({ spaces: [], pages: [blockedPage] }),
+    );
+
+    await actor.click(screen.getByRole("button", { name: 'Remove from "Blocked"' }));
+    await actor.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(mocked.delete).toHaveBeenCalledWith(
+        "/api/v1/spaces/ENG/pages/blocked/restrictions/groups/g1/edit/block",
+      ),
     );
   });
 

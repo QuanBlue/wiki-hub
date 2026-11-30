@@ -81,6 +81,7 @@ export type WorkspaceDialogsProps = {
   onRefresh: () => void;
   editSpaceModalOpen: boolean;
   setEditSpaceModalOpen: (open: boolean) => void;
+  onSpaceDeleted?: () => void;
   trashOpen: boolean;
   setTrashOpen: (open: boolean) => void;
   mapOpen: boolean;
@@ -158,6 +159,7 @@ export function WorkspaceDialogs({
   onRefresh,
   editSpaceModalOpen,
   setEditSpaceModalOpen,
+  onSpaceDeleted,
   trashOpen,
   setTrashOpen,
   mapOpen,
@@ -382,6 +384,7 @@ export function WorkspaceDialogs({
         groups={groups}
         open={editSpaceModalOpen}
         onOpenChange={setEditSpaceModalOpen}
+        onSpaceDeleted={onSpaceDeleted}
       />
 
       <SpaceTrashDialog space={space} open={trashOpen} onOpenChange={setTrashOpen} />

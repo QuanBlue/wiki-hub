@@ -168,7 +168,25 @@ function dialogStub(name: string) {
     ) : null;
 }
 vi.mock("@/components/admin/edit-space-modal", () => ({
-  EditSpaceModal: dialogStub("Edit space"),
+  EditSpaceModal: ({
+    open,
+    onOpenChange,
+    onSpaceDeleted,
+  }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onSpaceDeleted?: () => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Edit space">
+        <button type="button" onClick={() => onOpenChange(false)}>
+          Close Edit space
+        </button>
+        <button type="button" onClick={() => onSpaceDeleted?.()}>
+          Delete Edit space
+        </button>
+      </div>
+    ) : null,
 }));
 vi.mock("@/components/pages/space-health", () => ({
   SpaceHealthDialog: dialogStub("Content health"),
@@ -552,6 +570,9 @@ describe("SpaceWorkspace overview", () => {
     expect(
       screen.getByRole("dialog", { name: "Edit space" }),
     ).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Delete Edit space" }));
+    expect(push).toHaveBeenCalledWith("/spaces");
+    expect(refresh).toHaveBeenCalled();
     await actor.click(screen.getByRole("button", { name: "Close Edit space" }));
 
     await actor.click(

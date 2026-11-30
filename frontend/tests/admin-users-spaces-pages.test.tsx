@@ -39,14 +39,17 @@ vi.mock("@/components/admin/summary-metrics", () => ({
   ),
 }));
 vi.mock("@/components/admin/space-row-actions", () => ({
-  AdminSpaceRow: ({ space }: { space: Space }) => (
+  AdminSpaceRow: ({ space, users }: { space: Space; users?: User[] }) => (
     <tr>
       <td>{space.name}</td>
+      <td data-testid={`row-users-${space.key}`}>{(users ?? []).map((u) => u.username).join(",")}</td>
     </tr>
   ),
 }));
 vi.mock("@/components/spaces/create-space-form", () => ({
-  CreateSpaceForm: () => <button>create-space</button>,
+  CreateSpaceForm: ({ users }: { users?: User[] }) => (
+    <button>create-space {(users ?? []).map((u) => u.username).join(",")}</button>
+  ),
 }));
 vi.mock("@/components/admin/administrators-table", () => ({
   AdministratorsSummary: ({ count }: { count: number }) => <span>admins-summary {count}</span>,
@@ -186,6 +189,18 @@ describe("AdminSpacesPage", () => {
     await renderSpaces({ q: "zzz", limit: "7", offset: "x" });
     expect(screen.getByText("No spaces found")).toBeInTheDocument();
     expect(screen.queryByTestId("pager")).not.toBeInTheDocument();
+  });
+
+  it("filters out inactive users before passing users to space dialogs", async () => {
+    m.listAllUsers.mockResolvedValue([
+      makeUser(1, { is_active: true } as Partial<User>),
+      makeUser(2, { is_active: false } as Partial<User>),
+    ]);
+    await renderSpaces();
+    expect(screen.getByRole("button", { name: /create-space/ })).toHaveTextContent(
+      "create-space user1",
+    );
+    expect(screen.getByTestId("row-users-K1")).toHaveTextContent("user1");
   });
 
   it("slices the requested page", async () => {

@@ -182,6 +182,42 @@ async def test_view_cannot_be_removed_while_another_permission_depends_on_it(
     assert page_error.value.code == "view_required"
 
 
+async def test_non_view_and_idempotent_grants_and_inactive_group_revocation(
+    session: AsyncSession,
+) -> None:
+    owner = await _user(session, "owner")
+    space = await _space(session, owner, visibility=SpaceVisibility.restricted)
+    group = await _group(session, owner)
+    permissions = PermissionService(session)
+
+    # Granting non-view permissions (including duplicates) idempotently ensures
+    # the View floor exists without failing on unique-key conflicts.
+    for perm in (Permission.add, Permission.move, Permission.add, Permission.view):
+        await permissions.set_space_permission(space, group.id, perm, owner, group=True, present=True)
+    page = await PageService(session).create(space, PageCreate(title="Atomic"), owner)
+    for page_perm in (PageRestrictionPermission.edit, PageRestrictionPermission.view, PageRestrictionPermission.edit):
+        await permissions.set_page_restriction(
+            page, group.id, page_perm, owner, group=True, present=True
+        )
+
+    # Deactivating the group blocks new grants, yet existing grants can still
+    # be revoked cleanly so the group can later be deleted.
+    group.is_active = False
+    await session.flush()
+    with pytest.raises(NotFoundError):
+        await permissions.set_space_permission(
+            space, group.id, Permission.delete, owner, group=True, present=True
+        )
+    await permissions.set_page_restriction(
+        page, group.id, PageRestrictionPermission.edit, owner, group=True, present=False
+    )
+    await permissions.set_page_restriction(
+        page, group.id, PageRestrictionPermission.view, owner, group=True, present=False
+    )
+    for perm in (Permission.add, Permission.move, Permission.view):
+        await permissions.set_space_permission(space, group.id, perm, owner, group=True, present=False)
+
+
 async def test_page_blocks_apply_to_viewing_editing_and_validation(session: AsyncSession) -> None:
     owner = await _user(session, "owner")
     member = await _user(session, "member")

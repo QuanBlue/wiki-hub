@@ -21,7 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -315,12 +315,16 @@ function EditSpaceModalContent({
   initialUsers,
   initialGroups,
   onSpaceUpdated,
+  onSpaceDeleted,
+  requestCloseRef,
 }: {
   space: Space;
   onOpenChange: (open: boolean) => void;
   initialUsers?: User[];
   initialGroups?: Group[];
   onSpaceUpdated?: () => void;
+  onSpaceDeleted?: () => void;
+  requestCloseRef: { current: (() => void) | null };
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("general");
@@ -459,23 +463,29 @@ function EditSpaceModalContent({
   }, []);
 
   // Who is actually clicking, distinct from `space.is_owner` (whether they
-  // are *an* Owner at all) - needed to single out their own chip below so
-  // they can't remove themselves from the list (see `handleRemoveOwner`).
+  // are *an* Owner at all) - needed both to single out their own chip below
+  // so they can't remove themselves from the list (see `handleRemoveOwner`),
+  // and to check if they are a system administrator (who `SpaceService.update`
+  // and `set_space_owners` treat as an Owner everywhere).
   // The httpOnly session cookie already rides along on this fetch, same as
   // every other `api.*` call in this component - no token handling needed.
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<Me | null>(null);
   useEffect(() => {
     let cancelled = false;
     api
       .get<Me>("/api/v1/auth/me")
       .then((me) => {
-        if (!cancelled) setCurrentUserId(me.id);
+        if (!cancelled) setCurrentUser(me);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, []);
+  const currentUserId = currentUser?.id ?? null;
+  const isSystemAdmin = Boolean(
+    currentUser?.is_superuser || currentUser?.global_permissions?.includes("system_admin"),
+  );
 
   // Load other spaces' names to catch a duplicate before submit, rather
   // than surfacing it as a conflict only after the request round-trips.
@@ -513,33 +523,45 @@ function EditSpaceModalContent({
   // spaces predate this rule (e.g. imported names starting with a digit),
   // and re-litigating them on every unrelated save (visibility, upload
   // limit, ...) would lock those spaces out of edits entirely.
-  const nameError = !trimmedName || !nameChanged
+  const nameError = !trimmedName
+    ? "Space name cannot be empty."
+    : !nameChanged
+      ? null
+      : !NAME_START_PATTERN.test(trimmedName)
+        ? NAME_ERROR
+        : isDuplicateName
+          ? `A space named "${trimmedName}" already exists.`
+          : null;
+
+  const trimmedUploadLimit = uploadLimit.trim();
+  const parsedUploadLimit = trimmedUploadLimit ? Number(trimmedUploadLimit) : null;
+  const uploadLimitError = !trimmedUploadLimit
     ? null
-    : !NAME_START_PATTERN.test(trimmedName)
-      ? NAME_ERROR
-      : isDuplicateName
-        ? `A space named "${trimmedName}" already exists.`
-        : null;
+    : !/^\d+$/.test(trimmedUploadLimit) ||
+        parsedUploadLimit === null ||
+        parsedUploadLimit < 1 ||
+        parsedUploadLimit > 10_240
+      ? "Enter a whole number between 1 and 10,240 MB."
+      : null;
 
   const isOwnerChanged =
     ownerIds.length !== initialOwnerIds.length ||
     new Set(ownerIds).size !== new Set([...ownerIds, ...initialOwnerIds]).size;
 
-  // Whether the current viewer is one of this space's Owners (or a system
-  // administrator, who this component has no direct signal for and so is
-  // not special-cased here). Gates both the Owner picker and the General
-  // access (Open/Restricted) control below - an ordinary space Admin can
-  // manage permissions but, per `SpaceService.update`, may not flip that
-  // switch: doing so redefines what every other Admin grant even means.
-  const isSpaceOwner = space.is_owner;
+  // Whether the current viewer is one of this space's Owners or a system
+  // administrator (allowed by `SpaceService.update` / `set_space_owners` even
+  // when not explicitly listed in `space.owners`). Gates both the Owner picker
+  // and the General access (Open/Restricted) control below.
+  const isSpaceOwner = space.is_owner || isSystemAdmin;
   const canManageOwners = isSpaceOwner;
 
   // Calculate if there are unsaved changes
-  const isGeneralChanged =
+  const isSpaceFieldsChanged =
     visibility !== initialVisibility ||
-    name.trim() !== initialName.trim() ||
-    uploadLimit.trim() !== initialUploadLimit.trim() ||
-    isOwnerChanged;
+    nameChanged ||
+    trimmedUploadLimit !== initialUploadLimit.trim();
+
+  const isGeneralChanged = isSpaceFieldsChanged || isOwnerChanged;
 
   const isAssignmentsChanged = (() => {
     if (initialAssignments.length !== assignments.length) return true;
@@ -566,25 +588,35 @@ function EditSpaceModalContent({
     }
   }
 
+  useEffect(() => {
+    requestCloseRef.current = handleAttemptClose;
+    return () => {
+      requestCloseRef.current = null;
+    };
+  });
+
   async function handleSaveAll() {
-    if (nameError) return;
+    if (nameError || uploadLimitError) return;
     setPending(true);
+    let permissionsStarted = false;
     try {
       // 1. Update space properties if changed
-      if (isGeneralChanged) {
-        const trimmedLimit = uploadLimit.trim();
+      if (isSpaceFieldsChanged) {
         await api.patch(`/api/v1/spaces/${encodeURIComponent(space.key)}`, {
           // Only send a name when it actually changed - some existing
           // spaces predate the "must start with a letter" rule, and
           // resending their untouched name would fail that validation on
           // an otherwise-unrelated save (visibility, upload limit, ...).
-          ...(nameChanged ? { name: trimmedName || space.name } : {}),
+          ...(nameChanged ? { name: trimmedName } : {}),
           visibility,
-          max_upload_size_mb: trimmedLimit ? Number(trimmedLimit) : null,
+          max_upload_size_mb: parsedUploadLimit,
         });
         setInitialVisibility(visibility);
-        setInitialName(name);
-        setInitialUploadLimit(trimmedLimit);
+        if (nameChanged) {
+          setInitialName(trimmedName);
+          setName(trimmedName);
+        }
+        setInitialUploadLimit(trimmedUploadLimit);
       }
       if (isOwnerChanged) {
         await api.put(`/api/v1/spaces/${encodeURIComponent(space.key)}/owners`, {
@@ -606,16 +638,15 @@ function EditSpaceModalContent({
         currentMap.set(key, new Set(item.permissions));
       }
 
-      const requests: Promise<unknown>[] = [];
-      // View removals run in their own, later batch: the backend refuses to
-      // drop View while a sibling permission still exists on that principal
-      // (every other permission is useless without it), so a "remove
-      // everything" diff has to clear the siblings first - issuing every
-      // removal in one `Promise.all` would race those two requests against
-      // each other and could hit that guard depending on which lands first.
-      // Held as thunks, not promises: calling `api.delete` already sends the
-      // request, so they must not be called until the first batch is done.
+      // Execute permission changes in ordered batches so concurrent PUTs never
+      // race on the View floor, grants land before removals (preventing false
+      // `last_space_admin` conflicts), siblings clear before View, and
+      // self-admin revocation runs last.
+      const viewGrants: (() => Promise<unknown>)[] = [];
+      const otherGrants: (() => Promise<unknown>)[] = [];
+      const otherRemovals: (() => Promise<unknown>)[] = [];
       const viewRemovals: (() => Promise<unknown>)[] = [];
+      const selfAdminRemovals: (() => Promise<unknown>)[] = [];
 
       // Diffs to add
       for (const [key, currentPerms] of currentMap.entries()) {
@@ -626,7 +657,8 @@ function EditSpaceModalContent({
           if (!initialPerms.has(perm)) {
             const endpoint = principal_type === "group" ? "groups" : "users";
             const path = `/api/v1/spaces/${encodeURIComponent(space.key)}/permissions/${endpoint}/${principal_id}/${perm}`;
-            requests.push(api.put(path));
+            if (perm === "view") viewGrants.push(() => api.put(path));
+            else otherGrants.push(() => api.put(path));
           }
         }
       }
@@ -641,13 +673,32 @@ function EditSpaceModalContent({
             const endpoint = principal_type === "group" ? "groups" : "users";
             const path = `/api/v1/spaces/${encodeURIComponent(space.key)}/permissions/${endpoint}/${principal_id}/${perm}`;
             if (perm === "view") viewRemovals.push(() => api.delete(path));
-            else requests.push(api.delete(path));
+            else if (
+              !isSystemAdmin &&
+              principal_type === "user" &&
+              principal_id === currentUserId &&
+              perm === "admin"
+            ) {
+              selfAdminRemovals.push(() => api.delete(path));
+            } else {
+              otherRemovals.push(() => api.delete(path));
+            }
           }
         }
       }
 
-      await Promise.all(requests);
-      await Promise.all(viewRemovals.map((remove) => remove()));
+      permissionsStarted = true;
+      for (const batch of [
+        viewGrants,
+        otherGrants,
+        otherRemovals,
+        viewRemovals,
+        selfAdminRemovals,
+      ]) {
+        if (batch.length > 0) {
+          await Promise.all(batch.map((run) => run()));
+        }
+      }
       toast.success("Space access & permissions saved.");
       setInitialAssignments(assignments);
       setGroupsLocked(true);
@@ -661,6 +712,14 @@ function EditSpaceModalContent({
       router.refresh();
     } catch (error) {
       toast.error(describeApiError(error, "Could not save space permissions."));
+      if (permissionsStarted) {
+        void api
+          .get<SpacePermissionAssignment[]>(
+            `/api/v1/spaces/${encodeURIComponent(space.key)}/permissions`,
+          )
+          .then((rows) => setInitialAssignments(groupPermissionAssignments(rows)))
+          .catch(() => {});
+      }
     } finally {
       setPending(false);
     }
@@ -676,6 +735,15 @@ function EditSpaceModalContent({
     assignments
       .filter((a) => a.principal_type === "user")
       .map((a) => a.principal_id),
+  );
+
+  const activeUsers = useMemo(
+    () => users.filter((u) => u.is_active !== false),
+    [users],
+  );
+  const selectableGroups = useMemo(
+    () => groups.filter((g) => !DEFAULT_ADMIN_GROUP_NAMES.has(g.name.toLowerCase())),
+    [groups],
   );
 
   function groupPermissions(groupId: string): SpacePermission[] {
@@ -943,7 +1011,8 @@ function EditSpaceModalContent({
       setConfirmDeleteOpen(false);
       onOpenChange(false);
       if (onSpaceUpdated) onSpaceUpdated();
-      router.refresh();
+      if (onSpaceDeleted) onSpaceDeleted();
+      else router.refresh();
     } catch (error) {
       toast.error(
         error instanceof ApiError ? error.message : "Could not delete this space.",
@@ -1112,7 +1181,7 @@ function EditSpaceModalContent({
               </div>
 
               {canManageOwners ? (
-                users.filter((u) => !ownerIds.includes(u.id)).length > 0 ? (
+                activeUsers.filter((u) => !ownerIds.includes(u.id)).length > 0 ? (
                   <SearchableSelect
                     id="add-space-owner"
                     value=""
@@ -1122,7 +1191,7 @@ function EditSpaceModalContent({
                     searchPlaceholder="Search users…"
                     emptyMessage="No matching user."
                     triggerClassName="h-8 text-xs bg-background"
-                    items={users
+                    items={activeUsers
                       .filter((u) => !ownerIds.includes(u.id))
                       .map((u) => ({
                         value: u.id,
@@ -1149,12 +1218,17 @@ function EditSpaceModalContent({
                   Attachment size limit
                 </Label>
                 <p className="text-muted-foreground mt-0.5 text-[11px]">
-                  {uploadLimit.trim()
+                  {trimmedUploadLimit
                     ? "Applies to every upload into this Space."
                     : workspaceUploadLimitMb
                       ? `Leave blank to follow the workspace limit of ${workspaceUploadLimitMb} MB.`
                       : "Leave blank to follow the workspace limit."}
                 </p>
+                {uploadLimitError ? (
+                  <p id="space-upload-limit-error" className="text-danger mt-1 text-[11px]">
+                    {uploadLimitError}
+                  </p>
+                ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <Input
@@ -1162,6 +1236,7 @@ function EditSpaceModalContent({
                   type="number"
                   min={1}
                   max={10240}
+                  step={1}
                   inputMode="numeric"
                   value={uploadLimit}
                   onChange={(e) => setUploadLimit(e.target.value)}
@@ -1170,6 +1245,8 @@ function EditSpaceModalContent({
                   }
                   className="bg-background h-8 w-28 text-sm"
                   disabled={pending}
+                  aria-invalid={uploadLimitError ? true : undefined}
+                  aria-describedby={uploadLimitError ? "space-upload-limit-error" : undefined}
                 />
                 <span className="text-muted-foreground text-xs">MB</span>
               </div>
@@ -1249,12 +1326,12 @@ function EditSpaceModalContent({
                     id="add-group-to-space"
                     value=""
                     onValueChange={handlePickGroup}
-                    disabled={groups.length === 0}
+                    disabled={selectableGroups.length === 0}
                     placeholder="Add a group..."
                     searchPlaceholder="Search groups…"
                     emptyMessage="No matching group."
                     triggerClassName="h-8 text-xs bg-background flex-1"
-                    items={groups.map((g) => {
+                    items={selectableGroups.map((g) => {
                       const isAdded = assignedGroupIds.has(g.id);
                       const isDefault = isDefaultGroup(g);
                       return {
@@ -1457,20 +1534,25 @@ function EditSpaceModalContent({
                     id="add-user-to-space"
                     value=""
                     onValueChange={handlePickUser}
-                    disabled={users.length === 0}
+                    disabled={activeUsers.length === 0}
                     placeholder="Add a user..."
                     searchPlaceholder="Search users…"
                     emptyMessage="No matching user."
                     triggerClassName="h-8 text-xs bg-background flex-1"
-                    items={users.map((u) => {
+                    items={activeUsers.map((u) => {
                       const isAdded = assignedUserIds.has(u.id);
+                      const isOwner = ownerIds.includes(u.id);
                       const isAdmin = isDefaultUser(u);
                       return {
                         value: u.id,
                         label: `${u.full_name || u.username} (@${u.username})`,
                         searchText: `${u.full_name ?? ""} ${u.username}`,
-                        disabled: isAdded,
-                        badge: isAdded ? (
+                        disabled: isOwner || isAdded,
+                        badge: isOwner ? (
+                          <Badge variant="neutral" className="text-[10px] text-muted-foreground px-1.5 py-0 font-normal">
+                            Owner
+                          </Badge>
+                        ) : isAdded ? (
                           <Badge variant="neutral" className="text-[10px] text-muted-foreground px-1.5 py-0 font-normal">
                             Added
                           </Badge>
@@ -1581,6 +1663,16 @@ function EditSpaceModalContent({
                         // isn't editable here since there is nothing this
                         // table could change for them anyway.
                         const isOwnerRow = ownerIds.includes(user.id);
+                        const isSelfSpaceAdmin =
+                          !isOwnerRow &&
+                          !isSystemAdmin &&
+                          user.id === currentUserId &&
+                          initialAssignments.some(
+                            (a) =>
+                              a.principal_type === "user" &&
+                              a.principal_id === user.id &&
+                              a.permissions.includes("admin"),
+                          );
                         const role = principalRole(userPermissions(user.id));
                         return (
                           <tr key={user.id} className="hover:bg-surface-hover transition-colors">
@@ -1634,8 +1726,13 @@ function EditSpaceModalContent({
                                 <button
                                   type="button"
                                   aria-label={`Remove ${user.username} from this space`}
-                                  title="Remove"
-                                  className="text-muted-foreground hover:text-danger hover:bg-danger-bg focus-visible:ring-ring inline-flex cursor-pointer rounded p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                  title={
+                                    isSelfSpaceAdmin
+                                      ? "You can't remove yourself while administering this space - ask an Owner or another Admin to do it."
+                                      : "Remove"
+                                  }
+                                  disabled={isSelfSpaceAdmin}
+                                  className="text-muted-foreground hover:text-danger hover:bg-danger-bg focus-visible:ring-ring inline-flex cursor-pointer rounded p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
                                   onClick={() => removeUserAssignment(user)}
                                 >
                                   <Trash2 className="size-3.5" />
@@ -1737,7 +1834,7 @@ function EditSpaceModalContent({
           <Button
             type="button"
             variant="primary"
-            disabled={!hasChanges || pending || !!nameError}
+            disabled={!hasChanges || pending || !!nameError || !!uploadLimitError}
             onClick={() => void handleSaveAll()}
           >
             {pending ? "Saving..." : "Save changes"}
@@ -1772,7 +1869,7 @@ function EditSpaceModalContent({
         <DialogContent
           className="max-w-md"
           title="Unsaved changes"
-          description={`You have unsaved changes in Access & Permissions for space "${space.name}". What would you like to do?`}
+          description={`You have unsaved changes for space "${space.name}". What would you like to do?`}
         >
           <DialogFooter className="flex-col sm:flex-row gap-2 pt-2">
             <Button
@@ -1795,6 +1892,8 @@ function EditSpaceModalContent({
                 setOwnerIds(initialOwnerIds);
                 setGroupsLocked(true);
                 setUsersLocked(true);
+                setRecentGroupIds([]);
+                setRecentUserIds([]);
                 setUnsavedPromptOpen(false);
                 onOpenChange(false);
               }}
@@ -1826,6 +1925,7 @@ export function EditSpaceModal({
   users,
   groups,
   onSpaceUpdated,
+  onSpaceDeleted,
 }: {
   space: Space | null;
   open: boolean;
@@ -1833,11 +1933,17 @@ export function EditSpaceModal({
   users?: User[];
   groups?: Group[];
   onSpaceUpdated?: () => void;
+  onSpaceDeleted?: () => void;
 }) {
+  const requestCloseRef = useRef<(() => void) | null>(null);
+
   if (!space) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (!next && requestCloseRef.current ? requestCloseRef.current() : onOpenChange(next))}
+    >
       {open ? (
         <EditSpaceModalContent
           key={`${space.id}-${open}`}
@@ -1846,6 +1952,8 @@ export function EditSpaceModal({
           initialUsers={users}
           initialGroups={groups}
           onSpaceUpdated={onSpaceUpdated}
+          onSpaceDeleted={onSpaceDeleted}
+          requestCloseRef={requestCloseRef}
         />
       ) : null}
     </Dialog>

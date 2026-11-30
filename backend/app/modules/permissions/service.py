@@ -45,6 +45,7 @@ from uuid import UUID
 
 from sqlalchemy import delete, event, func, or_, select
 from sqlalchemy import update as sa_update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
@@ -1140,54 +1141,60 @@ class PermissionService:
             if group
             else await self.session.get(User, principal_id)
         )
-        if (
-            principal is None
-            or (group and isinstance(principal, Group) and not principal.is_active)
-            or (not group and isinstance(principal, User) and not principal.is_active)
-        ):
+        if principal is None or (present and not principal.is_active):
             raise NotFoundError("Permission principal not found.")
-        model = SpaceGroupPermission if group else SpaceUserPermission
+        model: type[Any] = SpaceGroupPermission if group else SpaceUserPermission
         key = {"space_id": space.id, "permission": permission}
         key["group_id" if group else "user_id"] = principal_id
-        row = await self.session.scalar(select(model).filter_by(**key))
         event: str | None = None
-        if present and row is None:
-            self.session.add(model(**key))
-            event = "space_permission_granted"
-        elif not present and row is not None:
-            event = "space_permission_revoked"
-            if permission is Permission.admin and not await self._has_space_admin(
-                space, excluding=key
-            ):
-                raise ConflictError(
-                    "A Space must retain at least one administrator.", code="last_space_admin"
+        if present:
+            # Every permission is useless without View, so granting any of the
+            # others atomically ensures the View floor exists first (in fixed
+            # lock order: view before sibling) so concurrent grants never race.
+            if permission is not Permission.view:
+                await self.session.execute(
+                    pg_insert(model)
+                    .values(**dict(key, permission=Permission.view))
+                    .on_conflict_do_nothing()
                 )
-            if permission is Permission.view and await self._has_other_space_permissions(
-                space, principal_id, group=group, excluding=Permission.view
-            ):
-                raise ConflictError(
-                    "View cannot be removed while this principal still holds another "
-                    "permission on the space - every other permission is useless "
-                    "without it. Remove those first.",
-                    code="view_required",
+            inserted = await self.session.scalar(
+                pg_insert(model)
+                .values(**key)
+                .on_conflict_do_nothing()
+                .returning(model.permission)
+            )
+            if inserted is not None:
+                event = "space_permission_granted"
+            self._memo.clear()
+        else:
+            existing = await self.session.scalar(select(model.permission).filter_by(**key))
+            if existing is not None:
+                if permission is Permission.admin and not await self._has_space_admin(
+                    space, excluding=key
+                ):
+                    raise ConflictError(
+                        "A Space must retain at least one administrator.", code="last_space_admin"
+                    )
+                if permission is Permission.view and await self._has_other_space_permissions(
+                    space, principal_id, group=group, excluding=Permission.view
+                ):
+                    raise ConflictError(
+                        "View cannot be removed while this principal still holds another "
+                        "permission on the space - every other permission is useless "
+                        "without it. Remove those first.",
+                        code="view_required",
+                    )
+                deleted = await self.session.scalar(
+                    delete(model).filter_by(**key).returning(model.permission)
                 )
-            await self.session.delete(row)
-            await self.session.flush()
-            if not await self._has_space_access(space.id, principal_id, group=group):
-                await self._purge_page_restrictions_for_removed_principal(
-                    space, principal_id, group=group
-                )
+                self._memo.clear()
+                if deleted is not None:
+                    event = "space_permission_revoked"
+                    if not await self._has_space_access(space.id, principal_id, group=group):
+                        await self._purge_page_restrictions_for_removed_principal(
+                            space, principal_id, group=group
+                        )
         await self.session.flush()
-        # Every permission is useless without View, so granting any of the
-        # others implicitly grants it too - mirrors the removal guard above,
-        # which keeps View from being dropped while a sibling permission
-        # still depends on it.
-        if present and permission is not Permission.view:
-            view_key = dict(key, permission=Permission.view)
-            view_row = await self.session.scalar(select(model).filter_by(**view_key))
-            if view_row is None:
-                self.session.add(model(**view_key))
-                await self.session.flush()
         if event:
             principal_name = str(
                 getattr(principal, "name" if group else "username", None) or principal_id
@@ -1722,11 +1729,7 @@ class PermissionService:
             if group
             else await self.session.get(User, principal_id)
         )
-        if (
-            principal is None
-            or (group and isinstance(principal, Group) and not principal.is_active)
-            or (not group and isinstance(principal, User) and not principal.is_active)
-        ):
+        if principal is None or (present and not principal.is_active):
             raise NotFoundError("Restriction principal not found.")
         if present and not await self._has_space_access(page.space_id, principal_id, group=group):
             raise BadRequestError(
@@ -1736,47 +1739,55 @@ class PermissionService:
                 " Access & Permissions before restricting a page to it.",
                 code="principal_lacks_space_access",
             )
-        model = PageGroupRestriction if group else PageUserRestriction
+        model: type[Any] = PageGroupRestriction if group else PageUserRestriction
         key = {"page_id": page.id, "permission": permission}
         key["group_id" if group else "user_id"] = principal_id
-        row = await self.session.scalar(select(model).filter_by(**key))
-        if present and row is None:
-            self.session.add(model(**key))
-        elif not present and row is not None:
-            if (
-                permission is PageRestrictionPermission.view
-                and await self._has_other_page_restriction(
-                    page, principal_id, group=group, excluding=PageRestrictionPermission.view
-                )
-            ):
-                raise ConflictError(
-                    "View cannot be removed while this principal still has Edit "
-                    "access on this page - Edit is useless without it. Remove "
-                    "Edit first.",
-                    code="view_required",
-                )
-            await self.session.delete(row)
         # Adding the first person to the allow-list is how this page becomes
         # "Restricted" through the dialog's own Add flow, same as before -
         # nobody has to separately flip a mode switch first. Removing rows
         # never flips it back, even down to zero: an allow-list emptied out
         # stays Restricted (closed to everyone but admins) until an admin
         # explicitly reopens it or hits Reset - see `set_page_view_mode`.
-        if present and permission is PageRestrictionPermission.view and not page.view_restricted:
-            await self._set_page_view_restricted(page, True)
-        await self.session.flush()
-        # Every other page permission is useless without View, same rule as
-        # `set_space_permission` - granting Edit implicitly grants View too
-        # (and, same as a direct View grant above, puts the page into
-        # Restricted mode if it wasn't already).
-        if present and permission is not PageRestrictionPermission.view:
-            view_key = dict(key, permission=PageRestrictionPermission.view)
-            view_row = await self.session.scalar(select(model).filter_by(**view_key))
-            if view_row is None:
-                self.session.add(model(**view_key))
-                await self.session.flush()
+        if present:
+            if permission is PageRestrictionPermission.view:
+                await self.session.execute(
+                    pg_insert(model).values(**key, denied=False).on_conflict_do_nothing()
+                )
                 if not page.view_restricted:
                     await self._set_page_view_restricted(page, True)
+            else:
+                # Granting Edit atomically ensures View exists first so
+                # concurrent grants never race.
+                view_inserted = await self.session.scalar(
+                    pg_insert(model)
+                    .values(**dict(key, permission=PageRestrictionPermission.view), denied=False)
+                    .on_conflict_do_nothing()
+                    .returning(model.permission)
+                )
+                await self.session.execute(
+                    pg_insert(model).values(**key, denied=False).on_conflict_do_nothing()
+                )
+                if view_inserted is not None and not page.view_restricted:
+                    await self._set_page_view_restricted(page, True)
+            self._memo.clear()
+        else:
+            existing = await self.session.scalar(select(model.permission).filter_by(**key))
+            if existing is not None:
+                if (
+                    permission is PageRestrictionPermission.view
+                    and await self._has_other_page_restriction(
+                        page, principal_id, group=group, excluding=PageRestrictionPermission.view
+                    )
+                ):
+                    raise ConflictError(
+                        "View cannot be removed while this principal still has Edit "
+                        "access on this page - Edit is useless without it. Remove "
+                        "Edit first.",
+                        code="view_required",
+                    )
+                await self.session.execute(delete(model).filter_by(**key))
+                self._memo.clear()
+        await self.session.flush()
 
     async def _has_other_page_restriction(
         self,

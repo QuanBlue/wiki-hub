@@ -6,7 +6,12 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
+from app.core.exceptions import (
+    BadRequestError,
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from app.models.permission import GlobalPermission, Permission
 from app.models.restriction import PageRestrictionPermission
 from app.models.space import SpaceRole, SpaceVisibility
@@ -295,25 +300,73 @@ async def test_space_and_page_permission_assignments() -> None:
     principal = SimpleNamespace(id=uuid.uuid4(), is_active=True)
     service.require = AsyncMock()
     service.session.get = AsyncMock(return_value=principal)
-    service.session.scalar = AsyncMock(return_value=None)
+    service.session.scalar = AsyncMock(return_value=Permission.view)
     await service.set_space_permission(
         space, principal.id, Permission.view, actor, group=False, present=True
     )
-    service.session.scalar = AsyncMock(return_value=SimpleNamespace())
-    # Removing View is refused whenever another permission still sits on the
-    # same principal (see `_has_other_space_permissions`) - here there is
-    # none, so the removal goes through same as before that guard existed.
+    # Non-view grant inserts the View floor first (`execute`), then the target
+    # permission (`scalar`), and handles idempotent duplicates (`scalar` -> None).
+    await service.set_space_permission(
+        space, principal.id, Permission.add, actor, group=True, present=True
+    )
+    service.session.scalar = AsyncMock(return_value=None)
+    await service.set_space_permission(
+        space, principal.id, Permission.add, actor, group=True, present=True
+    )
+
+    # Revoking an absent row is a no-op; revoking View with a sibling still
+    # present raises `view_required`; removing the last row purges page
+    # restrictions.
+    await service.set_space_permission(
+        space, principal.id, Permission.view, actor, group=False, present=False
+    )
+    service.session.scalar = AsyncMock(return_value=Permission.view)
+    service._has_other_space_permissions = AsyncMock(return_value=True)
+    with pytest.raises(ConflictError) as view_err:
+        await service.set_space_permission(
+            space, principal.id, Permission.view, actor, group=False, present=False
+        )
+    assert view_err.value.code == "view_required"
+
     service._has_other_space_permissions = AsyncMock(return_value=False)
+    service._has_space_access = AsyncMock(return_value=False)
+    service._purge_page_restrictions_for_removed_principal = AsyncMock()
+    service.session.scalar = AsyncMock(side_effect=[Permission.view, Permission.view])
+    await service.set_space_permission(
+        space, principal.id, Permission.view, actor, group=False, present=False
+    )
+    service._purge_page_restrictions_for_removed_principal.assert_awaited_once_with(
+        space, principal.id, group=False
+    )
+
+    # Concurrent deletion (`deleted` returns None) does not emit an audit event.
+    service.session.scalar = AsyncMock(side_effect=[Permission.view, None])
     await service.set_space_permission(
         space, principal.id, Permission.view, actor, group=False, present=False
     )
 
     service._has_space_admin = AsyncMock(return_value=False)
-    service.session.scalar = AsyncMock(return_value=SimpleNamespace())
+    service.session.scalar = AsyncMock(return_value=Permission.admin)
     with pytest.raises(ConflictError):
         await service.set_space_permission(
             space, principal.id, Permission.admin, actor, group=False, present=False
         )
+
+    # Inactive principals cannot be granted new permissions, but can still have
+    # existing grants revoked.
+    inactive = SimpleNamespace(id=uuid.uuid4(), is_active=False, name="OldGroup")
+    service.session.get = AsyncMock(return_value=inactive)
+    with pytest.raises(NotFoundError):
+        await service.set_space_permission(
+            space, inactive.id, Permission.view, actor, group=True, present=True
+        )
+    service._has_other_space_permissions = AsyncMock(return_value=False)
+    service._has_space_access = AsyncMock(return_value=True)
+    service.session.scalar = AsyncMock(side_effect=[Permission.view, Permission.view])
+    await service.set_space_permission(
+        space, inactive.id, Permission.view, actor, group=True, present=False
+    )
+
     service.session.get = AsyncMock(return_value=None)
     with pytest.raises(NotFoundError):
         await service.set_space_permission(
@@ -321,20 +374,55 @@ async def test_space_and_page_permission_assignments() -> None:
         )
 
     service.require_page_restriction_admin = AsyncMock()
-    service._has_space_access = AsyncMock(return_value=True)
+    service._has_space_access = AsyncMock(return_value=False)
     service.session.get = AsyncMock(return_value=principal)
-    service.session.scalar = AsyncMock(return_value=None)
+    with pytest.raises(BadRequestError):
+        await service.set_page_restriction(
+            page, principal.id, PageRestrictionPermission.view, actor, group=False, present=True
+        )
+
+    service._has_space_access = AsyncMock(return_value=True)
+    service._set_page_view_restricted = AsyncMock()
     await service.set_page_restriction(
         page, principal.id, PageRestrictionPermission.view, actor, group=False, present=True
     )
-    service.session.scalar = AsyncMock(return_value=SimpleNamespace())
+    service._set_page_view_restricted.assert_awaited_once_with(page, True)
+
+    service._set_page_view_restricted.reset_mock()
+    service.session.scalar = AsyncMock(return_value=PageRestrictionPermission.view)
+    await service.set_page_restriction(
+        page, principal.id, PageRestrictionPermission.edit, actor, group=True, present=True
+    )
+    service._set_page_view_restricted.assert_awaited_once_with(page, True)
+
+    service._set_page_view_restricted.reset_mock()
+    service.session.scalar = AsyncMock(return_value=None)
+    await service.set_page_restriction(
+        page, principal.id, PageRestrictionPermission.edit, actor, group=True, present=True
+    )
+    service._set_page_view_restricted.assert_not_awaited()
+
+    service.session.scalar = AsyncMock(return_value=PageRestrictionPermission.view)
+    service._has_other_page_restriction = AsyncMock(return_value=True)
+    with pytest.raises(ConflictError) as page_view_err:
+        await service.set_page_restriction(
+            page, principal.id, PageRestrictionPermission.view, actor, group=False, present=False
+        )
+    assert page_view_err.value.code == "view_required"
+
     # Same guard as `set_space_permission`'s View removal check - refused
     # only when another (non-denied) permission still sits on the same
-    # principal; here there is none, so this removal still goes through.
+    # principal; here there is none, so this removal still goes through,
+    # including for an inactive principal.
+    service.session.get = AsyncMock(return_value=inactive)
     service._has_other_page_restriction = AsyncMock(return_value=False)
     await service.set_page_restriction(
-        page, principal.id, PageRestrictionPermission.view, actor, group=False, present=False
+        page, inactive.id, PageRestrictionPermission.view, actor, group=True, present=False
     )
+    with pytest.raises(NotFoundError):
+        await service.set_page_restriction(
+            page, inactive.id, PageRestrictionPermission.view, actor, group=True, present=True
+        )
 
 
 @pytest.mark.asyncio

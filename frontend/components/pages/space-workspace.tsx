@@ -113,7 +113,7 @@ export function SpaceWorkspace({
   const audienceUrl = currentPage
     ? `/api/v1/spaces/${encodeURIComponent(space.key)}/pages/${encodeURIComponent(currentPage.slug)}/audience`
     : `/api/v1/spaces/${encodeURIComponent(space.key)}/audience`;
-  const audienceKey = `${audienceUrl}|${currentPage?.is_restricted ?? ""}|${currentPage?.own_restricted ?? ""}|${currentPage?.inherit_restrictions ?? ""}`;
+  const audienceKey = `${audienceUrl}|${space.visibility}|${space.group_permission_count ?? ""}|${space.direct_user_permission_count ?? ""}|${currentPage?.is_restricted ?? ""}|${currentPage?.own_restricted ?? ""}|${currentPage?.inherit_restrictions ?? ""}`;
   useEffect(() => {
     let active = true;
     api
@@ -1006,6 +1006,10 @@ export function SpaceWorkspace({
             onRefresh={() => router.refresh()}
             editSpaceModalOpen={editSpaceModalOpen}
             setEditSpaceModalOpen={setEditSpaceModalOpen}
+            onSpaceDeleted={() => {
+              router.push("/spaces");
+              router.refresh();
+            }}
             trashOpen={trashOpen}
             setTrashOpen={setTrashOpen}
             mapOpen={mapOpen}

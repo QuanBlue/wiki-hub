@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EditSpaceModal } from "@/components/admin/edit-space-modal";
 import { ApiError, api } from "@/lib/api-client";
-import type { Group, Space, SpacePermissionAssignment, User } from "@/types/api";
+import type { Group, Me, Space, SpacePermissionAssignment, User } from "@/types/api";
 
 const { refresh, toastSuccess, toastError } = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -74,17 +74,25 @@ function serve({
   assignments = ASSIGNMENTS,
   fail = false,
   meta = true,
-}: { assignments?: SpacePermissionAssignment[]; fail?: boolean; meta?: boolean } = {}) {
+  me = { id: "me" },
+  users = USERS,
+}: {
+  assignments?: SpacePermissionAssignment[];
+  fail?: boolean;
+  meta?: boolean;
+  me?: Partial<Me>;
+  users?: User[];
+} = {}) {
   mocked.get.mockImplementation(async (path: string) => {
     if (fail) throw new Error("offline");
     if (path.endsWith("/permissions")) return assignments;
     if (path.endsWith("/principals/groups")) return GROUPS;
-    if (path.endsWith("/principals/users")) return USERS;
+    if (path.endsWith("/principals/users")) return users;
     if (path === "/api/v1/meta") {
       if (!meta) throw new Error("no meta");
       return { max_upload_size_bytes: 50 * 1024 * 1024 };
     }
-    if (path === "/api/v1/auth/me") return { id: "me" };
+    if (path === "/api/v1/auth/me") return me;
     if (path === "/api/v1/spaces") return [makeSpace(), makeSpace({ key: "OPS", name: "Operations" })];
     throw new Error(`unexpected ${path}`);
   });
@@ -92,7 +100,7 @@ function serve({
 
 function renderModal(
   space: Space | null = makeSpace(),
-  props: { users?: User[]; groups?: Group[]; onSpaceUpdated?: () => void } = {},
+  props: { users?: User[]; groups?: Group[]; onSpaceUpdated?: () => void; onSpaceDeleted?: () => void } = {},
 ) {
   const onOpenChange = vi.fn();
   const view = render(
@@ -157,6 +165,69 @@ describe("EditSpaceModal general tab", () => {
     await actor.type(name, "Platform");
     expect(screen.queryByText(/already exists/)).toBeNull();
     expect(save()).toBeEnabled();
+
+    await actor.clear(name);
+    expect(screen.getByText("Space name cannot be empty.")).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it("validates upload limit and allows saving owners without patching space fields", async () => {
+    const { actor, onOpenChange } = renderModal();
+    await settle();
+
+    const limit = screen.getByLabelText(/Attachment size limit/);
+    await actor.type(limit, "0");
+    expect(screen.getByText("Enter a whole number between 1 and 10,240 MB.")).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+
+    await actor.clear(limit);
+    await actor.type(limit, "1.5");
+    expect(screen.getByText("Enter a whole number between 1 and 10,240 MB.")).toBeInTheDocument();
+
+    await actor.clear(limit);
+    await actor.type(limit, "99999");
+    expect(screen.getByText("Enter a whole number between 1 and 10,240 MB.")).toBeInTheDocument();
+
+    await actor.clear(limit);
+    await actor.click(screen.getByRole("button", { name: /Add another owner/ }));
+    await actor.click(screen.getByRole("button", { name: "Ann Lee (@ann)" }));
+    await actor.click(save());
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(mocked.patch).not.toHaveBeenCalled();
+    expect(mocked.put).toHaveBeenCalledWith("/api/v1/spaces/ENG/owners", {
+      owner_ids: ["me", "root", "ann"],
+    });
+  });
+
+  it("lets a system administrator manage owners and visibility even when not listed as an owner", async () => {
+    serve({ me: { id: "sys", is_superuser: true, global_permissions: [] } });
+    const { actor } = renderModal(makeSpace({ is_owner: false }));
+    await settle();
+
+    expect(screen.getByRole("button", { name: /Add another owner/ })).toBeInTheDocument();
+    await openAccess(actor);
+    expect(screen.getByRole("button", { name: "Restricted" })).toBeEnabled();
+  });
+
+  it("omits inactive users from pickers and disables owners in the user picker", async () => {
+    const usersWithInactive = [
+      ...USERS,
+      { id: "gone", username: "gone", full_name: "Gone User", is_active: false } as User,
+    ];
+    serve({ users: usersWithInactive });
+    const { actor } = renderModal(makeSpace(), { users: usersWithInactive, groups: GROUPS });
+    await settle();
+
+    await actor.click(screen.getByRole("button", { name: /Add another owner/ }));
+    expect(screen.queryByRole("button", { name: /Gone User/ })).toBeNull();
+    await actor.click(screen.getByRole("button", { name: /Add another owner/ }));
+
+    await openAccess(actor);
+    await actor.click(screen.getAllByRole("button", { name: /Edit/ })[1]!);
+    await actor.click(screen.getByRole("button", { name: "Add a user..." }));
+    expect(screen.queryByRole("button", { name: /Gone User/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Me Myself.*Owner/ })).toBeDisabled();
   });
 
   it("saves a rename, an upload limit and a new owner, then closes", async () => {
@@ -293,6 +364,7 @@ describe("EditSpaceModal access tab", () => {
     await actor.click(screen.getByRole("button", { name: "Add a group..." }));
     expect(screen.getByRole("button", { name: /Docs.*Added/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /confluence-users.*Default/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "confluence-administrators" })).toBeNull();
     await actor.click(screen.getByRole("button", { name: "Ops" }));
 
     const ops = screen.getByText("Ops").closest("tr")!;
@@ -563,6 +635,93 @@ describe("EditSpaceModal danger zone", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Could not update this space."));
   });
 
+  it("grants View before sibling permissions, grants before removals, and protects non-owner self-admin", async () => {
+    serve({
+      assignments: [
+        grant("user", "me", "view"),
+        grant("user", "me", "admin"),
+        grant("user", "ann", "view"),
+      ],
+    });
+    const { actor, onOpenChange } = renderModal(makeSpace({ is_owner: false, owners: [] }));
+    await settle();
+    await openAccess(actor);
+    const [groupsEdit, usersEdit] = screen.getAllByRole("button", { name: /Edit/ });
+
+    await actor.click(groupsEdit!);
+    await actor.click(screen.getByRole("button", { name: "Add a group..." }));
+    await actor.click(screen.getByRole("button", { name: "Ops" }));
+    await actor.click(screen.getByLabelText("Ops: Add/Edit"));
+    await actor.click(screen.getByLabelText("Ops: Move"));
+
+    await actor.click(usersEdit!);
+    expect(screen.getByLabelText("Remove me from this space")).toBeDisabled();
+    await actor.click(screen.getByLabelText("me: Admin"));
+    await actor.click(screen.getByLabelText("Remove ann from this space"));
+
+    let releaseView: () => void = () => {};
+    const viewDone = new Promise<void>((resolve) => (releaseView = resolve));
+    mocked.put.mockImplementation(async (path: string) => {
+      if (path.endsWith("/view")) await viewDone;
+      return undefined;
+    });
+
+    await actor.click(save());
+
+    await waitFor(() =>
+      expect(mocked.put).toHaveBeenCalledWith("/api/v1/spaces/ENG/permissions/groups/g4/view"),
+    );
+    expect(mocked.put).toHaveBeenCalledTimes(1);
+    expect(mocked.delete).not.toHaveBeenCalled();
+
+    releaseView();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    const putOrder = mocked.put.mock.calls.map(([p]) => String(p));
+    const delOrder = mocked.delete.mock.calls.map(([p]) => String(p));
+    expect(putOrder[0]).toBe("/api/v1/spaces/ENG/permissions/groups/g4/view");
+    expect(putOrder).toContain("/api/v1/spaces/ENG/permissions/groups/g4/add");
+    expect(putOrder).toContain("/api/v1/spaces/ENG/permissions/groups/g4/move");
+    expect(delOrder[delOrder.length - 1]).toBe("/api/v1/spaces/ENG/permissions/users/me/admin");
+  });
+
+  it("refreshes initial assignments on partial permission save failure", async () => {
+    const { actor, onOpenChange } = renderModal();
+    await settle();
+    await openAccess(actor);
+
+    await actor.click(screen.getAllByRole("button", { name: /Edit/ })[0]!);
+    await actor.click(screen.getByRole("button", { name: "Add a group..." }));
+    await actor.click(screen.getByRole("button", { name: "Ops" }));
+    await actor.click(screen.getByLabelText("Ops: Add/Edit"));
+
+    mocked.put
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new ApiError(500, "err", "Partial failure."));
+    await actor.click(save());
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Partial failure."));
+    await waitFor(() =>
+      expect(mocked.get).toHaveBeenLastCalledWith("/api/v1/spaces/ENG/permissions"),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("prompts on clicking the top-right close button when dirty, and closes directly when clean", async () => {
+    const clean = renderModal();
+    await settle();
+    await clean.actor.click(screen.getByRole("button", { name: "Close" }));
+    expect(clean.onOpenChange).toHaveBeenCalledWith(false);
+    clean.view.unmount();
+
+    const { actor, onOpenChange } = renderModal();
+    await settle();
+    await actor.type(screen.getByLabelText(/Attachment size limit/), "5");
+    await actor.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("dialog", { name: "Unsaved changes" })).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it("deletes after confirming, or reports why it could not", async () => {
     const { actor, onOpenChange } = await openDanger();
 
@@ -584,6 +743,20 @@ describe("EditSpaceModal danger zone", () => {
     );
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(toastSuccess).toHaveBeenCalledWith('Deleted space "Engineering".');
+  });
+
+  it("calls onSpaceDeleted instead of router.refresh when provided", async () => {
+    const onSpaceDeleted = vi.fn();
+    const { actor, onOpenChange } = renderModal(makeSpace(), { onSpaceDeleted });
+    await settle();
+    await actor.click(screen.getByRole("button", { name: /Danger zone/ }));
+    await actor.click(screen.getByRole("button", { name: "Delete space" }));
+    await actor.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete space" }),
+    );
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(onSpaceDeleted).toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

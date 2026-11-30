@@ -102,6 +102,11 @@ async def test_space_create_update_archive_delete_and_favourites() -> None:
         SpaceCreate(key="ENG", name=" Engineering ", description=" Docs ", icon=" book"), actor
     )
     assert created.name == "Engineering"
+    with pytest.raises(ValueError, match="Name cannot be empty"):
+        SpaceCreate(key="ENG", name="   ")
+    with pytest.raises(ValueError, match="Name cannot be empty"):
+        SpaceUpdate(name="   ")
+
     service.spaces.get_by_key = AsyncMock(return_value=created)
     with pytest.raises(ConflictError):
         await service.create(SpaceCreate(key="ENG", name="Again"), actor)

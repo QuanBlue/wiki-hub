@@ -223,6 +223,52 @@ describe("SpaceAccessPanel group permissions", () => {
     ]);
   });
 
+  it("removes a group with legacy export permission, deleting siblings before View", async () => {
+    const actor = renderPanel({
+      assignments: [
+        grant("group", "g1", "view"),
+        grant("group", "g1", "export"),
+        grant("group", "g1", "admin"),
+      ],
+    });
+    await actor.click(within(section("Groups")).getByRole("button", { name: /Edit/ }));
+
+    await actor.click(screen.getByLabelText("Remove Docs from this space"));
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocked.delete).toHaveBeenCalledTimes(3));
+    expect(mocked.delete.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v1/spaces/ENG/permissions/groups/g1/export",
+      "/api/v1/spaces/ENG/permissions/groups/g1/admin",
+      "/api/v1/spaces/ENG/permissions/groups/g1/view",
+    ]);
+  });
+
+  it("runs user grants before removals and deletes legacy export before View", async () => {
+    const actor = renderPanel({
+      assignments: [
+        grant("user", "u1", "view"),
+        grant("user", "u1", "export"),
+        grant("user", "u1", "admin"),
+      ],
+    });
+    await actor.click(within(section("Individual users")).getByRole("button", { name: /Edit/ }));
+
+    await actor.click(screen.getByRole("button", { name: "Add a user" }));
+    await actor.click(screen.getByRole("button", { name: "bob (@bob)" }));
+    await actor.click(screen.getByRole("button", { name: /Add user/ }));
+    await actor.click(screen.getByLabelText("bob: Admin"));
+    await actor.click(screen.getByLabelText("Remove ann from this space"));
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("User permissions updated."));
+    expect(mocked.delete.mock.calls.map(([path]) => path)).toEqual([
+      "/api/v1/spaces/ENG/permissions/users/u1/export",
+      "/api/v1/spaces/ENG/permissions/users/u1/admin",
+      "/api/v1/spaces/ENG/permissions/users/u1/view",
+    ]);
+  });
+
   it("reports a failed save and stays in edit mode", async () => {
     const actor = renderPanel();
     await actor.click(within(section("Groups")).getByRole("button", { name: /Edit/ }));
@@ -318,6 +364,14 @@ describe("SpaceAccessPanel user permissions", () => {
     mocked.post.mockResolvedValueOnce({ email_sent: false, email_error: "down" });
     await actor.click(within(section("Individual users")).getByRole("button", { name: /Edit/ }));
     await actor.click(screen.getByLabelText("bob: Move"));
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Could not email bob@example.test about this change: down"),
+    );
+
+    mocked.post.mockResolvedValueOnce({ email_sent: false, email_error: null });
+    await actor.click(within(section("Individual users")).getByRole("button", { name: /Edit/ }));
+    await actor.click(screen.getByLabelText("Remove bob from this space"));
     await actor.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Could not email bob@example.test about this change."),

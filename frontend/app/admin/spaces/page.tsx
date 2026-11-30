@@ -93,6 +93,7 @@ export default async function AdminSpacesPage({
     listAllSpaces(true),
     listAllUsers(),
   ]);
+  const activeUsers = users.filter((user) => user.is_active !== false);
   const activeSpaces = spaces.filter((space) => space.status === "active");
   const archivedSpaces = spaces.filter((space) => space.status !== "active");
   const members = spaces.reduce(
@@ -155,7 +156,7 @@ export default async function AdminSpacesPage({
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <PageMapButton />
-          <CreateSpaceForm users={users} />
+          <CreateSpaceForm users={activeUsers} />
         </div>
       </div>
 
@@ -262,7 +263,7 @@ export default async function AdminSpacesPage({
                 </tr>
               ) : (
                 pageSpaces.map((space) => (
-                  <AdminSpaceRow key={space.id} space={space} users={users} />
+                  <AdminSpaceRow key={space.id} space={space} users={activeUsers} />
                 ))
               )}
             </tbody>

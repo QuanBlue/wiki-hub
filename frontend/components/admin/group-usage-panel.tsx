@@ -119,21 +119,38 @@ export function GroupUsagePanel({
   }
 
   async function removeSpace(space: GroupSpaceUsage) {
+    // Delete sibling permissions before `view` so the backend's `view_required`
+    // guard never rejects a concurrent `DELETE .../view`.
+    const nonView = space.permissions.filter((permission) => permission !== "view");
     await Promise.all(
-      space.permissions.map((permission) =>
+      nonView.map((permission) =>
         api.delete(
           `/api/v1/spaces/${encodeURIComponent(space.space_key)}/permissions/groups/${group.id}/${permission}`,
         ),
       ),
     );
+    if (space.permissions.includes("view")) {
+      await api.delete(
+        `/api/v1/spaces/${encodeURIComponent(space.space_key)}/permissions/groups/${group.id}/view`,
+      );
+    }
   }
 
   async function removePage(page: GroupPageUsage) {
+    const first = page.entries.filter((entry) => entry.denied || entry.permission !== "view");
+    const allowView = page.entries.filter((entry) => !entry.denied && entry.permission === "view");
     await Promise.all(
-      page.entries.map((entry) => {
+      first.map((entry) => {
         const base = `/api/v1/spaces/${encodeURIComponent(page.space_key)}/pages/${encodeURIComponent(page.page_slug)}/restrictions/groups/${group.id}/${entry.permission}`;
         return api.delete(entry.denied ? `${base}/block` : base);
       }),
+    );
+    await Promise.all(
+      allowView.map((entry) =>
+        api.delete(
+          `/api/v1/spaces/${encodeURIComponent(page.space_key)}/pages/${encodeURIComponent(page.page_slug)}/restrictions/groups/${group.id}/${entry.permission}`,
+        ),
+      ),
     );
   }
 

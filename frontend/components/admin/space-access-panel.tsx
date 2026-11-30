@@ -224,21 +224,33 @@ export function SpaceAccessPanel({ space, groups, users, initialAssignments }: {
   }
 
   async function commitGroupChanges(): Promise<void> {
+    // Run grants before removals so transferring admin never trips
+    // `last_space_admin`, and revoke all siblings (including legacy grants
+    // such as `export`) before `view` so `view_required` never fires.
+    const otherRemovals: (() => Promise<void>)[] = [];
+    const adminRemovals: (() => Promise<void>)[] = [];
+    const viewRemovals: (() => Promise<void>)[] = [];
     for (const group of groups) {
       const draftSet = groupDraft[group.id] ?? new Set<SpacePermission>();
       const committedSet = committedPermissions(assignments, "group", group.id);
-      // View removed last: the backend refuses to drop it while a sibling
-      // permission still exists (see `applyPermissionChange`), so clearing
-      // every box at once (`clearGroupDraft`) has to remove the siblings
-      // first or that request would hit the guard.
-      for (const [permission] of PERMISSIONS) {
-        if (permission === "view") continue;
-        const now = draftSet.has(permission);
-        if (now !== committedSet.has(permission)) await applyGroupPermission(group, permission, now);
+      if (draftSet.has("view") && !committedSet.has("view")) {
+        await applyGroupPermission(group, "view", true);
       }
-      const viewNow = draftSet.has("view");
-      if (viewNow !== committedSet.has("view")) await applyGroupPermission(group, "view", viewNow);
+      for (const permission of draftSet) {
+        if (permission !== "view" && !committedSet.has(permission)) {
+          await applyGroupPermission(group, permission, true);
+        }
+      }
+      for (const permission of committedSet) {
+        if (!draftSet.has(permission)) {
+          const run = () => applyGroupPermission(group, permission, false);
+          if (permission === "view") viewRemovals.push(run);
+          else if (permission === "admin") adminRemovals.push(run);
+          else otherRemovals.push(run);
+        }
+      }
     }
+    for (const run of [...otherRemovals, ...adminRemovals, ...viewRemovals]) await run();
   }
 
   async function saveGroupEditing() {
@@ -313,24 +325,38 @@ export function SpaceAccessPanel({ space, groups, users, initialAssignments }: {
 
   async function commitUserChanges(): Promise<void> {
     const notifications: { user: User; added: boolean }[] = [];
+    const otherRemovals: (() => Promise<void>)[] = [];
+    const adminRemovals: (() => Promise<void>)[] = [];
+    const viewRemovals: (() => Promise<void>)[] = [];
     for (const user of users) {
       const draftSet = userDraft[user.id] ?? new Set<SpacePermission>();
       const committedSet = committedPermissions(assignments, "user", user.id);
-      // View removed last - see the matching comment in `commitGroupChanges`.
-      for (const [permission] of PERMISSIONS) {
-        if (permission === "view") continue;
-        const now = draftSet.has(permission);
-        if (now !== committedSet.has(permission)) await applyUserPermission(user, permission, now);
-      }
-      const viewNow = draftSet.has("view");
-      const viewWas = committedSet.has("view");
-      if (viewNow !== viewWas) {
-        await applyUserPermission(user, "view", viewNow);
+      if (draftSet.has("view") && !committedSet.has("view")) {
+        await applyUserPermission(user, "view", true);
         if (canEmailAccounts) {
-          notifications.push({ user, added: viewNow });
+          notifications.push({ user, added: true });
+        }
+      }
+      for (const permission of draftSet) {
+        if (permission !== "view" && !committedSet.has(permission)) {
+          await applyUserPermission(user, permission, true);
+        }
+      }
+      for (const permission of committedSet) {
+        if (!draftSet.has(permission)) {
+          const run = async () => {
+            await applyUserPermission(user, permission, false);
+            if (permission === "view" && canEmailAccounts) {
+              notifications.push({ user, added: false });
+            }
+          };
+          if (permission === "view") viewRemovals.push(run);
+          else if (permission === "admin") adminRemovals.push(run);
+          else otherRemovals.push(run);
         }
       }
     }
+    for (const run of [...otherRemovals, ...adminRemovals, ...viewRemovals]) await run();
     if (notifications.length > 0) {
       // Send sequentially in the background so bulk access edits do not burst
       // concurrent SMTP connections and hit provider rate limits.

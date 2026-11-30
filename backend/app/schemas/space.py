@@ -19,7 +19,9 @@ _NAME_ERROR = "Name must start with a letter, not a digit or special character."
 
 def _check_name_start(value: str) -> str:
     trimmed = value.strip()
-    if trimmed and not trimmed[0].isalpha():
+    if not trimmed:
+        raise ValueError("Name cannot be empty.")
+    if not trimmed[0].isalpha():
         raise ValueError(_NAME_ERROR)
     return value
 

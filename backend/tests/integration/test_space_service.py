@@ -123,6 +123,12 @@ class TestSpacePermissions:
         with pytest.raises(ValueError, match="Name must start with a letter"):
             SpaceUpdate(name="2Engineering")
 
+    async def test_whitespace_only_name_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="Name cannot be empty"):
+            SpaceCreate(key="ENG", name="   ")
+        with pytest.raises(ValueError, match="Name cannot be empty"):
+            SpaceUpdate(name="   ")
+
     async def test_superuser_can_update_any_space(self, session: AsyncSession) -> None:
         service = SpaceService(session)
         owner = await _make_user(session)
