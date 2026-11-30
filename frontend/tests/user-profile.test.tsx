@@ -1160,4 +1160,33 @@ describe("UserProfile knowledge", () => {
     getItemSpy.mockRestore();
     setItemSpy.mockRestore();
   });
+
+  it("shows welcome effect controls on Home only when canCustomizeWelcome is enabled for non-admins", async () => {
+    const first = renderProfile({
+      user: { ...USER, welcome_effect: "" as const, welcome_message: "" },
+      isOwner: true,
+      isAdmin: false,
+      isHome: true,
+      canCustomizeWelcome: false,
+    });
+    expect(screen.queryByRole("button", { name: "Welcome effect" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replay welcome" })).not.toBeInTheDocument();
+    first.view.unmount();
+
+    const { actor } = renderProfile({
+      user: { ...USER, welcome_effect: "" as const, welcome_message: "" },
+      isOwner: true,
+      isAdmin: false,
+      isHome: true,
+      canCustomizeWelcome: true,
+    });
+    expect(screen.queryByRole("button", { name: "Replay welcome" })).not.toBeInTheDocument();
+    const welcomeBtn = screen.getByRole("button", { name: "Welcome effect" });
+    await actor.click(welcomeBtn);
+    expect(await screen.findByRole("dialog", { name: "Welcome effect dialog" })).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Save welcome" }));
+    expect(screen.getByRole("button", { name: "Replay welcome" })).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Close welcome" }));
+    expect(screen.queryByRole("dialog", { name: "Welcome effect dialog" })).not.toBeInTheDocument();
+  });
 });

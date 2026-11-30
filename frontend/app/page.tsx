@@ -26,6 +26,8 @@ export default async function HomePage() {
   if (!user) redirect("/login");
 
   const isAdmin = user.is_superuser || user.global_permissions.includes("system_admin");
+  const canCustomizeWelcome =
+    isAdmin || user.global_permissions.includes("customize_profile_welcome");
   const [profile, activity, allActivity, stats, drafts, favoriteSpaces, pinnedPages, likedPages, seasonalCalendar] = await Promise.all([
     getPublicUser(user.username),
     listUserActivity(user.username),
@@ -49,6 +51,7 @@ export default async function HomePage() {
         isOwner
         isHome
         isAdmin={isAdmin}
+        canCustomizeWelcome={canCustomizeWelcome}
         favoriteSpaces={favoriteSpaces}
         pinnedPages={pinnedPages}
         likedPages={likedPages}

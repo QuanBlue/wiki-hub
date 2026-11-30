@@ -67,6 +67,7 @@ vi.mock("@/components/users/user-profile", () => ({
       data-testid="profile"
       data-owner={String(props.isOwner)}
       data-admin={String(props.isAdmin)}
+      data-customize-welcome={String(props.canCustomizeWelcome)}
       data-drafts={JSON.stringify(props.drafts)}
       data-favs={JSON.stringify(props.favoriteSpaces)}
       data-pins={JSON.stringify(props.pinnedPages)}
@@ -127,6 +128,7 @@ describe("HomePage", () => {
     const profile = screen.getByTestId("profile");
     expect(profile).toHaveAttribute("data-owner", "true");
     expect(profile).toHaveAttribute("data-admin", "false");
+    expect(profile).toHaveAttribute("data-customize-welcome", "false");
     expect(profile).toHaveAttribute("data-drafts", "[]");
     expect(profile).toHaveAttribute("data-likes", "[]");
   });
@@ -134,7 +136,19 @@ describe("HomePage", () => {
   it("flags administrators", async () => {
     m.getCurrentUser.mockResolvedValue(me({ global_permissions: ["system_admin"] } as Partial<Me>));
     render(await HomePage());
-    expect(screen.getByTestId("profile")).toHaveAttribute("data-admin", "true");
+    const profile = screen.getByTestId("profile");
+    expect(profile).toHaveAttribute("data-admin", "true");
+    expect(profile).toHaveAttribute("data-customize-welcome", "true");
+  });
+
+  it("lets members with customize_profile_welcome configure their Home welcome effect", async () => {
+    m.getCurrentUser.mockResolvedValue(
+      me({ global_permissions: ["customize_profile_welcome"] } as Partial<Me>),
+    );
+    render(await HomePage());
+    const profile = screen.getByTestId("profile");
+    expect(profile).toHaveAttribute("data-admin", "false");
+    expect(profile).toHaveAttribute("data-customize-welcome", "true");
   });
 });
 
