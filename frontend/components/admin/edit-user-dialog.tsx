@@ -555,17 +555,39 @@ export function EditUserDialog({
     setPreAdminOverrides(null);
   }
 
+  const detailRequestIdRef = useRef(0);
+
   async function loadFreshDetail(userId: string) {
+    const requestId = ++detailRequestIdRef.current;
     setLoadingDetail(true);
     try {
       const fresh = await api.get<User>(`/api/v1/users/${userId}`);
+      if (requestId !== detailRequestIdRef.current) return;
       setDetail(fresh);
       seedFieldsFrom(fresh);
     } catch {
       // Best-effort: the dialog stays usable on whatever the row prop
       // already seeded it with.
     } finally {
-      setLoadingDetail(false);
+      if (requestId === detailRequestIdRef.current) {
+        setLoadingDetail(false);
+      }
+    }
+  }
+
+  async function refreshGroupPermissions(userId: string) {
+    const requestId = detailRequestIdRef.current;
+    try {
+      const fresh = await api.get<User>(`/api/v1/users/${userId}`);
+      if (requestId !== detailRequestIdRef.current) return;
+      setDetail((current) => ({
+        ...current,
+        global_permissions: fresh.global_permissions,
+        global_permissions_from_groups: fresh.global_permissions_from_groups,
+        is_effective_admin: fresh.is_effective_admin,
+      }));
+    } catch {
+      // Best-effort: leave the current group-derived preview intact.
     }
   }
 
@@ -581,6 +603,10 @@ export function EditUserDialog({
     const switchedUser = open && user.id !== previousUserIdRef.current;
     wasOpenRef.current = open;
     previousUserIdRef.current = user.id;
+    if (!open) {
+      detailRequestIdRef.current += 1;
+      return;
+    }
     if (justOpened || switchedUser) {
       setActiveTab("general");
       setDetail(user);
@@ -698,7 +724,13 @@ export function EditUserDialog({
     } else {
       setRole("member");
       setOverrides(
-        preAdminOverrides ?? { ...initialOverrides, system_admin: "inherit" as const },
+        preAdminOverrides ?? {
+          ...initialOverrides,
+          system_admin:
+            initialOverrides.system_admin === "enabled"
+              ? ("inherit" as const)
+              : initialOverrides.system_admin,
+        },
       );
       setPreAdminOverrides(null);
     }
@@ -741,6 +773,7 @@ export function EditUserDialog({
     }
     setPending(true);
     setError(null);
+    let patchApplied = false;
     try {
       const patch: Record<string, unknown> = {};
       if (roleChanged) patch.is_superuser = role === "admin";
@@ -759,7 +792,12 @@ export function EditUserDialog({
         patch.global_permission_overrides = changedOverrides;
       }
       if (Object.keys(patch).length > 0) {
-        await api.patch<User>(`/api/v1/users/${user.id}`, patch);
+        const updated = await api.patch<User>(`/api/v1/users/${user.id}`, patch);
+        patchApplied = true;
+        if (updated && typeof updated === "object" && "id" in updated && updated.id) {
+          setDetail(updated);
+          seedFieldsFrom(updated);
+        }
       }
       if (changingPassword) {
         await api.post<User>(`/api/v1/users/${user.id}/password-reset`, {
@@ -796,6 +834,7 @@ export function EditUserDialog({
         }
       }
     } catch (err) {
+      if (patchApplied) router.refresh();
       setError(
         err instanceof ApiError ? err.message : "Could not save these changes.",
       );
@@ -921,7 +960,7 @@ export function EditUserDialog({
                     <Select
                       value={role}
                       onValueChange={handleRoleChange}
-                      disabled={pending || isSelf || !viewerIsSystemAdmin}
+                      disabled={pending || loadingDetail || isSelf || !viewerIsSystemAdmin}
                     >
                       <SelectTrigger
                         id="edit-user-role"
@@ -951,14 +990,27 @@ export function EditUserDialog({
                     ) : null}
                     {isAdminDraft || systemAdminEffective ? (
                       <div className="pt-1">
-                        <label className="hover:bg-surface-hover flex w-fit cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm transition-colors duration-150">
+                        <label
+                          className={cn(
+                            "flex w-fit items-center gap-2 rounded-md px-1 py-1 text-sm transition-colors duration-150",
+                            pending || !viewerIsSystemAdmin
+                              ? "cursor-not-allowed opacity-50"
+                              : "hover:bg-surface-hover cursor-pointer",
+                          )}
+                          title={
+                            !viewerIsSystemAdmin
+                              ? "Only a System Administrator can change administrator email notification preferences."
+                              : undefined
+                          }
+                        >
                           <input
                             type="checkbox"
                             checked={receiveAdminEmails}
+                            disabled={pending || !viewerIsSystemAdmin}
                             onChange={(e) =>
                               setReceiveAdminEmails(e.target.checked)
                             }
-                            className="accent-primary focus-visible:ring-ring size-4 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-none"
+                            className="accent-primary focus-visible:ring-ring size-4 cursor-pointer rounded focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           />
                           <span>{t("adminUsers.formReceiveAdminEmails")}</span>
                         </label>
@@ -1003,7 +1055,7 @@ export function EditUserDialog({
                         )
                       }
                       disabled={pending || isSelf}
-                      className="border-border bg-background flex h-9 w-full items-center gap-2 rounded-md border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                      className="border-border bg-background hover:bg-surface-hover flex h-9 w-full cursor-pointer items-center gap-2 rounded-md border px-3 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <span
                         className={cn(
@@ -1130,12 +1182,13 @@ export function EditUserDialog({
               <GroupMembershipsPanel
                 userId={user.id}
                 memberships={detail.group_memberships}
-                onMembershipsChanged={(next) =>
+                onMembershipsChanged={(next) => {
                   setDetail((current) => ({
                     ...current,
                     group_memberships: next,
-                  }))
-                }
+                  }));
+                  void refreshGroupPermissions(user.id);
+                }}
                 disabled={isSelf}
                 disabledTitle="You cannot leave your own groups from here."
               />
@@ -1257,6 +1310,7 @@ export function EditUserDialog({
                     const impliedByParent = !isParent && systemAdminEffective;
                     const rowDisabled =
                       pending ||
+                      loadingDetail ||
                       isSelf ||
                       isAdminDraft ||
                       !viewerIsSystemAdmin ||
@@ -1265,9 +1319,11 @@ export function EditUserDialog({
                       ? "Administrators have every permission unconditionally - overrides have no effect."
                       : impliedByParent
                         ? "Included automatically - this account already has System administrator, which grants every other permission too."
-                        : !viewerIsSystemAdmin
-                          ? "Only a System Administrator can change Global Access overrides."
-                          : undefined;
+                        : isSelf
+                          ? "You cannot change your own Global Access overrides."
+                          : !viewerIsSystemAdmin
+                            ? "Only a System Administrator can change Global Access overrides."
+                            : undefined;
                     const valueLabel = isAdminDraft
                       ? "Included in Admin role"
                       : impliedByParent

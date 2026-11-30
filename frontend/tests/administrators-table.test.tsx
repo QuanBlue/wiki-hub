@@ -6,12 +6,15 @@ import { AdministratorsTable } from "@/components/admin/administrators-table";
 import { api } from "@/lib/api-client";
 import type { AdminAccount } from "@/types/api";
 
-const refresh = vi.fn();
+const { refresh, toast } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh }),
 }));
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast,
 }));
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
@@ -20,6 +23,9 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
 
 beforeEach(() => {
   refresh.mockReset();
+  toast.success.mockReset();
+  toast.info.mockReset();
+  toast.error.mockReset();
   vi.mocked(api.patch).mockReset();
 });
 
@@ -229,5 +235,83 @@ describe("AdministratorsTable", () => {
     await waitFor(() => {
       expect(bossBtn).not.toBeDisabled();
     });
+  });
+
+  it("also clears a system_admin override when demoting a superuser who holds one", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ is_superuser: false, is_effective_admin: false });
+    const user = userEvent.setup();
+    render(
+      <AdministratorsTable
+        admins={[
+          admin({
+            id: "u-1",
+            username: "hientp1",
+            admin_source: "superuser",
+            is_superuser: true,
+            global_permission_overrides: [{ permission: "system_admin", enabled: true }],
+          }),
+          admin({ id: "u-2", username: "ada" }),
+        ]}
+        meId="u-2"
+        viewerIsProtected
+      />,
+    );
+
+    await demote(user, "hientp1");
+
+    expect(api.patch).toHaveBeenCalledWith("/api/v1/users/u-1", {
+      is_superuser: false,
+      global_permission_overrides: { system_admin: null },
+    });
+    expect(screen.queryByText("@hientp1")).toBeNull();
+  });
+
+  it("keeps the row and informs the user when a demoted superuser remains admin via a group", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ is_superuser: false, is_effective_admin: true });
+    const user = userEvent.setup();
+    render(
+      <AdministratorsTable
+        admins={[
+          admin({
+            id: "u-1",
+            username: "hientp1",
+            admin_source: "superuser",
+            is_superuser: true,
+          }),
+          admin({ id: "u-2", username: "ada" }),
+        ]}
+        meId="u-2"
+        viewerIsProtected
+      />,
+    );
+
+    await demote(user, "hientp1");
+
+    expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/still have system_admin access/));
+    expect(screen.getByText("@hientp1")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("disables demote and email toggle when viewer is not a system administrator", () => {
+    render(
+      <AdministratorsTable
+        admins={[admin({ id: "u-1", username: "quanvnh" }), admin({ id: "u-2", username: "ada" })]}
+        meId="u-2"
+        viewerIsProtected={false}
+        viewerIsSystemAdmin={false}
+      />,
+    );
+
+    const row = screen.getByText("@quanvnh").closest("tr") as HTMLElement;
+    const demoteBtn = within(row).getByRole("button", { name: "Demote to Member" });
+    expect(demoteBtn).toBeDisabled();
+    expect(demoteBtn).toHaveAttribute("title", "Only a System Administrator can demote an administrator.");
+
+    const mailSwitch = within(row).getByRole("switch");
+    expect(mailSwitch).toBeDisabled();
+    expect(mailSwitch).toHaveAttribute(
+      "title",
+      "Only a System Administrator can change administrator email notification preferences.",
+    );
   });
 });

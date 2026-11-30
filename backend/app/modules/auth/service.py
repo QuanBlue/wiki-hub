@@ -22,6 +22,7 @@ from app.core.exceptions import (
 from app.core.logging import get_logger
 from app.core.security import hash_password, needs_rehash, verify_password
 from app.models.audit import AuditAction
+from app.models.permission import GlobalPermission
 from app.models.user import User
 from app.modules.admin_mail.crypto import CredentialUnreadableError
 from app.modules.auth.totp import (
@@ -410,7 +411,7 @@ class AuthService:
         if structural_keys:
             self.assert_mutable(user)
             self.assert_peer_admin_editable(user)
-        else:
+        if "receive_admin_emails" in data:
             await self.assert_actor_is_system_admin(
                 "change administrator email notification preferences"
             )
@@ -427,6 +428,11 @@ class AuthService:
         if data.get("global_permission_overrides"):
             await self.assert_actor_is_system_admin(
                 "change a user's Global Access permissions"
+            )
+            self._assert_not_self(
+                user,
+                code="self_permission_change",
+                message="You cannot change your own Global Access overrides.",
             )
         if "welcome_effect" in data or "welcome_message" in data:
             await self.assert_actor_is_system_admin(
@@ -478,10 +484,13 @@ class AuthService:
             )
 
         overrides = data.get("global_permission_overrides")
+        changed_overrides: dict[GlobalPermission, bool | None] = {}
         if overrides:
             from app.modules.permissions.service import PermissionService
 
-            await PermissionService(self.session).set_user_permission_overrides(user, overrides)
+            changed_overrides = await PermissionService(
+                self.session
+            ).set_user_permission_overrides(user, overrides)
 
         await self.session.flush()
 
@@ -508,7 +517,7 @@ class AuthService:
                 params={"role": "admin" if user.is_superuser else "member"},
                 actor=self.actor,
             )
-        if overrides:
+        if changed_overrides:
             await notify(self.session, user.id, "global_permissions_changed", actor=self.actor)
         if "is_superuser" in diff:
             await self.audit.record(
@@ -518,13 +527,13 @@ class AuthService:
                 entity_label=user.username,
                 details={"is_superuser": user.is_superuser},
             )
-        if overrides:
+        if changed_overrides:
             await self.audit.record(
                 AuditAction.user_permissions_changed,
                 entity_type="user",
                 entity_id=user.id,
                 entity_label=user.username,
-                details={"overrides": {str(k): v for k, v in overrides.items()}},
+                details={"overrides": {k.value: v for k, v in changed_overrides.items()}},
             )
         if diff:
             await self.audit.record(

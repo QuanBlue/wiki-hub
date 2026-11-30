@@ -33,7 +33,8 @@ class GlobalPermission(StrEnum):
     system_admin = "system_admin"
 
 
-def _enum_column(enum_cls: type[StrEnum], name: str) -> SAEnum:
+def _enum_column(enum_cls: type[StrEnum], name: str, *, length: int | None = None) -> SAEnum:
+    kwargs: dict[str, int] = {"length": length} if length is not None else {}
     return SAEnum(
         enum_cls,
         name=name,
@@ -41,6 +42,7 @@ def _enum_column(enum_cls: type[StrEnum], name: str) -> SAEnum:
         create_constraint=True,
         validate_strings=True,
         values_callable=lambda enum: [member.value for member in enum],
+        **kwargs,
     )
 
 
@@ -87,7 +89,7 @@ class GroupGlobalPermission(Base):
         PgUUID(as_uuid=True), ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True
     )
     permission: Mapped[GlobalPermission] = mapped_column(
-        _enum_column(GlobalPermission, "global_permission"), primary_key=True
+        _enum_column(GlobalPermission, "global_permission", length=64), primary_key=True
     )
 
 
@@ -115,7 +117,7 @@ class UserGlobalPermissionOverride(Base):
         PgUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     permission: Mapped[GlobalPermission] = mapped_column(
-        _enum_column(GlobalPermission, "global_permission"), primary_key=True
+        _enum_column(GlobalPermission, "global_permission", length=64), primary_key=True
     )
     enabled: Mapped[bool] = mapped_column(nullable=False)
 

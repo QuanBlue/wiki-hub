@@ -221,7 +221,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             ) : null}
           </div>
         </div>
-        <AdministratorsTable admins={admins} meId={me?.id} viewerIsProtected={me?.is_protected ?? false} />
+        <AdministratorsTable
+          admins={admins}
+          meId={me?.id}
+          viewerIsProtected={me?.is_protected ?? false}
+          viewerIsSystemAdmin={!!viewerIsSystemAdmin}
+        />
       </section>
     ) : tab === "overrides" ? (
       <section className="border-border bg-surface overflow-hidden rounded-xl border shadow-sm">

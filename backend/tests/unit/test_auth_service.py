@@ -14,6 +14,8 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
 )
+from app.models.audit import AuditAction
+from app.models.permission import GlobalPermission
 from app.modules.auth import service as auth_module
 from app.modules.auth.service import AuthService
 from app.schemas.user import (
@@ -487,3 +489,91 @@ async def test_login_requires_privacy_consent_until_accepted(
     accepted_at = fresh.privacy_accepted_at
     assert await svc.authenticate("alice", "pw") is fresh
     assert fresh.privacy_accepted_at == accepted_at
+
+
+@pytest.mark.asyncio
+async def test_update_user_permission_and_admin_email_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor = user(username="manager", is_superuser=False)
+    target = user(username="target")
+    svc = service(actor=actor)
+    svc.users.get = AsyncMock(return_value=target)
+
+    # Empty patch is a harmless no-op even for a non-system-admin.
+    assert await svc.update_user(target.id, UserUpdate()) is target
+
+    # Combining receive_admin_emails with another field must still require system_admin.
+    monkeypatch.setattr(
+        "app.modules.permissions.service.PermissionService",
+        Mock(return_value=Mock(is_system_admin=AsyncMock(return_value=False))),
+    )
+    with pytest.raises(PermissionDeniedError) as exc_mail:
+        await svc.update_user(
+            target.id, UserUpdate(full_name="New", receive_admin_emails=False)
+        )
+    assert exc_mail.value.code == "system_admin_required"
+
+    # Effective system admins still cannot modify their own Global Access overrides.
+    monkeypatch.setattr(
+        "app.modules.permissions.service.PermissionService",
+        Mock(return_value=Mock(is_system_admin=AsyncMock(return_value=True))),
+    )
+    admin_actor = user(username="root", is_superuser=True)
+    admin_svc = service(actor=admin_actor)
+    admin_svc.users.get = AsyncMock(return_value=admin_actor)
+    with pytest.raises(ConflictError) as exc_self:
+        await admin_svc.update_user(
+            admin_actor.id,
+            UserUpdate(
+                global_permission_overrides={GlobalPermission.customize_profile_welcome: True}
+            ),
+        )
+    assert exc_self.value.code == "self_permission_change"
+
+    # Notifications and user_permissions_changed audits follow actual override changes only.
+    mock_notify = AsyncMock()
+    monkeypatch.setattr(auth_module, "notify", mock_notify)
+    mock_perms = Mock(
+        is_system_admin=AsyncMock(return_value=True),
+        set_user_permission_overrides=AsyncMock(
+            side_effect=[
+                {GlobalPermission.customize_profile_welcome: True},
+                {},
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        "app.modules.permissions.service.PermissionService",
+        Mock(return_value=mock_perms),
+    )
+    target_svc = service(actor=admin_actor)
+    target_svc.users.get = AsyncMock(return_value=target)
+
+    await target_svc.update_user(
+        target.id,
+        UserUpdate(
+            global_permission_overrides={GlobalPermission.customize_profile_welcome: True}
+        ),
+    )
+    mock_notify.assert_awaited_once_with(
+        target_svc.session, target.id, "global_permissions_changed", actor=admin_actor
+    )
+    target_svc.audit.record.assert_awaited_once_with(
+        AuditAction.user_permissions_changed,
+        entity_type="user",
+        entity_id=target.id,
+        entity_label=target.username,
+        details={"overrides": {"customize_profile_welcome": True}},
+    )
+
+    mock_notify.reset_mock()
+    target_svc.audit.record.reset_mock()
+    await target_svc.update_user(
+        target.id,
+        UserUpdate(
+            global_permission_overrides={GlobalPermission.customize_profile_welcome: True}
+        ),
+    )
+    mock_notify.assert_not_awaited()
+    target_svc.audit.record.assert_not_awaited()

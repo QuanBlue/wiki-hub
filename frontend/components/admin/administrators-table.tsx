@@ -43,10 +43,12 @@ export function AdministratorsTable({
   admins,
   meId,
   viewerIsProtected,
+  viewerIsSystemAdmin = true,
 }: {
   admins: AdminAccount[];
   meId: string | undefined;
   viewerIsProtected: boolean;
+  viewerIsSystemAdmin?: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -98,16 +100,31 @@ export function AdministratorsTable({
   async function demote(account: AdminAccount) {
     setPendingId(account.id);
     try {
+      let updated: User | undefined;
       if (account.admin_source === "superuser") {
-        await api.patch(`/api/v1/users/${account.id}`, { is_superuser: false });
+        const hasSystemAdminOverride = account.global_permission_overrides?.some(
+          (override) => override.permission === "system_admin" && override.enabled,
+        );
+        updated = await api.patch<User>(`/api/v1/users/${account.id}`, {
+          is_superuser: false,
+          ...(hasSystemAdminOverride
+            ? { global_permission_overrides: { system_admin: null } }
+            : {}),
+        });
       } else {
-        await api.patch(`/api/v1/users/${account.id}`, {
+        updated = await api.patch<User>(`/api/v1/users/${account.id}`, {
           global_permission_overrides: { system_admin: false },
         });
       }
-      toast.success(`**${account.username}** is no longer a system administrator.`);
       setTarget(null);
-      setRows((current) => current.filter((item) => item.id !== account.id));
+      if (updated?.is_effective_admin) {
+        toast.info(
+          `Role set to Member for **${account.username}**, but they still have system_admin access via a group.`,
+        );
+      } else {
+        toast.success(`**${account.username}** is no longer a system administrator.`);
+        setRows((current) => current.filter((item) => item.id !== account.id));
+      }
       router.refresh();
     } catch (error) {
       toast.error(
@@ -156,19 +173,27 @@ export function AdministratorsTable({
               const peerAdminBlocked =
                 account.is_superuser && !isSelf && !viewerIsProtected;
               const disableDemote =
-                account.is_protected || isSelf || isLastAdmin || peerAdminBlocked;
+                account.is_protected ||
+                isSelf ||
+                isLastAdmin ||
+                peerAdminBlocked ||
+                !viewerIsSystemAdmin;
               const title = account.is_protected
                 ? "The built-in administrator account is protected."
                 : isSelf
                   ? "You cannot demote your own account."
                   : isLastAdmin
                     ? "This is the only system administrator - promote another account first."
-                    : peerAdminBlocked
-                      ? "Only the built-in super administrator can demote another administrator."
-                      : undefined;
-              const mailTitle = account.receive_admin_emails
-                ? t("adminUsers.receiveMailToggleOff", { username: account.username })
-                : t("adminUsers.receiveMailToggleOn", { username: account.username });
+                    : !viewerIsSystemAdmin
+                      ? "Only a System Administrator can demote an administrator."
+                      : peerAdminBlocked
+                        ? "Only the built-in super administrator can demote another administrator."
+                        : undefined;
+              const mailTitle = !viewerIsSystemAdmin
+                ? "Only a System Administrator can change administrator email notification preferences."
+                : account.receive_admin_emails
+                  ? t("adminUsers.receiveMailToggleOff", { username: account.username })
+                  : t("adminUsers.receiveMailToggleOn", { username: account.username });
               return (
                 <tr key={account.id} className="border-border hover:bg-surface-hover border-b transition-colors duration-150 last:border-0">
                   <td className="px-4 py-3">
@@ -201,7 +226,7 @@ export function AdministratorsTable({
                       type="button"
                       role="switch"
                       aria-checked={account.receive_admin_emails}
-                      disabled={pendingMailId === account.id}
+                      disabled={pendingMailId === account.id || !viewerIsSystemAdmin}
                       title={mailTitle}
                       aria-label={
                         account.receive_admin_emails
@@ -294,7 +319,7 @@ export function AdministratorsTable({
       <ConfirmDialog
         open={target !== null}
         onOpenChange={(open) => {
-          if (!open) setTarget(null);
+          if (!open && pendingId === null) setTarget(null);
         }}
         title={target ? `Remove ${target.username} as a system administrator?` : ""}
         description={

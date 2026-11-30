@@ -282,13 +282,56 @@ async def test_group_members_and_global_permissions() -> None:
         await denied.set_group_global_permission(group, GlobalPermission.manage_groups, actor, True)
 
     service.session.get = AsyncMock(return_value=group)
-    service.session.scalar = AsyncMock(return_value=None)
+    # Newly granted permission records an audit row; duplicate grant is a no-op.
+    service.session.scalar = AsyncMock(side_effect=[GlobalPermission.manage_groups, None])
     await service.set_group_global_permission(group, GlobalPermission.manage_groups, actor, True)
-    service.session.scalar = AsyncMock(return_value=existing)
+    await service.set_group_global_permission(group, GlobalPermission.manage_groups, actor, True)
+    # Revoking an existing grant records an audit row; revoking absent is a no-op.
+    service.session.scalar = AsyncMock(side_effect=[GlobalPermission.manage_groups, None])
     await service.set_group_global_permission(group, GlobalPermission.manage_groups, actor, False)
-    service.session.delete.assert_awaited_with(existing)
-    service.session.scalar = AsyncMock(return_value=None)
     await service.set_group_global_permission(group, GlobalPermission.manage_groups, actor, False)
+
+
+@pytest.mark.asyncio
+async def test_set_user_permission_overrides_tracks_changes_and_clears_cache() -> None:
+    service = svc()
+    target = user()
+
+    assert await service.set_user_permission_overrides(target, {}) == {}
+
+    memo = {("global", target.id): frozenset()}
+    service.session.info = {"wikihub_permission_cache": memo}
+    service.session.sync_session = Mock()
+    service.session.execute = AsyncMock(
+        return_value=Mock(
+            all=Mock(
+                return_value=[
+                    (GlobalPermission.manage_users, True),
+                    (GlobalPermission.create_space, True),
+                    (GlobalPermission.manage_issues, False),
+                ]
+            )
+        )
+    )
+
+    changed = await service.set_user_permission_overrides(
+        target,
+        {
+            GlobalPermission.customize_profile_welcome: True,  # insert
+            GlobalPermission.manage_users: False,  # update True -> False
+            GlobalPermission.create_space: True,  # unchanged
+            GlobalPermission.manage_issues: None,  # delete existing
+            GlobalPermission.manage_groups: None,  # delete absent
+        },
+    )
+
+    assert changed == {
+        GlobalPermission.customize_profile_welcome: True,
+        GlobalPermission.manage_users: False,
+        GlobalPermission.manage_issues: None,
+    }
+    assert memo == {}
+    service.session.flush.assert_awaited_once()
 
 
 @pytest.mark.asyncio

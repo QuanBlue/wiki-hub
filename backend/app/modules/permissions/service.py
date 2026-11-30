@@ -562,7 +562,7 @@ class PermissionService:
 
     async def set_user_permission_overrides(
         self, user: User, overrides: dict[GlobalPermission, bool | None]
-    ) -> None:
+    ) -> dict[GlobalPermission, bool | None]:
         """Upsert or clear this user's per-permission grant/deny rows.
 
         A `True`/`False` value replaces whatever row already exists (or adds
@@ -570,34 +570,49 @@ class PermissionService:
         to "inherit from groups". Permissions not present in `overrides` are
         left untouched - this is a partial update, not a replace-all, so the
         Edit User modal saving just the Role field never has to resend every
-        permission's current override alongside it."""
+        permission's current override alongside it.
+
+        Returns only the overrides whose persisted state actually changed.
+        """
         if not overrides:
-            return
-        existing = dict(
-            (
-                await self.session.execute(
-                    select(
-                        UserGlobalPermissionOverride.permission,
-                        UserGlobalPermissionOverride,
-                    ).where(UserGlobalPermissionOverride.user_id == user.id)
-                )
-            ).all()
-        )
+            return {}
+        existing_rows = (
+            await self.session.execute(
+                select(
+                    UserGlobalPermissionOverride.permission,
+                    UserGlobalPermissionOverride.enabled,
+                ).where(UserGlobalPermissionOverride.user_id == user.id)
+            )
+        ).all()
+        existing: dict[GlobalPermission, bool] = {
+            permission: enabled for permission, enabled in existing_rows
+        }
+        changed: dict[GlobalPermission, bool | None] = {}
         for permission, enabled in overrides.items():
-            row = existing.get(permission)
+            current = existing.get(permission)
             if enabled is None:
-                if row is not None:
-                    await self.session.delete(row)
-                continue
-            if row is not None:
-                row.enabled = enabled
-            else:
-                self.session.add(
-                    UserGlobalPermissionOverride(
-                        user_id=user.id, permission=permission, enabled=enabled
+                if current is not None:
+                    await self.session.execute(
+                        delete(UserGlobalPermissionOverride).where(
+                            UserGlobalPermissionOverride.user_id == user.id,
+                            UserGlobalPermissionOverride.permission == permission,
+                        )
                     )
+                    changed[permission] = None
+                continue
+            await self.session.execute(
+                pg_insert(UserGlobalPermissionOverride)
+                .values(user_id=user.id, permission=permission, enabled=enabled)
+                .on_conflict_do_update(
+                    index_elements=["user_id", "permission"],
+                    set_={"enabled": enabled},
                 )
+            )
+            if current != enabled:
+                changed[permission] = enabled
+        self._memo.clear()
         await self.session.flush()
+        return changed
 
     async def list_effective_system_admins(
         self,
@@ -1101,20 +1116,27 @@ class PermissionService:
             raise PermissionDeniedError(
                 "Only a system administrator can manage global permissions."
             )
-        row = await self.session.scalar(
-            select(GroupGlobalPermission).where(
-                GroupGlobalPermission.group_id == group.id,
-                GroupGlobalPermission.permission == permission,
+        if present:
+            inserted = await self.session.scalar(
+                pg_insert(GroupGlobalPermission)
+                .values(group_id=group.id, permission=permission)
+                .on_conflict_do_nothing()
+                .returning(GroupGlobalPermission.permission)
             )
-        )
-        if present and row is None:
-            self.session.add(GroupGlobalPermission(group_id=group.id, permission=permission))
-            action: AuditAction | None = AuditAction.group_permission_granted
-        elif not present and row is not None:
-            await self.session.delete(row)
-            action = AuditAction.group_permission_revoked
+            action: AuditAction | None = (
+                AuditAction.group_permission_granted if inserted is not None else None
+            )
         else:
-            action = None
+            deleted = await self.session.scalar(
+                delete(GroupGlobalPermission)
+                .where(
+                    GroupGlobalPermission.group_id == group.id,
+                    GroupGlobalPermission.permission == permission,
+                )
+                .returning(GroupGlobalPermission.permission)
+            )
+            action = AuditAction.group_permission_revoked if deleted is not None else None
+        self._memo.clear()
         await self.session.flush()
         if action is not None:
             await self._audit(actor).record(

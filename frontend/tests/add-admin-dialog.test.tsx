@@ -98,6 +98,7 @@ describe("AddAdminDialog", () => {
     await waitFor(() => {
       expect(screen.getByText(/alice@corp\.com/)).toBeInTheDocument();
     });
+    expect(api.get).toHaveBeenCalledTimes(1);
     expect(submitBtn).not.toBeDisabled();
 
     await user.click(submitBtn);

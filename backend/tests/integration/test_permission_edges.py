@@ -70,6 +70,7 @@ async def _space(
 async def test_a_user_override_can_withdraw_and_then_be_cleared(session: AsyncSession) -> None:
     owner = await _user(session, "owner")
     member = await _user(session, "member")
+    admin = await _user(session, "admin", superuser=True)
     group = await _group(session, owner, member)
     session.add(GroupGlobalPermission(group_id=group.id, permission=GlobalPermission.manage_groups))
     await session.flush()
@@ -86,6 +87,19 @@ async def test_a_user_override_can_withdraw_and_then_be_cleared(session: AsyncSe
     await permissions.set_user_permission_overrides(member, {GlobalPermission.manage_groups: True})
     await session.flush()
     assert GlobalPermission.manage_groups in await permissions.global_permissions(member)
+
+    # Long global permission names (25+ chars) also persist cleanly in both tables.
+    await permissions.set_user_permission_overrides(
+        member, {GlobalPermission.customize_profile_welcome: True}
+    )
+    await permissions.set_group_global_permission(
+        group, GlobalPermission.customize_profile_welcome, admin, True
+    )
+    await session.flush()
+    assert GlobalPermission.customize_profile_welcome in await permissions.global_permissions(member)
+    await permissions.set_user_permission_overrides(
+        member, {GlobalPermission.customize_profile_welcome: None}
+    )
 
     await permissions.set_user_permission_overrides(member, {GlobalPermission.manage_groups: None})
     await session.flush()

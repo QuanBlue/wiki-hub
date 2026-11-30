@@ -93,7 +93,7 @@ export function AddAdminDialog({
     return () => {
       active = false;
     };
-  }, [open, selectedUserId, t]);
+  }, [open, t]);
 
   // Username availability check for Create Tab
   useEffect(() => {
@@ -378,7 +378,7 @@ export function AddAdminDialog({
                     onClick={() => setPromoteReceiveEmails((v) => !v)}
                     disabled={promotePending}
                     className={cn(
-                      "focus-visible:ring-ring relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+                      "focus-visible:ring-ring relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 ease-in-out hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
                       promoteReceiveEmails ? "bg-success" : "bg-muted-foreground/30",
                     )}
                   >
@@ -555,7 +555,7 @@ export function AddAdminDialog({
                     onClick={() => setCreateReceiveEmails((v) => !v)}
                     disabled={createPending}
                     className={cn(
-                      "focus-visible:ring-ring relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+                      "focus-visible:ring-ring relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200 ease-in-out hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
                       createReceiveEmails ? "bg-success" : "bg-muted-foreground/30",
                     )}
                   >

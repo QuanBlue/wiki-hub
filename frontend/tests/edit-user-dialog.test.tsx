@@ -68,11 +68,13 @@ function renderDialog(
     summary = MAILBOX,
     isSelf = false,
     viewerIsSystemAdmin = true,
+    open = true,
   }: {
     fresh?: User | Error;
     summary?: MailSummary;
     isSelf?: boolean;
     viewerIsSystemAdmin?: boolean;
+    open?: boolean;
   } = {},
 ) {
   mocked.get.mockImplementation(async (path: string) => {
@@ -84,20 +86,20 @@ function renderDialog(
   });
   const onOpenChange = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const renderResult = render(
     <QueryClientProvider client={client}>
       <MailSummaryProvider initial={summary} poll={false}>
         <EditUserDialog
           user={user}
           isSelf={isSelf}
           viewerIsSystemAdmin={viewerIsSystemAdmin}
-          open
+          open={open}
           onOpenChange={onOpenChange}
         />
       </MailSummaryProvider>
     </QueryClientProvider>,
   );
-  return { onOpenChange, actor: userEvent.setup() };
+  return { onOpenChange, client, ...renderResult, actor: userEvent.setup() };
 }
 
 async function choose(actor: ReturnType<typeof userEvent.setup>, trigger: string, option: string) {
@@ -163,15 +165,25 @@ describe("EditUserDialog general tab", () => {
   });
 
   it("reports when the new administrator could not be emailed", async () => {
-    mocked.post.mockResolvedValue({ email_sent: false, email_error: "down" });
-    const { actor } = renderDialog(makeUser());
+    mocked.post.mockResolvedValueOnce({ email_sent: false, email_error: "down" });
+    const first = renderDialog(makeUser());
     await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
 
-    await choose(actor, "Role", "Administrator");
-    await actor.click(save());
+    await choose(first.actor, "Role", "Administrator");
+    await first.actor.click(save());
 
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/about the new role/)),
+      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/about the new role: down/)),
+    );
+    first.unmount();
+
+    mocked.post.mockResolvedValueOnce({ email_sent: false, email_error: null });
+    const second = renderDialog(makeUser({ id: "u2", email: "bob@example.test" }));
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+    await choose(second.actor, "Role", "Administrator");
+    await second.actor.click(save());
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Could not email `bob@example.test` about the new role."),
     );
   });
 
@@ -310,19 +322,33 @@ describe("EditUserDialog passwords", () => {
   });
 
   it("still fills the fields when the clipboard refuses, and reports a failed email", async () => {
-    const { actor } = renderDialog(makeUser());
+    const first = renderDialog(makeUser());
     await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     mocked.post.mockImplementation(async (path: string) =>
       path.includes("notify") ? { email_sent: false, email_error: "x" } : {},
     );
 
-    await actor.click(screen.getByRole("button", { name: "Generate password" }));
+    await first.actor.click(screen.getByRole("button", { name: "Generate password" }));
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Could not copy/));
-    await actor.click(save());
+    await first.actor.click(save());
 
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Share it another way/)),
+      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/Share it another way\./)),
+    );
+    first.unmount();
+
+    const second = renderDialog(makeUser({ id: "u2", email: "bob@example.test" }));
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+    mocked.post.mockImplementation(async (path: string) =>
+      path.includes("notify") ? { email_sent: false, email_error: null } : {},
+    );
+    await second.actor.click(screen.getByRole("button", { name: "Generate password" }));
+    await second.actor.click(save());
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Could not email the new password to `bob@example.test`. Share it another way.",
+      ),
     );
   });
 
@@ -605,5 +631,216 @@ describe("EditUserDialog small paths", () => {
     expect(checkbox).toBeInTheDocument();
     await actor.click(checkbox);
     expect(checkbox).not.toBeChecked();
+  });
+
+  it("saves the My Home welcome effect override", async () => {
+    const { actor } = renderDialog(makeUser());
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+
+    await actor.click(screen.getByRole("button", { name: /Global access/ }));
+    await choose(actor, "My Home welcome effect override", "Force enabled");
+    await actor.click(save());
+
+    await waitFor(() =>
+      expect(mocked.patch).toHaveBeenCalledWith("/api/v1/users/u1", {
+        global_permission_overrides: { customize_profile_welcome: true },
+      }),
+    );
+  });
+
+  it("refreshes group-derived permissions after leaving a group", async () => {
+    const memberships = [
+      { id: "g1", name: "Admins" },
+      { id: "g2", name: "Docs" },
+      { id: "g3", name: "Ops" },
+    ] as User["group_memberships"];
+    const withAdminGroup = makeUser({
+      group_memberships: memberships,
+      global_permissions_from_groups: ["system_admin"] as GlobalPermission[],
+      global_permissions: ["system_admin"] as GlobalPermission[],
+    });
+    const withoutAdminGroup = makeUser({
+      group_memberships: [],
+      global_permissions_from_groups: [],
+      global_permissions: [],
+    });
+    let userCalls = 0;
+    let resolveStaleRefresh: (u: User) => void = () => {};
+    mocked.get.mockImplementation((path: string) => {
+      if (path.startsWith("/api/v1/users/")) {
+        userCalls += 1;
+        if (userCalls === 1) return Promise.resolve(withAdminGroup);
+        if (userCalls === 2) return Promise.resolve(withoutAdminGroup);
+        if (userCalls === 3) return Promise.reject(new Error("transient error"));
+        return new Promise<User>((resolve) => {
+          resolveStaleRefresh = resolve;
+        });
+      }
+      return Promise.resolve(MAILBOX);
+    });
+
+    const seeded = { ...withAdminGroup };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <MailSummaryProvider initial={MAILBOX} poll={false}>
+          <EditUserDialog
+            user={seeded}
+            isSelf={false}
+            viewerIsSystemAdmin
+            open
+            onOpenChange={vi.fn()}
+          />
+        </MailSummaryProvider>
+      </QueryClientProvider>,
+    );
+    const actor = userEvent.setup();
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+
+    await actor.click(screen.getByRole("button", { name: /^Groups/ }));
+    await actor.click(screen.getByRole("button", { name: 'Leave "Admins"' }));
+    await actor.click(screen.getByRole("button", { name: "Leave group" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Left "Admins".'));
+
+    // Switching to Global access sees group permissions refreshed (unlocked).
+    await actor.click(screen.getByRole("button", { name: /Global access/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Manage groups override" })).toBeEnabled(),
+    );
+
+    // Failed refresh after leaving stays harmless.
+    await actor.click(screen.getByRole("button", { name: /^Groups/ }));
+    await actor.click(screen.getByRole("button", { name: 'Leave "Docs"' }));
+    await actor.click(screen.getByRole("button", { name: "Leave group" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Left "Docs".'));
+
+    // Stale refresh after closing the dialog is ignored.
+    await actor.click(screen.getByRole("button", { name: 'Leave "Ops"' }));
+    await actor.click(screen.getByRole("button", { name: "Leave group" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Left "Ops".'));
+    rerender(
+      <QueryClientProvider client={client}>
+        <MailSummaryProvider initial={MAILBOX} poll={false}>
+          <EditUserDialog
+            user={seeded}
+            isSelf={false}
+            viewerIsSystemAdmin
+            open={false}
+            onOpenChange={vi.fn()}
+          />
+        </MailSummaryProvider>
+      </QueryClientProvider>,
+    );
+    resolveStaleRefresh(withAdminGroup);
+  });
+
+  it("ignores stale user detail fetches after switching users", async () => {
+    let resolveFirst: (u: User) => void = () => {};
+    const firstUser = makeUser({ id: "u1", username: "first" });
+    const secondUser = makeUser({ id: "u2", username: "second", is_superuser: true });
+    mocked.get.mockImplementation((path: string) => {
+      if (path === "/api/v1/users/u1") {
+        return new Promise<User>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      if (path === "/api/v1/users/u2") return Promise.resolve(secondUser);
+      return Promise.resolve(MAILBOX);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <MailSummaryProvider initial={MAILBOX} poll={false}>
+          <EditUserDialog
+            user={firstUser}
+            isSelf={false}
+            viewerIsSystemAdmin
+            open
+            onOpenChange={vi.fn()}
+          />
+        </MailSummaryProvider>
+      </QueryClientProvider>,
+    );
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <MailSummaryProvider initial={MAILBOX} poll={false}>
+          <EditUserDialog
+            user={secondUser}
+            isSelf={false}
+            viewerIsSystemAdmin
+            open
+            onOpenChange={vi.fn()}
+          />
+        </MailSummaryProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+    resolveFirst({ ...firstUser, is_superuser: false });
+    expect(screen.getByRole("button", { name: "Role" })).toHaveTextContent("Administrator");
+  });
+
+  it("disables admin email opt-in for non system administrators and explains self overrides", async () => {
+    const first = renderDialog(
+      makeUser({
+        is_effective_admin: true,
+        global_permissions_from_groups: ["system_admin"] as GlobalPermission[],
+      }),
+      { viewerIsSystemAdmin: false },
+    );
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Receive administrator email notifications",
+    });
+    expect(checkbox).toBeDisabled();
+    expect(checkbox.closest("label")).toHaveAttribute(
+      "title",
+      "Only a System Administrator can change administrator email notification preferences.",
+    );
+    first.unmount();
+
+    const selfResult = renderDialog(makeUser({ id: "u-self" }), { isSelf: true });
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+    await selfResult.actor.click(screen.getByRole("button", { name: /Global access/ }));
+    expect(screen.getByRole("button", { name: "Create spaces override" })).toHaveAttribute(
+      "title",
+      "You cannot change your own Global Access overrides.",
+    );
+  });
+
+  it("preserves a disabled system_admin override when demoting an administrator", async () => {
+    const { actor } = renderDialog(
+      makeUser({
+        is_superuser: true,
+        global_permission_overrides: [{ permission: "system_admin", enabled: false }],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+
+    await choose(actor, "Role", "Member");
+    await actor.click(screen.getByRole("button", { name: /Global access/ }));
+    expect(screen.getByRole("button", { name: "System administrator override" })).toHaveTextContent(
+      "Force disabled",
+    );
+  });
+
+  it("syncs saved field changes when a subsequent password reset fails", async () => {
+    const savedUser = makeUser({ is_active: false });
+    mocked.patch.mockResolvedValueOnce(savedUser);
+    mocked.post.mockRejectedValueOnce(new ApiError(500, "err", "Password reset failed."));
+    const { actor, onOpenChange } = renderDialog(makeUser());
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+
+    await actor.click(screen.getByRole("switch", { name: "Status" }));
+    await actor.type(screen.getByLabelText("New password"), "StrongPass1!");
+    await actor.type(screen.getByLabelText("Confirm new password"), "StrongPass1!");
+    await actor.click(save());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Password reset failed.");
+    expect(refresh).toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
