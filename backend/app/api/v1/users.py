@@ -77,7 +77,7 @@ AVATAR_EXTENSIONS = {
     "image/gif": "gif",
     "image/webp": "webp",
 }
-MAX_AVATAR_BYTES = 5 * 1024 * 1024
+MAX_AVATAR_BYTES = 10 * 1024 * 1024
 MAX_COVER_BYTES = 10 * 1024 * 1024
 #: A session that made a request within this window counts as online.
 ONLINE_WINDOW = timedelta(minutes=5)
@@ -196,7 +196,7 @@ async def upload_own_avatar(
         raise UnsupportedMediaTypeError("Avatar must be a JPEG, PNG, GIF, or WebP image.")
     data = await file.read(MAX_AVATAR_BYTES + 1)
     if len(data) > MAX_AVATAR_BYTES:
-        raise PayloadTooLargeError("Profile pictures must be 5 MB or smaller.")
+        raise PayloadTooLargeError("Profile pictures must be 10 MB or smaller.")
     if not data:
         raise BadRequestError("The profile picture is empty.")
 

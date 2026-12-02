@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider, useSidebar } from "@/components/layout/sidebar-context";
 import { Sidebar } from "@/components/layout/sidebar";
+import { HOME_REVISIT_EVENT } from "@/lib/welcome-session";
 import type { Me, SidebarPermissions, Space, UserPinnedPageItem } from "@/types/api";
 
 const nav = vi.hoisted(() => ({ pathname: "/" }));
@@ -120,9 +121,21 @@ describe("Sidebar navigation", () => {
     }
   });
 
-  it("marks Home active only on the exact route", () => {
+  it("marks Home active only on the exact route and notifies on revisit", async () => {
+    const listener = vi.fn();
+    window.addEventListener(HOME_REVISIT_EVENT, listener);
+    const first = renderSidebar();
+    const homeLink = screen.getByRole("link", { name: "Home" });
+    expect(homeLink).toHaveAttribute("aria-current", "page");
+    await userEvent.click(homeLink);
+    expect(listener).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    nav.pathname = "/spaces";
     renderSidebar();
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await userEvent.click(screen.getByRole("link", { name: "Home" }));
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(HOME_REVISIT_EVENT, listener);
   });
 
   it("limits a narrow admin to the section their permission unlocks", () => {

@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import { clearWelcomeSessionState } from "@/lib/welcome-session";
 import { cn } from "@/lib/utils";
 import type { Me, Page, User } from "@/types/api";
 
@@ -86,6 +87,7 @@ export function SwitchAccountMenu({
       await api.post<unknown>("/api/v1/auth/impersonate", {
         user_id: user.id,
       });
+      clearWelcomeSessionState();
       setExpanded(false);
       onSwitched();
       // The cookie changed, so every server-rendered page is now stale.

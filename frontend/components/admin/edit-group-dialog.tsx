@@ -805,7 +805,7 @@ export function EditGroupDialog({
                   </div>
                 ) : (
                   <table className="w-full text-xs">
-                    <thead className="bg-surface-sunken text-muted-foreground sticky top-0">
+                    <thead className="bg-surface-sunken text-muted-foreground sticky top-0 z-10">
                       <tr className="border-border border-b text-left">
                         <th className="px-3 py-2 font-medium">User</th>
                         <th className="px-3 py-2 font-medium">Username</th>

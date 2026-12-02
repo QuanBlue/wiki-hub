@@ -44,7 +44,7 @@ const WelcomeEffectDialog = dynamic(
   { ssr: false },
 );
 
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 const SOCIAL_SLOTS = 2;
@@ -180,6 +180,8 @@ export function ProfileForm({
   } | null>(null);
   const [imgError, setImgError] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
 
@@ -218,13 +220,18 @@ export function ProfileForm({
   function chooseCover(file: File | undefined) {
     if (!file) return;
     if (!AVATAR_TYPES.includes(file.type)) {
-      setError(t("profile.invalidImageType"));
+      const msg = t("profile.invalidImageType");
+      setCoverError(msg);
+      toast.error(msg);
       return;
     }
     if (file.size > MAX_COVER_BYTES) {
-      setError(t("profile.coverTooLarge"));
+      const msg = t("profile.coverTooLarge");
+      setCoverError(msg);
+      toast.error(msg);
       return;
     }
+    setCoverError(null);
     setError(null);
     setCropTarget({ file, kind: "cover", isNewOriginal: true, initialCrop: null });
   }
@@ -234,19 +241,25 @@ export function ProfileForm({
     setCoverPreviewUrl(null);
     setCoverOriginal(null);
     setCoverCrop(null);
+    setCoverError(null);
     setCoverRemoved(true);
   }
 
   function chooseFile(file: File | undefined) {
     if (!file) return;
     if (!AVATAR_TYPES.includes(file.type)) {
-      setError(t("profile.invalidImageType"));
+      const msg = t("profile.invalidImageType");
+      setAvatarError(msg);
+      toast.error(msg);
       return;
     }
     if (file.size > MAX_AVATAR_BYTES) {
-      setError(t("profile.avatarTooLarge"));
+      const msg = t("profile.avatarTooLarge");
+      setAvatarError(msg);
+      toast.error(msg);
       return;
     }
+    setAvatarError(null);
     setError(null);
     setCropTarget({ file, kind: "avatar", isNewOriginal: true, initialCrop: null });
   }
@@ -332,6 +345,7 @@ export function ProfileForm({
     setSelectedFile(null);
     setAvatarOriginal(null);
     setAvatarCrop(null);
+    setAvatarError(null);
     setAvatarUrl("");
     setAvatarRemoved(true);
     setImgError(false);
@@ -401,6 +415,8 @@ export function ProfileForm({
     if (!validateForm()) return false;
     setPending(true);
     setError(null);
+    setCoverError(null);
+    setAvatarError(null);
     try {
       const profile = {
         full_name: fullName.trim(),
@@ -435,7 +451,9 @@ export function ProfileForm({
       router.refresh();
       return true;
     } catch (err) {
-      setError(apiErrorText(err, "profile.couldNotUpdateProfile"));
+      const msg = apiErrorText(err, "profile.couldNotUpdateProfile");
+      setError(msg);
+      toast.error(msg);
       return false;
     } finally {
       setPending(false);
@@ -470,6 +488,8 @@ export function ProfileForm({
     setCoverCrop(null);
     setImgError(false);
     setError(null);
+    setCoverError(null);
+    setAvatarError(null);
     setFieldErrors({});
   }
 
@@ -489,8 +509,8 @@ export function ProfileForm({
   return (
     <>
     <form onSubmit={submit} className="w-full max-w-4xl" noValidate>
-      {/* Sticky Header with Action & Save Buttons - Flush with TopBar */}
-      <div className="border-border bg-surface/98 sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 backdrop-blur-md transition-colors duration-150">
+      {/* Sticky Header with Action & Save Buttons - Flush with TopBar (and any banner) */}
+      <div className="border-border bg-background/95 sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-[25] -mx-1 flex flex-wrap items-center justify-between gap-3 border-b px-1 py-3.5 backdrop-blur-md transition-colors duration-150">
         <div className="flex items-center gap-2.5">
           <UserRound className="text-primary size-5 shrink-0" aria-hidden />
           <div>
@@ -649,6 +669,11 @@ export function ProfileForm({
               />
             </div>
           </div>
+          {coverError ? (
+            <p role="alert" className="border-danger/30 bg-danger/10 text-danger rounded-lg border px-3.5 py-2.5 text-sm">
+              {coverError}
+            </p>
+          ) : null}
         </div>
 
         {/* Profile Picture Section */}
@@ -746,6 +771,11 @@ export function ProfileForm({
               />
             </div>
           </div>
+          {avatarError ? (
+            <p role="alert" className="border-danger/30 bg-danger/10 text-danger rounded-lg border px-3.5 py-2.5 text-sm">
+              {avatarError}
+            </p>
+          ) : null}
         </div>
 
         {/* Basic Information Section */}

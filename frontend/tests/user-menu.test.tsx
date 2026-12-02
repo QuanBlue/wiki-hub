@@ -169,6 +169,7 @@ describe("UserMenu", () => {
   it("signs out and returns to the login page", async () => {
     window.localStorage.setItem("wikihub:chat:v2:u-1:index", "{}");
     window.localStorage.setItem("wikihub:chat-width", "500");
+    window.sessionStorage.setItem("wikihub:welcome-skipped:ann:phoenix", "1");
     const actor = userEvent.setup();
     render(<UserMenu user={makeUser()} />);
     await actor.click(trigger("Ann Lee"));
@@ -177,6 +178,7 @@ describe("UserMenu", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
     expect(mocked.post).toHaveBeenCalledWith("/api/v1/auth/logout");
     expect(refresh).toHaveBeenCalled();
+    expect(window.sessionStorage.getItem("wikihub:welcome-skipped:ann:phoenix")).toBeNull();
     // The person's chats stay in this browser for when they sign in again, as a preference does.
     expect(window.localStorage.getItem("wikihub:chat:v2:u-1:index")).toBe("{}");
     expect(window.localStorage.getItem("wikihub:chat-width")).toBe("500");

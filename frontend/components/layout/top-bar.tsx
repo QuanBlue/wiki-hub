@@ -2,7 +2,7 @@
 
 import { BookOpen, Search } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Wordmark } from "@/components/brand/logo";
@@ -21,6 +21,7 @@ import {
 } from "@/components/seasonal/seasonal-topbar-overlay";
 import { formatBinding, matchesShortcut, useShortcutBindings } from "@/lib/keyboard-shortcuts";
 import { useTranslation } from "@/lib/i18n/context";
+import { notifyHomeRevisit } from "@/lib/welcome-session";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/types/api";
 
@@ -35,6 +36,7 @@ export function TopBar({
   user: Me;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
   const themeSettings = useThemeSettings();
   const { t } = useTranslation();
@@ -77,6 +79,9 @@ export function TopBar({
 
         <Link
           href="/"
+          onClick={() => {
+            if (pathname === "/") notifyHomeRevisit();
+          }}
           className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring rounded-md px-1 py-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
           aria-label={t("topbar.homeAria", { siteName: effectiveSiteName })}
         >

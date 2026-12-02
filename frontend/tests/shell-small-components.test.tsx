@@ -214,11 +214,13 @@ describe("ImpersonationBanner", () => {
   it("returns to the real account", async () => {
     mocked.delete.mockResolvedValue({});
     window.localStorage.setItem("wikihub:chat:v2:admin:index", "{}");
+    window.sessionStorage.setItem("wikihub:welcome-skipped:bob:vice", "1");
     render(<ImpersonationBanner viewingAs={viewingAs} impersonator={impersonator} />);
     await userEvent.click(screen.getByRole("button"));
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/"));
     expect(mocked.delete).toHaveBeenCalledWith("/api/v1/auth/impersonate");
     expect(nav.refresh).toHaveBeenCalled();
+    expect(window.sessionStorage.getItem("wikihub:welcome-skipped:bob:vice")).toBeNull();
     // The administrator's own chats were never touched while viewing as someone else.
     expect(window.localStorage.getItem("wikihub:chat:v2:admin:index")).toBe("{}");
   });

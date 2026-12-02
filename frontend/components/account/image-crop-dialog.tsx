@@ -8,6 +8,7 @@ import {
   type PointerEvent,
   type KeyboardEvent,
 } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { croppedImageStyle } from "@/components/ui/avatar";
@@ -23,6 +24,8 @@ import { useTranslation } from "@/lib/i18n/context";
 
 /** Where the picture sat in the frame; offsets are fractions of the frame so they survive a resize. */
 export type CropState = { zoom: number; x: number; y: number };
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export function ImageCropDialog({
   file,
@@ -168,14 +171,14 @@ export function ImageCropDialog({
         y: (geometry?.y ?? 0) / viewportSize.height || 0,
       };
       if (isAnimatedGif) {
-        if (file.size > (kind === "avatar" ? 5 : 10) * 1024 * 1024) {
-          setError(
-            t(
-              kind === "avatar"
-                ? "profile.avatarTooLarge"
-                : "profile.coverTooLarge",
-            ),
+        if (file.size > MAX_IMAGE_BYTES) {
+          const message = t(
+            kind === "avatar"
+              ? "profile.avatarTooLarge"
+              : "profile.coverTooLarge",
           );
+          setError(message);
+          toast.error(message);
           setSaving(false);
           return;
         }
@@ -190,14 +193,14 @@ export function ImageCropDialog({
         { x: geometry?.x ?? 0, y: geometry?.y ?? 0 },
         kind,
       );
-      if (cropped.size > (kind === "avatar" ? 5 : 10) * 1024 * 1024) {
-        setError(
-          t(
-            kind === "avatar"
-              ? "profile.avatarTooLarge"
-              : "profile.coverTooLarge",
-          ),
+      if (cropped.size > MAX_IMAGE_BYTES) {
+        const message = t(
+          kind === "avatar"
+            ? "profile.avatarTooLarge"
+            : "profile.coverTooLarge",
         );
+        setError(message);
+        toast.error(message);
         setSaving(false);
         return;
       }

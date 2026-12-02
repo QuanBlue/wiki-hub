@@ -10,6 +10,7 @@ import { TopBar } from "@/components/layout/top-bar";
 import { Providers } from "@/components/providers";
 import { ApiError } from "@/lib/api-client";
 import { setBindings, resetAllShortcuts } from "@/lib/keyboard-shortcuts";
+import { HOME_REVISIT_EVENT } from "@/lib/welcome-session";
 import type { Me } from "@/types/api";
 
 const m = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ const m = vi.hoisted(() => ({
   listFavoriteSpaces: vi.fn(),
   listOwnPinnedPages: vi.fn(),
   theme: { siteName: "" as string | undefined },
+  pathname: "/",
   routerPush: vi.fn(),
 }));
 
@@ -38,7 +40,7 @@ vi.mock("@/lib/spaces", () => ({ listFavoriteSpaces: m.listFavoriteSpaces }));
 vi.mock("@/lib/pages", () => ({ listOwnPinnedPages: m.listOwnPinnedPages }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => m.pathname,
   useRouter: () => ({ push: m.routerPush, replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/components/theme-color-provider", () => ({
@@ -74,6 +76,9 @@ vi.mock("@/components/layout/sidebar", () => ({
 vi.mock("@/components/layout/mailbox-password-banner", () => ({
   MailboxPasswordBanner: () => <div>mailbox-banner</div>,
 }));
+vi.mock("@/components/layout/system-announcement-banner", () => ({
+  SystemAnnouncementBanner: () => null,
+}));
 vi.mock("@/components/layout/notifications-provider", () => ({
   NotificationsProvider: ({ children, initial }: { children: React.ReactNode; initial: unknown }) => (
     <div data-initial={JSON.stringify(initial)}>{children}</div>
@@ -92,6 +97,9 @@ vi.mock("@/components/ui/scroll-to-top", () => ({ ScrollToTop: () => <i>scroll-t
 vi.mock("@/components/layout/activity-heartbeat", () => ({
   ActivityHeartbeat: () => <i>heartbeat</i>,
 }));
+vi.mock("@/components/chat/chat-widget", () => ({
+  ChatWidget: () => <i>chat</i>,
+}));
 
 function user(overrides: Partial<Me> = {}): Me {
   return {
@@ -108,6 +116,7 @@ function user(overrides: Partial<Me> = {}): Me {
 beforeEach(() => {
   vi.clearAllMocks();
   m.theme.siteName = "";
+  m.pathname = "/";
   window.localStorage.clear();
   resetAllShortcuts();
 });
@@ -175,6 +184,24 @@ describe("TopBar", () => {
     fireEvent.keyDown(textarea, help);
     expect(m.routerPush).not.toHaveBeenCalled();
     textarea.remove();
+  });
+
+  it("dispatches HOME_REVISIT_EVENT when clicking the logo on Home", async () => {
+    const listener = vi.fn();
+    window.addEventListener(HOME_REVISIT_EVENT, listener);
+
+    m.pathname = "/";
+    const first = render(<TopBar user={user()} />);
+    await userEvent.click(screen.getByRole("link", { name: /home/i }));
+    expect(listener).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    m.pathname = "/spaces/ENG";
+    render(<TopBar user={user()} />);
+    await userEvent.click(screen.getByRole("link", { name: /home/i }));
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener(HOME_REVISIT_EVENT, listener);
   });
 });
 

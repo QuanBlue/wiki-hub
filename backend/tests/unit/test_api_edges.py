@@ -467,12 +467,21 @@ async def test_avatar_endpoints_validate_replace_and_remove_avatar() -> None:
     with pytest.raises(UnsupportedMediaTypeError):
         await users.upload_own_avatar(request, invalid, user, session, storage)
 
+    assert users.MAX_AVATAR_BYTES == 10 * 1024 * 1024
+    six_mb = UploadFile(
+        file=io.BytesIO(b"x" * (6 * 1024 * 1024)),
+        filename="six_mb.png",
+        headers=Headers({"content-type": "image/png"}),
+    )
+    uploaded_6mb = await users.upload_own_avatar(request, six_mb, user, session, storage)
+    assert uploaded_6mb.avatar_url.endswith(f"/users/{user.id}/avatar")
+
     oversized = UploadFile(
         file=io.BytesIO(b"x" * (users.MAX_AVATAR_BYTES + 1)),
         filename="large.png",
         headers=Headers({"content-type": "image/png"}),
     )
-    with pytest.raises(PayloadTooLargeError):
+    with pytest.raises(PayloadTooLargeError, match="10 MB"):
         await users.upload_own_avatar(request, oversized, user, session, storage)
 
     empty = UploadFile(

@@ -173,9 +173,9 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
         </div>
 
         {/* Structured Profile Attributes */}
-        <dl className="border-border divide-border border-t divide-y text-sm">
+        <dl className="border-border border-t py-2 text-sm">
           {/* Email Address */}
-          <div className="flex flex-col sm:flex-row sm:items-center px-6 py-4 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors">
+          <div className="flex flex-col sm:flex-row sm:items-center px-6 py-2.5 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors duration-150">
             <dt className="text-muted-foreground w-48 sm:w-56 font-medium flex items-center gap-2.5 shrink-0">
               <Mail className="size-4 text-primary" aria-hidden />
               <span>{t("profile.email")}</span>
@@ -187,7 +187,7 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
 
           {/* Company / Team */}
           {user.company ? (
-            <div className="flex flex-col sm:flex-row sm:items-center px-6 py-4 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center px-6 py-2.5 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors duration-150">
               <dt className="text-muted-foreground w-48 sm:w-56 font-medium flex items-center gap-2.5 shrink-0">
                 <Building2 className="size-4 text-primary" aria-hidden />
                 <span>{t("profile.company")}</span>
@@ -200,7 +200,7 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
 
           {/* Pronouns */}
           {user.pronouns ? (
-            <div className="flex flex-col sm:flex-row sm:items-center px-6 py-4 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center px-6 py-2.5 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors duration-150">
               <dt className="text-muted-foreground w-48 sm:w-56 font-medium flex items-center gap-2.5 shrink-0">
                 <UserRound className="size-4 text-primary" aria-hidden />
                 <span>{t("profile.pronouns")}</span>
@@ -213,7 +213,7 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
 
           {/* Website */}
           {user.profile_url ? (
-            <div className="flex flex-col sm:flex-row sm:items-center px-6 py-4 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center px-6 py-2.5 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors duration-150">
               <dt className="text-muted-foreground w-48 sm:w-56 font-medium flex items-center gap-2.5 shrink-0">
                 <Globe className="size-4 text-primary" aria-hidden />
                 <span>{t("profile.website")}</span>
@@ -228,7 +228,7 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
 
           {/* Social Links */}
           {user.social_links.length ? (
-            <div className="flex flex-col sm:flex-row sm:items-start px-6 py-4 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-start px-6 py-2.5 gap-1.5 sm:gap-4 hover:bg-surface-hover/40 transition-colors duration-150">
               <dt className="text-muted-foreground w-48 sm:w-56 font-medium flex items-center gap-2.5 shrink-0 pt-0.5">
                 <Link2 className="size-4 text-primary" aria-hidden />
                 <span>{t("profile.socialLinks")}</span>

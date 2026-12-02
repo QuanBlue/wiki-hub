@@ -117,7 +117,7 @@ export function AccountSettings({
       <aside
         role="tablist"
         aria-label={t("account.settingsAria")}
-        className="border-border border-r pr-5 lg:sticky lg:top-24"
+        className="border-border border-r pr-5 lg:sticky lg:top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px)+1.5rem)]"
       >
         <p className="text-muted-foreground px-2 text-[10px] font-semibold tracking-[0.08em] uppercase">
           {t("account.personalSettings")}

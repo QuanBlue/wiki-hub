@@ -131,6 +131,7 @@ describe("SwitchAccountMenu popup with search filter", () => {
 
     // Click on matching user to switch
     window.localStorage.setItem("wikihub:chat:v2:admin:index", "{}");
+    window.sessionStorage.setItem("wikihub:welcome-skipped:admin:vice", "1");
     await user.click(screen.getByText("Bang Hoang"));
 
     await waitFor(() => {
@@ -139,6 +140,7 @@ describe("SwitchAccountMenu popup with search filter", () => {
       });
       expect(onSwitched).toHaveBeenCalledTimes(1);
     });
+    expect(window.sessionStorage.getItem("wikihub:welcome-skipped:admin:vice")).toBeNull();
     // The administrator's own chats stay theirs: the other account neither reads nor removes them.
     expect(window.localStorage.getItem("wikihub:chat:v2:admin:index")).toBe("{}");
   });

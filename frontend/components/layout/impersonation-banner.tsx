@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import { clearWelcomeSessionState } from "@/lib/welcome-session";
 import type { User } from "@/types/api";
 
 /**
@@ -37,6 +38,7 @@ export function ImpersonationBanner({
     setPending(true);
     try {
       await api.delete<unknown>("/api/v1/auth/impersonate");
+      clearWelcomeSessionState();
       router.replace("/");
       router.refresh();
     } catch (error) {

@@ -66,6 +66,84 @@ describe("WelcomeEffectOverlay", () => {
     expect(screen.queryByText("Welcome to Alice's Home")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
   });
+
+  it("renders canvas safely even if shadowBlur cannot be redefined on low-end contexts", () => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+    const origHw = navigator.hardwareConcurrency;
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, value: 2 });
+
+    const ctxStub: Record<string, unknown> = {
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      roundRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      arc: vi.fn(),
+      rect: vi.fn(),
+      ellipse: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      clip: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: vi.fn(),
+      fillText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 0 })),
+      setLineDash: vi.fn(),
+      createRadialGradient: () => ({ addColorStop: vi.fn() }),
+      createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    };
+    Object.defineProperty(ctxStub, "shadowBlur", {
+      get: () => 0,
+      set: () => {},
+      configurable: false,
+    });
+    const getCtxSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(ctxStub as unknown as CanvasRenderingContext2D);
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((cb) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      });
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const { unmount } = render(
+      <WelcomeEffectOverlay
+        effect="vice"
+        ownerName="Alice"
+        message="Hello"
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(rafSpy).toHaveBeenCalled();
+    // Simulate a rAF timestamp earlier than performance.now()
+    rafCallbacks[0]?.(-10);
+    unmount();
+
+    getCtxSpy.mockRestore();
+    rafSpy.mockRestore();
+    cancelSpy.mockRestore();
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, value: origHw });
+  });
 });
 
 describe("WelcomeEffectOverlay timers", () => {

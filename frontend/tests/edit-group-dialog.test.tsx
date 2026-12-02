@@ -207,8 +207,11 @@ describe("EditGroupDialog members", () => {
     return result;
   }
 
-  it("lists members, filters them, and says when nothing matches", async () => {
+  it("lists members, filters them, and keeps sticky table header layered above rows", async () => {
     const { actor } = await openMembers();
+
+    const headerRow = screen.getByText("Username").closest("thead")!;
+    expect(headerRow).toHaveClass("sticky", "top-0", "z-10");
 
     expect(screen.getByText("—")).toBeInTheDocument();
     await actor.type(screen.getByPlaceholderText("Search members..."), "bob");

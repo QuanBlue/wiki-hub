@@ -3,6 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ImageCropDialog } from "@/components/account/image-crop-dialog";
 
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
+
 const drawImage = vi.fn();
 
 beforeEach(() => {
@@ -45,6 +48,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   drawImage.mockClear();
+  toastError.mockClear();
 });
 
 it.each([
@@ -212,4 +216,47 @@ it("preserves animated GIF covers with 15:4 positioning instead of flattening on
   expect((appliedFile as File).type).toBe("image/gif");
   expect(crop.y).toBeGreaterThan(0);
   expect(drawImage).not.toHaveBeenCalled();
+});
+
+it("allows 6 MB animated GIF avatars and notifies on 11 MB oversized avatars", async () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+    width: 240,
+    height: 240,
+  } as DOMRect);
+
+  const onApply = vi.fn();
+  const sixMbGif = new File(["GIF89a"], "six.gif", { type: "image/gif" });
+  Object.defineProperty(sixMbGif, "size", { value: 6 * 1024 * 1024 });
+
+  const view = render(
+    <ImageCropDialog
+      file={sixMbGif}
+      kind="avatar"
+      onApply={onApply}
+      onClose={vi.fn()}
+    />,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Use image" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Use image" }));
+  await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+  view.unmount();
+
+  const elevenMbGif = new File(["GIF89a"], "eleven.gif", { type: "image/gif" });
+  Object.defineProperty(elevenMbGif, "size", { value: 11 * 1024 * 1024 });
+  render(
+    <ImageCropDialog
+      file={elevenMbGif}
+      kind="avatar"
+      onApply={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Use image" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Use image" }));
+  expect(await screen.findByText("Profile pictures must be 10 MB or smaller.")).toBeInTheDocument();
+  expect(toastError).toHaveBeenCalledWith("Profile pictures must be 10 MB or smaller.");
 });

@@ -1189,4 +1189,43 @@ describe("UserProfile knowledge", () => {
     await actor.click(screen.getByRole("button", { name: "Close welcome" }));
     expect(screen.queryByRole("dialog", { name: "Welcome effect dialog" })).not.toBeInTheDocument();
   });
+
+  it("displays optional profile details on the profile card and layers cover actions above status bubble", async () => {
+    const detailedUser: PublicUser = {
+      ...USER,
+      company: "Viettel Solutions",
+      pronouns: "he/him",
+      profile_url: "thanhquan.dev",
+      social_links: ["https://github.com/QuanBlue", "gitlab.com/quannt39"],
+      welcome_effect: "phoenix",
+      welcome_message: "Hi!",
+    };
+    const { actor } = renderProfile({
+      user: detailedUser,
+      isOwner: true,
+      isHome: true,
+      canCustomizeWelcome: true,
+    });
+
+    expect(screen.getByText("Viettel Solutions")).toBeInTheDocument();
+    expect(screen.getByText("he/him")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "thanhquan.dev" })).toHaveAttribute("href", "https://thanhquan.dev");
+    expect(screen.getByRole("link", { name: "https://github.com/QuanBlue" })).toHaveAttribute(
+      "href",
+      "https://github.com/QuanBlue",
+    );
+    expect(screen.getByRole("link", { name: "gitlab.com/quannt39" })).toHaveAttribute(
+      "href",
+      "https://gitlab.com/quannt39",
+    );
+
+    const replayBtn = screen.getByRole("button", { name: "Replay welcome" });
+    expect(replayBtn.parentElement).toHaveClass("z-30");
+
+    // Skipping records personal skip key, saving empty welcome effect handles clear path cleanly
+    await actor.click(await screen.findByRole("button", { name: "Skip" }));
+    await actor.click(screen.getByRole("button", { name: "Welcome effect" }));
+    await actor.click(screen.getByRole("button", { name: "Save welcome" }));
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+  });
 });

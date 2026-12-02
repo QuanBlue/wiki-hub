@@ -3732,8 +3732,7 @@ export function WelcomeEffectOverlay({
 
   useEffect(() => {
     if (!effect || reducedMotion) return;
-    const meta = EFFECT_META[effect];
-    if (!meta) return;
+    const meta = EFFECT_META[effect] ?? EFFECT_META.aurora;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -3762,12 +3761,16 @@ export function WelcomeEffectOverlay({
     let level = lowEnd ? 1 : 0;
     let dpr = baseDpr * LEVELS[level]![0];
     const applyGlow = () => {
-      if (LEVELS[level]![2]) {
-        // back to the prototype's own accessor
-        delete (ctx as unknown as Record<string, unknown>).shadowBlur;
-      } else {
-        // an own accessor that swallows writes: every scene's `shadowBlur = n` becomes a no-op
-        Object.defineProperty(ctx, "shadowBlur", { set() {}, get: () => 0, configurable: true });
+      try {
+        if (LEVELS[level]![2]) {
+          // back to the prototype's own accessor
+          delete (ctx as unknown as Record<string, unknown>).shadowBlur;
+        } else {
+          // an own accessor that swallows writes: every scene's `shadowBlur = n` becomes a no-op
+          Object.defineProperty(ctx, "shadowBlur", { set() {}, get: () => 0, configurable: true });
+        }
+      } catch {
+        // Some canvas implementations forbid shadowing host prototype accessors.
       }
     };
     applyGlow();
@@ -3861,7 +3864,7 @@ export function WelcomeEffectOverlay({
     let gapAvg = 16.7;
     let nextCheck = 600;
     const tick = (now: number) => {
-      const elapsed = now - startTime;
+      const elapsed = Math.max(0, now - startTime);
       if (lastTick) gapAvg = gapAvg * 0.85 + (now - lastTick) * 0.15;
       lastTick = now;
       if (elapsed > nextCheck) {
@@ -3881,10 +3884,12 @@ export function WelcomeEffectOverlay({
       }
       lastDrawn = now;
       const { width, height } = getSize();
-      const focus = cachedFocus(width, height, now);
-      renderFrame(ctx, width, height, elapsed, focus);
-      if (effect !== "memorial") drawScene(ctx, width, height, elapsed, focus, spec);
-      placeBubble(focus, width, height, elapsed);
+      if (width > 0 && height > 0) {
+        const focus = cachedFocus(width, height, now);
+        renderFrame(ctx, width, height, elapsed, focus);
+        if (effect !== "memorial") drawScene(ctx, width, height, elapsed, focus, spec);
+        placeBubble(focus, width, height, elapsed);
+      }
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
@@ -3892,7 +3897,11 @@ export function WelcomeEffectOverlay({
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
-      delete (ctx as unknown as Record<string, unknown>).shadowBlur;
+      try {
+        delete (ctx as unknown as Record<string, unknown>).shadowBlur;
+      } catch {
+        // Ignore non-configurable shadowBlur properties on cleanup.
+      }
     };
   }, [effect, reducedMotion, contained, focusRef]);
 

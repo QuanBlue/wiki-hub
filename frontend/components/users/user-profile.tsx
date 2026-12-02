@@ -1,15 +1,19 @@
 "use client";
 
 import {
+  Building2,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  ExternalLink,
   FileText,
   Bookmark,
   FolderOpen,
+  Globe,
+  Link2,
   Mail,
   PanelLeft,
   Palette,
@@ -70,6 +74,14 @@ import {
   useSidebarShortcuts,
 } from "@/lib/sidebar-shortcuts";
 import { cn } from "@/lib/utils";
+import {
+  HOME_REVISIT_EVENT,
+  clearWelcomeSkip,
+  isWelcomeSkipped,
+  markWelcomeSkipped,
+  personalSkipKey,
+  seasonalSkipKey,
+} from "@/lib/welcome-session";
 import type {
   PublicUser,
   RecentPageItem,
@@ -116,6 +128,12 @@ function treeConnectorClass(position: "middle" | "last" | undefined) {
     return "before:bg-border after:bg-border relative pl-5 before:absolute before:top-3.5 before:left-0 before:h-px before:w-4 after:absolute after:top-0 after:left-0 after:h-3.5 after:w-px";
   }
   return undefined;
+}
+
+function toExternalUrl(href: string): string {
+  return href.startsWith("http://") || href.startsWith("https://")
+    ? href
+    : `https://${href}`;
 }
 
 function initials(user: PublicUser) {
@@ -868,7 +886,6 @@ export function UserProfile({
       : (user.welcome_message ?? "");
   const canEditWelcome = (isOwner && canCustomizeWelcome) || isAdmin;
 
-    useState<RecentPageItem | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const activityScrollRef = useRef<HTMLDivElement | null>(null);
   const loadingRef = useRef(false);
@@ -900,34 +917,28 @@ export function UserProfile({
   const homeWelcomeEffect: PlayableWelcomeEffect = seasonalEffect || effectiveWelcomeEffect;
   const homeWelcomeMessage = seasonalEffect ? seasonalMessage : effectiveWelcomeMessage;
 
-  // Pressing Skip on the festival scene silences it for the rest of the session.
-  const seasonalSkipKey = seasonalEffect
-    ? `wikihub:seasonal-skipped:${user.username.toLowerCase()}:${seasonalEffect}`
-    : "";
+  // Pressing Skip silences the currently playing effect (festival or personal)
+  // for the rest of the session, keeping festival and personal skip state separate.
+  const activeAutoSkipKey = seasonalEffect
+    ? seasonalSkipKey(user.username, seasonalEffect)
+    : effectiveWelcomeEffect
+      ? personalSkipKey(user.username, effectiveWelcomeEffect)
+      : "";
 
   useEffect(() => {
-    if (!homeWelcomeEffect) return;
-    try {
-      if (seasonalEffect) {
-        // During a festival the scene greets the member on every visit to Home,
-        // until they press Skip.
-        if (window.sessionStorage.getItem(seasonalSkipKey)) return;
-      } else {
-        // A member's own effect plays once per session.
-        const storageKey = `wikihub:welcome-played:${user.username.toLowerCase()}:${homeWelcomeEffect}`;
-        if (window.sessionStorage.getItem(storageKey)) return;
-        window.sessionStorage.setItem(storageKey, "1");
-      }
-    } catch {
-      // Ignore storage errors in restricted environments.
-    }
-    setActiveWelcome((prev) => ({
-      effect: homeWelcomeEffect,
-      message: homeWelcomeMessage,
-      isSeasonal: Boolean(seasonalEffect),
-      run: (prev?.run ?? 0) + 1,
-    }));
-  }, [user.username, homeWelcomeEffect, homeWelcomeMessage, seasonalEffect, seasonalSkipKey]);
+    if (!homeWelcomeEffect || isWelcomeSkipped(activeAutoSkipKey)) return;
+    playWelcomeEffect(homeWelcomeEffect, homeWelcomeMessage, Boolean(seasonalEffect));
+  }, [homeWelcomeEffect, homeWelcomeMessage, seasonalEffect, activeAutoSkipKey, playWelcomeEffect]);
+
+  useEffect(() => {
+    if (!isHome) return;
+    const onRevisit = () => {
+      if (!homeWelcomeEffect || isWelcomeSkipped(activeAutoSkipKey)) return;
+      playWelcomeEffect(homeWelcomeEffect, homeWelcomeMessage, Boolean(seasonalEffect));
+    };
+    window.addEventListener(HOME_REVISIT_EVENT, onRevisit);
+    return () => window.removeEventListener(HOME_REVISIT_EVENT, onRevisit);
+  }, [isHome, homeWelcomeEffect, homeWelcomeMessage, seasonalEffect, activeAutoSkipKey, playWelcomeEffect]);
   const [presenceNow, setPresenceNow] = useState(() => Date.now());
   const [statusOpen, setStatusOpen] = useState(false);
   const [statusOverride, setStatusOverride] = useState<{
@@ -2098,7 +2109,7 @@ export function UserProfile({
               </ProfileImageViewer>
             ) : null}
           </div>
-          <div className="absolute top-2 right-2 flex items-center gap-1.5">
+          <div className="absolute top-2 right-2 z-30 flex items-center gap-1.5">
             {hasBothWelcomeEffects ? (
               (() => {
                 const seasonalBadge = EFFECT_BADGE[seasonalEffect];
@@ -2276,7 +2287,7 @@ export function UserProfile({
           </div>
           <dl className="border-border space-y-2.5 border-t px-4 py-3 text-xs">
             <div className="flex items-center gap-2">
-              <UsersRound className="text-muted-foreground size-4" />
+              <UsersRound className="text-muted-foreground size-4 shrink-0" />
               <dt className="text-muted-foreground">
                 {t("profile.workspaceRole")}
               </dt>
@@ -2287,7 +2298,7 @@ export function UserProfile({
               </dd>
             </div>
             <div className="flex items-center gap-2">
-              <CalendarDays className="text-muted-foreground size-4" />
+              <CalendarDays className="text-muted-foreground size-4 shrink-0" />
               <dt className="text-muted-foreground">
                 {t("userProfile.joined")}
               </dt>
@@ -2298,14 +2309,87 @@ export function UserProfile({
               </dd>
             </div>
             <div className="flex items-center gap-2">
-              <Mail className="text-muted-foreground size-4" />
+              <Mail className="text-muted-foreground size-4 shrink-0" />
               <dt className="text-muted-foreground">{t("profile.email")}</dt>
-              <dd className="ml-auto max-w-36 truncate">{user.email}</dd>
+              <dd className="ml-auto max-w-36 truncate" title={user.email}>
+                {user.email}
+              </dd>
             </div>
+            {user.company ? (
+              <div className="flex items-center gap-2">
+                <Building2 className="text-muted-foreground size-4 shrink-0" />
+                <dt className="text-muted-foreground shrink-0">
+                  {t("profile.company")}
+                </dt>
+                <dd
+                  className="ml-auto max-w-44 truncate text-right"
+                  title={user.company}
+                >
+                  {user.company}
+                </dd>
+              </div>
+            ) : null}
+            {user.pronouns ? (
+              <div className="flex items-center gap-2">
+                <UserRound className="text-muted-foreground size-4 shrink-0" />
+                <dt className="text-muted-foreground shrink-0">
+                  {t("profile.pronouns")}
+                </dt>
+                <dd
+                  className="ml-auto max-w-44 truncate text-right"
+                  title={user.pronouns}
+                >
+                  {user.pronouns}
+                </dd>
+              </div>
+            ) : null}
+            {user.profile_url ? (
+              <div className="flex items-center gap-2">
+                <Globe className="text-muted-foreground size-4 shrink-0" />
+                <dt className="text-muted-foreground shrink-0">
+                  {t("profile.website")}
+                </dt>
+                <dd className="ml-auto max-w-44 min-w-0">
+                  <a
+                    href={toExternalUrl(user.profile_url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={user.profile_url}
+                    className="text-primary hover:text-primary-hover focus-visible:ring-ring inline-flex max-w-full items-center gap-1 truncate font-medium transition-colors duration-150 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <span className="truncate">{user.profile_url}</span>
+                    <ExternalLink className="size-3 shrink-0 opacity-70" aria-hidden />
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+            {user.social_links?.length ? (
+              <div className="flex items-start gap-2">
+                <Link2 className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                <dt className="text-muted-foreground shrink-0 pt-0.5">
+                  {t("profile.socialLinks")}
+                </dt>
+                <dd className="ml-auto flex max-w-44 min-w-0 flex-col items-end gap-1">
+                  {user.social_links.map((link) => (
+                    <a
+                      key={link}
+                      href={toExternalUrl(link)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={link}
+                      className="text-primary hover:text-primary-hover focus-visible:ring-ring inline-flex max-w-full items-center gap-1 truncate font-medium transition-colors duration-150 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <span className="truncate">{link}</span>
+                      <ExternalLink className="size-3 shrink-0 opacity-70" aria-hidden />
+                    </a>
+                  ))}
+                </dd>
+              </div>
+            ) : null}
             {/* You are online by definition on your own profile. */}
             {isOwner ? null : (
               <div className="flex items-center gap-2">
-                <Clock3 className="text-muted-foreground size-4" />
+                <Clock3 className="text-muted-foreground size-4 shrink-0" />
                 <dt className="text-muted-foreground">
                   {t("userProfile.lastActive")}
                 </dt>
@@ -2403,13 +2487,14 @@ export function UserProfile({
           isOwner={isOwner}
           initialEffect={effectiveWelcomeEffect}
           initialMessage={effectiveWelcomeMessage}
-          onSaved={(effect, message) =>
+          onSaved={(effect, message) => {
+            clearWelcomeSkip(effect ? personalSkipKey(user.username, effect) : "");
             setWelcomeOverride({
               source: user,
               effect,
               message,
-            })
-          }
+            });
+          }}
         />
       ) : null}
       {activeWelcome && activeWelcome.effect ? (
@@ -2419,18 +2504,17 @@ export function UserProfile({
           effect={activeWelcome.effect}
           ownerName={displayName}
           message={activeWelcome.message}
-          onComplete={() => setActiveWelcome(null)}
-          onSkip={
-            seasonalSkipKey && activeWelcome.isSeasonal
-              ? () => {
-                  try {
-                    window.sessionStorage.setItem(seasonalSkipKey, "1");
-                  } catch {
-                    // Ignore storage errors in restricted environments.
-                  }
-                }
-              : undefined
+          onComplete={() =>
+            setActiveWelcome((current) =>
+              current?.run === activeWelcome.run ? null : current,
+            )
           }
+          onSkip={() => {
+            const skipKey = activeWelcome.isSeasonal
+              ? seasonalSkipKey(user.username, activeWelcome.effect)
+              : personalSkipKey(user.username, activeWelcome.effect);
+            markWelcomeSkipped(skipKey);
+          }}
         />
       ) : null}
     </div>

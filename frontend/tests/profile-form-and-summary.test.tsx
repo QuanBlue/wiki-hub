@@ -7,9 +7,13 @@ import { ProfileSummary } from "@/components/account/profile-summary";
 import { ApiError, api } from "@/lib/api-client";
 import type { Me } from "@/types/api";
 
-const { refresh, toastSuccess } = vi.hoisted(() => ({ refresh: vi.fn(), toastSuccess: vi.fn() }));
+const { refresh, toastSuccess, toastError } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
 vi.mock("@/components/account/image-crop-dialog", () => ({
   ImageCropDialog: ({ file, onApply, onClose }: {
     file: File;
@@ -263,10 +267,11 @@ describe("ProfileForm", () => {
     await waitFor(() => expect(mocked.delete).toHaveBeenCalledWith("/api/v1/users/me/cover"));
   });
 
-  it("rejects oversized profile covers", () => {
+  it("rejects oversized profile covers and notifies via toast", () => {
     renderForm();
     fireEvent.change(coverInput(), { target: { files: [png("big.png", 11 * 1024 * 1024)] } });
     expect(screen.getByText("Profile covers must be 10 MB or smaller.")).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Profile covers must be 10 MB or smaller.");
   });
 
   it("replaces a previous preview and revokes the old one", async () => {
@@ -279,12 +284,20 @@ describe("ProfileForm", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
   });
 
-  it("rejects the wrong type or size, and ignores an empty choice", async () => {
+  it("accepts avatars up to 10 MB, rejects wrong type or oversized choice, and ignores empty choice", async () => {
     renderForm();
     fireEvent.change(fileInput(), { target: { files: [new File(["x"], "a.txt", { type: "text/plain" })] } });
     expect(await screen.findByText("Choose a JPEG, PNG, GIF, or WebP image.")).toBeInTheDocument();
-    fireEvent.change(fileInput(), { target: { files: [png("big.png", 6 * 1024 * 1024)] } });
-    expect(await screen.findByText("Profile pictures must be 5 MB or smaller.")).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Choose a JPEG, PNG, GIF, or WebP image.");
+
+    fireEvent.change(fileInput(), { target: { files: [png("big.png", 11 * 1024 * 1024)] } });
+    expect(await screen.findByText("Profile pictures must be 10 MB or smaller.")).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Profile pictures must be 10 MB or smaller.");
+
+    fireEvent.change(fileInput(), { target: { files: [png("six.png", 6 * 1024 * 1024)] } });
+    expect(await screen.findByRole("dialog", { name: "Position image" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel positioning" }));
+
     fireEvent.change(fileInput(), { target: { files: [] } });
     expect(mocked.post).not.toHaveBeenCalled();
   });
@@ -308,12 +321,23 @@ describe("ProfileForm", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalled();
   });
 
+  it("uses sticky save header positioned below topbar and active banners", () => {
+    renderForm();
+    const header = save().closest("div.sticky")!;
+    expect(header).toHaveClass(
+      "sticky",
+      "top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))]",
+      "z-[25]",
+    );
+  });
+
   it("shows the server's error and lets the user try again", async () => {
     mocked.patch.mockRejectedValueOnce(new ApiError(409, "dup", "Email taken."));
     const actor = userEvent.setup();
     renderForm();
     await actor.click(save());
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Could not update your profile.");
     expect(save()).toBeEnabled();
   });
 
@@ -450,6 +474,7 @@ describe("ProfileSummary", () => {
     expect(screen.getByText("Administrator")).toBeInTheDocument();
     expect(screen.getByText("Protected")).toBeInTheDocument();
     expect(screen.getByText("Acme")).toBeInTheDocument();
+    expect(document.querySelector("dl")).not.toHaveClass("divide-y");
     expect(document.querySelector('img[src="/cover.png"]')).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ann.example" })).toHaveAttribute("href", "https://ann.example");
     expect(screen.getByRole("link", { name: "https://a.example" })).toHaveAttribute("href", "https://a.example");
@@ -589,6 +614,7 @@ describe("ProfileForm reposition", () => {
     renderForm(me());
     fireEvent.change(coverInput(), { target: { files: [new File(["text"], "file.txt", { type: "text/plain" })] } });
     expect(screen.getByText("Choose a JPEG, PNG, GIF, or WebP image.")).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Choose a JPEG, PNG, GIF, or WebP image.");
   });
 
   it("repositions a pending cover file", async () => {

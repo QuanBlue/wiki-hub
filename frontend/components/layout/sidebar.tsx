@@ -37,6 +37,7 @@ import { SeasonalSidebarOverlay } from "@/components/seasonal/seasonal-sidebar-o
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useTranslation } from "@/lib/i18n/context";
+import { notifyHomeRevisit } from "@/lib/welcome-session";
 import {
   SIDEBAR_SHORTCUT_LIMIT,
   useSidebarShortcuts,
@@ -225,7 +226,10 @@ function NavLink({
       // When collapsed the label is gone, so the icon needs an accessible name.
       title={collapsed ? accessibleLabel : undefined}
       aria-label={collapsed || badge > 0 ? accessibleLabel : undefined}
-      onClick={onNavigate}
+      onClick={() => {
+        onNavigate();
+        if (item.href === "/" && active) notifyHomeRevisit();
+      }}
     >
       <item.icon className="size-4 shrink-0" />
       {!collapsed && label}
