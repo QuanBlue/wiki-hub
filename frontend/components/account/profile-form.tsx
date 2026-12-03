@@ -866,6 +866,12 @@ export function ProfileForm({
                   <SelectItem value="she/her">She/her</SelectItem>
                   <SelectItem value="he/him">He/him</SelectItem>
                   <SelectItem value="they/them">They/them</SelectItem>
+                  <SelectItem value="he/they">He/they</SelectItem>
+                  <SelectItem value="she/they">She/they</SelectItem>
+                  <SelectItem value="any pronouns">Any pronouns</SelectItem>
+                  <SelectItem value="all pronouns">All pronouns</SelectItem>
+                  <SelectItem value="no pronouns">No pronouns</SelectItem>
+                  <SelectItem value="ask me">Ask me</SelectItem>
                 </SelectContent>
               </Select>
             </div>

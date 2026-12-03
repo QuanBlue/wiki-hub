@@ -182,6 +182,26 @@ describe("ProfileForm", () => {
     expect(mocked.patch.mock.calls[0][1]).toMatchObject({ pronouns: "she/her" });
   });
 
+  it("offers and saves the additional pronoun options", async () => {
+    const actor = userEvent.setup();
+    renderForm();
+    await actor.click(screen.getByRole("button", { name: "Pronouns" }));
+    for (const label of [
+      "He/they",
+      "She/they",
+      "Any pronouns",
+      "All pronouns",
+      "No pronouns",
+      "Ask me",
+    ]) {
+      expect(await screen.findByRole("menuitemradio", { name: label })).toBeInTheDocument();
+    }
+    await actor.click(screen.getByRole("menuitemradio", { name: "He/they" }));
+    await actor.click(save());
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalled());
+    expect(mocked.patch.mock.calls[0][1]).toMatchObject({ pronouns: "he/they" });
+  });
+
   it("validates every field and does not submit", async () => {
     const actor = userEvent.setup();
     renderForm(me({ full_name: "", email: "x" }));

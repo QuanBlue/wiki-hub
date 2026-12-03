@@ -55,6 +55,8 @@ describe("translate", () => {
   it("resolves nested keys in both locales", () => {
     expect(translate("en", "userMenu.signOut")).toBe("Sign out");
     expect(translate("vi", "userMenu.signOut")).toBe("Đăng xuất");
+    expect(translate("vi", "profile.pronouns")).toBe("Đại từ xưng hô");
+    expect(translate("vi", "profile.pronounsAria")).toBe("Đại từ xưng hô");
   });
 
   it("interpolates variables", () => {
