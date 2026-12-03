@@ -1,6 +1,10 @@
 "use client";
 
-import { NodeSelection, type Transaction } from "@tiptap/pm/state";
+import {
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { isInTable, selectedRect } from "@tiptap/pm/tables";
 import { useEditorState, type Editor } from "@tiptap/react";
 import {
@@ -391,12 +395,12 @@ function clearTableTextStyle(editor: Editor | null) {
 }
 
 /**
- * Table actions live in a viewport-positioned surface instead of the main
- * toolbar. Keeping it out of document flow means entering a table never makes
- * the formatting bar wrap or shifts the editor content below it.
+ * Right-click table actions context menu. Opens directly at the cursor when
+ * right-clicking inside a table cell (unless right-clicking a non-empty text
+ * selection inside a cell, which opens SelectionFormatMenu instead), so normal
+ * cell editing clicks stay uncluttered.
  */
 export function TableActionsMenu({ editor }: { editor: Editor | null }) {
-  const [position, setPosition] = useState<TableMenuPosition | null>(null);
   const [contextMenuPos, setContextMenuPos] =
     useState<TableMenuPosition | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -497,40 +501,6 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
     setContextMenuPos(null);
   }
 
-  const updatePosition = useCallback(() => {
-    if (!editor) return;
-
-    // The menu should remain visible if the editor is focused, OR if the focus
-    // has moved to a menu/dialog associated with the table action toolbar.
-    const isFocused =
-      editor.isFocused ||
-      (typeof document !== "undefined" &&
-        (document.activeElement?.closest('[role="menu"]') !== null ||
-          document.activeElement?.closest("[data-radix-menu-content]") !==
-            null ||
-          containerRef.current?.querySelector('[data-state="open"]') !== null ||
-          containerRef.current?.contains(document.activeElement) === true));
-
-    // A restored selection can be inside a table as soon as edit mode opens.
-    // Only surface table controls after the user actually focuses that table.
-    if (!isFocused || !editor.isActive("table")) {
-      setPosition(null);
-      return;
-    }
-
-    const { node } = editor.view.domAtPos(editor.state.selection.$from.pos);
-    // The selection is in a table, so its DOM node is too.
-    const table = (
-      node instanceof Element ? node : node.parentElement
-    )!.closest("table")!;
-    const rect = table.getBoundingClientRect();
-    setPosition({
-      // Leave enough room for the compact icon menu while keeping it on-screen.
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - 460)),
-      top: Math.min(rect.bottom + 6, window.innerHeight - 96),
-    });
-  }, [editor]);
-
   useLayoutEffect(() => {
     if (!editor) return;
 
@@ -547,7 +517,6 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
       } else {
         setContextMenuPos(null);
       }
-      updatePosition();
     };
     const handleTransaction = ({
       transaction,
@@ -555,11 +524,12 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
       transaction: Transaction;
     }) => {
       if (transaction.getMeta(TABLE_COLUMN_HOVER_KEY)) return;
-      updatePosition();
+      if (!editor.isActive("table")) {
+        setContextMenuPos(null);
+      }
     };
     const handleViewportChange = () => {
       setContextMenuPos(null);
-      updatePosition();
     };
     const handleMouseDown = (event: MouseEvent) => {
       if (
@@ -582,7 +552,7 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
       // Preserve an existing multi-cell selection or active range under the cursor;
       // otherwise focus the right-clicked cell. When a non-empty text range is
       // selected inside a cell, defer to SelectionFormatMenu so the user gets
-      // text formatting at the cursor while TableActionsMenu stays docked below.
+      // text formatting at the cursor.
       const sel = editor.state.selection;
       if (!("$anchorCell" in sel)) {
         const coords = editor.view.posAtCoords({
@@ -600,6 +570,18 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
         }
         if (coords && coords.pos >= 0) {
           editor.commands.setTextSelection(coords.pos);
+        } else if (!editor.isActive("table")) {
+          try {
+            const cellDomPos = editor.view.posAtDOM(cell, 0);
+            const $cell = editor.state.doc.resolve(
+              Math.min(editor.state.doc.content.size, Math.max(0, cellDomPos)),
+            );
+            editor.view.dispatch(
+              editor.state.tr.setSelection(TextSelection.near($cell, 1)),
+            );
+          } catch {
+            // Ignore detached DOM cells.
+          }
         }
       }
       event.preventDefault();
@@ -637,7 +619,6 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
     editor.on("transaction", handleTransaction);
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("scroll", handleViewportChange, true);
-    updatePosition();
 
     return () => {
       dom.removeEventListener("mousedown", handleMouseDown, true);
@@ -649,7 +630,7 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
       window.removeEventListener("resize", handleViewportChange);
       window.removeEventListener("scroll", handleViewportChange, true);
     };
-  }, [editor, updatePosition]);
+  }, [editor]);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -668,15 +649,14 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
     };
   }, [contextMenuPos]);
 
-  const activePosition = contextMenuPos ?? position;
-  if (!activePosition) return null;
+  if (!contextMenuPos) return null;
 
   return (
     <TooltipProvider delayDuration={200} disableHoverableContent>
       <div
         ref={containerRef}
         className="border-border bg-surface-raised fixed z-50 flex max-w-[calc(100vw-1rem)] flex-col gap-1 rounded-lg border p-1 shadow-lg"
-        style={activePosition}
+        style={contextMenuPos}
         role="toolbar"
         aria-label={t("editor.tableActionsAria")}
         onMouseDown={(event) => {

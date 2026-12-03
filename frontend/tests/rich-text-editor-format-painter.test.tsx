@@ -59,10 +59,23 @@ async function openTableToolbar(
   editor: TestEditor,
   dom: HTMLElement,
   cellPos: number,
+  cellIndex = 0,
 ) {
   act(() => {
     dom.focus();
     placeCaret(editor, cellPos);
+  });
+  const cell = dom.querySelectorAll("td, th")[cellIndex];
+  expect(cell).toBeDefined();
+  act(() => {
+    cell!.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 120,
+        clientY: 140,
+      }),
+    );
   });
   const toolbar = await screen.findByRole("toolbar", { name: "Table actions" });
   const copyBtn = toolbar.querySelector(
@@ -577,10 +590,17 @@ describe("Format Painter — table and cross-format", () => {
 
     // Paint row 1 via Select row inside row 1
     const b1 = getCellPos(editor, 1, 0).cellPos;
-    act(() => {
-      placeCaret(editor, b1 + 2);
-    });
-    await user.click(selectRowBtn);
+    const { toolbar: row1Toolbar } = await openTableToolbar(
+      editor,
+      dom,
+      b1 + 2,
+      2,
+    );
+    await user.click(
+      row1Toolbar.querySelector(
+        'button[aria-label="Select row"]',
+      ) as HTMLButtonElement,
+    );
 
     await waitFor(() =>
       expect(getFormatPainterState(editor.state).mode).toBe("idle"),

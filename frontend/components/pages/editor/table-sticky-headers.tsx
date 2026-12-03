@@ -184,18 +184,6 @@ type OverlayEntry = {
   signature: string;
 };
 
-type HeaderBadgeEntry = {
-  id: string;
-  level: 1 | 2;
-  left: number;
-  top: number;
-};
-
-type MeasurementSnapshot = {
-  overlays: OverlayEntry[];
-  badges: HeaderBadgeEntry[];
-};
-
 function directTableRows(table: HTMLTableElement): HTMLTableRowElement[] {
   return Array.from(table.querySelectorAll("tr")).filter(
     (row) => row.closest("table") === table,
@@ -329,6 +317,9 @@ function buildClonedStickyRow(
   clone.querySelectorAll("[contenteditable]").forEach((el) => {
     el.removeAttribute("contenteditable");
   });
+  clone
+    .querySelectorAll("[data-table-header-badge]")
+    .forEach((el) => el.remove());
 
   const maxSpanRemaining = Math.max(1, blockEndIndex - origRowIndex + 1);
   const cells = directRowCells(clone);
@@ -509,8 +500,7 @@ function StickyTableOverlay({
 
 /**
  * Renders sticky 1- or 2-level table header overlays (`Header 1` + `Header 2`)
- * while scrolling vertically through tall tables, and shows compact `H1` / `H2`
- * row badges in edit mode so authors always know which rows will stick.
+ * while scrolling vertically through tall tables.
  */
 export function TableStickyHeaders({
   editor,
@@ -521,20 +511,13 @@ export function TableStickyHeaders({
   containerRef: React.RefObject<HTMLDivElement | null>;
   editable: boolean;
 }) {
-  const [snapshot, setSnapshot] = useState<MeasurementSnapshot>({
-    overlays: [],
-    badges: [],
-  });
+  const [overlays, setOverlays] = useState<OverlayEntry[]>([]);
   const rafRef = useRef<number | null>(null);
 
   const recompute = useCallback(() => {
     const container = containerRef.current;
     if (!container) {
-      setSnapshot((prev) =>
-        prev.overlays.length === 0 && prev.badges.length === 0
-          ? prev
-          : { overlays: [], badges: [] },
-      );
+      setOverlays((prev) => (prev.length === 0 ? prev : []));
       return;
     }
 
@@ -543,8 +526,7 @@ export function TableStickyHeaders({
       container.querySelectorAll<HTMLTableElement>(".tableWrapper > table"),
     );
 
-    const overlays: OverlayEntry[] = [];
-    const badges: HeaderBadgeEntry[] = [];
+    const nextOverlays: OverlayEntry[] = [];
 
     tables.forEach((table, tableIdx) => {
       const wrapper = table.closest(".tableWrapper") as HTMLElement | null;
@@ -570,29 +552,12 @@ export function TableStickyHeaders({
         };
       });
 
-      const { effectiveLevels, blocks } = classifyTableHeaderBlocks(rowMetas);
+      const { blocks } = classifyTableHeaderBlocks(rowMetas);
       if (blocks.length === 0) return;
 
       const tableRect = table.getBoundingClientRect();
       const wrapperRect = wrapper.getBoundingClientRect();
       if (wrapperRect.width <= 0) return;
-
-      if (editable) {
-        const visibleLeft = Math.max(tableRect.left, wrapperRect.left);
-        const viewportH = window.innerHeight || 900;
-        rowMetas.forEach((meta, rIdx) => {
-          const level = effectiveLevels[rIdx];
-          if (level === null || meta.height <= 0) return;
-          if (meta.top >= stickyTop - 2 && meta.top < viewportH - 12) {
-            badges.push({
-              id: `badge-${tableIdx}-${rIdx}`,
-              level,
-              left: Math.round(visibleLeft + 3),
-              top: Math.round(meta.top + 3),
-            });
-          }
-        });
-      }
 
       const active = computeActiveStickyHeaders(tableRect, blocks, stickyTop);
       if (!active.h1 && !active.h2) return;
@@ -618,7 +583,7 @@ export function TableStickyHeaders({
       const colWidths = measureTableColumnWidths(table, tableWidth, rows);
       const signature = `${tableIdx}:${rowIndices.join(",")}:${colWidths.join(",")}:${table.getAttribute("data-header-sig") ?? ""}`;
 
-      overlays.push({
+      nextOverlays.push({
         id: `sticky-table-${tableIdx}`,
         table,
         wrapper,
@@ -638,8 +603,10 @@ export function TableStickyHeaders({
       });
     });
 
-    setSnapshot({ overlays, badges });
-  }, [containerRef, editable]);
+    setOverlays((prev) =>
+      prev.length === 0 && nextOverlays.length === 0 ? prev : nextOverlays,
+    );
+  }, [containerRef]);
 
   const scheduleRecompute = useCallback(() => {
     if (rafRef.current !== null) return;
@@ -686,29 +653,13 @@ export function TableStickyHeaders({
     };
   }, [containerRef, editor, recompute, scheduleRecompute]);
 
-  if (snapshot.overlays.length === 0 && snapshot.badges.length === 0) {
+  if (overlays.length === 0) {
     return null;
   }
 
   return (
     <>
-      {snapshot.badges.map((badge) => (
-        <span
-          key={badge.id}
-          aria-hidden
-          data-table-header-badge={badge.level}
-          style={{ left: badge.left, top: badge.top }}
-          className={cn(
-            "pointer-events-none fixed z-[18] rounded border px-1 py-0.5 text-[10px] leading-none font-semibold tracking-tight shadow-xs select-none",
-            badge.level === 1
-              ? "border-primary/40 bg-primary text-primary-foreground"
-              : "border-border-strong bg-surface-raised text-foreground",
-          )}
-        >
-          H{badge.level}
-        </span>
-      ))}
-      {snapshot.overlays.map((entry) => (
+      {overlays.map((entry) => (
         <StickyTableOverlay
           key={entry.id}
           entry={entry}

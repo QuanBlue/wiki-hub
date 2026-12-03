@@ -2246,6 +2246,13 @@ export const TableActiveRowHighlight = Extension.create({
             ) {
               return DecorationSet.empty;
             }
+            if (
+              state.selection instanceof CellSelection &&
+              state.selection.isColSelection() &&
+              !state.selection.isRowSelection()
+            ) {
+              return DecorationSet.empty;
+            }
             const rect = selectedRect(state);
             const nodes: Decoration[] = [];
             rect.table.forEach((rowNode, rowOffset, rowIndex) => {
@@ -2262,6 +2269,127 @@ export const TableActiveRowHighlight = Extension.create({
               ? DecorationSet.create(state.doc, nodes)
               : DecorationSet.empty;
           },
+        },
+      }),
+    ];
+  },
+});
+
+const TABLE_HEADER_BADGES_KEY = new PluginKey<{
+  editable: boolean;
+  decorations: DecorationSet;
+}>("tableHeaderBadges");
+
+function resolveTableRowHeaderLevels(table: PMNode): TableHeaderLevel[] {
+  let inLeadingImplicit = true;
+  const levels: TableHeaderLevel[] = [];
+  table.forEach((rowNode, _rowOffset, rowIndex) => {
+    let allHeaderCells = rowNode.childCount > 0;
+    rowNode.forEach((cell) => {
+      if (cell.type.spec.tableRole !== "header_cell") allHeaderCells = false;
+    });
+    if (rowIndex === 0 && !allHeaderCells) {
+      inLeadingImplicit = false;
+    }
+    const explicit = normaliseTableHeaderLevel(rowNode.attrs.headerLevel);
+    if (explicit !== null) {
+      inLeadingImplicit = false;
+      levels.push(explicit);
+      return;
+    }
+    if (inLeadingImplicit && allHeaderCells) {
+      levels.push(1);
+      return;
+    }
+    inLeadingImplicit = false;
+    levels.push(null);
+  });
+  return levels;
+}
+
+function createTableHeaderBadgeElement(level: 1 | 2): HTMLElement {
+  const badge = document.createElement("span");
+  badge.className = "wikihub-table-header-badge";
+  badge.setAttribute("aria-hidden", "true");
+  badge.setAttribute("contenteditable", "false");
+  badge.setAttribute("data-table-header-badge", String(level));
+  return badge;
+}
+
+function buildTableHeaderBadgeDecorations(
+  doc: PMNode,
+  editable: boolean,
+): DecorationSet {
+  if (!editable) return DecorationSet.empty;
+  const widgets: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "table") return undefined;
+    const levels = resolveTableRowHeaderLevels(node);
+    const tableStart = pos + 1;
+    node.forEach((rowNode, rowOffset, rowIndex) => {
+      const level = levels[rowIndex];
+      if (!level || rowNode.childCount === 0) return;
+      const firstCell = rowNode.firstChild!;
+      const firstCellPos = tableStart + rowOffset + 1;
+      const widgetPos = firstCellPos + firstCell.nodeSize - 1;
+      widgets.push(
+        Decoration.widget(widgetPos, () => createTableHeaderBadgeElement(level), {
+          side: 1,
+          ignoreSelection: true,
+          key: `table-header-badge-${level}`,
+        }),
+      );
+    });
+    return false;
+  });
+  return widgets.length > 0
+    ? DecorationSet.create(doc, widgets)
+    : DecorationSet.empty;
+}
+
+/**
+ * Anchors compact `H1` / `H2` header-level corner micro-tabs directly inside the
+ * first cell of each sticky header row in edit mode so they never lag or detach
+ * during vertical scrolling.
+ */
+export const TableHeaderBadges = Extension.create({
+  name: "tableHeaderBadges",
+
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    return [
+      new Plugin<{ editable: boolean; decorations: DecorationSet }>({
+        key: TABLE_HEADER_BADGES_KEY,
+        state: {
+          init: (_config, state) => ({
+            editable: editor.isEditable,
+            decorations: buildTableHeaderBadgeDecorations(
+              state.doc,
+              editor.isEditable,
+            ),
+          }),
+          apply: (tr, prev, _oldState, newState) => {
+            const editable = editor.isEditable;
+            if (!editable) {
+              return prev.editable
+                ? { editable: false, decorations: DecorationSet.empty }
+                : prev;
+            }
+            if (!tr.docChanged && prev.editable) {
+              return prev;
+            }
+            return {
+              editable: true,
+              decorations: buildTableHeaderBadgeDecorations(newState.doc, true),
+            };
+          },
+        },
+        props: {
+          decorations: (state) =>
+            editor.isEditable
+              ? (TABLE_HEADER_BADGES_KEY.getState(state)?.decorations ??
+                DecorationSet.empty)
+              : DecorationSet.empty,
         },
       }),
     ];

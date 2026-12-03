@@ -840,6 +840,18 @@ describe("table active row highlight", () => {
     expect(rows[0]!.classList.contains("wikihub-active-table-row")).toBe(true);
     expect(rows[1]!.classList.contains("wikihub-active-table-row")).toBe(true);
 
+    // Selecting only a column does not wash every row across the table with active-row tint.
+    act(() => {
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(
+          CellSelection.create(doc, cellPositions[0]!, cellPositions[2]!),
+        ),
+      );
+    });
+    expect(table.querySelectorAll(".selectedCell")).toHaveLength(2);
+    expect(table.querySelectorAll(".wikihub-active-table-row")).toHaveLength(0);
+
     act(() => {
       editor.commands.setTextSelection(outsidePos);
     });
@@ -1012,6 +1024,8 @@ describe("sticky 2-level table headers", () => {
       });
       expect(overlay.textContent).toContain("Main H1");
       expect(overlay.textContent).toContain("Sub H2");
+      // Cloned sticky overlay rows never duplicate edit-mode header badges.
+      expect(overlay.querySelector("[data-table-header-badge]")).toBeNull();
 
       // Scroll-by spy on click-to-jump
       const scrollBySpy = vi.fn();
@@ -1025,7 +1039,27 @@ describe("sticky 2-level table headers", () => {
       fireEvent.click(firstStickyCell);
       expect(scrollBySpy).toHaveBeenCalled();
 
-      // Now bring row 0 & 1 back into viewport below stickyTop=0 -> H1/H2 edit badges appear, overlay hides.
+      // Edit badges live directly inside each header row's first cell and keep cell textContent clean.
+      const badge1 = editView.container.querySelector(
+        '[data-table-header-badge="1"]',
+      ) as HTMLElement | null;
+      const badge2 = editView.container.querySelector(
+        '[data-table-header-badge="2"]',
+      ) as HTMLElement | null;
+      expect(badge1).not.toBeNull();
+      expect(badge2).not.toBeNull();
+      const firstHeaderCell = editRows[0]!.querySelector("th");
+      const secondHeaderCell = editRows[1]!.querySelector("th");
+      expect(badge1!.closest("th")).toBe(firstHeaderCell);
+      expect(badge2!.closest("th")).toBe(secondHeaderCell);
+      expect(badge1!.textContent).toBe("");
+      expect(badge2!.textContent).toBe("");
+      expect(firstHeaderCell!.textContent).toBe("Main H1");
+      expect(editorOf(editView.container).getHTML()).not.toContain(
+        "data-table-header-badge",
+      );
+
+      // Now bring row 0 & 1 back into viewport below stickyTop=0 -> overlay hides while cell-anchored badges remain in their cells.
       rect(editView.table, 20, 500, 100, 600);
       rect(editRows[0]!, 20, 500, 100, 40);
       rect(editRows[1]!, 20, 500, 140, 32);
@@ -1034,12 +1068,12 @@ describe("sticky 2-level table headers", () => {
       });
       await waitFor(() => {
         expect(
-          editView.container.querySelector('[data-table-header-badge="1"]'),
-        ).not.toBeNull();
-        expect(
-          editView.container.querySelector('[data-table-header-badge="2"]'),
-        ).not.toBeNull();
+          editView.container.querySelector('[data-sticky-table-overlay="true"]'),
+        ).toBeNull();
       });
+      expect(
+        editView.container.querySelector('[data-table-header-badge="1"]')?.closest("th"),
+      ).toBe(firstHeaderCell);
 
       editView.unmount();
 
@@ -1085,11 +1119,44 @@ describe("sticky 2-level table headers", () => {
       expect(
         exportView.container.querySelector('[data-sticky-table-overlay="true"]'),
       ).toBeNull();
+      expect(
+        exportView.container.querySelector("[data-table-header-badge]"),
+      ).toBeNull();
       exportView.unmount();
     } finally {
       window.requestAnimationFrame = origRaf;
       window.cancelAnimationFrame = origCancelRaf;
     }
+  });
+
+  it("renders cell-anchored H1 badge for implicit leading th rows and removes it when cleared", async () => {
+    const view = await renderTable(
+      "<table><tbody><tr><th><p>STT</p></th><th><p>Name</p></th></tr><tr><td><p>1</p></td><td><p>Item</p></td></tr></tbody></table>",
+    );
+    const firstTh = view.table.querySelector("tr th")!;
+    const badge = view.container.querySelector(
+      '[data-table-header-badge="1"]',
+    ) as HTMLElement | null;
+    expect(badge).not.toBeNull();
+    expect(badge!.closest("th")).toBe(firstTh);
+
+    const editor = editorOf(view.container);
+    act(() => {
+      editor.commands.setTextSelection(4);
+      setTableRowHeaderLevel(editor, null);
+    });
+    expect(view.container.querySelector("[data-table-header-badge]")).toBeNull();
+
+    act(() => {
+      setTableRowHeaderLevel(editor, 2);
+    });
+    const updatedBadge = view.container.querySelector(
+      '[data-table-header-badge="2"]',
+    ) as HTMLElement | null;
+    expect(updatedBadge).not.toBeNull();
+    expect(updatedBadge!.closest("th")).toBe(
+      view.table.querySelector("tr th"),
+    );
   });
 });
 

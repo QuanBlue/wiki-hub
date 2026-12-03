@@ -961,19 +961,31 @@
 
   /* Subtle active-row guide in edit mode so authors can trace wide tables
      across columns without mistaking the row. Uses an inset box-shadow so it
-     layers cleanly over custom cell fills and diagonal borders while leaving
-     .selectedCell's stronger selection highlight untouched. */
-  .ProseMirror[contenteditable="true"] tr.wikihub-active-table-row > td:not(.selectedCell),
-  .ProseMirror[contenteditable="true"] tr.wikihub-active-table-row > th:not(.selectedCell) {
+     layers cleanly over regular cell fills while keeping custom-colored header
+     cells crisp instead of looking washed out. */
+  .ProseMirror[contenteditable="true"]
+    tr.wikihub-active-table-row
+    > td:not(.selectedCell),
+  .ProseMirror[contenteditable="true"]
+    tr.wikihub-active-table-row
+    > th:not(.selectedCell):not([style*="background-color"]) {
     box-shadow: inset 0 0 0 9999px
-      color-mix(in oklab, var(--selection) 28%, transparent);
+      color-mix(in oklab, var(--selection) 12%, transparent);
   }
 
-  .ProseMirror[contenteditable="true"] tr.wikihub-active-table-row > :first-child:not(.selectedCell) {
+  .ProseMirror[contenteditable="true"]
+    tr.wikihub-active-table-row
+    > :first-child:not(.selectedCell):not(th[style*="background-color"]) {
     box-shadow:
-      inset 2px 0 0 color-mix(in oklab, var(--primary) 55%, transparent),
+      inset 2px 0 0 color-mix(in oklab, var(--primary) 38%, transparent),
       inset 0 0 0 9999px
-        color-mix(in oklab, var(--selection) 28%, transparent);
+        color-mix(in oklab, var(--selection) 12%, transparent);
+  }
+
+  .ProseMirror[contenteditable="true"]
+    tr.wikihub-active-table-row
+    > th:first-child:not(.selectedCell)[style*="background-color"] {
+    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--primary) 45%, transparent);
   }
 
   /* Secondary (Level 2) sticky table header default surface when cells have
@@ -983,6 +995,54 @@
   .wikihub-sticky-header-table tr[data-header-level="2"] > th:not([style*="background-color"]) {
     background-color: var(--surface-sunken);
     font-weight: 600;
+  }
+
+  /* Compact edit-mode header level micro-tab anchored inside the top-left
+     corner of the row's first cell so scrolling never desynchronizes it.
+     Label text is rendered via ::before so cell textContent stays clean. */
+  .ProseMirror[contenteditable="true"] .wikihub-table-header-badge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    height: 13px;
+    padding: 0 4px 0 3px;
+    border-radius: 0 0 4px 0;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.85;
+    backdrop-filter: blur(4px);
+    transition: opacity 150ms ease;
+  }
+
+  .ProseMirror[contenteditable="true"] .wikihub-table-header-badge::before {
+    content: "H" attr(data-table-header-badge);
+  }
+
+  .ProseMirror[contenteditable="true"] .wikihub-table-header-badge[data-table-header-badge="1"] {
+    background-color: color-mix(in oklab, var(--surface-raised) 90%, transparent);
+    color: var(--foreground);
+    border-left: 2px solid var(--primary);
+    border-right: 1px solid color-mix(in oklab, var(--border-strong) 70%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--border-strong) 70%, transparent);
+  }
+
+  .ProseMirror[contenteditable="true"] .wikihub-table-header-badge[data-table-header-badge="2"] {
+    background-color: color-mix(in oklab, var(--surface-sunken) 92%, transparent);
+    color: var(--muted-foreground);
+    border-left: 2px solid var(--border-strong);
+    border-right: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  }
+
+  .ProseMirror[contenteditable="true"] tr:hover .wikihub-table-header-badge {
+    opacity: 1;
   }
 
   /* Floating sticky 2-level table header overlay synchronized with vertical

@@ -181,6 +181,27 @@ describe("table actions", () => {
   const TABLE =
     "<table><tbody><tr><td><p>one</p></td><td><p>two</p></td></tr><tr><td><p>three</p></td><td><p>four</p></td></tr></tbody></table>";
 
+  async function rightClickCell(
+    dom: HTMLElement,
+    cellIndex = 0,
+    clientX = 120,
+    clientY = 140,
+  ) {
+    const cell = dom.querySelectorAll("td, th")[cellIndex];
+    expect(cell).toBeDefined();
+    act(() => {
+      cell!.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+        }),
+      );
+    });
+    return await screen.findByRole("toolbar", { name: "Table actions" });
+  }
+
   async function inTable() {
     const view = await renderEditor(TABLE);
     const cells: number[] = [];
@@ -192,11 +213,11 @@ describe("table actions", () => {
       view.dom.focus();
       placeCaret(view.editor, cells[0]! + 2);
     });
-    const menu = await screen.findByRole("toolbar", { name: "Table actions" });
+    const menu = await rightClickCell(view.dom, 0);
     return { ...view, cells, menu };
   }
 
-  it("appears while the caret is in a table, and goes when it leaves", async () => {
+  it("opens only on right-click inside a table cell and closes when leaving or scrolling", async () => {
     const { editor, dom } = await renderEditor(`<p>outside</p>${TABLE}`);
     expect(screen.queryByRole("toolbar", { name: "Table actions" })).toBeNull();
 
@@ -208,9 +229,11 @@ describe("table actions", () => {
       dom.focus();
       editor.commands.setTextSelection(cell + 2);
     });
-    expect(
-      await screen.findByRole("toolbar", { name: "Table actions" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "Table actions" })).toBeNull();
+
+    const menu = await rightClickCell(dom, 0, 130, 150);
+    expect(menu).toHaveStyle({ left: "130px", top: "150px" });
+
     act(() => {
       editor.commands.setTextSelection(2);
     });
@@ -226,7 +249,7 @@ describe("table actions", () => {
   });
 
   it("merges the selected cells and splits them again", async () => {
-    const { editor, cells, user } = await inTable();
+    const { editor, dom, cells, user } = await inTable();
 
     expect(
       screen.getByRole("button", { name: "Merge selected cells" }),
@@ -237,26 +260,29 @@ describe("table actions", () => {
         tr.setSelection(CellSelection.create(doc, cells[0]!, cells[1]!)),
       );
     });
+    await rightClickCell(dom, 0);
     await user.click(
       await screen.findByRole("button", { name: "Merge selected cells" }),
     );
     expect(editor.getHTML()).toContain('colspan="2"');
 
     act(() => {
-      editor.commands.setTextSelection(cells[0]! + 2);
+      placeCaret(editor, cells[0]! + 2);
     });
+    await rightClickCell(dom, 0);
     await user.click(await screen.findByRole("button", { name: "Split cell" }));
     expect(editor.getHTML()).not.toContain('colspan="2"');
   });
 
   it("colours a cell, and adds a row and a column", async () => {
-    const { editor, user, cells } = await inTable();
+    const { editor, dom, user, cells } = await inTable();
 
     await user.click(screen.getByRole("button", { name: "Cell colour" }));
     await user.click(await screen.findByRole("gridcell", { name: "Colour 4" }));
     expect(editor.getHTML()).toContain("background-color");
 
     act(() => placeCaret(editor, cells[0]! + 2));
+    await rightClickCell(dom, 0);
     await user.click(await screen.findByRole("button", { name: /^Add$/ }));
     await user.hover(await screen.findByRole("menuitem", { name: "Add row" }));
     fireEvent.click(
@@ -265,6 +291,7 @@ describe("table actions", () => {
     expect((editor.getHTML().match(/<tr/g) ?? []).length).toBe(3);
 
     act(() => placeCaret(editor, cells[0]! + 2));
+    await rightClickCell(dom, 0);
     await user.click(await screen.findByRole("button", { name: /^Add$/ }));
     await user.hover(await screen.findByRole("menuitem", { name: "Add row" }));
     fireEvent.click(
@@ -273,6 +300,7 @@ describe("table actions", () => {
     expect((editor.getHTML().match(/<tr/g) ?? []).length).toBe(4);
 
     act(() => placeCaret(editor, cells[0]! + 2));
+    await rightClickCell(dom, 0);
     await user.click(await screen.findByRole("button", { name: /^Add$/ }));
     await user.hover(
       await screen.findByRole("menuitem", { name: "Add column" }),
@@ -283,6 +311,7 @@ describe("table actions", () => {
     expect((editor.getHTML().match(/<td/g) ?? []).length).toBeGreaterThan(8);
 
     act(() => placeCaret(editor, cells[0]! + 2));
+    await rightClickCell(dom, 0);
     await user.click(await screen.findByRole("button", { name: /^Add$/ }));
     await user.hover(
       await screen.findByRole("menuitem", { name: "Add column" }),
@@ -294,7 +323,7 @@ describe("table actions", () => {
   });
 
   it("edits table borders across the whole table and resets to default", async () => {
-    const { editor, user } = await inTable();
+    const { editor, dom, user } = await inTable();
 
     await user.click(screen.getByRole("button", { name: "Table borders" }));
 
@@ -305,6 +334,8 @@ describe("table actions", () => {
     ).toBe(4);
 
     // Selecting Double upgrades from "none" to "all" and bumps thin width to 3px
+    await rightClickCell(dom, 0);
+    await user.click(screen.getByRole("button", { name: "Table borders" }));
     await user.click(screen.getByRole("button", { name: "Style" }));
     await user.click(screen.getByRole("radio", { name: "Double" }));
     expect(editor.getHTML()).toContain("border: 3px double");
@@ -315,6 +346,8 @@ describe("table actions", () => {
     expect(editor.getHTML()).toContain("border-right: 0px solid transparent");
 
     // Inside horizontal border applies inner row divider only
+    await rightClickCell(dom, 0);
+    await user.click(screen.getByRole("button", { name: "Table borders" }));
     await user.click(
       screen.getByRole("radio", { name: "Inside horizontal border" }),
     );
@@ -322,6 +355,8 @@ describe("table actions", () => {
     expect(editor.getHTML()).toContain("border-left: 0px solid transparent");
 
     // Single-edge Bottom border sets bottom on the bottom row
+    await rightClickCell(dom, 0);
+    await user.click(screen.getByRole("button", { name: "Table borders" }));
     await user.click(screen.getByRole("button", { name: "Style" }));
     await user.click(screen.getByRole("radio", { name: "Dashed" }));
     await user.click(screen.getByRole("radio", { name: "2px" }));
@@ -329,12 +364,14 @@ describe("table actions", () => {
     expect(editor.getHTML()).toContain("border-bottom: 2px dashed");
 
     // Reset clears all inline border styles
+    await rightClickCell(dom, 0);
+    await user.click(screen.getByRole("button", { name: "Table borders" }));
     await user.click(screen.getByRole("button", { name: "Default" }));
     expect(editor.getHTML()).not.toContain("border");
   });
 
   it("scopes border edits to selected cells when a multi-cell selection is active", async () => {
-    const { editor, cells, user } = await inTable();
+    const { editor, dom, cells, user } = await inTable();
 
     act(() => {
       const { doc, tr } = editor.state;
@@ -342,6 +379,7 @@ describe("table actions", () => {
         tr.setSelection(CellSelection.create(doc, cells[0]!, cells[1]!)),
       );
     });
+    await rightClickCell(dom, 0);
 
     await user.click(screen.getByRole("button", { name: "Table borders" }));
 
@@ -352,7 +390,7 @@ describe("table actions", () => {
   });
 
   it("deletes a row and a column", async () => {
-    const { editor, user, cells } = await inTable();
+    const { editor, dom, user, cells } = await inTable();
 
     await user.click(screen.getByRole("button", { name: /^Delete$/ }));
     await user.click(
@@ -360,6 +398,7 @@ describe("table actions", () => {
     );
     expect((editor.getHTML().match(/<tr/g) ?? []).length).toBe(1);
     act(() => placeCaret(editor, cells[0]! + 2));
+    await rightClickCell(dom, 0);
     await user.click(await screen.findByRole("button", { name: /^Delete$/ }));
     await user.click(
       await screen.findByRole("menuitem", { name: "Delete column" }),
@@ -637,17 +676,19 @@ describe("table actions", () => {
   });
 
   it("applies text formatting from the second row of the table toolbar on single and multi-cell selections", async () => {
-    const { editor, cells, menu, user } = await inTable();
+    const { editor, dom, cells, user } = await inTable();
 
+    let menu = screen.getByRole("toolbar", { name: "Table actions" });
     expect(menu.textContent).toBe("");
 
-    // Select text inside first cell ("one") and format via row 2 buttons.
+    // Format the first cell via single-cell CellSelection + right-click row 2 buttons.
     act(() => {
-      editor.commands.setTextSelection({
-        from: cells[0]! + 2,
-        to: cells[0]! + 5,
-      });
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(CellSelection.create(doc, cells[0]!, cells[0]!)),
+      );
     });
+    menu = await rightClickCell(dom, 0);
     await user.click(within(menu).getByRole("button", { name: "Bold" }));
     expect(editor.getHTML()).toContain("<strong>one</strong>");
 
@@ -672,6 +713,7 @@ describe("table actions", () => {
         tr.setSelection(CellSelection.create(doc, cells[0]!, cells[1]!)),
       );
     });
+    menu = await rightClickCell(dom, 0);
 
     await user.click(within(menu).getByRole("button", { name: "Text colour" }));
     await user.click(await screen.findByRole("gridcell", { name: "Colour 31" }));
@@ -728,22 +770,24 @@ describe("table actions", () => {
   });
 
   it("sets and clears Header 1 / Header 2 row levels from the table toolbar", async () => {
-    const { editor, dom, menu, user } = await inTable();
-    expect(menu.textContent).toBe("");
+    const { editor, dom, menu: initialMenu, user } = await inTable();
+    expect(initialMenu.textContent).toBe("");
 
-    await user.click(within(menu).getByRole("button", { name: "Header row" }));
+    await user.click(within(initialMenu).getByRole("button", { name: "Header row" }));
     await user.click(await screen.findByRole("menuitem", { name: "Header 1" }));
     let firstRow = dom.querySelector("tr")!;
     expect(firstRow).toHaveAttribute("data-header-level", "1");
     expect(firstRow.querySelectorAll("th")).toHaveLength(2);
 
-    await user.click(within(menu).getByRole("button", { name: "Header row" }));
+    const h2Menu = await rightClickCell(dom, 0);
+    await user.click(within(h2Menu).getByRole("button", { name: "Header row" }));
     await user.click(await screen.findByRole("menuitem", { name: "Header 2" }));
     firstRow = dom.querySelector("tr")!;
     expect(firstRow).toHaveAttribute("data-header-level", "2");
     expect(firstRow.querySelectorAll("th")).toHaveLength(2);
 
-    await user.click(within(menu).getByRole("button", { name: "Header row" }));
+    const normalMenu = await rightClickCell(dom, 0);
+    await user.click(within(normalMenu).getByRole("button", { name: "Header row" }));
     await user.click(await screen.findByRole("menuitem", { name: "Normal row" }));
     firstRow = dom.querySelector("tr")!;
     expect(firstRow).not.toHaveAttribute("data-header-level");
