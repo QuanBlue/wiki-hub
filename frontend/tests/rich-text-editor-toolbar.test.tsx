@@ -195,6 +195,25 @@ describe("toolbar menus", () => {
     expect(editor.getHTML()).toContain("rgb(18, 52, 86)");
   });
 
+  it("renders a 50-swatch palette with visible borders and matches normalized rgb active colours", async () => {
+    const { editor, selectAll, button, user } = await renderEditor(
+      '<p><span style="color: rgb(220, 38, 38)">Alert</span></p>',
+    );
+    selectAll();
+    expect(editor.getHTML()).toContain("rgb(220, 38, 38)");
+
+    await user.click(button("Text colour"));
+    const grid = await screen.findByRole("grid", { name: "Text colour palette" });
+    const swatches = within(grid).getAllByRole("gridcell");
+    expect(swatches).toHaveLength(50);
+    // Light swatches (e.g. white at index 9) keep an explicit border so they stay visible.
+    expect(swatches[9]!).toHaveClass("border", "border-foreground/20");
+    // Palette swatch #dc2626 matches parsed rgb(220, 38, 38).
+    const selected = within(grid).getAllByRole("gridcell", { selected: true });
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toHaveAttribute("aria-label", "Colour 31");
+  });
+
   it("highlights text, and clears the highlight", async () => {
     const { editor, selectAll, button, user } = await renderEditor();
     selectAll();

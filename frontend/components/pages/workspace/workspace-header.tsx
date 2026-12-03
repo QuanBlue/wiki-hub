@@ -170,6 +170,7 @@ export function WorkspaceHeader({
 
   return (
     <div
+      data-sticky-chrome={isSticky && showHeader ? "true" : undefined}
       className={cn(
         "flex flex-wrap items-center justify-between gap-3",
         isSticky

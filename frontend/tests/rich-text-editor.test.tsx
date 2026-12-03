@@ -704,7 +704,7 @@ describe("RichTextEditor tables", () => {
 
     expect(reader).toHaveClass("[&_table]:table-fixed");
     expect(reader).toHaveClass("[&_td]:break-words");
-    expect(reader).toHaveClass("[&_td]:min-w-24", "[&_td]:leading-[1.45]");
+    expect(reader).toHaveClass("[&_td]:min-w-12", "[&_td]:leading-[1.45]");
     expect(reader).toHaveClass("[&_.tableWrapper]:overflow-y-hidden");
     const table = reader.querySelector("table") as HTMLTableElement;
     expect(table).toBeInTheDocument();
@@ -1131,7 +1131,6 @@ describe("RichTextEditor code blocks", () => {
   });
 
   it("indents and outdents code with Tab and Shift+Tab instead of leaving the block", async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <RichTextEditor

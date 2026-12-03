@@ -32,17 +32,29 @@ import {
   type TableBorderStyle,
   type TableBorderWidth,
 } from "./table-extensions";
+import { colorsMatch } from "./toolbar-controls";
 
 const BORDER_COLOR_PALETTE = [
   "var(--border)",
   "var(--border-strong)",
-  "var(--muted-foreground)",
-  "var(--foreground)",
-  "var(--primary)",
-  "var(--wh-info)",
-  "var(--wh-success)",
-  "var(--wh-warning)",
-  "var(--danger)",
+  "#000000",
+  "#374151",
+  "#6b7280",
+  "#9ca3af",
+  "#cbd5e1",
+  "#e2e8f0",
+  "#f1f5f9",
+  "#ffffff",
+  "#dc2626",
+  "#ea580c",
+  "#d97706",
+  "#16a34a",
+  "#0d9488",
+  "#0284c7",
+  "#2563eb",
+  "#7c3aed",
+  "#db2777",
+  "#1e40af",
 ];
 
 const BORDER_STYLES: TableBorderStyle[] = [
@@ -498,60 +510,12 @@ export function TableBorderMenu({
           </div>
         ) : null}
 
-        {/* Single-row Colour swatches + custom picker */}
+        {/* Colour swatches + custom picker */}
         <div className="space-y-1.5">
-          <div className="text-muted-foreground text-[11px] font-medium">
-            {t("editor.borderColour")}
-          </div>
-          <div className="flex items-center gap-1">
-            <div
-              role="grid"
-              aria-label={t("editor.borderColourPaletteAria")}
-              className="flex flex-1 items-center gap-1"
-            >
-              {BORDER_COLOR_PALETTE.map((color, index) => {
-                const label = t("editor.colourSwatchAria", {
-                  index: index + 1,
-                });
-                const selected =
-                  config.placement !== "none" && config.color === color;
-                return (
-                  <button
-                    key={`${color}-${index}`}
-                    type="button"
-                    role="gridcell"
-                    aria-label={label}
-                    aria-selected={selected}
-                    title={label}
-                    className={cn(
-                      "border-border/80 focus-visible:ring-ring relative flex size-6 cursor-pointer items-center justify-center rounded-sm border transition-transform duration-100 hover:z-10 hover:scale-110 focus-visible:z-10 focus-visible:scale-110 focus-visible:ring-2 focus-visible:outline-none",
-                      selected && "ring-primary ring-offset-surface ring-2 ring-offset-1",
-                    )}
-                    style={{ backgroundColor: color }}
-                    onClick={() =>
-                      commit({
-                        ...config,
-                        placement:
-                          config.placement === "none"
-                            ? "all"
-                            : config.placement,
-                        color,
-                      })
-                    }
-                  >
-                    {selected ? (
-                      <span
-                        aria-hidden
-                        className="bg-surface text-foreground flex size-3.5 items-center justify-center rounded-full shadow-xs"
-                      >
-                        <Check className="size-2.5" />
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground text-[11px] font-medium">
+              {t("editor.borderColour")}
+            </span>
             <label
               title={t("editor.customBorderColour")}
               className="border-border text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-within:ring-ring relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors duration-150 focus-within:ring-2"
@@ -574,6 +538,53 @@ export function TableBorderMenu({
                 className="sr-only"
               />
             </label>
+          </div>
+          <div
+            role="grid"
+            aria-label={t("editor.borderColourPaletteAria")}
+            className="grid grid-cols-10 gap-1"
+          >
+            {BORDER_COLOR_PALETTE.map((color, index) => {
+              const label = t("editor.colourSwatchAria", {
+                index: index + 1,
+              });
+              const selected =
+                config.placement !== "none" &&
+                colorsMatch(config.color, color);
+              return (
+                <button
+                  key={`${color}-${index}`}
+                  type="button"
+                  role="gridcell"
+                  aria-label={label}
+                  aria-selected={selected}
+                  title={label}
+                  className={cn(
+                    "border-foreground/20 hover:border-foreground/60 focus-visible:ring-ring relative flex size-5 cursor-pointer items-center justify-center rounded-[4px] border transition-transform duration-100 hover:z-10 hover:scale-115 focus-visible:z-10 focus-visible:scale-115 focus-visible:ring-2 focus-visible:outline-none",
+                    selected &&
+                      "ring-primary ring-offset-surface ring-2 ring-offset-1",
+                  )}
+                  style={{ backgroundColor: color }}
+                  onClick={() =>
+                    commit({
+                      ...config,
+                      placement:
+                        config.placement === "none" ? "all" : config.placement,
+                      color,
+                    })
+                  }
+                >
+                  {selected ? (
+                    <span
+                      aria-hidden
+                      className="bg-surface text-foreground border-border-strong/50 flex size-3.5 items-center justify-center rounded-full border shadow-xs"
+                    >
+                      <Check className="size-2.5" />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
         </div>
       </DropdownMenuContent>

@@ -12,6 +12,9 @@ import {
   Heading2,
   Heading3,
   Heading4,
+  Highlighter,
+  PaintBucket,
+  PaintRoller,
   Palette,
   Pilcrow,
   Table2,
@@ -30,6 +33,11 @@ import { useTranslation } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 import { headingLevels, TOGGLE_ON_CLASS } from "./content-normalize";
+import {
+  activateFormatPainter,
+  cancelFormatPainter,
+  getFormatPainterState,
+} from "./format-painter";
 
 export function ToolbarButton({
   editor,
@@ -217,27 +225,94 @@ export function AlignmentMenu({ editor }: { editor: Editor | null }) {
 // One palette for every colour picker in the toolbar (text colour, text
 // highlight and table-cell background), so they look and behave alike.
 export const colorPalette = [
-  "var(--primary-subtle)",
-  "var(--wh-info-bg)",
-  "var(--wh-warning-bg)",
-  "var(--wh-danger-bg)",
-  "var(--surface-selected)",
-  "var(--wh-success-bg)",
-  "var(--wh-warning)",
-  "var(--danger)",
-  "var(--primary)",
-  "var(--wh-info)",
-  "var(--surface-hover)",
-  "var(--border-strong)",
-  "var(--muted-foreground)",
-  "var(--foreground)",
-  "var(--primary-hover)",
-  "var(--surface-sunken)",
-  "var(--surface)",
-  "var(--surface-raised)",
-  "var(--border)",
-  "var(--background)",
+  // Row 1: Neutrals (black -> white)
+  "#000000",
+  "#1f2937",
+  "#374151",
+  "#4b5563",
+  "#6b7280",
+  "#9ca3af",
+  "#cbd5e1",
+  "#e2e8f0",
+  "#f1f5f9",
+  "#ffffff",
+  // Row 2: Soft tints / pastels
+  "#fee2e2",
+  "#ffedd5",
+  "#fef3c7",
+  "#fef9c3",
+  "#dcfce7",
+  "#ccfbf1",
+  "#e0f2fe",
+  "#dbeafe",
+  "#ede9fe",
+  "#fce7f3",
+  // Row 3: Light / medium-soft
+  "#fca5a5",
+  "#fdba74",
+  "#fcd34d",
+  "#fde047",
+  "#86efac",
+  "#5eead4",
+  "#7dd3fc",
+  "#93c5fd",
+  "#c4b5fd",
+  "#f9a8d4",
+  // Row 4: Vivid / standard
+  "#dc2626",
+  "#ea580c",
+  "#d97706",
+  "#ca8a04",
+  "#16a34a",
+  "#0d9488",
+  "#0284c7",
+  "#2563eb",
+  "#7c3aed",
+  "#db2777",
+  // Row 5: Deep / dark
+  "#991b1b",
+  "#9a3412",
+  "#92400e",
+  "#854d0e",
+  "#166534",
+  "#115e59",
+  "#075985",
+  "#1e40af",
+  "#5b21b6",
+  "#9d174d",
 ];
+
+function normalizeColorValue(value: string | null | undefined): string {
+  if (!value) return "";
+  const trimmed = value.trim().toLowerCase();
+  const shortHex = trimmed.match(/^#([0-9a-f]{3})$/);
+  if (shortHex) {
+    const [r, g, b] = shortHex[1]!.split("");
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  const hex = trimmed.match(/^#([0-9a-f]{6})$/);
+  if (hex) return `#${hex[1]}`;
+  const rgb = trimmed.match(
+    /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/,
+  );
+  if (rgb) {
+    const toHex = (raw: string) =>
+      Math.max(0, Math.min(255, Number.parseInt(raw, 10)))
+        .toString(16)
+        .padStart(2, "0");
+    return `#${toHex(rgb[1]!)}${toHex(rgb[2]!)}${toHex(rgb[3]!)}`;
+  }
+  return trimmed;
+}
+
+export function colorsMatch(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const normA = normalizeColorValue(a);
+  const normB = normalizeColorValue(b);
+  return Boolean(normA && normB && normA === normB);
+}
 
 /**
  * The dropdown body shared by the colour pickers: a swatch grid, a clear
@@ -265,7 +340,7 @@ export function ColorPaletteContent({
   return (
     <DropdownMenuContent
       align="start"
-      className="w-52 p-2"
+      className="w-64 p-2.5"
       onPointerDown={(event) => {
         const target = event.target as HTMLElement;
         if (!target.closest("label, input")) event.preventDefault();
@@ -277,28 +352,29 @@ export function ColorPaletteContent({
       <div
         role="grid"
         aria-label={paletteAria}
-        className="grid grid-cols-5 overflow-hidden rounded-sm"
+        className="grid grid-cols-10 gap-1"
       >
         {colorPalette.map((color, index) => {
           const label = t("editor.colourSwatchAria", { index: index + 1 });
+          const selected = colorsMatch(current, color);
           return (
             <button
               key={`${color}-${index}`}
               type="button"
               role="gridcell"
               aria-label={label}
-              aria-selected={current === color}
+              aria-selected={selected}
               title={label}
-              className="border-surface focus-visible:ring-ring relative flex size-9 items-center justify-center border transition-transform duration-100 hover:z-10 hover:scale-110 hover:rounded-sm focus-visible:z-10 focus-visible:scale-110 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+              className="border-foreground/20 hover:border-foreground/60 focus-visible:ring-ring relative flex size-5 cursor-pointer items-center justify-center rounded-[4px] border transition-transform duration-100 hover:z-10 hover:scale-115 focus-visible:z-10 focus-visible:scale-115 focus-visible:ring-2 focus-visible:outline-none"
               style={{ backgroundColor: color }}
               onClick={() => onSelect(color)}
             >
-              {current === color ? (
+              {selected ? (
                 <span
                   aria-hidden
-                  className="bg-surface text-foreground flex size-4 items-center justify-center rounded-full shadow-sm"
+                  className="bg-surface text-foreground border-border-strong/50 flex size-3.5 items-center justify-center rounded-full border shadow-xs"
                 >
-                  <Check className="size-3" />
+                  <Check className="size-2.5" />
                 </span>
               ) : null}
             </button>
@@ -351,26 +427,47 @@ export function ColorMenu({
   const isText = kind === "text";
   const currentValue = useEditorState({
     editor,
-    selector: ({ editor: currentEditor }) =>
-      currentEditor?.getAttributes("textStyle")[
-        isText ? "color" : "backgroundColor"
-      ] ?? "",
+    selector: ({ editor: currentEditor }) => {
+      const markVal =
+        currentEditor?.getAttributes("textStyle")[
+          isText ? "color" : "backgroundColor"
+        ];
+      if (markVal) return markVal;
+      if (isText) {
+        return (
+          currentEditor?.getAttributes("tableCell").color ??
+          currentEditor?.getAttributes("tableHeader").color ??
+          ""
+        );
+      }
+      return "";
+    },
   });
-  const Icon = isText ? Type : Palette;
+  const Icon = isText ? Type : Highlighter;
   const { t } = useTranslation();
   const label = isText ? t("editor.textColour") : t("editor.textHighlight");
 
   function setColor(value: string | null) {
     if (!editor) return;
     const attributes = editor.getAttributes("textStyle");
-    editor
+    let chain = editor
       .chain()
       .focus()
       .setMark("textStyle", {
         ...attributes,
         [isText ? "color" : "backgroundColor"]: value,
-      })
-      .run();
+      });
+    if (isText && editor.isActive("table")) {
+      const isCellSelection = "$anchorCell" in editor.state.selection;
+      const hasCellColor = Boolean(
+        editor.getAttributes("tableCell").color ||
+          editor.getAttributes("tableHeader").color,
+      );
+      if (isCellSelection || (value === null && hasCellColor)) {
+        chain = chain.setCellAttribute("color", value);
+      }
+    }
+    chain.run();
     setOpen(false);
   }
 
@@ -519,6 +616,13 @@ export function CellColorMenu({
   const [open, setOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
   const { t } = useTranslation();
+  const currentCellColor = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor?.getAttributes("tableCell").backgroundColor ??
+      currentEditor?.getAttributes("tableHeader").backgroundColor ??
+      "",
+  });
 
   function setCellColor(value: string | null) {
     editor?.chain().focus().setCellAttribute("backgroundColor", value).run();
@@ -544,9 +648,21 @@ export function CellColorMenu({
               size="sm"
               aria-label={t("editor.cellColour")}
               disabled={!editor}
-              className="h-8 gap-0.5 px-1.5"
+              className={cn(
+                "h-8 gap-0.5 px-1.5",
+                currentCellColor && TOGGLE_ON_CLASS,
+              )}
             >
-              <Palette className="size-4" aria-hidden />
+              <span className="relative flex flex-col items-center">
+                <PaintBucket className="size-4" aria-hidden />
+                {currentCellColor ? (
+                  <span
+                    aria-hidden
+                    className="border-border absolute -bottom-1 h-[3px] w-4 rounded-full border"
+                    style={{ backgroundColor: currentCellColor }}
+                  />
+                ) : null}
+              </span>
               <ChevronDown className="size-3 opacity-70" aria-hidden />
             </Button>
           </TooltipTrigger>
@@ -558,6 +674,7 @@ export function CellColorMenu({
         paletteAria={t("editor.cellColourPaletteAria")}
         clearLabel={t("editor.clearCellColour")}
         customLabel={t("editor.customCellColour")}
+        current={currentCellColor}
         onSelect={setCellColor}
       />
     </DropdownMenu>
@@ -568,6 +685,7 @@ export function TableActionButton({
   editor,
   label,
   onClick,
+  active = false,
   disabled,
   className,
   children,
@@ -575,6 +693,7 @@ export function TableActionButton({
   editor: Editor | null;
   label: string;
   onClick: () => void;
+  active?: boolean;
   disabled?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -586,9 +705,14 @@ export function TableActionButton({
       variant="ghost"
       size="icon"
       aria-label={label}
+      aria-pressed={active || undefined}
       disabled={isDisabled}
       onClick={onClick}
-      className={cn(isDisabled && "pointer-events-none", className)}
+      className={cn(
+        active && TOGGLE_ON_CLASS,
+        isDisabled && "pointer-events-none",
+        className,
+      )}
     >
       {children}
     </Button>
@@ -608,6 +732,106 @@ export function TableActionButton({
       <TooltipContent side="top">{label}</TooltipContent>
     </Tooltip>
   );
+}
+
+/**
+ * Format Painter toolbar button shared by the top toolbar, table toolbar,
+ * and selection formatting bar. Single click paints once; double click locks
+ * continuous painting until clicked again or cancelled with Escape.
+ */
+export function FormatPainterButton({
+  editor,
+  variant = "toolbar",
+  onActivated,
+}: {
+  editor: Editor | null;
+  variant?: "toolbar" | "table";
+  onActivated?: () => void;
+}) {
+  const { t } = useTranslation();
+  const mode =
+    useEditorState({
+      editor,
+      selector: ({ editor: currentEditor }) =>
+        currentEditor
+          ? getFormatPainterState(currentEditor.state).mode
+          : "idle",
+    }) ?? "idle";
+
+  const active = mode !== "idle";
+  const label =
+    mode === "locked"
+      ? t("editor.copyFormatLocked")
+      : mode === "once"
+        ? t("editor.copyFormatActive")
+        : t("editor.copyFormat");
+  const tooltip = mode === "idle" ? t("editor.copyFormatHint") : label;
+  const isDisabled = !editor;
+
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      title={variant === "toolbar" ? tooltip : undefined}
+      aria-pressed={active || undefined}
+      data-format-painter-mode={mode}
+      disabled={isDisabled}
+      className={cn(
+        active && TOGGLE_ON_CLASS,
+        mode === "locked" && "ring-primary/60 ring-1",
+        variant === "table" && isDisabled && "pointer-events-none",
+      )}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (!editor) return;
+        if (event.detail >= 2) {
+          activateFormatPainter(editor, "locked", {
+            reuseExistingIfActive: true,
+          });
+          onActivated?.();
+          return;
+        }
+        if (mode !== "idle") {
+          cancelFormatPainter(editor);
+          return;
+        }
+        activateFormatPainter(editor, "once");
+        onActivated?.();
+      }}
+      onDoubleClick={() => {
+        if (!editor) return;
+        activateFormatPainter(editor, "locked", {
+          reuseExistingIfActive: true,
+        });
+        onActivated?.();
+      }}
+    >
+      <PaintRoller aria-hidden />
+    </Button>
+  );
+
+  if (variant === "table") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {isDisabled ? (
+            <span className="inline-flex cursor-not-allowed" tabIndex={-1}>
+              {button}
+            </span>
+          ) : (
+            button
+          )}
+        </TooltipTrigger>
+        <TooltipContent side="top">{tooltip}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return button;
 }
 export function MoreFormattingMenu({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);

@@ -1,7 +1,6 @@
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
-import { Table } from "@tiptap/extension-table";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import { translate } from "@/lib/i18n/core";
 import { lowlight } from "@/lib/code-highlight";
@@ -43,13 +42,18 @@ import {
 } from "./power-nodes";
 import { ResizableImage } from "./resizable-image";
 import { WhiteboardNode } from "@/components/pages/whiteboard-block";
+import { FormatPainter } from "./format-painter";
 import {
+  CustomTable,
   TABLE_CELL_MIN_WIDTH,
+  TableActiveRowHighlight,
+  TableCellBoundaryGuard,
   TableCellDragSelection,
   TableCellTripleClick,
   TableCellWithBackground,
   TableColumnResize,
   TableHeaderWithBackground,
+  TablePastePreserveFormatting,
   TableRowResize,
   TableRowWithHeight,
 } from "./table-extensions";
@@ -132,11 +136,15 @@ export function buildEditorExtensions({
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     BlockIndent,
     EmptyLineHint,
+    TableCellBoundaryGuard,
+    TableActiveRowHighlight,
+    TablePastePreserveFormatting,
     TableCellTripleClick,
     TableColumnResize,
     TableRowResize,
     TableCellDragSelection,
-    Table.configure({
+    FormatPainter,
+    CustomTable.configure({
       resizable: false,
       cellMinWidth: TABLE_CELL_MIN_WIDTH,
     }),

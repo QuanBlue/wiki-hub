@@ -1,9 +1,26 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { type Editor } from "@tiptap/react";
+import { Fragment, Slice } from "@tiptap/pm/model";
+import { CellSelection } from "@tiptap/pm/tables";
 import { describe, expect, it, vi } from "vitest";
 
+import {
+  getTableRowHeaderLevel,
+  setTableRowHeaderLevel,
+} from "@/components/pages/editor/table-extensions";
+import {
+  classifyTableHeaderBlocks,
+  computeActiveStickyHeaders,
+} from "@/components/pages/editor/table-sticky-headers";
 import {
   RichTextContent,
   RichTextEditor,
@@ -66,6 +83,14 @@ const cellsOf = (table: HTMLTableElement) =>
   Array.from(table.querySelectorAll("td"));
 const marked = (table: HTMLTableElement) =>
   table.querySelectorAll(".wikihub-column-resize-target");
+
+function editorOf(container: HTMLElement): Editor {
+  return (
+    container.querySelector(".ProseMirror") as HTMLElement & {
+      editor: Editor;
+    }
+  ).editor;
+}
 
 describe("table column resize hover", () => {
   it("lights up the boundary a pointer is next to, and clears it on leaving", async () => {
@@ -132,7 +157,7 @@ describe("table column resize hover", () => {
 });
 
 describe("table column resize drag", () => {
-  it("trades width between neighbours and saves the new widths on release", async () => {
+  it("resizes only the dragged column so neighbours shift cleanly and saves widths on release", async () => {
     const onChange = vi.fn();
     const { table } = await renderTable(GRID, onChange);
     layOut(table);
@@ -149,20 +174,28 @@ describe("table column resize drag", () => {
 
     fireEvent.mouseMove(window, { clientX: 218 });
     expect(columns[0]!.style.width).toBe("220px");
-    expect(columns[1]!.style.width).toBe("180px");
+    expect(columns[1]!.style.width).toBe("200px");
+    expect(columns[2]!.style.width).toBe("200px");
+    expect(table.style.width).toBe("620px");
 
-    // Neither neighbour can shrink below the minimum width.
+    // Dragging far right grows the dragged column and table without shrinking neighbours.
     fireEvent.mouseMove(window, { clientX: 400 });
-    expect(columns[1]!.style.width).toBe("96px");
+    expect(columns[0]!.style.width).toBe("402px");
+    expect(columns[1]!.style.width).toBe("200px");
+    expect(table.style.width).toBe("802px");
+
+    // Dragging far left clamps only the dragged column at the minimum width.
     fireEvent.mouseMove(window, { clientX: -400 });
-    expect(columns[0]!.style.width).toBe("96px");
+    expect(columns[0]!.style.width).toBe("48px");
+    expect(columns[1]!.style.width).toBe("200px");
+    expect(table.style.width).toBe("448px");
 
     fireEvent.mouseMove(window, { clientX: 218 });
     fireEvent.mouseUp(window);
     expect(document.body.style.cursor).toBe("");
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(
-        expect.stringContaining("colwidth"),
+        expect.stringContaining('colwidth="220"'),
       ),
     );
     // A late move after release does nothing.
@@ -258,63 +291,63 @@ describe("table column resize with merged cells", () => {
   it("stretches and shrinks inner columns in Excel-imported tables without reverting or selecting cells", async () => {
     const onChange = vi.fn();
     const excelHtml =
-      '<table><thead><tr><th colspan="3" colwidth="96,96,96"><p>Sheet Title</p></th></tr></thead><tbody><tr><td colwidth="96"><p>1</p></td><td colwidth="96"><p>Item</p></td><td colwidth="96"><p>Note</p></td></tr></tbody></table>';
+      '<table><thead><tr><th colspan="3" colwidth="48,48,48"><p>Sheet Title</p></th></tr></thead><tbody><tr><td colwidth="48"><p>1</p></td><td colwidth="48"><p>Item</p></td><td colwidth="48"><p>Note</p></td></tr></tbody></table>';
     const { table } = await renderTable(excelHtml, onChange);
 
-    // Lay out as 96px columns (matching spreadsheet.py _MIN_COLUMN_PX = 96).
-    rect(table, 0, 288);
+    // Lay out as 48px columns (matching spreadsheet.py _MIN_COLUMN_PX = 48).
+    rect(table, 0, 144);
     const header = table.querySelector("th")!;
-    rect(header, 0, 288, 0, 40);
+    rect(header, 0, 144, 0, 40);
     const bodyCells = cellsOf(table);
-    bodyCells.forEach((cell, idx) => rect(cell, idx * 96, 96, 40, 40));
+    bodyCells.forEach((cell, idx) => rect(cell, idx * 48, 48, 40, 40));
 
     // Drag the inner boundary between column 0 and column 1 to the right,
     // dispatching mouseMove on the neighbouring cell so it bubbles through
     // document to window like a real browser drag.
-    fireEvent.mouseDown(bodyCells[0]!, { button: 0, clientX: 95, clientY: 60 });
-    fireEvent.mouseMove(bodyCells[1]!, { clientX: 155, clientY: 60 });
+    fireEvent.mouseDown(bodyCells[0]!, { button: 0, clientX: 47, clientY: 60 });
+    fireEvent.mouseMove(bodyCells[1]!, { clientX: 107, clientY: 60 });
 
     const columns = table.querySelectorAll("col");
-    expect(columns[0]!.style.width).toBe("156px");
-    expect(columns[1]!.style.width).toBe("96px");
-    expect(table.style.width).toBe("348px");
+    expect(columns[0]!.style.width).toBe("108px");
+    expect(columns[1]!.style.width).toBe("48px");
+    expect(table.style.width).toBe("204px");
     expect(table.querySelectorAll(".selectedCell")).toHaveLength(0);
 
     fireEvent.mouseUp(bodyCells[1]!);
 
     await waitFor(() => {
       const latestHtml = onChange.mock.calls.at(-1)?.[0] as string | undefined;
-      expect(latestHtml).toContain('colwidth="156,96,96"');
+      expect(latestHtml).toContain('colwidth="108,48,48"');
     });
-    expect(columns[0]!.style.width).toBe("156px");
-    expect(table.style.width).toBe("348px");
+    expect(columns[0]!.style.width).toBe("108px");
+    expect(table.style.width).toBe("204px");
 
-    // Now shrink the inner column 0 back from 156px to 116px and ensure
-    // column 1 stays at 96px instead of inflating.
+    // Now shrink the inner column 0 back from 108px to 68px and ensure
+    // column 1 stays at 48px and subsequent columns shift left cleanly.
     const updatedBodyCells = cellsOf(table);
-    rect(table, 0, 348);
-    rect(table.querySelector("th")!, 0, 348, 0, 40);
-    rect(updatedBodyCells[0]!, 0, 156, 40, 40);
-    rect(updatedBodyCells[1]!, 156, 96, 40, 40);
-    rect(updatedBodyCells[2]!, 252, 96, 40, 40);
+    rect(table, 0, 204);
+    rect(table.querySelector("th")!, 0, 204, 0, 40);
+    rect(updatedBodyCells[0]!, 0, 108, 40, 40);
+    rect(updatedBodyCells[1]!, 108, 48, 40, 40);
+    rect(updatedBodyCells[2]!, 156, 48, 40, 40);
 
     fireEvent.mouseDown(updatedBodyCells[0]!, {
       button: 0,
-      clientX: 155,
+      clientX: 107,
       clientY: 60,
     });
-    fireEvent.mouseMove(updatedBodyCells[0]!, { clientX: 115, clientY: 60 });
+    fireEvent.mouseMove(updatedBodyCells[0]!, { clientX: 67, clientY: 60 });
 
     const updatedColumns = table.querySelectorAll("col");
-    expect(updatedColumns[0]!.style.width).toBe("116px");
-    expect(updatedColumns[1]!.style.width).toBe("96px");
-    expect(table.style.width).toBe("308px");
+    expect(updatedColumns[0]!.style.width).toBe("68px");
+    expect(updatedColumns[1]!.style.width).toBe("48px");
+    expect(table.style.width).toBe("164px");
 
     fireEvent.mouseUp(updatedBodyCells[0]!);
 
     await waitFor(() => {
       const latestHtml = onChange.mock.calls.at(-1)?.[0] as string | undefined;
-      expect(latestHtml).toContain('colwidth="116,96,96"');
+      expect(latestHtml).toContain('colwidth="68,48,48"');
     });
   });
 
@@ -450,5 +483,720 @@ describe("table cell drag and shift-click selection", () => {
       clientY: 60,
     });
     expect(table.querySelectorAll(".selectedCell")).toHaveLength(4);
+  });
+});
+
+describe("table row and column insertion preserves formatting and sizing", () => {
+  it("preserves header/body formatting, uniform text colour, borders, colwidth, and row height when inserting columns", async () => {
+    const html = `
+      <table>
+        <tbody>
+          <tr style="height: 64px">
+            <th colspan="2" colwidth="120,180" style="background-color: #1e40af; border: 2px solid #0284c7;"><p style="text-align: center"><span style="color: #ffffff">Group</span></p></th>
+          </tr>
+          <tr style="height: 82px">
+            <td colwidth="120" style="background-color: #dbeafe; border: 1px solid #cbd5e1;"><p style="text-align: center">1</p></td>
+            <td colwidth="180" style="border: 1px solid #cbd5e1;"><p>Alpha</p></td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+
+    // Place caret in body row, col 0 ("1") and add a column after it (between col 0 and col 1).
+    let targetPos = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (!targetPos && node.isText && node.text === "1") {
+        targetPos = pos;
+      }
+    });
+    act(() => {
+      editor.commands.setTextSelection(targetPos);
+      editor.commands.addColumnAfter();
+    });
+
+    const rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveStyle({ height: "64px" });
+    expect(rows[1]).toHaveStyle({ height: "82px" });
+
+    // Row 0's colspan cell widens to 3 and keeps 120,120,180 (never inserting 0).
+    const headerCell = rows[0]!.querySelector("th")!;
+    expect(headerCell.colSpan).toBe(3);
+    expect(headerCell.getAttribute("colwidth")).toBe("120,120,180");
+
+    // Body row now has 3 cells: new cell at index 1 inherits col 0's fill, border, paragraph alignment, and 120px width.
+    const bodyCells = Array.from(rows[1]!.querySelectorAll("td"));
+    expect(bodyCells).toHaveLength(3);
+    expect(bodyCells[0]!.getAttribute("colwidth")).toBe("120");
+    expect(bodyCells[1]!.getAttribute("colwidth")).toBe("120");
+    expect(bodyCells[2]!.getAttribute("colwidth")).toBe("180");
+    expect(bodyCells[1]!.style.backgroundColor).toBe("rgb(219, 234, 254)");
+    expect(bodyCells[1]!.style.border).toContain("1px solid");
+    expect(bodyCells[1]!.querySelector("p")!.style.textAlign).toBe("center");
+
+    // Now place caret in a header cell of a non-spanning table and addColumnBefore: inherits white text colour & header bg.
+    const { container: c2, table: t2 } = await renderTable(
+      `<table><tbody>
+        <tr style="height: 52px">
+          <th colwidth="60" style="background-color: #1e40af;"><p><span style="color: #ffffff">STT</span></p></th>
+          <th colwidth="220" style="background-color: #1e40af;"><p><span style="color: #ffffff">Name</span></p></th>
+        </tr>
+        <tr style="height: 70px">
+          <td colwidth="60"><p style="text-align: center">1</p></td>
+          <td colwidth="220"><p>Node</p></td>
+        </tr>
+      </tbody></table>`,
+    );
+    const ed2 = editorOf(c2);
+    let sttPos = 0;
+    ed2.state.doc.descendants((node, pos) => {
+      if (!sttPos && node.isText && node.text === "STT") sttPos = pos;
+    });
+    act(() => {
+      ed2.commands.setTextSelection(sttPos);
+      ed2.commands.addColumnBefore();
+    });
+
+    const ths = Array.from(t2.querySelectorAll("th"));
+    expect(ths).toHaveLength(3);
+    expect(ths[0]!.style.backgroundColor).toBe("rgb(30, 64, 175)");
+    expect(ths[0]!.style.color).toBe("rgb(255, 255, 255)");
+    expect(ths[0]!.getAttribute("colwidth")).toBe("60");
+    expect(t2.querySelectorAll("tr")[0]).toHaveStyle({ height: "52px" });
+    expect(t2.querySelectorAll("tr")[1]).toHaveStyle({ height: "70px" });
+  });
+
+  it("preserves row formatting, row height, and column widths when inserting rows, and drops header fill when inserting below a header", async () => {
+    const { container, table } = await renderTable(
+      `<table><tbody>
+        <tr style="height: 50px">
+          <th colwidth="60" style="background-color: #1e40af;"><p>STT</p></th>
+          <th colwidth="240" style="background-color: #1e40af;"><p>Title</p></th>
+        </tr>
+        <tr style="height: 74px">
+          <td colwidth="60" style="background-color: #f1f5f9; border: 1px solid #cbd5e1;"><p style="text-align: center">1</p></td>
+          <td colwidth="240" style="background-color: #f1f5f9; border: 1px solid #cbd5e1;"><p>Body</p></td>
+        </tr>
+      </tbody></table>`,
+    );
+    const editor = editorOf(container);
+
+    // 1. Insert below the header row: should produce <td> body cells matching row 1's body styling (not header's blue bg).
+    let headerPos = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (!headerPos && node.isText && node.text === "STT") headerPos = pos;
+    });
+    act(() => {
+      editor.commands.setTextSelection(headerPos);
+      editor.commands.addRowAfter();
+    });
+
+    let rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows).toHaveLength(3);
+    expect(rows[1]!.querySelectorAll("td")).toHaveLength(2);
+    expect(rows[1]).toHaveStyle({ height: "74px" });
+    expect(rows[1]!.querySelectorAll("td")[0]!.style.backgroundColor).toBe(
+      "rgb(241, 245, 249)",
+    );
+    expect(
+      rows[1]!.querySelectorAll("td")[0]!.querySelector("p")!.style.textAlign,
+    ).toBe("center");
+    expect(rows[1]!.querySelectorAll("td")[0]!.getAttribute("colwidth")).toBe(
+      "60",
+    );
+    expect(rows[1]!.querySelectorAll("td")[1]!.getAttribute("colwidth")).toBe(
+      "240",
+    );
+
+    // 2. Insert above row 0 (header row): should produce <td> cells preserving column widths and header borders without copying header fill.
+    act(() => {
+      editor.commands.setTextSelection(headerPos + 1);
+      editor.commands.addRowBefore();
+    });
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(2);
+    expect(rows[0]!.querySelectorAll("td")[0]!.style.backgroundColor).toBe("");
+    expect(rows[0]!.querySelectorAll("td")[0]!.getAttribute("colwidth")).toBe(
+      "60",
+    );
+    expect(rows[0]!.querySelectorAll("td")[1]!.getAttribute("colwidth")).toBe(
+      "240",
+    );
+  });
+
+  it("rescales widthPercent widths cleanly when inserting a column into a percentage-width table", async () => {
+    const { container, table } = await renderTable(
+      '<table><tbody><tr><td style="width: 40%"><p>A</p></td><td style="width: 60%"><p>B</p></td></tr></tbody></table>',
+    );
+    const editor = editorOf(container);
+    let posA = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (!posA && node.isText && node.text === "A") posA = pos;
+    });
+    act(() => {
+      editor.commands.setTextSelection(posA);
+      editor.commands.addColumnAfter();
+    });
+
+    const tds = Array.from(table.querySelectorAll("td"));
+    expect(tds).toHaveLength(3);
+    const widths = tds.map((td) => Number.parseFloat(td.style.width));
+    expect(widths[0]).toBeCloseTo(28.5714, 2);
+    expect(widths[1]).toBeCloseTo(28.5714, 2);
+    expect(widths[2]).toBeCloseTo(42.8571, 2);
+    expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 1);
+  });
+
+  it("resets row height to auto when dragged back up to natural content height", async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <RichTextEditor
+        content='<table><tbody><tr style="height: 90px"><td><p>First</p></td><td><p>A</p></td></tr><tr><td><p>Second</p></td><td><p>B</p></td></tr></tbody></table>'
+        onChange={onChange}
+      />,
+    );
+    const row = await waitFor(() => {
+      const found = container.querySelector("tr");
+      expect(found).not.toBeNull();
+      return found as HTMLTableRowElement;
+    });
+    expect(row).toHaveStyle({ height: "90px" });
+
+    // Measure: with height="90px" -> 90; with height="" (natural) -> 40.
+    Object.defineProperty(row, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        top: 20,
+        bottom: row.style.height ? 110 : 60,
+        height: row.style.height ? 90 : 40,
+      }),
+    });
+    const cell = row.querySelector("td") as HTMLTableCellElement;
+    Object.defineProperty(cell, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ top: 20, bottom: 110, height: 90 }),
+    });
+
+    fireEvent.mouseDown(cell, { button: 0, clientY: 108 });
+    // Drag up past natural content height (90 - 55 = 35 <= 40).
+    fireEvent.mouseMove(window, { clientY: 53 });
+    expect(row.style.height).toBe("");
+    fireEvent.mouseUp(window);
+
+    await waitFor(() => {
+      const latestHtml = onChange.mock.calls.at(-1)?.[0] as string | undefined;
+      expect(latestHtml).toBeDefined();
+      expect(latestHtml).not.toContain("height: 90px");
+    });
+  });
+});
+
+describe("table cell Delete and Backspace boundary isolation", () => {
+  it("prevents Delete inside an empty trailing list item from pulling adjacent cells into the current cell", async () => {
+    const html =
+      "<table><tbody><tr>" +
+      "<td><ul><li><p>SG_Cluster1_Worker_new</p></li><li><p></p></li></ul><p>SG_DMS4.0_AllServer</p></td>" +
+      "<td><p>1000 (CSI Storage)</p></td>" +
+      "</tr></tbody></table>";
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+    const surface = container.querySelector(".ProseMirror") as HTMLElement;
+
+    let emptyLiParaPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === "listItem" && node.textContent === "") {
+        emptyLiParaPos = pos + 2;
+      }
+    });
+    expect(emptyLiParaPos).toBeGreaterThan(0);
+
+    act(() => {
+      editor.commands.setTextSelection(emptyLiParaPos);
+      surface.focus();
+      fireEvent.keyDown(surface, { key: "Delete", code: "Delete" });
+    });
+
+    const tds = table.querySelectorAll("td");
+    expect(tds).toHaveLength(2);
+    expect(tds[0]!.textContent).toContain("SG_Cluster1_Worker_new");
+    expect(tds[0]!.textContent).toContain("SG_DMS4.0_AllServer");
+    expect(tds[1]!.textContent).toBe("1000 (CSI Storage)");
+  });
+
+  it("blocks Delete at the end of a cell and keeps intra-list Delete and list Backspace working", async () => {
+    const html =
+      "<table><tbody><tr>" +
+      "<td><ul><li><p>First</p></li><li><p>Second</p></li></ul></td>" +
+      "<td><ul><li><p>Col2</p></li></ul><p>Tail</p></td>" +
+      "<td><p>End</p></td>" +
+      "</tr></tbody></table>";
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+    const surface = container.querySelector(".ProseMirror") as HTMLElement;
+
+    // 1. Delete at the end of the last list item in cell 0 must not merge cell 1.
+    let secondEnd = -1;
+    let firstEnd = -1;
+    let col2Start = -1;
+    let tailEnd = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "First") firstEnd = pos + node.nodeSize;
+      if (node.isText && node.text === "Second")
+        secondEnd = pos + node.nodeSize;
+      if (node.isText && node.text === "Col2") col2Start = pos;
+      if (node.isText && node.text === "Tail") tailEnd = pos + node.nodeSize;
+    });
+
+    act(() => {
+      editor.commands.setTextSelection(secondEnd);
+      surface.focus();
+      fireEvent.keyDown(surface, { key: "Delete", code: "Delete" });
+    });
+    expect(table.querySelectorAll("td")).toHaveLength(3);
+    expect(table.querySelectorAll("td")[1]!.textContent).toContain("Col2");
+
+    // 2. Delete at the end of a plain paragraph in cell 1 must not merge cell 2.
+    act(() => {
+      editor.commands.setTextSelection(tailEnd);
+      fireEvent.keyDown(surface, { key: "Delete", code: "Delete" });
+    });
+    expect(table.querySelectorAll("td")).toHaveLength(3);
+    expect(table.querySelectorAll("td")[2]!.textContent).toBe("End");
+
+    // 3. Delete between sibling list items inside cell 0 still merges them within the cell.
+    act(() => {
+      editor.commands.setTextSelection(firstEnd);
+      fireEvent.keyDown(surface, { key: "Delete", code: "Delete" });
+    });
+    expect(table.querySelectorAll("td")[0]!.querySelectorAll("li")).toHaveLength(
+      1,
+    );
+    expect(table.querySelectorAll("td")[0]!.textContent).toBe("FirstSecond");
+
+    // 4. Backspace at start of a list item inside cell 1 still lifts the list item,
+    // whereas Backspace at start of a plain cell 2 paragraph does not merge into cell 1.
+    act(() => {
+      // Re-find Col2 after prior edit
+      col2Start = -1;
+      let endStart = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === "Col2") col2Start = pos;
+        if (node.isText && node.text === "End") endStart = pos;
+      });
+      editor.commands.setTextSelection(col2Start);
+      fireEvent.keyDown(surface, { key: "Backspace", code: "Backspace" });
+      expect(table.querySelectorAll("td")[1]!.querySelectorAll("li")).toHaveLength(0);
+      editor.commands.setTextSelection(endStart);
+      fireEvent.keyDown(surface, { key: "Backspace", code: "Backspace" });
+    });
+    expect(table.querySelectorAll("td")).toHaveLength(3);
+    expect(table.querySelectorAll("td")[2]!.textContent).toBe("End");
+  });
+});
+
+describe("table active row highlight", () => {
+  it("highlights the row(s) matching the caret or CellSelection and clears outside tables", async () => {
+    const html =
+      "<p>Outside</p><table><tbody>" +
+      "<tr><td><p>r0c0</p></td><td><p>r0c1</p></td></tr>" +
+      "<tr><td><p>r1c0</p></td><td><p>r1c1</p></td></tr>" +
+      "</tbody></table>";
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+    const surface = container.querySelector(".ProseMirror") as HTMLElement;
+
+    const cellPositions: number[] = [];
+    let outsidePos = 1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "Outside") outsidePos = pos;
+      if (node.type.name === "tableCell") cellPositions.push(pos);
+    });
+
+    // Unfocused editor does not paint active row highlight
+    expect(
+      table.querySelectorAll(".wikihub-active-table-row"),
+    ).toHaveLength(0);
+
+    act(() => {
+      fireEvent.focus(surface);
+      editor.commands.setTextSelection(cellPositions[2]! + 2);
+    });
+    let rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows[0]!.classList.contains("wikihub-active-table-row")).toBe(false);
+    expect(rows[1]!.classList.contains("wikihub-active-table-row")).toBe(true);
+
+    act(() => {
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(
+          CellSelection.create(doc, cellPositions[0]!, cellPositions[3]!),
+        ),
+      );
+    });
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows[0]!.classList.contains("wikihub-active-table-row")).toBe(true);
+    expect(rows[1]!.classList.contains("wikihub-active-table-row")).toBe(true);
+
+    act(() => {
+      editor.commands.setTextSelection(outsidePos);
+    });
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows.some((r) => r.classList.contains("wikihub-active-table-row"))).toBe(
+      false,
+    );
+
+    act(() => {
+      editor.commands.setTextSelection(cellPositions[2]! + 2);
+      fireEvent.blur(surface);
+    });
+    expect(
+      table.querySelectorAll(".wikihub-active-table-row"),
+    ).toHaveLength(0);
+  });
+});
+
+describe("sticky 2-level table headers", () => {
+  it("classifies implicit leading th headers, grouped blocks, and hierarchical H1/H2 replacement cleanly", () => {
+    const rows = [
+      // Contiguous implicit H1 rows 0..1
+      { index: 0, explicitLevel: null, allHeaderCells: true, top: -120, bottom: -80, height: 40 },
+      { index: 1, explicitLevel: null, allHeaderCells: true, top: -80, bottom: -40, height: 40 },
+      // H2 subheader row 2
+      { index: 2, explicitLevel: 2 as const, allHeaderCells: true, top: -20, bottom: 12, height: 32 },
+      // Body rows 3..4
+      { index: 3, explicitLevel: null, allHeaderCells: false, top: 12, bottom: 20, height: 8 },
+      { index: 4, explicitLevel: null, allHeaderCells: false, top: 20, bottom: 30, height: 10 },
+      // Second H2 subheader row 5 (replaces row 2 while keeping H1)
+      { index: 5, explicitLevel: 2 as const, allHeaderCells: true, top: 30, bottom: 62, height: 32 },
+      // Second H1 section header row 6 (still below fold initially)
+      { index: 6, explicitLevel: 1 as const, allHeaderCells: true, top: 200, bottom: 240, height: 40 },
+      // New H2 under second H1 at row 7
+      { index: 7, explicitLevel: 2 as const, allHeaderCells: true, top: 240, bottom: 272, height: 32 },
+    ];
+
+    const { effectiveLevels, blocks } = classifyTableHeaderBlocks(rows);
+    expect(effectiveLevels).toEqual([1, 1, 2, null, null, 2, 1, 2]);
+    expect(blocks).toHaveLength(5);
+    expect(blocks[0]).toMatchObject({ level: 1, startIndex: 0, endIndex: 1, height: 80 });
+
+    // Sticky threshold = 50: H1 (rows 0..1, bottom -40 < 50) + H2 at row 5 (top 30 < 50+80) are active!
+    const state1 = computeActiveStickyHeaders({ top: -120, bottom: 500 }, blocks, 50);
+    expect(state1.h1?.startIndex).toBe(0);
+    expect(state1.h2?.startIndex).toBe(5);
+    expect(state1.translateY).toBe(0);
+
+    // Next H1 approaching sticky stack (stackHeight = 80+32 = 112; stickyTop+stackHeight = 162; row 6 top = 140 -> push -22)
+    const shiftedBlocks = blocks.map((b) =>
+      b.startIndex >= 6 ? { ...b, top: b.top - 60, bottom: b.bottom - 60 } : b,
+    );
+    const statePush = computeActiveStickyHeaders(
+      { top: -180, bottom: 440 },
+      shiftedBlocks,
+      50,
+    );
+    expect(statePush.h1?.startIndex).toBe(0);
+    expect(statePush.translateY).toBe(-22);
+
+    // Scrolled past second H1 (top -10 < 50) while second H2 (top 30 < 50+40) is still under old H1 height:
+    // Actually second H1 replaces first H1 AND clears old H2 (row 5), and picks up new H2 when top < 50 + 40!
+    const scrolledPastSecondH1 = blocks.map((b) =>
+      b.startIndex >= 6 ? { ...b, top: b.top - 210, bottom: b.bottom - 210 } : b,
+    );
+    const stateSecondH1Only = computeActiveStickyHeaders(
+      { top: -300, bottom: 400 },
+      scrolledPastSecondH1.map((b) =>
+        b.startIndex === 7 ? { ...b, top: 100, bottom: 132 } : b,
+      ),
+      50,
+    );
+    expect(stateSecondH1Only.h1?.startIndex).toBe(6);
+    expect(stateSecondH1Only.h2).toBeNull();
+
+    // Scrolled past table bottom clamps/hides cleanly
+    const statePastEnd = computeActiveStickyHeaders({ top: -600, bottom: 60 }, blocks, 50);
+    expect(statePastEnd).toEqual({ h1: null, h2: null, translateY: 0 });
+  });
+
+  it("toggles Header 1 / Header 2 / Normal row preserving cell colors, round-trips HTML, and does not inherit onto inserted rows", async () => {
+    const html =
+      "<table><tbody>" +
+      '<tr><td style="background-color: #1d5a80; color: #ffffff" colwidth="120"><p>Col A</p></td><td colwidth="180"><p>Col B</p></td></tr>' +
+      "<tr><td><p>Sub 1</p></td><td><p>Sub 2</p></td></tr>" +
+      "<tr><td><p>Body</p></td><td><p>Row</p></td></tr>" +
+      "</tbody></table>";
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+
+    let posA = -1;
+    let posSub = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "Col A") posA = pos;
+      if (node.isText && node.text === "Sub 1") posSub = pos;
+    });
+
+    act(() => {
+      editor.commands.setTextSelection(posA);
+      setTableRowHeaderLevel(editor, 1);
+    });
+    expect(getTableRowHeaderLevel(editor)).toBe(1);
+    let rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows[0]!).toHaveAttribute("data-header-level", "1");
+    expect(rows[0]!.querySelectorAll("th")).toHaveLength(2);
+    expect(rows[0]!.querySelectorAll("th")[0]!.style.backgroundColor).toBe(
+      "rgb(29, 90, 128)",
+    );
+
+    act(() => {
+      posSub = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === "Sub 1") posSub = pos;
+      });
+      editor.commands.setTextSelection(posSub);
+      setTableRowHeaderLevel(editor, 2);
+    });
+    expect(getTableRowHeaderLevel(editor)).toBe(2);
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows[1]!).toHaveAttribute("data-header-level", "2");
+    expect(editor.getHTML()).toContain('data-header-level="1"');
+    expect(editor.getHTML()).toContain('data-header-level="2"');
+
+    // Inserting a row below an explicit H2 header produces a normal row (no inherited data-header-level).
+    act(() => {
+      editor.commands.addRowAfter();
+    });
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows).toHaveLength(4);
+    expect(rows[2]!).not.toHaveAttribute("data-header-level");
+  });
+
+  it("renders synced sticky headers with Edit badges & jump-to-row in RichTextEditor, and read-only overlay in RichTextContent", async () => {
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+    window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+      return window.setTimeout(() => cb(performance.now()), 0);
+    };
+    window.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
+
+    try {
+      const stickyHtml =
+        "<table><tbody>" +
+        '<tr data-header-level="1"><th><p>Main H1</p></th><th><p>Details</p></th></tr>' +
+        '<tr data-header-level="2"><th><p>Sub H2</p></th><th><p>Notes</p></th></tr>' +
+        "<tr><td><p>Row 1</p></td><td><p>Data</p></td></tr>" +
+        "</tbody></table>";
+
+      // 1. Edit mode: sticky overlay + H1/H2 edit badges + click jumps to real row.
+      const editView = await renderTable(stickyHtml);
+      const editWrapper = editView.table.closest(".tableWrapper") as HTMLElement;
+      rect(editWrapper, 20, 500, -100, 600);
+      rect(editView.table, 20, 500, -100, 600);
+      const editRows = Array.from(editView.table.querySelectorAll("tr"));
+      rect(editRows[0]!, 20, 500, -40, 40); // scrolled above top (stickyTop=0)
+      rect(editRows[1]!, 20, 500, 10, 32); // scrolled above stickyTop+40 = 40
+      rect(editRows[2]!, 20, 500, 100, 400);
+      editView.table.querySelectorAll("col").forEach((col) => rect(col, 20, 250, 0, 40));
+
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+
+      const overlay = await waitFor(() => {
+        const el = editView.container.querySelector(
+          '[data-sticky-table-overlay="true"]',
+        );
+        expect(el).not.toBeNull();
+        return el as HTMLElement;
+      });
+      expect(overlay.textContent).toContain("Main H1");
+      expect(overlay.textContent).toContain("Sub H2");
+
+      // Scroll-by spy on click-to-jump
+      const scrollBySpy = vi.fn();
+      Object.defineProperty(window, "scrollBy", {
+        configurable: true,
+        value: scrollBySpy,
+      });
+      const firstStickyCell = overlay.querySelector(
+        '[data-orig-row-index="0"][data-orig-cell-index="0"]',
+      ) as HTMLElement;
+      fireEvent.click(firstStickyCell);
+      expect(scrollBySpy).toHaveBeenCalled();
+
+      // Now bring row 0 & 1 back into viewport below stickyTop=0 -> H1/H2 edit badges appear, overlay hides.
+      rect(editView.table, 20, 500, 100, 600);
+      rect(editRows[0]!, 20, 500, 100, 40);
+      rect(editRows[1]!, 20, 500, 140, 32);
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      await waitFor(() => {
+        expect(
+          editView.container.querySelector('[data-table-header-badge="1"]'),
+        ).not.toBeNull();
+        expect(
+          editView.container.querySelector('[data-table-header-badge="2"]'),
+        ).not.toBeNull();
+      });
+
+      editView.unmount();
+
+      // 2. Read mode: shows sticky overlay when scrolled, hides edit-mode badges.
+      const readView = render(<RichTextContent content={stickyHtml} />);
+      const readTable = await waitFor(() => {
+        const t = readView.container.querySelector("table");
+        expect(t).not.toBeNull();
+        return t as HTMLTableElement;
+      });
+      const readWrapper = readTable.closest(".tableWrapper") as HTMLElement;
+      rect(readWrapper, 20, 500, -100, 600);
+      rect(readTable, 20, 500, -100, 600);
+      const readRows = Array.from(readTable.querySelectorAll("tr"));
+      rect(readRows[0]!, 20, 500, -40, 40);
+      rect(readRows[1]!, 20, 500, 10, 32);
+      rect(readRows[2]!, 20, 500, 100, 400);
+      readTable.querySelectorAll("col").forEach((col) => rect(col, 20, 250, 0, 40));
+
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+
+      await waitFor(() => {
+        const readOverlay = readView.container.querySelector(
+          '[data-sticky-table-overlay="true"]',
+        );
+        expect(readOverlay).not.toBeNull();
+        expect(readOverlay!.textContent).toContain("Main H1");
+      });
+      expect(
+        readView.container.querySelector('[data-table-header-badge="1"]'),
+      ).toBeNull();
+      readView.unmount();
+
+      // 3. Export mode: never renders sticky overlays or badges.
+      const exportView = render(
+        <RichTextContent content={stickyHtml} exportMode />,
+      );
+      await waitFor(() =>
+        expect(exportView.container.querySelector("table")).not.toBeNull(),
+      );
+      expect(
+        exportView.container.querySelector('[data-sticky-table-overlay="true"]'),
+      ).toBeNull();
+      exportView.unmount();
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCancelRaf;
+    }
+  });
+});
+
+describe("table multi-cell paste preserves formatting and column widths", () => {
+  it("preserves pink cell fills, borders, and colwidths when pasting plain content or table cells into a CellSelection", async () => {
+    const html =
+      "<table><tbody>" +
+      '<tr><td colwidth="120" style="background-color: #e0f2fe; border: 1px solid #cbd5e1;"><p>vn-central-1a</p><p>(CEPH)</p></td></tr>' +
+      '<tr><td colwidth="120" style="background-color: #fbcfe8; border: 2px solid #cbd5e1;"><p></p></td></tr>' +
+      '<tr><td colwidth="120" style="background-color: #fbcfe8; border: 2px solid #cbd5e1;"><p></p></td></tr>' +
+      "</tbody></table>";
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+    const { schema } = editor.state;
+
+    const getCellPositions = () => {
+      const positions: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "tableCell") positions.push(pos);
+      });
+      return positions;
+    };
+
+    // 1. Plain multi-paragraph slice pasted into 2 pink selected cells preserves pink fill, borders, and colwidth.
+    let cellPositions = getCellPositions();
+    act(() => {
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(
+          CellSelection.create(doc, cellPositions[1]!, cellPositions[2]!),
+        ),
+      );
+      const plainSlice = new Slice(
+        Fragment.from([
+          schema.nodes.paragraph.create(null, schema.text("vn-central-1a")),
+          schema.nodes.paragraph.create(null, schema.text("(CEPH)")),
+        ]),
+        0,
+        0,
+      );
+      const handled = editor.view.someProp("handlePaste", (fn) =>
+        fn(editor.view, {} as ClipboardEvent, plainSlice),
+      );
+      expect(handled).toBe(true);
+    });
+
+    let tds = Array.from(table.querySelectorAll("td"));
+    expect(tds[1]!.textContent).toBe("vn-central-1a(CEPH)");
+    expect(tds[2]!.textContent).toBe("vn-central-1a(CEPH)");
+    expect(tds[1]!.style.backgroundColor).toBe("rgb(251, 207, 232)");
+    expect(tds[2]!.style.backgroundColor).toBe("rgb(251, 207, 232)");
+    expect(tds[1]!.style.border).toContain("2px solid");
+    expect(tds[1]!.getAttribute("colwidth")).toBe("120");
+    expect(tds[2]!.getAttribute("colwidth")).toBe("120");
+
+    // 2. Unstyled table-cell slice pasted into pink cells preserves destination pink fill, borders, and colwidth.
+    cellPositions = getCellPositions();
+    act(() => {
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(
+          CellSelection.create(doc, cellPositions[1]!, cellPositions[2]!),
+        ),
+      );
+      const unstyledCell = schema.nodes.tableCell.create(
+        null,
+        schema.nodes.paragraph.create(null, schema.text("Plain")),
+      );
+      const tableSlice = new Slice(Fragment.from(unstyledCell), 0, 0);
+      editor.view.someProp("handlePaste", (fn) =>
+        fn(editor.view, {} as ClipboardEvent, tableSlice),
+      );
+    });
+
+    tds = Array.from(table.querySelectorAll("td"));
+    expect(tds[1]!.textContent).toBe("Plain");
+    expect(tds[2]!.textContent).toBe("Plain");
+    expect(tds[1]!.style.backgroundColor).toBe("rgb(251, 207, 232)");
+    expect(tds[2]!.style.backgroundColor).toBe("rgb(251, 207, 232)");
+    expect(tds[1]!.getAttribute("colwidth")).toBe("120");
+
+    // 3. Copied styled cell (#e0f2fe) pasted into 2 selected cells transfers explicit fill while keeping colwidth & borders.
+    cellPositions = getCellPositions();
+    act(() => {
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(
+          CellSelection.create(doc, cellPositions[1]!, cellPositions[2]!),
+        ),
+      );
+      const blueCell = schema.nodes.tableCell.create(
+        { backgroundColor: "#e0f2fe" },
+        schema.nodes.paragraph.create(null, schema.text("vn-central-1a")),
+      );
+      const styledSlice = new Slice(Fragment.from(blueCell), 0, 0);
+      editor.view.someProp("handlePaste", (fn) =>
+        fn(editor.view, {} as ClipboardEvent, styledSlice),
+      );
+    });
+
+    tds = Array.from(table.querySelectorAll("td"));
+    expect(tds[1]!.textContent).toBe("vn-central-1a");
+    expect(tds[2]!.textContent).toBe("vn-central-1a");
+    expect(tds[1]!.style.backgroundColor).toBe("rgb(224, 242, 254)");
+    expect(tds[2]!.style.backgroundColor).toBe("rgb(224, 242, 254)");
+    expect(tds[1]!.style.border).toContain("2px solid");
+    expect(tds[1]!.getAttribute("colwidth")).toBe("120");
+    expect(tds[2]!.getAttribute("colwidth")).toBe("120");
   });
 });

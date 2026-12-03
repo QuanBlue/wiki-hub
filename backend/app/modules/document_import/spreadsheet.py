@@ -53,9 +53,9 @@ MAX_SHEETS = 50
 MAX_COLUMNS = 60
 
 #: Column width bounds, in pixels, for the editor's resizable columns. The
-#: minimum is the one the page reader gives every cell (`min-w-24` in
+#: minimum is the one the page reader gives every cell (`min-w-12` in
 #: `readerClassName`), so the widths fitted here add up to what is shown.
-_MIN_COLUMN_PX = 96
+_MIN_COLUMN_PX = 48
 _MAX_COLUMN_PX = 480
 #: Roughly one character of the page's body text, and a cell's own padding.
 _CHAR_PX = 7.5

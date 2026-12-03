@@ -314,9 +314,10 @@ export function BlockDragHandle({
 
       const blockRect = found.dom.getBoundingClientRect();
       const editorRect = editor.view.dom.getBoundingClientRect();
+      const isTable = editor.state.doc.nodeAt(found.pos)?.type.name === "table";
       setHoveredBlock({
         pos: found.pos,
-        top: Math.max(8, blockRect.top + 4),
+        top: Math.max(8, isTable ? blockRect.top - 22 : blockRect.top + 4),
         left: Math.max(editorRect.left + 2, blockRect.left - 22),
         blockLeft: blockRect.left,
         blockBottom: blockRect.bottom,

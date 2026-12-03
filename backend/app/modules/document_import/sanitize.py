@@ -77,7 +77,7 @@ ALLOWED_ATTRIBUTES: dict[str, set[str]] = {
     "th": {"colspan", "rowspan", "colwidth", "style", "data-diagonal-down", "data-diagonal-up"},
     "td": {"colspan", "rowspan", "colwidth", "style", "data-diagonal-down", "data-diagonal-up"},
     "thead": {"style"},
-    "tr": {"style"},
+    "tr": {"style", "data-header-level"},
     "table": {"class", "style"},
     "p": {"style", "class"},
     "h1": {"style"}, "h2": {"style"}, "h3": {"style"},

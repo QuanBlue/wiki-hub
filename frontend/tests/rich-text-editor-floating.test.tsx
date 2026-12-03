@@ -4,10 +4,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CellSelection } from "@tiptap/pm/tables";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RichTextEditor } from "@/components/pages/rich-text-editor";
 
@@ -257,14 +258,39 @@ describe("table actions", () => {
 
     act(() => placeCaret(editor, cells[0]! + 2));
     await user.click(await screen.findByRole("button", { name: /^Add$/ }));
-    await user.click(await screen.findByRole("menuitem", { name: "Add row" }));
+    await user.hover(await screen.findByRole("menuitem", { name: "Add row" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add row below" }),
+    );
     expect((editor.getHTML().match(/<tr/g) ?? []).length).toBe(3);
+
     act(() => placeCaret(editor, cells[0]! + 2));
     await user.click(await screen.findByRole("button", { name: /^Add$/ }));
-    await user.click(
+    await user.hover(await screen.findByRole("menuitem", { name: "Add row" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add row above" }),
+    );
+    expect((editor.getHTML().match(/<tr/g) ?? []).length).toBe(4);
+
+    act(() => placeCaret(editor, cells[0]! + 2));
+    await user.click(await screen.findByRole("button", { name: /^Add$/ }));
+    await user.hover(
       await screen.findByRole("menuitem", { name: "Add column" }),
     );
-    expect((editor.getHTML().match(/<td/g) ?? []).length).toBeGreaterThan(4);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add column right" }),
+    );
+    expect((editor.getHTML().match(/<td/g) ?? []).length).toBeGreaterThan(8);
+
+    act(() => placeCaret(editor, cells[0]! + 2));
+    await user.click(await screen.findByRole("button", { name: /^Add$/ }));
+    await user.hover(
+      await screen.findByRole("menuitem", { name: "Add column" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add column left" }),
+    );
+    expect((editor.getHTML().match(/<td/g) ?? []).length).toBeGreaterThan(12);
   });
 
   it("edits table borders across the whole table and resets to default", async () => {
@@ -467,8 +493,211 @@ describe("table actions", () => {
     // Opening a portaled submenu should keep the context menu anchored at the cursor.
     await user.click(screen.getByRole("button", { name: /^Add$/ }));
     const addRowItem = await screen.findByRole("menuitem", { name: "Add row" });
-    fireEvent.pointerDown(addRowItem);
+    await user.hover(addRowItem);
+    const addRowBelowItem = await screen.findByRole("menuitem", {
+      name: "Add row below",
+    });
+    fireEvent.pointerDown(addRowBelowItem);
     expect(toolbar).toHaveStyle({ left: "120px", top: "140px" });
+  });
+
+  it("emits wikihub:table-context-menu open/close events on right-click and dismissal", async () => {
+    const { dom } = await inTable();
+    const events: boolean[] = [];
+    const onCtx = (event: Event) => {
+      events.push(
+        Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open),
+      );
+    };
+    window.addEventListener("wikihub:table-context-menu", onCtx);
+
+    try {
+      const td = dom.querySelector("td")!;
+      act(() => {
+        td.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 120,
+            clientY: 140,
+          }),
+        );
+      });
+      await waitFor(() => expect(events.at(-1)).toBe(true));
+
+      act(() => {
+        fireEvent.keyDown(document, { key: "Escape" });
+      });
+      await waitFor(() => expect(events.at(-1)).toBe(false));
+
+      act(() => {
+        td.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 130,
+            clientY: 150,
+          }),
+        );
+      });
+      await waitFor(() => expect(events.at(-1)).toBe(true));
+
+      act(() => {
+        fireEvent.pointerDown(document.body);
+      });
+      await waitFor(() => expect(events.at(-1)).toBe(false));
+    } finally {
+      window.removeEventListener("wikihub:table-context-menu", onCtx);
+    }
+  });
+
+  it("selects the whole row or column from the table toolbar and keeps right-click menu anchored", async () => {
+    const { editor, dom, user } = await inTable();
+    const td = dom.querySelector("td")!;
+
+    act(() => {
+      td.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 120,
+          clientY: 140,
+        }),
+      );
+    });
+
+    const toolbar = await screen.findByRole("toolbar", { name: "Table actions" });
+    expect(toolbar).toHaveStyle({ left: "120px", top: "140px" });
+
+    await user.click(within(toolbar).getByRole("button", { name: "Select row" }));
+    expect("$anchorCell" in editor.state.selection).toBe(true);
+    expect(dom.querySelectorAll(".selectedCell")).toHaveLength(2);
+    expect(toolbar).toHaveStyle({ left: "120px", top: "140px" });
+
+    await user.click(
+      within(toolbar).getByRole("button", { name: "Select column" }),
+    );
+    expect("$anchorCell" in editor.state.selection).toBe(true);
+    expect(dom.querySelectorAll(".selectedCell")).toHaveLength(2);
+    expect(toolbar).toHaveStyle({ left: "120px", top: "140px" });
+  });
+
+  it("shows quick-select edge pills on cell hover that select the entire column or row", async () => {
+    const { editor, dom, user } = await renderEditor(
+      "<table><tbody><tr><th><p>A</p></th><th><p>B</p></th></tr><tr><td><p>1</p></td><td><p>2</p></td></tr><tr><td><p>3</p></td><td><p>4</p></td></tr></tbody></table>",
+    );
+    const table = dom.querySelector("table")!;
+    Object.defineProperty(table, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 100,
+        right: 500,
+        top: 100,
+        bottom: 220,
+        width: 400,
+        height: 120,
+      }),
+    });
+    const rows = Array.from(table.querySelectorAll("tr"));
+    rows.forEach((row, rIdx) => {
+      Array.from(row.children).forEach((cell, cIdx) => {
+        Object.defineProperty(cell, "getBoundingClientRect", {
+          configurable: true,
+          value: () => ({
+            left: 100 + cIdx * 200,
+            right: 300 + cIdx * 200,
+            top: 100 + rIdx * 40,
+            bottom: 140 + rIdx * 40,
+            width: 200,
+            height: 40,
+          }),
+        });
+      });
+    });
+
+    const targetCell = table.querySelectorAll("td")[1]!; // row 1, col 1 ("2")
+    fireEvent.mouseMove(targetCell, { clientX: 350, clientY: 160 });
+
+    const colPill = await screen.findByRole("button", {
+      name: "Quick-select column",
+    });
+    const rowPill = await screen.findByRole("button", {
+      name: "Quick-select row",
+    });
+    expect(colPill).toBeInTheDocument();
+    expect(rowPill).toBeInTheDocument();
+
+    await user.click(colPill);
+    expect("$anchorCell" in editor.state.selection).toBe(true);
+    expect(dom.querySelectorAll(".selectedCell")).toHaveLength(3);
+
+    await user.click(rowPill);
+    expect("$anchorCell" in editor.state.selection).toBe(true);
+    expect(dom.querySelectorAll(".selectedCell")).toHaveLength(2);
+  });
+
+  it("applies text formatting from the second row of the table toolbar on single and multi-cell selections", async () => {
+    const { editor, cells, menu, user } = await inTable();
+
+    expect(menu.textContent).toBe("");
+
+    // Select text inside first cell ("one") and format via row 2 buttons.
+    act(() => {
+      editor.commands.setTextSelection({
+        from: cells[0]! + 2,
+        to: cells[0]! + 5,
+      });
+    });
+    await user.click(within(menu).getByRole("button", { name: "Bold" }));
+    expect(editor.getHTML()).toContain("<strong>one</strong>");
+
+    await user.click(within(menu).getByRole("button", { name: "Italic" }));
+    expect(editor.getHTML()).toContain("<em>one</em>");
+
+    await user.click(within(menu).getByRole("button", { name: "Underline" }));
+    expect(editor.getHTML()).toContain("<u>one</u>");
+
+    await user.click(
+      within(menu).getByRole("button", { name: "Strikethrough" }),
+    );
+    expect(editor.getHTML()).toMatch(/<s>[\s\S]*one[\s\S]*<\/s>/);
+
+    await user.click(within(menu).getByRole("button", { name: "Inline code" }));
+    expect(editor.getHTML()).toMatch(/<code>[\s\S]*one[\s\S]*<\/code>/);
+
+    // Multi-cell CellSelection: apply text colour, highlight, clear, and alignment.
+    act(() => {
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(
+        tr.setSelection(CellSelection.create(doc, cells[0]!, cells[1]!)),
+      );
+    });
+
+    await user.click(within(menu).getByRole("button", { name: "Text colour" }));
+    await user.click(await screen.findByRole("gridcell", { name: "Colour 31" }));
+    expect(editor.getHTML()).toContain("color:");
+
+    await user.click(
+      within(menu).getByRole("button", { name: "Text highlight" }),
+    );
+    await user.click(await screen.findByRole("gridcell", { name: "Colour 14" }));
+    expect(editor.getHTML()).toContain("background-color:");
+
+    await user.click(
+      within(menu).getByRole("button", {
+        name: "Clear text colour and highlight",
+      }),
+    );
+    expect(editor.getHTML()).not.toContain("color:");
+    expect(editor.getHTML()).not.toContain("background-color:");
+
+    await user.click(
+      within(menu).getByRole("button", { name: "Text alignment" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Align center" }),
+    );
+    expect(editor.getHTML()).toContain("text-align: center");
   });
 
   it("renders icon-only controls and shows hover tooltips for enabled and disabled buttons", async () => {
@@ -496,6 +725,30 @@ describe("table actions", () => {
     expect(
       await screen.findByRole("tooltip", { name: "Merge selected cells" }),
     ).toBeInTheDocument();
+  });
+
+  it("sets and clears Header 1 / Header 2 row levels from the table toolbar", async () => {
+    const { editor, dom, menu, user } = await inTable();
+    expect(menu.textContent).toBe("");
+
+    await user.click(within(menu).getByRole("button", { name: "Header row" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Header 1" }));
+    let firstRow = dom.querySelector("tr")!;
+    expect(firstRow).toHaveAttribute("data-header-level", "1");
+    expect(firstRow.querySelectorAll("th")).toHaveLength(2);
+
+    await user.click(within(menu).getByRole("button", { name: "Header row" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Header 2" }));
+    firstRow = dom.querySelector("tr")!;
+    expect(firstRow).toHaveAttribute("data-header-level", "2");
+    expect(firstRow.querySelectorAll("th")).toHaveLength(2);
+
+    await user.click(within(menu).getByRole("button", { name: "Header row" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Normal row" }));
+    firstRow = dom.querySelector("tr")!;
+    expect(firstRow).not.toHaveAttribute("data-header-level");
+    expect(firstRow.querySelectorAll("td")).toHaveLength(2);
+    expect(editor.getHTML()).not.toContain("data-header-level");
   });
 });
 

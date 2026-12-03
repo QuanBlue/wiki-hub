@@ -39,6 +39,7 @@ import {
   LinkFloatingToolbar,
   SelectionFormatMenu,
   TableActionsMenu,
+  TableSelectionHandles,
 } from "./editor/floating-menus";
 import {
   ImageContextMenu,
@@ -46,7 +47,9 @@ import {
 } from "./editor/image-context-menu";
 import { ImageLightbox } from "./editor/image-lightbox";
 import { RichTextToolbar } from "./editor/rich-text-toolbar";
+import { FORMAT_PAINTER_KEY } from "./editor/format-painter";
 import { TABLE_COLUMN_HOVER_KEY } from "./editor/table-extensions";
+import { TableStickyHeaders } from "./editor/table-sticky-headers";
 
 export {
   ignoreNodeViewChrome,
@@ -287,7 +290,12 @@ export function RichTextEditor({
     },
     onUpdate: ({ editor: updatedEditor }) => emitEditorContent(updatedEditor),
     onTransaction: ({ editor: updatedEditor, transaction }) => {
-      if (transaction.getMeta(TABLE_COLUMN_HOVER_KEY)) return;
+      if (
+        transaction.getMeta(TABLE_COLUMN_HOVER_KEY) ||
+        (!transaction.docChanged && transaction.getMeta(FORMAT_PAINTER_KEY))
+      ) {
+        return;
+      }
       emitEditorContent(updatedEditor);
     },
   });
@@ -445,6 +453,7 @@ export function RichTextEditor({
         />
       ) : (
         <div
+          data-sticky-chrome="true"
           className="border-border bg-surface-sunken top-topbar sticky z-20 h-10 rounded-t-md border shadow-xs md:top-0"
           aria-hidden
         />
@@ -458,6 +467,12 @@ export function RichTextEditor({
         )}
       />
       <BlockDragHandle editor={editor} containerRef={editorContainerRef} />
+      <TableSelectionHandles editor={editor} />
+      <TableStickyHeaders
+        editor={editor}
+        containerRef={editorContainerRef}
+        editable
+      />
       <TableActionsMenu editor={editor} />
       <SelectionFormatMenu editor={editor} />
       {editor && pageLinkContext ? (
@@ -662,6 +677,10 @@ export function RichTextContent({
       <EditorContent editor={editor} />
       {exportMode ? null : (
         <>
+          <TableStickyHeaders
+            containerRef={editorContainerRef}
+            editable={false}
+          />
           <AttachmentDetailsModal
             // Keying on the attachment makes each one a fresh mount, so the modal
             // never has to reset its own state on the way out.

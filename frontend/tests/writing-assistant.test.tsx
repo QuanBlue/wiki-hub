@@ -913,6 +913,50 @@ describe("WritingAssistant dismissal", () => {
     );
   });
 
+  it("hides the floating round AI button while the right-click table context menu is open", async () => {
+    const { instance } = await mount(
+      "<table><tbody><tr><th>Name</th><th>Role</th></tr><tr><td>Ada</td><td>Eng</td></tr></tbody></table>",
+    );
+
+    const cells: number[] = [];
+    instance.state.doc.descendants((node, pos) => {
+      if (node.type.name === "tableCell") cells.push(pos);
+    });
+
+    await act(async () => {
+      const tr = instance.state.tr.setSelection(
+        CellSelection.create(instance.state.doc, cells[0]!, cells[1]!),
+      );
+      instance.view.dispatch(tr);
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Writing assistant" }),
+    ).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("wikihub:table-context-menu", {
+          detail: { open: true },
+        }),
+      );
+    });
+    expect(
+      screen.queryByRole("button", { name: "Writing assistant" }),
+    ).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("wikihub:table-context-menu", {
+          detail: { open: false },
+        }),
+      );
+    });
+    expect(
+      await screen.findByRole("button", { name: "Writing assistant" }),
+    ).toBeInTheDocument();
+  });
+
   it("discards a generated suggestion when the Discard button is clicked", async () => {
     const { instance, api } = await mount("<p></p>");
     api.post.mockResolvedValue({

@@ -15,6 +15,9 @@ vi.mock("@/lib/chat-seal", () => ({
 vi.mock("@/lib/chat-key", () => ({
   fetchChatKey: async () => ({ key: new Uint8Array(32), keyId: "test" }),
 }));
+// `power-nodes.tsx` imports KaTeX's stylesheet for Next.js; Vitest does not run
+// Next's string-plugin PostCSS config on CSS imports (mirroring `root-layout.test.tsx`).
+vi.mock("katex/dist/katex.min.css", () => ({}));
 // Imported when a test starts, so that a test file's own mocks apply to it.
 beforeEach(async () => {
   (await import("@/lib/chat-vault")).setChatKey(new Uint8Array(32));

@@ -1,8 +1,38 @@
-import { TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import {
+  Table,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@tiptap/extension-table";
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { joinForward } from "@tiptap/pm/commands";
+import {
+  Fragment,
+  type Node as PMNode,
+  type NodeType,
+  type ResolvedPos,
+  type Schema,
+  Slice,
+} from "@tiptap/pm/model";
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
+import { joinPoint, Transform } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { CellSelection, TableMap } from "@tiptap/pm/tables";
+import {
+  CellSelection,
+  columnIsHeader,
+  handlePaste as pmTableHandlePaste,
+  isInTable,
+  rowIsHeader,
+  selectedRect,
+  TableMap,
+  tableNodeTypes,
+} from "@tiptap/pm/tables";
 import { type Editor } from "@tiptap/react";
 
 const NO_BORDER_VALUE = "0px solid transparent";
@@ -613,6 +643,14 @@ function normaliseTableRowHeight(value: unknown): number | null {
     : null;
 }
 
+export type TableHeaderLevel = 1 | 2 | null;
+
+export function normaliseTableHeaderLevel(value: unknown): TableHeaderLevel {
+  if (value === 1 || value === "1") return 1;
+  if (value === 2 || value === "2") return 2;
+  return null;
+}
+
 export const TableRowWithHeight = TableRow.extend({
   addAttributes() {
     return {
@@ -623,6 +661,15 @@ export const TableRowWithHeight = TableRow.extend({
         renderHTML: (attributes) => {
           const height = normaliseTableRowHeight(attributes.height);
           return height ? { style: `height: ${height}px` } : {};
+        },
+      },
+      headerLevel: {
+        default: null,
+        parseHTML: (element) =>
+          normaliseTableHeaderLevel(element.getAttribute("data-header-level")),
+        renderHTML: (attributes) => {
+          const level = normaliseTableHeaderLevel(attributes.headerLevel);
+          return level ? { "data-header-level": String(level) } : {};
         },
       },
     };
@@ -639,11 +686,14 @@ export const TableRowWithHeight = TableRow.extend({
   addNodeView() {
     return ({ node }) => {
       const dom = document.createElement("tr");
-      const applyHeight = (source: typeof node) => {
+      const applyRowAttrs = (source: typeof node) => {
         const height = normaliseTableRowHeight(source.attrs.height);
         dom.style.height = height ? `${height}px` : "";
+        const level = normaliseTableHeaderLevel(source.attrs.headerLevel);
+        if (level) dom.setAttribute("data-header-level", String(level));
+        else dom.removeAttribute("data-header-level");
       };
-      applyHeight(node);
+      applyRowAttrs(node);
       return {
         dom,
         contentDOM: dom,
@@ -653,7 +703,7 @@ export const TableRowWithHeight = TableRow.extend({
           mutation.type === "attributes" && mutation.target === dom,
         update: (updated) => {
           if (updated.type !== node.type) return false;
-          applyHeight(updated);
+          applyRowAttrs(updated);
           return true;
         },
       };
@@ -665,19 +715,469 @@ export const TableRowWithHeight = TableRow.extend({
 // mousedown of a text-selection drag and turns it into a row/column resize.
 const TABLE_ROW_RESIZE_ZONE = 3;
 const TABLE_COLUMN_RESIZE_ZONE = 4;
-export const TABLE_CELL_MIN_WIDTH = 96;
+export const TABLE_CELL_MIN_WIDTH = 48;
 const TABLE_ROW_MIN_HEIGHT = 32;
+
+const BORDER_ATTR_KEYS = [
+  "border",
+  "borderTop",
+  "borderRight",
+  "borderBottom",
+  "borderLeft",
+] as const;
+
+function uniformTextStyleAttr(
+  cell: PMNode,
+  attr: "color" | "fontSize",
+): string | null {
+  let seen: string | null = null;
+  let mismatch = false;
+  cell.descendants((node) => {
+    if (mismatch) return false;
+    if (!node.isText || !node.text || !node.text.trim()) return;
+    const mark = node.marks.find((item) => item.type.name === "textStyle");
+    const raw = mark?.attrs?.[attr];
+    const value = typeof raw === "string" && raw ? raw : null;
+    if (!value) {
+      mismatch = true;
+      return false;
+    }
+    if (seen === null) {
+      seen = value;
+    } else if (seen !== value) {
+      mismatch = true;
+      return false;
+    }
+  });
+  return mismatch ? null : seen;
+}
+
+function inheritedCellAttrs(
+  refCell: PMNode | null,
+  copyStyle: boolean,
+  widthAttrs: { colwidth: number[] | null; widthPercent: string | null },
+): Record<string, unknown> {
+  const attrs: Record<string, unknown> = {
+    colspan: 1,
+    rowspan: 1,
+    colwidth: widthAttrs.colwidth,
+    widthPercent: widthAttrs.widthPercent,
+    diagonalDown: null,
+    diagonalUp: null,
+  };
+  if (refCell) {
+    for (const key of BORDER_ATTR_KEYS) {
+      if (refCell.attrs[key] !== undefined) {
+        attrs[key] = refCell.attrs[key];
+      }
+    }
+    if (copyStyle) {
+      attrs.backgroundColor = refCell.attrs.backgroundColor ?? null;
+      attrs.textAlign = refCell.attrs.textAlign ?? null;
+      attrs.verticalAlign = refCell.attrs.verticalAlign ?? null;
+      attrs.color =
+        refCell.attrs.color ?? uniformTextStyleAttr(refCell, "color");
+      attrs.fontSize =
+        refCell.attrs.fontSize ?? uniformTextStyleAttr(refCell, "fontSize");
+    }
+  }
+  return attrs;
+}
+
+function createFormattedEmptyCell(
+  schema: Schema,
+  cellType: NodeType,
+  cellAttrs: Record<string, unknown>,
+  refCell: PMNode | null,
+  copyStyle: boolean,
+): PMNode {
+  if (copyStyle && refCell?.firstChild?.type === schema.nodes.paragraph) {
+    const pAttrs: Record<string, unknown> = {};
+    if (refCell.firstChild.attrs.textAlign != null) {
+      pAttrs.textAlign = refCell.firstChild.attrs.textAlign;
+    }
+    if (Number(refCell.firstChild.attrs.indent) > 0) {
+      pAttrs.indent = refCell.firstChild.attrs.indent;
+    }
+    const paragraph = schema.nodes.paragraph.create(
+      Object.keys(pAttrs).length > 0 ? pAttrs : null,
+    );
+    return cellType.create(cellAttrs, paragraph);
+  }
+  return cellType.createAndFill(cellAttrs) ?? cellType.create(cellAttrs);
+}
+
+function readSavedTableColumnWidths(
+  table: PMNode,
+  map: TableMap,
+): { hasColwidth: boolean; widths: Array<number | null> } {
+  const widths: Array<number | null> = Array(map.width).fill(null);
+  let hasColwidth = false;
+  const seen = new Set<number>();
+  for (const offset of map.map) {
+    if (seen.has(offset)) continue;
+    seen.add(offset);
+    const cell = table.nodeAt(offset);
+    if (!cell) continue;
+    const colwidth = Array.isArray(cell.attrs.colwidth)
+      ? (cell.attrs.colwidth as unknown[])
+      : null;
+    if (!colwidth) continue;
+    const startCol = map.colCount(offset);
+    const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+    for (let j = 0; j < span; j += 1) {
+      const raw = Number(colwidth[j]);
+      if (Number.isFinite(raw) && raw > 0 && startCol + j < map.width) {
+        hasColwidth = true;
+        if (widths[startCol + j] === null) {
+          widths[startCol + j] = Math.max(
+            TABLE_CELL_MIN_WIDTH,
+            Math.round(raw),
+          );
+        }
+      }
+    }
+  }
+  return { hasColwidth, widths };
+}
+
+function parsePercentWidth(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.endsWith("%")) return null;
+  const num = Number.parseFloat(trimmed);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+function formatPercentWidth(value: number): string {
+  return `${Number(value.toFixed(4))}%`;
+}
+
+function readSavedTableWidthPercents(
+  table: PMNode,
+  map: TableMap,
+): { hasWidthPercent: boolean; percents: Array<number | null> } {
+  const percents: Array<number | null> = Array(map.width).fill(null);
+  let hasWidthPercent = false;
+  const seen = new Set<number>();
+  const spanning: Array<{ startCol: number; span: number; pct: number }> = [];
+  for (const offset of map.map) {
+    if (seen.has(offset)) continue;
+    seen.add(offset);
+    const cell = table.nodeAt(offset);
+    if (!cell) continue;
+    const pct = parsePercentWidth(cell.attrs.widthPercent);
+    if (pct === null) continue;
+    hasWidthPercent = true;
+    const startCol = map.colCount(offset);
+    const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+    if (span === 1 && startCol < map.width) {
+      if (percents[startCol] === null) percents[startCol] = pct;
+    } else {
+      spanning.push({ startCol, span, pct });
+    }
+  }
+  for (const { startCol, span, pct } of spanning) {
+    const share = pct / span;
+    for (let j = 0; j < span && startCol + j < map.width; j += 1) {
+      if (percents[startCol + j] === null) {
+        percents[startCol + j] = share;
+      }
+    }
+  }
+  return { hasWidthPercent, percents };
+}
+
+function insertTableRow(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined,
+  position: "before" | "after",
+): boolean {
+  if (!isInTable(state)) return false;
+  if (!dispatch) return true;
+
+  const rect = selectedRect(state);
+  const { map, tableStart, table } = rect;
+  const schema = table.type.schema;
+  const types = tableNodeTypes(schema);
+  const insertRow = position === "before" ? rect.top : rect.bottom;
+  const sourceRow = position === "before" ? rect.top : rect.bottom - 1;
+
+  let refRowIndex = sourceRow;
+  let copyStyle = true;
+  if (rowIsHeader(map, table, sourceRow)) {
+    if (
+      position === "after" &&
+      insertRow < map.height &&
+      !rowIsHeader(map, table, insertRow)
+    ) {
+      refRowIndex = insertRow;
+    } else if (
+      position === "before" &&
+      insertRow > 0 &&
+      !rowIsHeader(map, table, insertRow - 1)
+    ) {
+      refRowIndex = insertRow - 1;
+    } else {
+      copyStyle = false;
+    }
+  }
+
+  const { hasColwidth, widths } = readSavedTableColumnWidths(table, map);
+  const { hasWidthPercent, percents } = hasColwidth
+    ? { hasWidthPercent: false, percents: [] as Array<number | null> }
+    : readSavedTableWidthPercents(table, map);
+
+  const tr = state.tr;
+  let rowPos = tableStart;
+  for (let i = 0; i < insertRow; i += 1) {
+    rowPos += table.child(i).nodeSize;
+  }
+
+  const cells: PMNode[] = [];
+  for (
+    let col = 0, index = map.width * insertRow;
+    col < map.width;
+    col += 1, index += 1
+  ) {
+    if (
+      insertRow > 0 &&
+      insertRow < map.height &&
+      map.map[index] === map.map[index - map.width]
+    ) {
+      const pos = map.map[index];
+      const cell = table.nodeAt(pos);
+      if (cell) {
+        tr.setNodeMarkup(tableStart + pos, null, {
+          ...cell.attrs,
+          rowspan: (Number(cell.attrs.rowspan) || 1) + 1,
+        });
+        col += Math.max(1, Number(cell.attrs.colspan) || 1) - 1;
+      }
+      continue;
+    }
+
+    const refCell = table.nodeAt(map.map[refRowIndex * map.width + col]);
+    const cellType = copyStyle && refCell ? refCell.type : types.cell;
+    const widthAttrs = hasColwidth
+      ? {
+          colwidth: [widths[col] ?? TABLE_CELL_MIN_WIDTH],
+          widthPercent: null,
+        }
+      : hasWidthPercent
+        ? {
+            colwidth: null,
+            widthPercent:
+              percents[col] !== null ? formatPercentWidth(percents[col]!) : null,
+          }
+        : { colwidth: null, widthPercent: null };
+    const cellAttrs = inheritedCellAttrs(refCell, copyStyle, widthAttrs);
+    cells.push(
+      createFormattedEmptyCell(schema, cellType, cellAttrs, refCell, copyStyle),
+    );
+  }
+
+  const refRowHeight = copyStyle
+    ? (table.child(refRowIndex).attrs.height ?? null)
+    : null;
+  tr.insert(
+    tr.mapping.map(rowPos),
+    types.row.create(
+      refRowHeight
+        ? { height: refRowHeight, headerLevel: null }
+        : { headerLevel: null },
+      cells,
+    ),
+  );
+  dispatch(tr);
+  return true;
+}
+
+function insertTableColumn(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined,
+  position: "before" | "after",
+): boolean {
+  if (!isInTable(state)) return false;
+  if (!dispatch) return true;
+
+  const rect = selectedRect(state);
+  const { map, tableStart, table } = rect;
+  const schema = table.type.schema;
+  const types = tableNodeTypes(schema);
+  const insertCol = position === "before" ? rect.left : rect.right;
+  const refCol = position === "before" ? rect.left : rect.right - 1;
+
+  const { hasColwidth, widths } = readSavedTableColumnWidths(table, map);
+  const { hasWidthPercent, percents } = hasColwidth
+    ? { hasWidthPercent: false, percents: [] as Array<number | null> }
+    : readSavedTableWidthPercents(table, map);
+
+  const newColWidth = widths[refCol] ?? TABLE_CELL_MIN_WIDTH;
+  const refPct = percents[refCol] ?? 100 / Math.max(1, map.width);
+  const pctScale = 100 / (100 + refPct);
+
+  const tr = state.tr;
+
+  if (hasColwidth) {
+    const seen = new Set<number>();
+    for (const offset of map.map) {
+      if (seen.has(offset)) continue;
+      seen.add(offset);
+      const cell = table.nodeAt(offset);
+      if (!cell) continue;
+      const startCol = map.colCount(offset);
+      const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+      const existing = Array.isArray(cell.attrs.colwidth)
+        ? (cell.attrs.colwidth as unknown[])
+        : [];
+      const needsFix =
+        existing.length !== span ||
+        existing.some((val) => !(Number(val) > 0));
+      if (needsFix) {
+        const resolved: number[] = [];
+        for (let j = 0; j < span; j += 1) {
+          const raw = Number(existing[j]);
+          resolved.push(
+            Number.isFinite(raw) && raw > 0
+              ? Math.max(TABLE_CELL_MIN_WIDTH, Math.round(raw))
+              : (widths[startCol + j] ?? TABLE_CELL_MIN_WIDTH),
+          );
+        }
+        tr.setNodeMarkup(tableStart + offset, null, {
+          ...cell.attrs,
+          colwidth: resolved,
+        });
+      }
+    }
+  } else if (hasWidthPercent) {
+    const seen = new Set<number>();
+    for (const offset of map.map) {
+      if (seen.has(offset)) continue;
+      seen.add(offset);
+      const cell = table.nodeAt(offset);
+      if (!cell) continue;
+      const startCol = map.colCount(offset);
+      const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+      let rawPct = parsePercentWidth(cell.attrs.widthPercent);
+      if (rawPct === null) {
+        let sum = 0;
+        let allKnown = true;
+        for (let j = 0; j < span; j += 1) {
+          const colPct = percents[startCol + j];
+          if (colPct === null) {
+            allKnown = false;
+            break;
+          }
+          sum += colPct;
+        }
+        if (allKnown) rawPct = sum;
+      }
+      if (rawPct !== null) {
+        tr.setNodeMarkup(tableStart + offset, null, {
+          ...cell.attrs,
+          widthPercent: formatPercentWidth(rawPct * pctScale),
+        });
+      }
+    }
+  }
+
+  for (let row = 0; row < map.height; row += 1) {
+    const index = row * map.width + insertCol;
+    if (
+      insertCol > 0 &&
+      insertCol < map.width &&
+      map.map[index - 1] === map.map[index]
+    ) {
+      const pos = map.map[index];
+      const mappedPos = tr.mapping.map(tableStart + pos);
+      const cell = tr.doc.nodeAt(mappedPos);
+      if (cell) {
+        const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+        const spliceAt = insertCol - map.colCount(pos);
+        const nextAttrs: Record<string, unknown> = {
+          ...cell.attrs,
+          colspan: span + 1,
+        };
+        if (hasColwidth && Array.isArray(cell.attrs.colwidth)) {
+          const nextColwidth = [...(cell.attrs.colwidth as number[])];
+          nextColwidth.splice(spliceAt, 0, newColWidth);
+          nextAttrs.colwidth = nextColwidth;
+        } else if (!hasColwidth && hasWidthPercent) {
+          const currentPct = parsePercentWidth(cell.attrs.widthPercent);
+          if (currentPct !== null) {
+            nextAttrs.widthPercent = formatPercentWidth(
+              currentPct + refPct * pctScale,
+            );
+          }
+        }
+        tr.setNodeMarkup(mappedPos, null, nextAttrs);
+        row += Math.max(1, Number(cell.attrs.rowspan) || 1) - 1;
+      }
+    } else {
+      const refCell = table.nodeAt(map.map[row * map.width + refCol]);
+      const copyStyle = !(
+        map.height > 1 &&
+        !rowIsHeader(map, table, row) &&
+        columnIsHeader(map, table, refCol)
+      );
+      const cellType = copyStyle && refCell ? refCell.type : types.cell;
+      const widthAttrs = hasColwidth
+        ? { colwidth: [newColWidth], widthPercent: null }
+        : hasWidthPercent
+          ? {
+              colwidth: null,
+              widthPercent: formatPercentWidth(refPct * pctScale),
+            }
+          : { colwidth: null, widthPercent: null };
+      const cellAttrs = inheritedCellAttrs(refCell, copyStyle, widthAttrs);
+      const newCell = createFormattedEmptyCell(
+        schema,
+        cellType,
+        cellAttrs,
+        refCell,
+        copyStyle,
+      );
+      const insertPos = map.positionAt(row, insertCol, table);
+      tr.insert(tr.mapping.map(tableStart + insertPos), newCell);
+    }
+  }
+
+  dispatch(tr);
+  return true;
+}
+
+export const CustomTable = Table.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      addRowBefore:
+        () =>
+        ({ state, dispatch }) =>
+          insertTableRow(state, dispatch, "before"),
+      addRowAfter:
+        () =>
+        ({ state, dispatch }) =>
+          insertTableRow(state, dispatch, "after"),
+      addColumnBefore:
+        () =>
+        ({ state, dispatch }) =>
+          insertTableColumn(state, dispatch, "before"),
+      addColumnAfter:
+        () =>
+        ({ state, dispatch }) =>
+          insertTableColumn(state, dispatch, "after"),
+    };
+  },
+});
 
 type TableColumnResizeState = {
   table: HTMLTableElement;
   tableNode: ReturnType<Editor["state"]["doc"]["nodeAt"]>;
   tableStart: number;
   leftColumn: number;
-  /** null while dragging the table's outer right edge, which has no neighbour. */
-  rightColumn: number | null;
   startX: number;
   startLeftWidth: number;
-  startRightWidth: number;
   startTableWidth: number;
   widths: number[];
 };
@@ -691,6 +1191,196 @@ function tableContextAtCell(view: Editor["view"], cell: HTMLElement) {
   // table > row > cell: the cell sits two levels below the table.
   const cellOffset = $position.before(depth + 2) - start;
   return { node: $position.node(depth), start, cellOffset };
+}
+
+export function hoveredTableCellGridInfo(
+  view: Editor["view"],
+  cell: HTMLElement,
+): {
+  tableStart: number;
+  rowStart: number;
+  rowEnd: number;
+  colStart: number;
+  colEnd: number;
+} | null {
+  try {
+    const { node, start, cellOffset } = tableContextAtCell(view, cell);
+    const map = TableMap.get(node);
+    const rect = map.findCell(cellOffset);
+    return {
+      tableStart: start,
+      rowStart: rect.top,
+      rowEnd: rect.bottom - 1,
+      colStart: rect.left,
+      colEnd: rect.right - 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isImplicitLeadingHeaderRow(table: PMNode, rowIndex: number): boolean {
+  if (rowIndex < 0 || rowIndex >= table.childCount) return false;
+  for (let i = 0; i <= rowIndex; i += 1) {
+    const row = table.child(i);
+    if (normaliseTableHeaderLevel(row.attrs.headerLevel) !== null) return false;
+    if (row.childCount === 0) return false;
+    let allHeaders = true;
+    row.forEach((cell) => {
+      if (cell.type.spec.tableRole !== "header_cell") allHeaders = false;
+    });
+    if (!allHeaders) return false;
+  }
+  return true;
+}
+
+export function getTableRowHeaderLevel(
+  editor: Editor | null,
+): 1 | 2 | "mixed" | null {
+  if (!editor || !isInTable(editor.state)) return null;
+  const rect = selectedRect(editor.state);
+  const { table } = rect;
+  let uniform: 1 | 2 | null | undefined;
+  for (let r = rect.top; r < rect.bottom; r += 1) {
+    if (r < 0 || r >= table.childCount) continue;
+    const row = table.child(r);
+    const explicit = normaliseTableHeaderLevel(row.attrs.headerLevel);
+    const effective = explicit ?? (isImplicitLeadingHeaderRow(table, r) ? 1 : null);
+    if (uniform === undefined) {
+      uniform = effective;
+    } else if (uniform !== effective) {
+      return "mixed";
+    }
+  }
+  return uniform ?? null;
+}
+
+export function setTableRowHeaderLevel(
+  editor: Editor | null,
+  level: TableHeaderLevel,
+): boolean {
+  if (!editor || !isInTable(editor.state)) return false;
+  const { state } = editor;
+  const rect = selectedRect(state);
+  const { table, tableStart } = rect;
+  const types = tableNodeTypes(table.type.schema);
+  const targetCellType = level !== null ? types.header_cell : types.cell;
+  const tr = state.tr;
+
+  table.forEach((rowNode, rowOffset, rowIndex) => {
+    if (rowIndex < rect.top || rowIndex >= rect.bottom) return;
+    const rowPos = tableStart + rowOffset;
+    tr.setNodeMarkup(tr.mapping.map(rowPos), undefined, {
+      ...rowNode.attrs,
+      headerLevel: level,
+    });
+    rowNode.forEach((cellNode, cellOffset) => {
+      if (cellNode.type !== targetCellType) {
+        const cellPos = rowPos + 1 + cellOffset;
+        tr.setNodeMarkup(tr.mapping.map(cellPos), targetCellType, {
+          ...cellNode.attrs,
+        });
+      }
+    });
+  });
+
+  if (tr.docChanged) editor.view.dispatch(tr);
+  editor.view.focus();
+  return true;
+}
+
+export function selectTableRow(
+  editor: Editor | null,
+  options?: { tableStart: number; rowStart: number; rowEnd?: number },
+): boolean {
+  if (!editor) return false;
+  const { state } = editor;
+  let tableStart: number;
+  let map: TableMap;
+  let top: number;
+  let bottom: number;
+
+  if (options) {
+    const tableNode = state.doc.nodeAt(options.tableStart - 1);
+    if (!tableNode || tableNode.type.name !== "table") return false;
+    tableStart = options.tableStart;
+    map = TableMap.get(tableNode);
+    top = Math.max(0, Math.min(options.rowStart, map.height - 1));
+    bottom = Math.max(top, Math.min(options.rowEnd ?? top, map.height - 1));
+  } else {
+    if (!isInTable(state)) return false;
+    const rect = selectedRect(state);
+    tableStart = rect.tableStart;
+    map = rect.map;
+    if (
+      state.selection instanceof CellSelection &&
+      rect.top === 0 &&
+      rect.bottom === map.height &&
+      rect.right - rect.left < map.width
+    ) {
+      const anchorRect = map.findCell(state.selection.$anchorCell.pos - tableStart);
+      top = anchorRect.top;
+      bottom = anchorRect.bottom - 1;
+    } else {
+      top = rect.top;
+      bottom = Math.max(top, rect.bottom - 1);
+    }
+  }
+
+  const anchorPos = tableStart + map.map[top * map.width]!;
+  const headPos = tableStart + map.map[bottom * map.width + map.width - 1]!;
+  editor.view.dispatch(
+    state.tr.setSelection(CellSelection.create(state.doc, anchorPos, headPos)),
+  );
+  editor.view.focus();
+  return true;
+}
+
+export function selectTableColumn(
+  editor: Editor | null,
+  options?: { tableStart: number; colStart: number; colEnd?: number },
+): boolean {
+  if (!editor) return false;
+  const { state } = editor;
+  let tableStart: number;
+  let map: TableMap;
+  let left: number;
+  let right: number;
+
+  if (options) {
+    const tableNode = state.doc.nodeAt(options.tableStart - 1);
+    if (!tableNode || tableNode.type.name !== "table") return false;
+    tableStart = options.tableStart;
+    map = TableMap.get(tableNode);
+    left = Math.max(0, Math.min(options.colStart, map.width - 1));
+    right = Math.max(left, Math.min(options.colEnd ?? left, map.width - 1));
+  } else {
+    if (!isInTable(state)) return false;
+    const rect = selectedRect(state);
+    tableStart = rect.tableStart;
+    map = rect.map;
+    if (
+      state.selection instanceof CellSelection &&
+      rect.left === 0 &&
+      rect.right === map.width &&
+      rect.bottom - rect.top < map.height
+    ) {
+      const anchorRect = map.findCell(state.selection.$anchorCell.pos - tableStart);
+      left = anchorRect.left;
+      right = anchorRect.right - 1;
+    } else {
+      left = rect.left;
+      right = Math.max(left, rect.right - 1);
+    }
+  }
+
+  const anchorPos = tableStart + map.map[left]!;
+  const headPos = tableStart + map.map[(map.height - 1) * map.width + right]!;
+  editor.view.dispatch(
+    state.tr.setSelection(CellSelection.create(state.doc, anchorPos, headPos)),
+  );
+  editor.view.focus();
+  return true;
 }
 
 function persistTableColumnWidths(
@@ -739,9 +1429,9 @@ export const TABLE_COLUMN_HOVER_KEY = new PluginKey<{
 }>("tableColumnResizeHover");
 
 /**
- * Keeps a table's overall width stable while a boundary moves. Tiptap's
- * default column plugin changes only one column, which lets every remaining
- * auto-sized column redistribute and makes unrelated boundaries drift.
+ * Resizes only the dragged column and adjusts total table width by the same
+ * delta so neighbouring columns keep their widths and shift cleanly instead of
+ * shrinking to accommodate the dragged column.
  */
 export const TableColumnResize = Extension.create({
   name: "tableColumnResize",
@@ -831,11 +1521,10 @@ export const TableColumnResize = Extension.create({
           ? rect.left - 1
           : -1;
       // The table's outer *left* edge has nothing to its left to resize, so it
-      // stays inert. Its outer right edge does resize the last column - there
-      // is simply no neighbour to trade width with, so the table itself grows.
+      // stays inert. Every column's right edge resizes that column while
+      // preserving all neighbouring column widths.
       if (leftColumn < 0) return null;
-      const rightColumn = leftColumn + 1 < map.width ? leftColumn + 1 : null;
-      return { table, context, map, leftColumn, rightColumn };
+      return { table, context, map, leftColumn };
     };
 
     // Rendered width of every grid column. Cells that span several columns
@@ -951,11 +1640,8 @@ export const TableColumnResize = Extension.create({
                 tableNode: context.node,
                 tableStart: context.start,
                 leftColumn: target.leftColumn,
-                rightColumn: target.rightColumn,
                 startX: event.clientX,
                 startLeftWidth: widths[target.leftColumn],
-                startRightWidth:
-                  target.rightColumn === null ? 0 : widths[target.rightColumn],
                 startTableWidth: tableWidth,
                 widths,
               };
@@ -964,54 +1650,20 @@ export const TableColumnResize = Extension.create({
 
               const move = (moveEvent: MouseEvent) => {
                 if (!activeResize) return;
-                const { leftColumn, rightColumn } = activeResize;
+                const { leftColumn } = activeResize;
                 const delta = moveEvent.clientX - activeResize.startX;
                 const minDelta =
                   TABLE_CELL_MIN_WIDTH - activeResize.startLeftWidth;
-                const columns = activeResize.table.querySelectorAll("col");
-
-                if (rightColumn === null) {
-                  const boundedDelta = Math.max(minDelta, delta);
-                  activeResize.widths[leftColumn] = Math.round(
-                    activeResize.startLeftWidth + boundedDelta,
-                  );
-                  columns[leftColumn].style.width =
-                    `${activeResize.widths[leftColumn]}px`;
-                  activeResize.table.style.width = `${Math.round(
-                    activeResize.startTableWidth + boundedDelta,
-                  )}px`;
-                  return;
-                }
-
-                // When stretching right, trade width with the right neighbour
-                // while it has room above the minimum width; any further
-                // rightward drag (or any drag when the neighbour is already at
-                // minimum width, as in Excel imports) widens the column and
-                // table. When shrinking left, shrink the column and table
-                // directly instead of inflating the right neighbour.
-                const rightSpare = Math.max(
-                  0,
-                  activeResize.startRightWidth - TABLE_CELL_MIN_WIDTH,
-                );
                 const boundedDelta = Math.max(minDelta, delta);
-                const tradedDelta = Math.max(
-                  0,
-                  Math.min(boundedDelta, rightSpare),
-                );
-                const extraDelta = boundedDelta - tradedDelta;
+                const columns = activeResize.table.querySelectorAll("col");
 
                 activeResize.widths[leftColumn] = Math.round(
                   activeResize.startLeftWidth + boundedDelta,
                 );
-                activeResize.widths[rightColumn] = Math.round(
-                  activeResize.startRightWidth - tradedDelta,
-                );
                 columns[leftColumn].style.width =
                   `${activeResize.widths[leftColumn]}px`;
-                columns[rightColumn].style.width =
-                  `${activeResize.widths[rightColumn]}px`;
                 activeResize.table.style.width = `${Math.round(
-                  activeResize.startTableWidth + extraDelta,
+                  activeResize.startTableWidth + boundedDelta,
                 )}px`;
               };
               const end = () => {
@@ -1059,10 +1711,10 @@ function tableRowPosition(view: Editor["view"], row: HTMLTableRowElement) {
 function persistTableRowHeight(
   view: Editor["view"],
   position: number,
-  height: number,
+  height: number | null,
 ) {
   const node = view.state.doc.nodeAt(position);
-  if (!node || node.attrs.height === height) return;
+  if (!node || (node.attrs.height ?? null) === height) return;
   view.dispatch(
     view.state.tr.setNodeMarkup(position, undefined, {
       ...node.attrs,
@@ -1111,6 +1763,7 @@ export const TableRowResize = Extension.create({
           startHeight: number;
           minHeight: number;
           dragged: boolean;
+          resetToAuto: boolean;
         }
       | undefined;
     let disposeDrag = () => undefined;
@@ -1122,7 +1775,9 @@ export const TableRowResize = Extension.create({
       const row = cell?.parentElement as HTMLTableRowElement | null;
       const table = row?.closest("table") as HTMLTableElement | null;
       if (!cell || !row || !table) return null;
-      const rows = Array.from(table.querySelectorAll("tr"));
+      const rows = Array.from(table.querySelectorAll("tr")).filter(
+        (item) => item.closest("table") === table,
+      );
       const rowIndex = rows.indexOf(row);
       if (rowIndex < 0 || rows.length < 2) return null;
 
@@ -1176,25 +1831,26 @@ export const TableRowResize = Extension.create({
                 ),
                 minHeight: measureTableRowContentHeight(upperRow),
                 dragged: false,
+                resetToAuto: false,
               };
               const initialCursor = document.body.style.cursor;
               document.body.style.cursor = "row-resize";
 
               const move = (moveEvent: MouseEvent) => {
                 if (!activeResize) return;
-                const height = Math.round(
-                  Math.max(
-                    activeResize.minHeight,
-                    Math.min(
-                      2000,
-                      activeResize.startHeight +
-                        moveEvent.clientY -
-                        activeResize.startY,
-                    ),
-                  ),
-                );
+                const requested =
+                  activeResize.startHeight +
+                  moveEvent.clientY -
+                  activeResize.startY;
+                if (requested <= activeResize.minHeight) {
+                  activeResize.resetToAuto = true;
+                  activeResize.row.style.height = "";
+                } else {
+                  activeResize.resetToAuto = false;
+                  const height = Math.round(Math.min(2000, requested));
+                  activeResize.row.style.height = `${height}px`;
+                }
                 activeResize.dragged = true;
-                activeResize.row.style.height = `${height}px`;
               };
               const end = () => {
                 if (!activeResize) return;
@@ -1202,6 +1858,7 @@ export const TableRowResize = Extension.create({
                   row: resizedRow,
                   position: rowPosition,
                   dragged,
+                  resetToAuto,
                 } = activeResize;
                 activeResize = undefined;
                 document.body.style.cursor = initialCursor;
@@ -1211,6 +1868,10 @@ export const TableRowResize = Extension.create({
                 // document untouched rather than committing the height the
                 // row happened to be rendering.
                 if (!dragged) return;
+                if (resetToAuto) {
+                  persistTableRowHeight(view, rowPosition, null);
+                  return;
+                }
                 const height = normaliseTableRowHeight(resizedRow.style.height);
                 if (height) persistTableRowHeight(view, rowPosition, height);
               };
@@ -1519,6 +2180,541 @@ export const TableCellDragSelection = Extension.create({
         view: () => ({
           destroy: () => disposeDrag(),
         }),
+      }),
+    ];
+  },
+});
+
+export const TABLE_ACTIVE_ROW_KEY = new PluginKey<{ focused: boolean }>(
+  "tableActiveRowHighlight",
+);
+
+/**
+ * Adds a subtle background guide class to every table row intersecting the
+ * current cursor or CellSelection while the editor is focused in edit mode,
+ * making wide multi-column tables easy to read without overriding explicit
+ * `.selectedCell` fills.
+ */
+export const TableActiveRowHighlight = Extension.create({
+  name: "tableActiveRowHighlight",
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    return [
+      new Plugin({
+        key: TABLE_ACTIVE_ROW_KEY,
+        state: {
+          init: () => ({ focused: false }),
+          apply: (tr, value) => tr.getMeta(TABLE_ACTIVE_ROW_KEY) ?? value,
+        },
+        props: {
+          handleDOMEvents: {
+            focus: (view) => {
+              if (!TABLE_ACTIVE_ROW_KEY.getState(view.state)?.focused) {
+                view.dispatch(
+                  view.state.tr
+                    .setMeta(TABLE_ACTIVE_ROW_KEY, { focused: true })
+                    .setMeta("addToHistory", false),
+                );
+              }
+              return false;
+            },
+            blur: (view, event) => {
+              const related = event.relatedTarget;
+              if (
+                related instanceof Element &&
+                related.closest(
+                  '[role="toolbar"], [role="menu"], [data-radix-menu-content]',
+                )
+              ) {
+                return false;
+              }
+              if (TABLE_ACTIVE_ROW_KEY.getState(view.state)?.focused) {
+                view.dispatch(
+                  view.state.tr
+                    .setMeta(TABLE_ACTIVE_ROW_KEY, { focused: false })
+                    .setMeta("addToHistory", false),
+                );
+              }
+              return false;
+            },
+          },
+          decorations: (state) => {
+            if (
+              !editor.isEditable ||
+              !TABLE_ACTIVE_ROW_KEY.getState(state)?.focused ||
+              !isInTable(state)
+            ) {
+              return DecorationSet.empty;
+            }
+            const rect = selectedRect(state);
+            const nodes: Decoration[] = [];
+            rect.table.forEach((rowNode, rowOffset, rowIndex) => {
+              if (rowIndex >= rect.top && rowIndex < rect.bottom) {
+                const pos = rect.tableStart + rowOffset;
+                nodes.push(
+                  Decoration.node(pos, pos + rowNode.nodeSize, {
+                    class: "wikihub-active-table-row",
+                  }),
+                );
+              }
+            });
+            return nodes.length > 0
+              ? DecorationSet.create(state.doc, nodes)
+              : DecorationSet.empty;
+          },
+        },
+      }),
+    ];
+  },
+});
+
+function findEnclosingCell($pos: ResolvedPos) {
+  for (let d = $pos.depth; d >= 1; d -= 1) {
+    const role = $pos.node(d).type.spec.tableRole;
+    if (role === "cell" || role === "header_cell") {
+      return {
+        depth: d,
+        start: $pos.start(d),
+        end: $pos.end(d),
+        pos: $pos.before(d),
+      };
+    }
+  }
+  return null;
+}
+
+function isAtCellBoundary(
+  $pos: ResolvedPos,
+  cellDepth: number,
+  dir: -1 | 1,
+): boolean {
+  if (dir === 1) {
+    if ($pos.parentOffset !== $pos.parent.content.size) return false;
+    for (let d = $pos.depth; d > cellDepth; d -= 1) {
+      if ($pos.index(d - 1) !== $pos.node(d - 1).childCount - 1) return false;
+    }
+    return true;
+  }
+  if ($pos.parentOffset !== 0) return false;
+  for (let d = $pos.depth; d > cellDepth; d -= 1) {
+    if ($pos.index(d - 1) !== 0) return false;
+  }
+  return true;
+}
+
+function findListItemInsideCell($pos: ResolvedPos, cellDepth: number): number {
+  for (let d = $pos.depth; d > cellDepth; d -= 1) {
+    const name = $pos.node(d).type.name;
+    if (name === "listItem" || name === "taskItem") return d;
+  }
+  return -1;
+}
+
+function hasSiblingListItemAfter(
+  $pos: ResolvedPos,
+  cellDepth: number,
+): boolean {
+  for (let d = $pos.depth; d > cellDepth + 1; d -= 1) {
+    const name = $pos.node(d).type.name;
+    if (
+      (name === "listItem" || name === "taskItem") &&
+      $pos.index(d - 1) < $pos.node(d - 1).childCount - 1
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasSublistAfterInListItem(
+  $pos: ResolvedPos,
+  itemDepth: number,
+): boolean {
+  if (itemDepth < 0) return false;
+  const listItem = $pos.node(itemDepth);
+  const nextChild = listItem.maybeChild($pos.index(itemDepth) + 1);
+  if (!nextChild) return false;
+  return (
+    nextChild.type.name === "bulletList" ||
+    nextChild.type.name === "orderedList" ||
+    nextChild.type.name === "taskList"
+  );
+}
+
+/**
+ * Prevents `Delete` / `Backspace` and Tiptap's `joinItemForward` / `joinItemBackward`
+ * from jumping across `<td>` / `<th>` cell boundaries when editing lists or blocks
+ * inside table cells.
+ */
+export const TableCellBoundaryGuard = Extension.create({
+  name: "tableCellBoundaryGuard",
+  priority: 1000,
+
+  addCommands() {
+    const safeJoinItem =
+      (dir: 1 | -1) =>
+      () =>
+      ({
+        state,
+        dispatch,
+        tr,
+      }: {
+        state: EditorState;
+        dispatch?: (tr: Transaction) => void;
+        tr: Transaction;
+      }) => {
+        const cell = findEnclosingCell(state.selection.$from);
+        try {
+          const point = joinPoint(state.doc, state.selection.$from.pos, dir);
+          if (point === null || point === undefined) return false;
+          if (cell && (point <= cell.start || point >= cell.end)) {
+            return false;
+          }
+          tr.join(point, 2);
+          if (dispatch) dispatch(tr);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+    return {
+      joinItemForward: safeJoinItem(1),
+      joinItemBackward: safeJoinItem(-1),
+    };
+  },
+
+  addKeyboardShortcuts() {
+    const handleForwardDelete = () => {
+      const { state, view } = this.editor;
+      const { selection } = state;
+      if (selection instanceof CellSelection) return false;
+
+      if (!selection.empty) {
+        const fromCell = findEnclosingCell(selection.$from);
+        const toCell = findEnclosingCell(selection.$to);
+        if (fromCell && toCell && fromCell.pos !== toCell.pos) return true;
+        return false;
+      }
+
+      const cell = findEnclosingCell(selection.$from);
+      if (!cell) return false;
+
+      if (isAtCellBoundary(selection.$from, cell.depth, 1)) {
+        return true;
+      }
+
+      if (selection.$from.parentOffset === selection.$from.parent.content.size) {
+        const itemDepth = findListItemInsideCell(selection.$from, cell.depth);
+        if (
+          itemDepth > cell.depth &&
+          !hasSiblingListItemAfter(selection.$from, cell.depth) &&
+          !hasSublistAfterInListItem(selection.$from, itemDepth)
+        ) {
+          if (!joinForward(state, view.dispatch, view)) {
+            const listItem = selection.$from.node(itemDepth);
+            const isEmptySingleBlock =
+              listItem.childCount === 1 &&
+              selection.$from.parent.content.size === 0;
+            if (isEmptySingleBlock) {
+              const itemStart = selection.$from.before(itemDepth);
+              const itemEnd = itemStart + listItem.nodeSize;
+              if (itemEnd < cell.end) {
+                const listDepth = itemDepth - 1;
+                const listStart = selection.$from.before(listDepth);
+                const tr = state.tr;
+                if (selection.$from.node(listDepth).childCount === 1) {
+                  tr.delete(listStart, listStart + selection.$from.node(listDepth).nodeSize);
+                } else {
+                  tr.delete(itemStart, itemEnd);
+                }
+                tr.setSelection(
+                  TextSelection.near(
+                    tr.doc.resolve(Math.min(tr.doc.content.size, tr.mapping.map(itemEnd))),
+                    1,
+                  ),
+                );
+                view.dispatch(tr.scrollIntoView());
+              }
+            }
+          }
+          return true;
+        }
+      }
+
+      return false;
+    };
+
+    const handleBackwardDelete = () => {
+      const { state } = this.editor;
+      const { selection } = state;
+      if (selection instanceof CellSelection) return false;
+
+      if (!selection.empty) {
+        const fromCell = findEnclosingCell(selection.$from);
+        const toCell = findEnclosingCell(selection.$to);
+        if (fromCell && toCell && fromCell.pos !== toCell.pos) return true;
+        return false;
+      }
+
+      const cell = findEnclosingCell(selection.$from);
+      if (!cell) return false;
+
+      if (
+        isAtCellBoundary(selection.$from, cell.depth, -1) &&
+        selection.$from.depth === cell.depth + 1 &&
+        selection.$from.parent.type.name === "paragraph"
+      ) {
+        return true;
+      }
+
+      return false;
+    };
+
+    return {
+      Delete: handleForwardDelete,
+      "Mod-Delete": handleForwardDelete,
+      Backspace: handleBackwardDelete,
+      "Mod-Backspace": handleBackwardDelete,
+    };
+  },
+});
+
+export const CELL_STYLE_ATTR_KEYS = [
+  "backgroundColor",
+  "color",
+  "fontSize",
+  "textAlign",
+  "verticalAlign",
+  "border",
+  "borderTop",
+  "borderRight",
+  "borderBottom",
+  "borderLeft",
+  "diagonalDown",
+  "diagonalUp",
+] as const;
+
+export type CellStyleAttrKey = (typeof CELL_STYLE_ATTR_KEYS)[number];
+
+function sliceIsTableCells(slice: Slice): boolean {
+  if (slice.size === 0) return false;
+  let { content, openStart, openEnd } = slice;
+  while (
+    content.childCount === 1 &&
+    ((openStart > 0 && openEnd > 0) ||
+      content.child(0).type.spec.tableRole === "table")
+  ) {
+    openStart = Math.max(0, openStart - 1);
+    openEnd = Math.max(0, openEnd - 1);
+    content = content.child(0).content;
+  }
+  const first = content.firstChild;
+  if (!first) return false;
+  const role = first.type.spec.tableRole;
+  return role === "row" || role === "cell" || role === "header_cell";
+}
+
+function fitSliceToCellContent(cellType: NodeType, slice: Slice): Fragment {
+  if (slice.size === 0) {
+    return cellType.createAndFill()?.content ?? Fragment.empty;
+  }
+  const empty = cellType.createAndFill();
+  if (!empty) return Fragment.empty;
+  const fitted = new Transform(empty).replace(0, empty.content.size, slice).doc;
+  return fitted.content.size > 0
+    ? fitted.content
+    : (cellType.createAndFill()?.content ?? Fragment.empty);
+}
+
+/**
+ * Preserves existing destination cell styling (background fill, borders, text
+ * style, alignment) and table column widths when pasting content into a
+ * multi-cell selection or pasting table cells into another table.
+ */
+export const TablePastePreserveFormatting = Extension.create({
+  name: "tablePastePreserveFormatting",
+  priority: 1000,
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handlePaste(view, event, slice) {
+            if (!view.editable || !isInTable(view.state)) return false;
+            const sel = view.state.selection;
+
+            if (!sliceIsTableCells(slice)) {
+              if (!(sel instanceof CellSelection)) return false;
+              const cells: Array<{ pos: number; node: PMNode }> = [];
+              sel.forEachCell((node, pos) => {
+                cells.push({ pos, node });
+              });
+              if (cells.length === 0) return false;
+              cells.sort((a, b) => b.pos - a.pos);
+
+              const tr = view.state.tr;
+              for (const { pos, node } of cells) {
+                const content = fitSliceToCellContent(node.type, slice);
+                tr.replaceWith(pos + 1, pos + node.nodeSize - 1, content);
+              }
+              const nextAnchor = tr.doc.resolve(
+                tr.mapping.map(sel.$anchorCell.pos, -1),
+              );
+              const nextHead = tr.doc.resolve(
+                tr.mapping.map(sel.$headCell.pos, -1),
+              );
+              tr.setSelection(new CellSelection(nextAnchor, nextHead));
+              view.dispatch(tr.scrollIntoView());
+              return true;
+            }
+
+            const preRect = selectedRect(view.state);
+            const { table: preTable, tableStart, map: preMap } = preRect;
+            const { hasColwidth, widths } = readSavedTableColumnWidths(
+              preTable,
+              preMap,
+            );
+            const { hasWidthPercent, percents } = hasColwidth
+              ? {
+                  hasWidthPercent: false,
+                  percents: [] as Array<number | null>,
+                }
+              : readSavedTableWidthPercents(preTable, preMap);
+
+            const origAttrsByCoord = new Map<string, Record<string, unknown>>();
+            for (let r = 0; r < preMap.height; r += 1) {
+              for (let c = 0; c < preMap.width; c += 1) {
+                const offset = preMap.map[r * preMap.width + c]!;
+                const node = preTable.nodeAt(offset);
+                if (node) origAttrsByCoord.set(`${r}:${c}`, node.attrs);
+              }
+            }
+
+            const dispatchCapture: { tr: Transaction | null } = { tr: null };
+            const proxyView = Object.create(view, {
+              dispatch: {
+                value: (tr: Transaction) => {
+                  dispatchCapture.tr = tr;
+                },
+              },
+            }) as Editor["view"];
+
+            if (!pmTableHandlePaste(proxyView, event, slice) || !dispatchCapture.tr) {
+              return false;
+            }
+
+            const capturedTr = dispatchCapture.tr;
+            const updatedTable = capturedTr.doc.nodeAt(tableStart - 1);
+            if (updatedTable && updatedTable.type.name === "table") {
+              const postMap = TableMap.get(updatedTable);
+              const postSel = capturedTr.selection;
+              const bounds =
+                postSel instanceof CellSelection
+                  ? postMap.rectBetween(
+                      postSel.$anchorCell.pos - tableStart,
+                      postSel.$headCell.pos - tableStart,
+                    )
+                  : {
+                      left: 0,
+                      top: 0,
+                      right: postMap.width,
+                      bottom: postMap.height,
+                    };
+
+              const seen = new Set<number>();
+              for (let r = bounds.top; r < bounds.bottom; r += 1) {
+                for (let c = bounds.left; c < bounds.right; c += 1) {
+                  const offset = postMap.map[r * postMap.width + c]!;
+                  if (seen.has(offset)) continue;
+                  seen.add(offset);
+                  const cell = updatedTable.nodeAt(offset);
+                  if (!cell) continue;
+
+                  const destAttrs = origAttrsByCoord.get(`${r}:${c}`);
+                  const nextAttrs: Record<string, unknown> = { ...cell.attrs };
+                  let changed = false;
+
+                  for (const key of CELL_STYLE_ATTR_KEYS) {
+                    if (nextAttrs[key] == null && destAttrs?.[key] != null) {
+                      nextAttrs[key] = destAttrs[key];
+                      changed = true;
+                    }
+                  }
+
+                  const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+                  if (hasColwidth) {
+                    const resolvedColwidths: number[] = [];
+                    const existingCw = Array.isArray(cell.attrs.colwidth)
+                      ? (cell.attrs.colwidth as unknown[])
+                      : [];
+                    for (let j = 0; j < span; j += 1) {
+                      const colIdx = c + j;
+                      if (colIdx < widths.length) {
+                        resolvedColwidths.push(
+                          widths[colIdx] ?? TABLE_CELL_MIN_WIDTH,
+                        );
+                      } else {
+                        const raw = Number(existingCw[j]);
+                        resolvedColwidths.push(
+                          Number.isFinite(raw) && raw > 0
+                            ? raw
+                            : TABLE_CELL_MIN_WIDTH,
+                        );
+                      }
+                    }
+                    const prevCw = Array.isArray(cell.attrs.colwidth)
+                      ? cell.attrs.colwidth
+                      : null;
+                    const cwMatches =
+                      prevCw !== null &&
+                      prevCw.length === resolvedColwidths.length &&
+                      prevCw.every((v, i) => v === resolvedColwidths[i]);
+                    if (!cwMatches || cell.attrs.widthPercent != null) {
+                      nextAttrs.colwidth = resolvedColwidths;
+                      nextAttrs.widthPercent = null;
+                      changed = true;
+                    }
+                  } else if (hasWidthPercent) {
+                    let sumPct = 0;
+                    let allKnown = true;
+                    for (let j = 0; j < span; j += 1) {
+                      const pct =
+                        c + j < percents.length ? percents[c + j] : null;
+                      if (pct == null) {
+                        allKnown = false;
+                        break;
+                      }
+                      sumPct += pct;
+                    }
+                    if (allKnown) {
+                      const formatted = formatPercentWidth(sumPct);
+                      if (
+                        nextAttrs.widthPercent !== formatted ||
+                        nextAttrs.colwidth != null
+                      ) {
+                        nextAttrs.widthPercent = formatted;
+                        nextAttrs.colwidth = null;
+                        changed = true;
+                      }
+                    }
+                  }
+
+                  if (changed) {
+                    capturedTr.setNodeMarkup(
+                      tableStart + offset,
+                      undefined,
+                      nextAttrs,
+                    );
+                  }
+                }
+              }
+            }
+
+            view.dispatch(capturedTr.scrollIntoView());
+            return true;
+          },
+        },
       }),
     ];
   },

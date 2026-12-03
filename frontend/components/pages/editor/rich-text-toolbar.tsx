@@ -57,6 +57,7 @@ import type { WikiPage } from "@/types/api";
 import {
   AlignmentMenu,
   ColorMenu,
+  FormatPainterButton,
   HeadingMenu,
   MoreFormattingMenu,
   OverflowToolbarButton,
@@ -541,6 +542,7 @@ export function RichTextToolbar({
 
   return (
     <div
+      data-sticky-chrome="true"
       className="border-border bg-surface-sunken top-topbar sticky z-20 flex flex-nowrap items-center gap-1 overflow-hidden rounded-t-md border px-1 py-1 shadow-xs md:top-0 [&>button]:shrink-0"
       role="toolbar"
       aria-label={t("editor.pageFormattingAria")}
@@ -633,6 +635,7 @@ export function RichTextToolbar({
         >
           <RemoveFormatting />
         </ToolbarButton>
+        <FormatPainterButton editor={editor} />
         <span aria-hidden className="bg-border mx-1 h-5 w-px" />
         <HeadingMenu editor={editor} />
         <AlignmentMenu editor={editor} />

@@ -321,6 +321,7 @@ export function WritingAssistant({
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [formatMenuOpen, setFormatMenuOpen] = useState(false);
+  const [tableContextMenuOpen, setTableContextMenuOpen] = useState(false);
 
   useEffect(() => {
     const onFormatMenu = (event: Event) => {
@@ -328,9 +329,20 @@ export function WritingAssistant({
         Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open),
       );
     };
+    const onTableContextMenu = (event: Event) => {
+      setTableContextMenuOpen(
+        Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open),
+      );
+    };
     window.addEventListener("wikihub:selection-format-menu", onFormatMenu);
-    return () =>
+    window.addEventListener("wikihub:table-context-menu", onTableContextMenu);
+    return () => {
       window.removeEventListener("wikihub:selection-format-menu", onFormatMenu);
+      window.removeEventListener(
+        "wikihub:table-context-menu",
+        onTableContextMenu,
+      );
+    };
   }, []);
   const [prompt, setPrompt] = useState("");
   const [attachments, setAttachments] = useState<AttachmentChip[]>([]);
@@ -782,9 +794,9 @@ export function WritingAssistant({
   };
 
   if (!target || typeof document === "undefined") return null;
-  // Hide the floating AI trigger button while the right-click text formatting
-  // menu is open so it does not paint on top of the formatting controls.
-  if (!open && formatMenuOpen) return null;
+  // Hide the floating AI trigger button while a right-click formatting or
+  // table context menu is open so it does not paint on top of its controls.
+  if (!open && (formatMenuOpen || tableContextMenuOpen)) return null;
   // A selection with the assistant off shows nothing; only the shortcut explains.
   if (enabled !== true && !open) return null;
 
