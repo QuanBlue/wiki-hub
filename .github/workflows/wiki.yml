@@ -1,0 +1,58 @@
+name: wiki
+
+# Publishes docs/wiki/ to the GitHub wiki of this repository (<repo>.wiki.git).
+# The wiki is generated from this folder: an edit made on the wiki's web page is
+# overwritten by the next run. Edit docs/wiki/ instead and merge to master.
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - docs/wiki/**
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write # the wiki repository is written with this token
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Publish docs/wiki to the wiki
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if ! err="$(git clone -q "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" "$RUNNER_TEMP/wiki" 2>&1)"; then
+            if [[ "$err" == *"Repository not found"* || "$err" == *"not found"* ]]; then
+              echo "::notice::GitHub Wiki repository is not initialized yet. Open https://github.com/${REPO}/wiki, click 'Create the first page' and 'Save Page', then re-run this workflow."
+              exit 0
+            fi
+            echo "$err" >&2
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/wiki"
+          # The wiki becomes exactly docs/wiki/ (the README of the folder is for this repo only).
+          find . -path ./.git -prune -o -type f -exec rm -f {} +
+          cp -r "$GITHUB_WORKSPACE/docs/wiki/." .
+          rm -f README.md
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Sync from ${REPO}@${SHA::8}"
+          git push -q origin HEAD

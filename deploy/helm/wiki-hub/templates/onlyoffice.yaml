@@ -1,0 +1,82 @@
+{{- if .Values.onlyoffice.enabled }}
+{{- $fullname := include "wiki-hub.fullname" . }}
+{{- $secretName := include "wiki-hub.secretName" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-onlyoffice
+  labels:
+    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "onlyoffice") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "onlyoffice") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-onlyoffice
+  labels:
+    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "onlyoffice") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "onlyoffice") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "onlyoffice") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: onlyoffice
+          image: {{ .Values.onlyoffice.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          env:
+            - name: JWT_ENABLED
+              value: "true"
+            - name: JWT_HEADER
+              value: Authorization
+            - name: JWT_IN_BODY
+              value: "true"
+            - name: ALLOW_PRIVATE_IP_ADDRESS
+              value: "true"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: WIKIHUB_ONLYOFFICE_JWT_SECRET
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 10
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 10
+          {{- with .Values.onlyoffice.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

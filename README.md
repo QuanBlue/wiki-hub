@@ -18,7 +18,7 @@ No per-seat pricing. No vendor lock-in.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-**English** · [Tiếng Việt](README.vi.md) · **[Website](https://quanblue.github.io/wiki-hub/)** · [Demo & Screenshots](docs/demo) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)
+**English** · [Tiếng Việt](README.vi.md) · **[Website](https://quanblue.github.io/wiki-hub/)** · **[Wiki](https://github.com/QuanBlue/wiki-hub/wiki)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Screenshots](docs/demo) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)
 
 <p align="center">
   <img src="docs/demo/assets/demo-editor.gif" alt="WikiHub demo: sign in, open a space and page, edit with the slash menu, and save" width="800">
@@ -107,6 +107,17 @@ docker compose -f docker-compose.release.yml pull
 docker compose -f docker-compose.release.yml up -d
 ```
 
+### Deploy on Kubernetes (Helm & Artifact Hub)
+
+A self-contained Helm chart (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, and MinIO, with external DB/Redis/S3 overrides) is published to GHCR and listed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub):
+
+```bash
+helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  -n wikihub --create-namespace
+```
+
+See the [Installation wiki](https://github.com/QuanBlue/wiki-hub/wiki/Installation) and [`deploy/helm/wiki-hub/README.md`](deploy/helm/wiki-hub/README.md) for Ingress, TLS, ONLYOFFICE, and external database options.
+
 ## Development
 
 To run the app outside Docker (requires Python 3.12+ and Node.js 20+):
@@ -150,6 +161,8 @@ make e2e                            # Playwright end-to-end tests
 
 | Document | Contents |
 |---|---|
+| [GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki) | Full user & operator wiki (source in [`docs/wiki/`](docs/wiki/)) |
+| [`deploy/helm/wiki-hub/`](deploy/helm/wiki-hub/README.md) | Kubernetes Helm chart & Artifact Hub values |
 | [`docs/demo/`](docs/demo) | Full feature tour with screenshots and GIFs |
 | [`docs/architecture.md`](docs/architecture.md) | System design and module layout |
 | [`docs/knowledge-graph-and-rag.md`](docs/knowledge-graph-and-rag.md) | Search, knowledge graph, and AI retrieval |

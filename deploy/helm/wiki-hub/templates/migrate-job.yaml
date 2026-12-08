@@ -1,0 +1,63 @@
+{{- if .Values.migrate.enabled }}
+{{- $fullname := include "wiki-hub.fullname" . }}
+{{- $secretName := include "wiki-hub.secretName" . }}
+{{- $imageTag := include "wiki-hub.imageTag" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $fullname }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "migrate") | nindent 4 }}
+spec:
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ printf "%s:%s" .Values.image.backend.repository $imageTag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, sys, time
+              host = os.environ["POSTGRES_HOST"]
+              port = int(os.environ.get("POSTGRES_PORT", "5432"))
+              while True:
+                  try:
+                      with socket.create_connection((host, port), timeout=2):
+                          print(f"PostgreSQL reachable at {host}:{port}")
+                          sys.exit(0)
+                  except OSError as exc:
+                      print(f"Waiting for PostgreSQL at {host}:{port}: {exc}")
+                      time.sleep(2)
+      containers:
+        - name: migrate
+          image: {{ printf "%s:%s" .Values.image.backend.repository $imageTag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c", "alembic upgrade head && python -m scripts.seed"]
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+            - secretRef:
+                name: {{ $secretName }}
+          {{- with .Values.config.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.migrate.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

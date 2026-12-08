@@ -1,0 +1,61 @@
+{{- $fullname := include "wiki-hub.fullname" . }}
+{{- $imageTag := include "wiki-hub.imageTag" . }}
+{{- $onlyofficeUrl := "" }}
+{{- if .Values.onlyoffice.enabled }}
+  {{- $onlyofficeUrl = .Values.onlyoffice.publicUrl }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-frontend
+  labels:
+    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.frontend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: frontend
+          image: {{ printf "%s:%s" .Values.image.frontend.repository $imageTag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: API_INTERNAL_BASE_URL
+              value: {{ printf "http://%s-backend:%v" $fullname .Values.backend.service.port | quote }}
+            - name: NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL
+              value: {{ $onlyofficeUrl | quote }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          {{- with .Values.frontend.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

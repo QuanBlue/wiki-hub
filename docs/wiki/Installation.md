@@ -1,0 +1,134 @@
+# Installation
+
+> Deploy WikiHub to production using prebuilt Docker images or the official Kubernetes Helm chart.
+
+**On this page:** [Prebuilt Docker Images (GHCR)](#prebuilt-docker-images-ghcr) · [Kubernetes Helm Chart (Artifact Hub)](#kubernetes-helm-chart-artifact-hub) · [Using External PostgreSQL, Redis & S3](#using-external-postgresql-redis--s3) · [Upgrading & Uninstalling](#upgrading--uninstalling) · [Verify Artifacts](#verify-artifacts)
+
+## Prebuilt Docker Images (GHCR)
+
+Every push to `master` and every `vX.Y.Z` tag builds and publishes `linux/amd64` images:
+
+- `ghcr.io/quanblue/wiki-hub-backend` (API server + `arq` worker + Alembic migrations)
+- `ghcr.io/quanblue/wiki-hub-frontend` (Next.js standalone server)
+
+On a server without a source checkout, download [`docker-compose.release.yml`](https://github.com/QuanBlue/wiki-hub/blob/master/docker-compose.release.yml) and [`.env.example`](https://github.com/QuanBlue/wiki-hub/blob/master/.env.example) (also attached to every [GitHub Release](https://github.com/QuanBlue/wiki-hub/releases)):
+
+```bash
+cp .env.example .env
+# Edit .env:
+#   WIKIHUB_ENV=production
+#   WIKIHUB_SECRET_KEY=<64+ char random string>
+#   WIKIHUB_ADMIN_PASSWORD=<strong password>
+#   WIKIHUB_CORS_ORIGINS=https://wiki.example.com
+#   WIKIHUB_PUBLIC_URL=https://wiki.example.com
+#   WIKIHUB_IMAGE_TAG=0.1.0   # or `latest` to follow master
+
+docker compose -f docker-compose.release.yml pull
+docker compose -f docker-compose.release.yml up -d
+```
+
+The `migrate` one-shot container runs `alembic upgrade head && python -m scripts.seed` on every `up` before `backend` and `worker` start.
+
+## Kubernetes Helm Chart (Artifact Hub)
+
+WikiHub's Helm chart is published as an OCI artifact to GHCR and indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub).
+
+### Default self-contained install
+
+Installs Backend, Worker, Migrate Job, Frontend, PostgreSQL 16 (`pgvector`), Redis 7, and MinIO:
+
+```bash
+helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version 0.1.0 \
+  -n wikihub --create-namespace
+```
+
+### Behind an Ingress with TLS
+
+```bash
+helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version 0.1.0 \
+  -n wikihub --create-namespace \
+  --set ingress.enabled=true \
+  --set ingress.className=nginx \
+  --set ingress.host=wiki.example.com \
+  --set ingress.tls.enabled=true \
+  --set ingress.tls.secretName=wikihub-tls
+```
+
+When `auth.secretKey` and `auth.adminPassword` are omitted, the chart generates strong random credentials in `<release>-secrets` and preserves them across upgrades.
+
+To enable ONLYOFFICE document editing in Kubernetes:
+
+```bash
+--set onlyoffice.enabled=true \
+--set onlyoffice.publicUrl=https://office.example.com
+```
+
+## Using External PostgreSQL, Redis & S3
+
+In production clusters you can disable any bundled dependency and connect your managed database, Redis, or S3-compatible bucket:
+
+```yaml
+# values-prod.yaml
+postgres:
+  enabled: false
+externalDatabase:
+  host: pg.example.internal
+  port: 5432
+  user: wikihub
+  password: change-me
+  database: wikihub
+
+redis:
+  enabled: false
+externalRedis:
+  url: redis://:change-me@redis.example.internal:6379/0
+
+minio:
+  enabled: false
+externalS3:
+  endpointUrl: https://s3.amazonaws.com
+  region: us-east-1
+  bucket: wikihub-prod
+  accessKeyId: AKIA...
+  secretAccessKey: ...
+  usePathStyle: false
+
+backups:
+  persistence:
+    accessMode: ReadWriteMany
+```
+
+> [!NOTE]
+> External PostgreSQL must support the `vector` (`pgvector`) and `unaccent` extensions if you enable Semantic Search and full-text indexing.
+
+## Upgrading & Uninstalling
+
+```bash
+# Upgrade Helm release
+helm upgrade wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version <new-version> -n wikihub -f values-prod.yaml
+
+# Uninstall (PVCs are retained by Kubernetes default reclaim policy unless deleted)
+helm uninstall wiki-hub -n wikihub
+```
+
+## Verify Artifacts
+
+The Helm chart pushed to GHCR and attached to GitHub Releases is signed keyless with Cosign:
+
+```bash
+cosign verify \
+  --certificate-identity-regexp '^https://github\.com/QuanBlue/wiki-hub/\.github/workflows/chart\.yml@refs/(tags/v.*|heads/master)$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/quanblue/charts/wiki-hub:0.1.0
+```
+
+---
+
+<div align="center">
+
+[← Getting Started](Getting-Started) &nbsp;|&nbsp; [Configuration →](Configuration)
+
+</div>

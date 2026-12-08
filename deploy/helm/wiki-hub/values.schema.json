@@ -1,0 +1,276 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "wiki-hub chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "config", "auth", "backend", "worker", "frontend", "migrate", "backups", "postgres", "redis", "minio", "onlyoffice", "ingress"],
+  "definitions": {
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "size": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$"
+    },
+    "resourceList": {
+      "type": ["object", "null"],
+      "additionalProperties": {
+        "anyOf": [
+          {"type": "number", "minimum": 0},
+          {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?(m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$"}
+        ]
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": {"$ref": "#/definitions/resourceList"},
+        "limits": {"$ref": "#/definitions/resourceList"}
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "size": {"$ref": "#/definitions/size"},
+        "storageClass": {"type": "string"},
+        "accessMode": {"enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany", "ReadOnlyMany"]},
+        "existingClaim": {"type": "string"}
+      }
+    }
+  },
+  "properties": {
+    "global": {"type": "object"},
+    "nameOverride": {"type": "string"},
+    "fullnameOverride": {"type": "string"},
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}}
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "frontend"],
+      "properties": {
+        "backend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository"],
+          "properties": {"repository": {"type": "string", "minLength": 1}}
+        },
+        "frontend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository"],
+          "properties": {"repository": {"type": "string", "minLength": 1}}
+        },
+        "tag": {"type": "string"},
+        "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
+      }
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "env": {"enum": ["development", "test", "production"]},
+        "siteName": {"type": "string", "minLength": 1},
+        "publicUrl": {"type": "string"},
+        "corsOrigins": {"type": "string"},
+        "logLevel": {"enum": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]},
+        "logFormat": {"enum": ["console", "json"]},
+        "extraEnv": {"type": "array"}
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {"type": "string"},
+        "secretKey": {"type": "string"},
+        "mailEncryptionKey": {"type": "string"},
+        "chatStorageKey": {"type": "string"},
+        "adminUsername": {"type": "string", "minLength": 1},
+        "adminPassword": {"type": "string"},
+        "adminEmail": {"type": "string", "minLength": 3},
+        "adminFullName": {"type": "string", "minLength": 1}
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicaCount": {"type": "integer", "minimum": 1},
+        "shmSize": {"$ref": "#/definitions/size"},
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"enum": ["ClusterIP", "NodePort", "LoadBalancer"]},
+            "port": {"$ref": "#/definitions/port"}
+          }
+        },
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicaCount": {"type": "integer", "minimum": 1},
+        "shmSize": {"$ref": "#/definitions/size"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicaCount": {"type": "integer", "minimum": 1},
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"enum": ["ClusterIP", "NodePort", "LoadBalancer"]},
+            "port": {"$ref": "#/definitions/port"}
+          }
+        },
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "migrate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "backups": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "persistence": {"$ref": "#/definitions/persistence"}
+      }
+    },
+    "postgres": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "image": {"type": "string", "minLength": 1},
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "user": {"type": "string", "minLength": 1},
+            "password": {"type": "string"},
+            "database": {"type": "string", "minLength": 1}
+          }
+        },
+        "persistence": {"$ref": "#/definitions/persistence"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "externalDatabase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {"type": "string"},
+        "port": {"$ref": "#/definitions/port"},
+        "user": {"type": "string"},
+        "password": {"type": "string"},
+        "database": {"type": "string"}
+      }
+    },
+    "redis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "image": {"type": "string", "minLength": 1},
+        "persistence": {"$ref": "#/definitions/persistence"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "externalRedis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {"type": "string"}
+      }
+    },
+    "minio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "image": {"type": "string", "minLength": 1},
+        "clientImage": {"type": "string", "minLength": 1},
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rootUser": {"type": "string", "minLength": 1},
+            "rootPassword": {"type": "string"}
+          }
+        },
+        "bucket": {"type": "string", "minLength": 1},
+        "persistence": {"$ref": "#/definitions/persistence"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "externalS3": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpointUrl": {"type": "string"},
+        "publicEndpointUrl": {"type": "string"},
+        "region": {"type": "string"},
+        "bucket": {"type": "string"},
+        "accessKeyId": {"type": "string"},
+        "secretAccessKey": {"type": "string"},
+        "usePathStyle": {"type": "boolean"}
+      }
+    },
+    "onlyoffice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "image": {"type": "string", "minLength": 1},
+        "publicUrl": {"type": "string"},
+        "jwtSecret": {"type": "string"},
+        "resources": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "className": {"type": "string"},
+        "host": {"type": "string"},
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "secretName": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

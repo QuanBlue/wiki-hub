@@ -1,0 +1,17 @@
+{{- if and .Values.backups.persistence.enabled (not .Values.backups.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "wiki-hub.backupsClaimName" . }}
+  labels:
+    {{- include "wiki-hub.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.backups.persistence.accessMode }}
+  resources:
+    requests:
+      storage: {{ .Values.backups.persistence.size }}
+  {{- if .Values.backups.persistence.storageClass }}
+  storageClassName: {{ .Values.backups.persistence.storageClass | quote }}
+  {{- end }}
+{{- end }}

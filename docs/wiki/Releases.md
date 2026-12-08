@@ -1,0 +1,53 @@
+# Releases
+
+> Version history, published release artifacts, and how a release is cut.
+
+**On this page:** [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+
+All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
+
+Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduce configuration or chart value updates documented in the changelog.
+
+<p align="center">
+<img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
+<em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
+</p>
+
+## v0.1.0 (2026-12-08)
+
+Initial tagged release of WikiHub:
+- **Workspaces, Spaces & Pages**: Open and Restricted spaces, nested page trees, 18 built-in EN/VI templates, Tiptap 3 editor, drafts, immutable revisions, comments, and Trash recovery.
+- **Attachments & ONLYOFFICE**: Magic-byte validated uploads, S3/MinIO storage, video preview with subtitle extraction, and optional ONLYOFFICE editing.
+- **Search, Import & Export**: Accent-insensitive `Ctrl`/`⌘`+`K` search, `:commands`, batch import (Word, PDF, Excel, CSV, HTML, Markdown, EPUB, ODT, RTF, Google Docs/Sheets), Confluence XML/HTML migration, and offline export (Markdown/HTML ZIP, PDF, `.docx`).
+- **Optional AI Assistant & Knowledge Graph**: BYO OpenAI-compatible API, streaming chat, TL;DR, *Create page with AI*, `Ctrl`+`Space` editor assistant, hybrid semantic search (`pgvector` + optional Ollama), web search, and content-health graph.
+- **Administration & Deployment**: Argon2id, JWT rotation, TOTP 2FA, RBAC + Effective Permissions, audited impersonation, audit logs, scheduled backups, server monitor, statistics, SMTP mail, branding & seasonal themes, Docker Compose, GHCR images, and the Kubernetes Helm chart on Artifact Hub.
+
+## What a Release Publishes
+
+Pushing a `vX.Y.Z` tag runs the release pipeline automatically:
+- **Container images**: `ghcr.io/quanblue/wiki-hub-backend:<version>` and `ghcr.io/quanblue/wiki-hub-frontend:<version>` (`linux/amd64`)
+- **GitHub Release**: Release notes extracted from `CHANGELOG.md`, `docker-compose.release.yml`, `.env.example`, `wiki-hub-<version>.tgz`, and `wiki-hub-<version>.tgz.sigstore.json`
+- **Helm Chart (OCI & Artifact Hub)**: `oci://ghcr.io/quanblue/charts/wiki-hub` (`--version <version>`), signed by digest with Cosign, plus `artifacthub-repo.yml` metadata for Artifact Hub
+
+## How a Release Is Cut
+
+1. Update `version` and `appVersion` in `deploy/helm/wiki-hub/Chart.yaml` (and `artifacthub.io/images` tags).
+2. Add and date the `## [X.Y.Z]` section in `CHANGELOG.md`.
+3. Verify locally:
+   ```bash
+   helm lint deploy/helm/wiki-hub
+   bash scripts/release-notes.sh X.Y.Z
+   ```
+4. Commit and merge to `master`.
+5. Push the tag:
+   ```bash
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
+
+---
+
+<div align="center">
+
+[← Development](Development) &nbsp;|&nbsp; [Tiếng Việt: Trang chủ →](VI-Trang-Chu)
+
+</div>

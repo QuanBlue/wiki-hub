@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "wiki-hub.fullname" . }}-config
+  labels:
+    {{- include "wiki-hub.labels" . | nindent 4 }}
+data:
+  WIKIHUB_ENV: {{ .Values.config.env | quote }}
+  WIKIHUB_SITE_NAME: {{ .Values.config.siteName | quote }}
+  WIKIHUB_LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  WIKIHUB_LOG_FORMAT: {{ .Values.config.logFormat | quote }}
+  WIKIHUB_PUBLIC_URL: {{ include "wiki-hub.publicUrl" . | quote }}
+  WIKIHUB_CORS_ORIGINS: {{ include "wiki-hub.corsOrigins" . | quote }}
+  POSTGRES_HOST: {{ include "wiki-hub.postgresHost" . | quote }}
+  POSTGRES_PORT: {{ include "wiki-hub.postgresPort" . | quote }}
+  POSTGRES_USER: {{ include "wiki-hub.postgresUser" . | quote }}
+  POSTGRES_DB: {{ include "wiki-hub.postgresDatabase" . | quote }}
+  WIKIHUB_REDIS_URL: {{ include "wiki-hub.redisUrl" . | quote }}
+  {{- $s3Endpoint := include "wiki-hub.s3EndpointUrl" . }}
+  {{- if $s3Endpoint }}
+  WIKIHUB_S3_ENDPOINT_URL: {{ $s3Endpoint | quote }}
+  {{- end }}
+  {{- if and (not .Values.minio.enabled) .Values.externalS3.publicEndpointUrl }}
+  WIKIHUB_S3_PUBLIC_ENDPOINT_URL: {{ .Values.externalS3.publicEndpointUrl | quote }}
+  {{- end }}
+  WIKIHUB_S3_REGION: {{ include "wiki-hub.s3Region" . | quote }}
+  WIKIHUB_S3_BUCKET: {{ include "wiki-hub.s3Bucket" . | quote }}
+  WIKIHUB_S3_USE_PATH_STYLE: {{ include "wiki-hub.s3UsePathStyle" . | quote }}
+  WIKIHUB_FRONTEND_INTERNAL_URL: {{ printf "http://%s-frontend:%v" (include "wiki-hub.fullname" .) .Values.frontend.service.port | quote }}
+  {{- if .Values.backups.persistence.enabled }}
+  WIKIHUB_AUTOMATED_BACKUP_DIRECTORY: "/backups"
+  {{- end }}
+  WIKIHUB_ADMIN_USERNAME: {{ .Values.auth.adminUsername | quote }}
+  WIKIHUB_ADMIN_EMAIL: {{ .Values.auth.adminEmail | quote }}
+  WIKIHUB_ADMIN_FULL_NAME: {{ .Values.auth.adminFullName | quote }}
+  WIKIHUB_ONLYOFFICE_ENABLED: {{ .Values.onlyoffice.enabled | quote }}
+  {{- if .Values.onlyoffice.enabled }}
+  WIKIHUB_ONLYOFFICE_BACKEND_URL: {{ printf "http://%s-backend:%v" (include "wiki-hub.fullname" .) .Values.backend.service.port | quote }}
+  WIKIHUB_ONLYOFFICE_INTERNAL_URL: {{ printf "http://%s-onlyoffice" (include "wiki-hub.fullname" .) | quote }}
+  {{- end }}

@@ -1,0 +1,116 @@
+name: Chart
+
+# Pushes the Helm chart of a release to GHCR as an OCI artifact,
+# oci://ghcr.io/<owner>/charts/wiki-hub, so `helm install` and Artifact Hub can use it.
+# It downloads the chart attached to the GitHub release and verifies its cosign bundle first.
+# The pushed OCI artifact is signed by digest with cosign (keyless), and
+# deploy/helm/artifacthub-repo.yml is pushed under tag "artifacthub.io" via ORAS.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose chart to push, e.g. v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-push-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # download the release files
+      packages: write # push to ghcr.io
+      id-token: write # keyless signing of the pushed artifact
+    steps:
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.22.1
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download the release chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "not a release tag: $TAG"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/chart"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wiki-hub-*.tgz*' --dir "$RUNNER_TEMP/chart"
+          ls -l "$RUNNER_TEMP/chart"
+
+      - name: Verify the release signature of the chart
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/chart"
+          chart="wiki-hub-${TAG#v}.tgz"
+          test -f "$chart"
+          test -f "$chart.sigstore.json"
+          cosign verify-blob "$chart" --bundle "$chart.sigstore.json" \
+            --certificate-identity-regexp "^https://github\\.com/${GITHUB_REPOSITORY}/\\.github/workflows/(release|release-images)\\.yml@refs/(tags/${TAG}|heads/(main|master))$" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+      - name: Push to GHCR and sign the digest
+        env:
+          TAG: ${{ inputs.tag }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          printf '%s' "$REGISTRY_TOKEN" | helm registry login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          out="$(helm push "$RUNNER_TEMP/chart/wiki-hub-${TAG#v}.tgz" "oci://ghcr.io/$owner/charts" 2>&1)"
+          echo "$out"
+          digest="$(sed -n 's/^Digest: //p' <<<"$out")"
+          [[ "$digest" == sha256:* ]] || { echo "no digest in the helm push output"; exit 1; }
+          printf '%s' "$REGISTRY_TOKEN" | cosign login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          cosign sign --yes "ghcr.io/$owner/charts/wiki-hub@$digest"
+          echo "OWNER=$owner" >> "$GITHUB_ENV"
+          {
+            echo "### Chart pushed"
+            echo '```'
+            echo "helm install wiki-hub oci://ghcr.io/$owner/charts/wiki-hub --version ${TAG#v}"
+            echo "digest: $digest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/helm/artifacthub-repo.yml
+          sparse-checkout-cone-mode: false
+
+      # Artifact Hub reads deploy/helm/artifacthub-repo.yml from the tag "artifacthub.io" of the
+      # chart repository: its repositoryID gives the Verified Publisher label.
+      - name: Push the Artifact Hub metadata
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          ORAS_VERSION: 1.4.0
+          ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLo oras.tar.gz "https://github.com/oras-project/oras/releases/download/v$ORAS_VERSION/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
+          echo "$ORAS_SHA256  oras.tar.gz" | sha256sum -c -
+          tar -xzf oras.tar.gz oras
+          cp "$GITHUB_WORKSPACE/deploy/helm/artifacthub-repo.yml" artifacthub-repo.yml
+          printf '%s' "$REGISTRY_TOKEN" | ./oras login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          ./oras push "ghcr.io/$OWNER/charts/wiki-hub:artifacthub.io" \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml

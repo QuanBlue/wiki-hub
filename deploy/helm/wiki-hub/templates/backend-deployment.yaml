@@ -1,0 +1,108 @@
+{{- $fullname := include "wiki-hub.fullname" . }}
+{{- $secretName := include "wiki-hub.secretName" . }}
+{{- $imageTag := include "wiki-hub.imageTag" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-backend
+  labels:
+    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "backend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "backend") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 10001
+      initContainers:
+        - name: wait-for-dependencies
+          image: {{ printf "%s:%s" .Values.image.backend.repository $imageTag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time
+              from urllib.parse import urlparse
+              targets = [
+                  ("PostgreSQL", os.environ["POSTGRES_HOST"], int(os.environ.get("POSTGRES_PORT", "5432"))),
+              ]
+              redis = urlparse(os.environ["WIKIHUB_REDIS_URL"])
+              if redis.hostname:
+                  targets.append(("Redis", redis.hostname, redis.port or 6379))
+              for name, host, port in targets:
+                  while True:
+                      try:
+                          with socket.create_connection((host, port), timeout=2):
+                              print(f"{name} reachable at {host}:{port}")
+                              break
+                      except OSError as exc:
+                          print(f"Waiting for {name} at {host}:{port}: {exc}")
+                          time.sleep(2)
+      containers:
+        - name: backend
+          image: {{ printf "%s:%s" .Values.image.backend.repository $imageTag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ $fullname }}-config
+            - secretRef:
+                name: {{ $secretName }}
+          {{- with .Values.config.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          {{- with .Values.backend.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: dshm
+              mountPath: /dev/shm
+            {{- if .Values.backups.persistence.enabled }}
+            - name: backups
+              mountPath: /backups
+            {{- end }}
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.backend.shmSize }}
+        {{- if .Values.backups.persistence.enabled }}
+        - name: backups
+          persistentVolumeClaim:
+            claimName: {{ include "wiki-hub.backupsClaimName" . }}
+        {{- end }}

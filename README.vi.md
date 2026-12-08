@@ -18,7 +18,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[English](README.md) · **Tiếng Việt** · **[Website](https://quanblue.github.io/wiki-hub/)** · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)
+[English](README.md) · **Tiếng Việt** · **[Website](https://quanblue.github.io/wiki-hub/)** · **[Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)
 
 <p align="center">
   <img src="docs/demo/assets/demo-editor.gif" alt="Demo WikiHub: đăng nhập, mở Space và trang, chỉnh sửa bằng slash menu và lưu" width="800">
@@ -107,6 +107,17 @@ docker compose -f docker-compose.release.yml pull
 docker compose -f docker-compose.release.yml up -d
 ```
 
+### Triển khai trên Kubernetes (Helm & Artifact Hub)
+
+Helm chart đóng gói sẵn toàn bộ hệ thống (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, MinIO và hỗ trợ dùng DB/Redis/S3 ngoài) được phát hành lên GHCR và [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub):
+
+```bash
+helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  -n wikihub --create-namespace
+```
+
+Xem thêm hướng dẫn Ingress, TLS, ONLYOFFICE và DB ngoài tại [Wiki Tiếng Việt](https://github.com/QuanBlue/wiki-hub/wiki/VI-Quan-Tri-va-Trien-Khai) hoặc [`deploy/helm/wiki-hub/README.md`](deploy/helm/wiki-hub/README.md).
+
 ## Phát triển cục bộ
 
 Chạy ứng dụng trực tiếp ngoài Docker (cần Python 3.12+ và Node.js 20+):
@@ -150,6 +161,8 @@ make e2e                            # kiểm thử end-to-end với Playwright
 
 | Tài liệu | Nội dung |
 |---|---|
+| [GitHub Wiki (EN & VI)](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu) | Bộ tài liệu Wiki đầy đủ (mã nguồn tại [`docs/wiki/`](docs/wiki/)) |
+| [`deploy/helm/wiki-hub/`](deploy/helm/wiki-hub/README.md) | Helm chart Kubernetes & cấu hình Artifact Hub |
 | [`docs/demo/`](docs/demo) | Tham quan toàn bộ tính năng qua ảnh chụp và GIF |
 | [`docs/user-guide.md`](docs/user-guide.md) | Hướng dẫn sử dụng WikiHub chi tiết (Tiếng Việt) |
 | [`docs/architecture.md`](docs/architecture.md) | Thiết kế hệ thống và cấu trúc module |

@@ -5,10 +5,11 @@
 #   ghcr.io/<owner>/<repo>-backend   (API + arq worker + migrations, one image)
 #   ghcr.io/<owner>/<repo>-frontend  (Next.js standalone server)
 # tagged `latest` and `sha-<short commit>`. Pushing a `vX.Y.Z` tag also
-# publishes `X.Y.Z` and `X.Y`, for servers that should pin a release.
+# publishes `X.Y.Z` and `X.Y`, creates the GitHub Release (release.yml), and
+# pushes the Helm chart + Artifact Hub metadata to GHCR OCI (chart.yml).
 #
-# A server then runs `docker-compose.release.yml` (pull, no build) instead of
-# building from source - see the Deployment section of the README.
+# A server then runs `docker-compose.release.yml` (pull, no build) or the
+# Helm chart `oci://ghcr.io/<owner>/charts/wiki-hub`.
 #
 # Authentication is the workflow's own GITHUB_TOKEN; no secret needs adding.
 # =============================================================================
@@ -31,8 +32,32 @@ permissions:
   packages: write
 
 jobs:
+  chart-check:
+    name: Chart & release metadata check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.22.1
+      - name: Lint and render Helm chart
+        run: |
+          set -euo pipefail
+          helm lint deploy/helm/wiki-hub
+          helm template wiki-hub deploy/helm/wiki-hub >/dev/null
+          helm template wiki-hub deploy/helm/wiki-hub --set ingress.enabled=true --set onlyoffice.enabled=true >/dev/null
+      - name: Tag matches the chart and CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: bash scripts/release-notes.sh "${GITHUB_REF_NAME#v}" >/dev/null
+
   build:
     name: Build ${{ matrix.name }}
+    needs: chart-check
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -91,3 +116,24 @@ jobs:
           # Attestation manifests show up as extra "unknown/unknown" entries
           # in the GHCR package page.
           provenance: false
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  chart:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/chart.yml
+    with:
+      tag: ${{ github.ref_name }}
