@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     debug: bool = False
     site_name: str = "WikiHub"
     api_v1_prefix: str = "/api/v1"
-    project_version: str = "0.2.0"
+    project_version: str = "0.2.1"
 
     # --- logging ----------------------------------------------------------
     log_level: str = "INFO"

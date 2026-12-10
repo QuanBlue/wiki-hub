@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
+### Added
+- **Chat `@mention` Tagging & Mute-Bypass Notifications**: Mention active conversation members with `@username` via the inline keyboard/mouse autocomplete picker (`MessageComposer`); messages return resolved canonical `mentions` from the backend, highlight `@username` pills inside bubbles (emphasizing mentions of the current user), create in-app bell notifications (`chat_mention` / `chat_mention_direct` linking directly to `/messages?c=<id>`), and bypass conversation mute to play notification sound, auto-open floating chat windows, and pop up native desktop alerts whenever you are tagged.
+- **Native Desktop Notifications & Auto-Open Dock**: Added Web `Notification` API support (`frontend/lib/messages/desktop-notify.ts`) with multi-tab deduplication, permission request strip, and bell toggle in both the header chat popover and `/messages` sidebar, alongside automatic floating chat window opening for incoming unmuted messages and live `welcome_effect` synchronization (`wikihub:user-welcome-changed`).
+- **Welcome-Effect Chat Header Themes**: Styled 1-on-1 chat headers in floating mini windows and `/messages` (plus minimized dock bubble rings/badges) after the conversation partner's `welcome_effect` across all 42 presets (`frontend/components/messages/chat-header-theme.tsx`).
+
+### Changed
+- **Top-Bar Chat Popover Redesign**: Upgraded `MessengerTopBarButton` with an elevated borderless layout, larger `size-12` avatars, pill search bar, generous filter tabs, preview timestamps, unread dot indicators, hover action menu, and a header `···` dropdown containing desktop notifications, sound, and group chat controls.
+- **Message Timeline & Sign-In UI Polish**: Elevated floating dock frames and bubbles, added dynamic `--wh-messenger-dock-offset` sizing for stacked minimized bubbles so `ScrollToTop` never overlaps, replaced hover buttons with a centered `⋮ ↩ ☺` toolbar (moving Copy/Edit/Unsend into `⋮`), adopted Messenger-style tucked reply quotes, overlapped corner reaction pills (omitting count `1`), smoothed typing dots with `wh-typing-dot`, and refined the 2FA verification method selector in `LoginForm`.
+
+### Fixed
+- **Viewport-Locked `/messages` Workspace**: Added `lockViewport` mode to `AppShell` and `AppMain` (`Math.ceil(getBoundingClientRect().height)` banner measurement) so system announcements or long threads never push the message composer off-screen, confining scrolling cleanly to inner panes (conversation list, message timeline, bounded member list, and shared media/files).
+- **Timeline Alignment, Card Overflow & Read Receipts**: Aligned incoming avatars to the bottom of the bubble (`self-end`), clipped long filenames cleanly on attachment cards (`min-w-0 overflow-hidden`), and gated automatic floating-window read receipts on tab/window focus (`document.hasFocus()` + `pointerDown` / `focusCapture`).
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
@@ -35,6 +50,7 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/QuanBlue/wiki-hub/releases/tag/v0.1.0

@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.2.1 (2026-12-10)
+
+Patch release introducing `@mention` user tagging with mute-bypass alerts, native desktop message notifications, welcome-effect chat headers, viewport-locked `/messages` layout, and messaging UI refinements:
+- **Chat `@mentions` & Mute-Bypass Alerts**: Mention members with `@username` using the inline autocomplete picker; tagged messages highlight mentions cleanly, trigger in-app bell notifications (`chat_mention` / `chat_mention_direct`), and still deliver sound, auto-opened floating chat windows, and desktop popup notifications even when the conversation is muted.
+- **Native Desktop Popups & Auto-Open Dock**: Optional browser/desktop `Notification` popups with multi-tab deduplication, permission prompt, and bell toggle, plus automatic floating mini-window opening on incoming unmuted messages and focus-aware read receipts.
+- **Welcome-Effect Headers & Messenger UI Polish**: 1-on-1 chat headers and minimized bubbles reflect the partner's 42 `welcome_effect` presets; redesigned header chat popover, elevated bubbles/frames, dynamic ScrollToTop dock offset, centered `⋮ ↩ ☺` toolbar with Copy/Edit/Unsend, tucked reply quotes, corner reaction badges, smooth typing wave, viewport-locked `/messages` panes, and an updated 2FA sign-in verification method switcher.
 
 ## v0.2.0 (2026-12-10)
 
