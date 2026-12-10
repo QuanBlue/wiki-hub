@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.2.3 (2026-12-10)
+
+Patch release introducing conversation polls, flat vector SVG theme backdrops, live theme sync fixes, and messaging UI refinements:
+- **Conversation Polls & Live Voting**: Create single- or multi-choice polls from the composer `+` menu (`CreatePollDialog`, `ChatPollCard`), vote or add options inline, view voter avatar stacks, close polls, and receive live per-viewer updates via SSE (`20261210_0004`).
+- **Flat Themes, SVG Watermarks & Messenger UI Polish**: Removed all gradients across chat themes, bubbles, and headers in favor of flat solid colors paired with drawn SVG patterns/watermarks (`ChatCanvasBackdrop`), added clickable `@mention` profile popovers (`UserProfileTrigger`), redesigned `ChatNicknamesDialog`, aligned 3-card `/messages` surfaces with `bg-background` and the redesigned right-panel circular actions (`Profile`, `Mute`, `Search`), normalized compact `LinkPreviewEmbed` cards and reaction capsules, moved floating chat settings outside to the left, and softened chat input focus styles.
+- **Instant Live Sync & Header Alignment**: Committed DB writes before SSE broadcasts (`_commit_before_publish`) so chat theme changes update immediately without refresh, and aligned the center header avatar ring cleanly.
 
 ## v0.2.2 (2026-12-10)
 

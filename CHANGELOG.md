@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-10
+
+### Added
+- **Conversation Polls & Live Voting (`ChatPollCard`, `CreatePollDialog`)**: Create single-choice or multi-choice polls directly from the composer `+` menu (`More actions` → `Create a poll`), toggle votes, optionally allow participants to add new choices, inspect stacked voter avatars with hover tooltips, close polls (creator or group admin), and stream live per-viewer updates via SSE (`POST /api/v1/messages/conversations/{id}/polls`, `POST /api/v1/messages/polls/{id}/vote`, `POST /api/v1/messages/polls/{id}/options`, `POST /api/v1/messages/polls/{id}/close`, and Alembic migration `20261210_0004`).
+- **Flat Solid Themes & Vector SVG Backdrops (`chat-canvas-backdrop.tsx`)**: Replaced all gradients across chat themes, outgoing message bubbles, chat headers, and theme swatches with flat solid palette fills paired with hand-drawn SVG vector patterns and corner watermarks (`ChatCanvasBackdrop`, `ChatThemeHeaderDecor`, `ChatThemeSwatchArtwork`) for both light and dark modes.
+
+### Changed
+- **Clickable `@mention` Profile Menus & Redesigned Nicknames Dialog**: Clicking any `@username` mention inside a chat bubble opens that member's `UserProfileTrigger` profile popover card (`cursor-pointer` with hover underline), and redesigned `ChatNicknamesDialog` into a centered-header list-to-inline-row-edit dialog without a bottom Close footer.
+- **3-Card Workspace Palette, Right-Panel Circular Actions & Center Header Links**: Balanced `/messages` desktop views onto the standard `bg-background` canvas with distinct side (`list`, `info`) and center (`chat`) cards; updated the right info panel with a larger `size-20` (`2xl`) avatar and three circular icon-with-label actions (`Profile`, `Mute`, `Search`); kept the desktop info card docked without a desktop collapse toggle (`lg:hidden` Info button only); made direct-chat center headers clickable links to `/users/{username}`; and positioned floating mini-chatbox settings menus outside to the left of the frame (`side="left"`).
+- **Compact Link Previews, Tighter Reaction Capsules & Calm Input Focus**: Standardized `LinkPreviewEmbed` cards to compact width (`w-[272px] sm:w-[292px]`) with natural aspect-ratio images across floating and full-screen views, packed reaction emojis tighter inside unified corner capsules without per-emoji pill fills, merged the composer `+` menu and `WikiPagePickerPanel` into one popover, and softened focus outlines on chat text and search inputs.
+
+### Fixed
+- **Instant Live Theme Updates & Center Header Avatar Ring Alignment**: Committed database mutations before broadcasting SSE events (`_commit_before_publish` plus `theme_key` in `conversation.updated`) and wired `onUpdated` in `MessagesWorkspace` so changing chat themes updates live without page refresh; fixed downward oval baseline distortion on the center chat header avatar ring (`inline-flex items-center justify-center leading-none` and `isolate` on `Avatar`).
+
 ## [0.2.2] - 2026-12-10
 
 ### Added
@@ -66,7 +80,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.1.0...v0.2.0
