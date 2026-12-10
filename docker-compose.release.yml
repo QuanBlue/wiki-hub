@@ -28,7 +28,7 @@
 #   WIKIHUB_IMAGE_PREFIX   registry path shared by both images
 #   WIKIHUB_IMAGE_TAG      `latest` follows the latest stable release;
 #                          `edge` follows master; `sha-<commit>` or a
-#                          release such as `0.2.1` pins a version
+#                          release such as `0.2.2` pins a version
 # Private packages need `docker login ghcr.io` first (a token with
 # read:packages), or make the packages public in GitHub.
 # =============================================================================

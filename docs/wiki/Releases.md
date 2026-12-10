@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.2.2 (2026-12-10)
+
+Patch release expanding WikiHub messaging with synced customization, pinning, forwarding, SSRF-safe link previews, Messenger-style layout polish, and security hardening:
+- **Themes, Nicknames, Pins & Forwarding**: Added 14 synced conversation themes (`ChatThemeDialog`), per-conversation participant nicknames (`ChatNicknamesDialog`), multi-message pinning (`PinnedMessagesBar`, `PinnedMessagesDialog`, auto-unpin on unsend), multi-target forwarding (`ForwardMessageDialog` with per-viewer `shared_page` filtering), `seen_at` read receipt tooltips, and Alembic migration `20261210_0003`.
+- **Link Previews & 3-Card Workspace Polish**: Added background SSRF-safe OpenGraph link previews (`LinkPreviewEmbed`), 3-card `/messages` layout with zero-flicker `Shared media`/`Shared files` tabs, floating header badge dropdown, `MessageCircleMore` top-bar icon aligned with Notification Bell styling, jumbo borderless 1–3 emoji messages, clean bold `@mentions`, unified reaction capsules, 5 MB attachment limits, and standardized `<Tooltip>` popups across all messaging controls.
+- **Messaging Security Hardening**: Periodic JWT/session/active-user revalidation (`auth_revoked` SSE event) and 8-stream concurrency caps, magic-byte raster image verification + active web file blocking + `sandbox` download CSP headers, DNS-pinned anti-rebinding link preview fetches (`no-referrer` preview images), expanded endpoint rate limits, 50-pin cap, and forwarding `can_view_page` enforcement.
 
 ## v0.2.1 (2026-12-10)
 

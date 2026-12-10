@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-10
+
+### Added
+- **Synced Conversation Themes & Participant Nicknames**: Added 14 synced conversation themes (`ChatThemeDialog`, `frontend/lib/messages/chat-themes.ts`) that style outgoing bubbles, timeline/composer accents, and light/dark canvas tinting (taking precedence over partner `welcome_effect`, with Reset to Default support), plus synced per-conversation nicknames (`ChatNicknamesDialog`) with live system messages and SSE updates (`theme_changed`, `theme_reset`, `nickname_changed`, `nickname_cleared`, and Alembic migration `20261210_0003`).
+- **Multi-Message Pinning & Message Forwarding**: Any active participant can pin or unpin messages (`PinnedMessagesBar`, `PinnedMessagesDialog`, SSE `pin.updated`, auto-unpin on unsend) and forward messages to up to 10 conversations and/or users (`ForwardMessageDialog`, duplicating attachment blobs to independent S3 keys and filtering restricted `shared_page` metadata per viewer).
+- **SSRF-Safe Link Previews, URL Auto-Linking & `seen_at` Tooltips**: Automatically links `http(s)://` URLs inside message bubbles and unfurls OpenGraph metadata in the background (`backend/app/modules/messages/link_preview.py`) into flush preview cards (`LinkPreviewEmbed`), while tracking per-user `seen_at` read timestamps for exact `"Seen by ... at ..."` hover/focus tooltips.
+
+### Changed
+- **3-Card `/messages` Layout, Messenger Redesign & Top-Bar Alignment**: Split `/messages` desktop views into three distinct rounded cards (`data-workspace-card="list|chat|info"`) with a redesigned left conversation list card, consolidated mini-chatbox header actions into the clickable badge dropdown (`Conversation settings`), updated `MessengerTopBarButton` to `MessageCircleMore` matching Notification Bell rounding/shadows, rendered 1–3 emoji messages jumbo without bubble chrome, switched `@mention` styling to bold colored text without pill borders/fills, grouped message reactions into a unified bottom-corner capsule, simplified Reply/Edit composer banners, enforced a 5 MB chat attachment ceiling on both client and server, replaced all native `title=` attributes in messaging components with WikiHub `<Tooltip>`, and synced bilingual EN/VI Help knowledge (`backend/app/assets/help_{en,vi}.json`).
+
+### Fixed
+- **Zero-Flicker Media Tabs**: Decoupled `Shared media` and `Shared files` state in `MessagesWorkspace` (`mediaByTab`) so switching tabs never re-fetches timeline messages or flashes an empty state.
+
+### Security
+- **SSE Stream Revalidation, Slot Caps & Upload/SSRF Hardening**: Periodically revalidates JWT expiry, `SessionService.require_active`, `AuthService.get_active_user`, and `chat_enabled` on SSE keepalives (`auth_revoked` event stops client reconnect loops), caps concurrent streams per user (`MAX_CONCURRENT_STREAMS_PER_USER = 8`), filters deactivated users out of live broadcasts/presence, validates raster chat images and group avatars via magic bytes with an unconditional active-content denylist (`.svg`, `.html`, `.js`, `.xml`, `.swf`) and strict `nosniff` + `default-src 'none'; sandbox` response headers, pins DNS-resolved public IPs with `Host`/SNI verification and port `80`/`443` filtering during link preview unfurling (plus `referrerPolicy="no-referrer"` on preview images), expands rate limiting across 14 messaging endpoints, caps conversation pins at 50, and re-verifies `can_view_page` before copying `shared_page_id` on forward.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added
@@ -50,7 +66,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/QuanBlue/wiki-hub/releases/tag/v0.1.0
