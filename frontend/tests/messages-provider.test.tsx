@@ -30,6 +30,12 @@ const m = vi.hoisted(() => ({
   getChatSoundEnabled: vi.fn(() => true),
   setChatSoundEnabled: vi.fn(),
   playMessageSound: vi.fn(),
+  getDesktopNotificationEnabled: vi.fn(() => true),
+  getDesktopNotificationPermission: vi.fn(() => "granted" as const),
+  requestDesktopNotificationPermission: vi.fn(async () => "granted" as const),
+  setDesktopNotificationEnabled: vi.fn(),
+  showMessageDesktopNotification: vi.fn(() => true),
+  refreshNotifications: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -46,6 +52,21 @@ vi.mock("@/lib/messages/api", () => ({
   muteConversation: m.muteConversation,
   sendPresenceHeartbeat: m.sendPresenceHeartbeat,
   sendTyping: m.sendTyping,
+}));
+
+vi.mock("@/lib/messages/desktop-notify", () => ({
+  getDesktopNotificationEnabled: m.getDesktopNotificationEnabled,
+  getDesktopNotificationPermission: m.getDesktopNotificationPermission,
+  requestDesktopNotificationPermission: m.requestDesktopNotificationPermission,
+  setDesktopNotificationEnabled: m.setDesktopNotificationEnabled,
+  showMessageDesktopNotification: m.showMessageDesktopNotification,
+}));
+
+vi.mock("@/components/layout/notifications-provider", () => ({
+  useNotifications: () => ({
+    summary: { unread_count: 0, latest_at: null },
+    refresh: m.refreshNotifications,
+  }),
 }));
 
 vi.mock("@/lib/messages/sound", () => ({
@@ -326,13 +347,114 @@ describe("MessagesProvider", () => {
 
     expect(screen.getByTestId("typing")).toHaveTextContent("");
     expect(screen.getByTestId("unread")).toHaveTextContent("1");
-    expect(screen.getByTestId("min")).toHaveTextContent("c1");
+    expect(screen.getByTestId("open")).toHaveTextContent("c1");
+    expect(screen.getByTestId("min")).toHaveTextContent("");
     expect(m.playMessageSound).toHaveBeenCalledTimes(1);
+    expect(m.showMessageDesktopNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: "m1",
+        title: "Bob Tran",
+        body: "Hello there",
+      }),
+    );
 
     await act(async () => {
       await apiRef.markConversationRead("c1", "m1");
     });
     expect(m.markConversationRead).toHaveBeenCalledWith("c1", "m1");
     expect(screen.getByTestId("unread")).toHaveTextContent("0");
+  });
+
+  it("bypasses mute when mentioned, updates welcome effect live, and toggles desktop notify", async () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: 1280,
+    });
+    m.listConversations.mockResolvedValue([
+      makeConv("c-muted", {
+        kind: "group",
+        title: "Core Team",
+        is_muted: true,
+        muted_until: "2099-01-01T00:00:00Z",
+      }),
+    ]);
+
+    render(
+      <MessagesProvider user={ME} initial={DEFAULT_SUMMARY}>
+        <Probe />
+      </MessagesProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("conv-count")).toHaveTextContent("1"),
+    );
+
+    // Muted chat without mention stays silent
+    act(() => {
+      m.streamCallback?.({
+        kind: "event",
+        event: {
+          type: "message.new",
+          conversation_id: "c-muted",
+          message: makeMsg("m-quiet", {
+            conversation_id: "c-muted",
+            body: "Regular ping",
+            mentions: [],
+          }),
+        },
+      });
+    });
+    expect(m.playMessageSound).not.toHaveBeenCalled();
+    expect(m.showMessageDesktopNotification).not.toHaveBeenCalled();
+    expect(screen.getByTestId("open")).toHaveTextContent("");
+
+    // Muted chat WITH @alice mention notifies anyway
+    act(() => {
+      m.streamCallback?.({
+        kind: "event",
+        event: {
+          type: "message.new",
+          conversation_id: "c-muted",
+          message: makeMsg("m-tag", {
+            conversation_id: "c-muted",
+            body: "Please check @alice",
+            mentions: ["alice"],
+          }),
+        },
+      });
+    });
+    expect(m.refreshNotifications).toHaveBeenCalled();
+    expect(m.playMessageSound).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("open")).toHaveTextContent("c-muted");
+    expect(m.showMessageDesktopNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: "m-tag",
+        title: "Bob Tran mentioned you in Core Team",
+        body: "Please check @alice",
+      }),
+    );
+
+    // Welcome effect change updates participant state in memory
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("wikihub:user-welcome-changed", {
+          detail: { username: "bob", welcome_effect: "sakura" },
+        }),
+      );
+    });
+    const bobPart = apiRef.conversations[0]?.participants.find(
+      (p) => p.user.username === "bob",
+    );
+    expect(bobPart?.user.welcome_effect).toBe("sakura");
+
+    // Toggle & request desktop notifications
+    await act(async () => {
+      await apiRef.toggleDesktopNotify();
+    });
+    expect(m.setDesktopNotificationEnabled).toHaveBeenCalledWith(false);
+    await act(async () => {
+      await apiRef.requestDesktopNotify();
+    });
+    expect(m.requestDesktopNotificationPermission).toHaveBeenCalled();
   });
 });

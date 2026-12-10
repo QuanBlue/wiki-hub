@@ -170,11 +170,11 @@ describe("FloatingChatDock", () => {
     ).toBe("");
   });
 
-  it("sets smaller offset when only minimized bubbles are visible", () => {
+  it("sets dynamic offset based on stacked minimized bubbles", () => {
     m.openWindowIds = [];
     m.minimizedIds = ["c3"];
 
-    render(
+    const { rerender } = render(
       <LocaleProvider initialLocale="en">
         <FloatingChatDock />
       </LocaleProvider>,
@@ -188,5 +188,17 @@ describe("FloatingChatDock", () => {
         "--wh-messenger-dock-offset",
       ),
     ).toBe("68px");
+
+    m.minimizedIds = ["c2", "c3"];
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatDock />
+      </LocaleProvider>,
+    );
+    expect(
+      document.documentElement.style.getPropertyValue(
+        "--wh-messenger-dock-offset",
+      ),
+    ).toBe("126px");
   });
 });

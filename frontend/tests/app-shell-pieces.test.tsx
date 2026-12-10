@@ -271,6 +271,23 @@ describe("AppMain", () => {
     expect(wrapper).not.toHaveClass("max-w-content");
     expect(document.querySelector("main")).not.toHaveClass("md:pl-14");
   });
+
+  it("locks viewport height when lockViewport is enabled", () => {
+    renderMain({
+      banner: <div>top banner</div>,
+      lockViewport: true,
+      fullWidth: true,
+      contentClassName: "p-0",
+    });
+    expect(document.querySelector("main")).toHaveClass(
+      "flex",
+      "h-full",
+      "flex-col",
+      "overflow-hidden",
+    );
+    const wrapper = screen.getByText("content").parentElement!;
+    expect(wrapper).toHaveClass("flex", "min-h-0", "flex-1", "overflow-hidden", "p-0");
+  });
 });
 
 describe("AppShell", () => {
@@ -328,6 +345,19 @@ describe("AppShell", () => {
     expect(screen.queryByTestId("sidebar")).not.toBeInTheDocument();
     expect(m.listFavoriteSpaces).not.toHaveBeenCalled();
     expect(m.listOwnPinnedPages).not.toHaveBeenCalled();
+  });
+
+  it("locks shell outer container when lockViewport is true", async () => {
+    render(
+      await AppShell({
+        siteName: "Acme",
+        user: user(),
+        children: <p>locked body</p>,
+        lockViewport: true,
+      }),
+    );
+    const shell = screen.getByText("locked body").closest(".h-dvh");
+    expect(shell).toHaveClass("h-dvh", "overflow-hidden");
   });
 
   it("keeps working when pinned pages are not available yet", async () => {

@@ -55,6 +55,7 @@ def _user(uid: uuid.UUID | None = None, name: str = "Alice") -> SimpleNamespace:
         status_emoji="",
         status_text="",
         status_expires_at=None,
+        welcome_effect="",
         is_active=True,
         is_superuser=False,
     )
@@ -97,11 +98,13 @@ def test_user_read_builds_avatar_and_clears_expired_status() -> None:
     u.status_emoji = "🎉"
     u.status_text = "Party"
     u.status_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    u.welcome_effect = "sakura"
     read = msg_service_mod._build_user_read(u, {})
     assert read.avatar_url is not None and read.avatar_url.endswith("/avatar")
     assert read.status_emoji == ""
     assert read.status_text == ""
     assert read.status_expires_at is None
+    assert read.welcome_effect == "sakura"
 
 
 @pytest.mark.asyncio

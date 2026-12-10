@@ -840,3 +840,142 @@ async def test_sse_stream_endpoint_connects_and_streams(
     assert ": keepalive" in body
     assert "event: typing" in body
     assert "event: message" in body
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_chat_mentions_and_mute_bypass_notifications(
+    client: AsyncClient,
+    api_user: User,
+    api_member_user: User,
+    third_user: User,
+    api_access_token: str,
+    api_member_access_token: str,
+) -> None:
+    from sqlalchemy import delete, select
+
+    from app.models.notification import Notification
+
+    third_token = await _token_for(third_user)
+
+    # 1. Create a group conversation with api_user, api_member_user, and third_user
+    grp = await client.post(
+        "/api/v1/messages/conversations/group",
+        json={
+            "title": "Mention Squad",
+            "member_ids": [str(api_member_user.id), str(third_user.id)],
+        },
+        headers=_auth(api_access_token),
+    )
+    assert grp.status_code == 201
+    conv_id = grp.json()["id"]
+
+    # Member mutes the group forever; mentions must STILL generate a notification
+    mute_res = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/mute",
+        json={"muted_until": "2099-01-01T00:00:00Z"},
+        headers=_auth(api_member_access_token),
+    )
+    assert mute_res.status_code == 200
+    assert mute_res.json()["is_muted"] is True
+
+    # Non-token '@' + unknown handle + self-mention + valid @member in muted group
+    await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        json={"body": "Plain @@@ ping without username"},
+        headers=_auth(api_access_token),
+    )
+    sent = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        json={
+            "body": (
+                f"Hey @{api_member_user.username.upper()} and @{api_user.username} "
+                f"and @nonexistent email@example.com!"
+            )
+        },
+        headers=_auth(api_access_token),
+    )
+    assert sent.status_code == 201
+    msg_data = sent.json()
+    assert msg_data["mentions"] == [api_member_user.username, api_user.username]
+    msg_id = msg_data["id"]
+
+    # Edit without introducing any new mention -> no duplicate notification
+    edit_same = await client.patch(
+        f"/api/v1/messages/messages/{msg_id}",
+        json={"body": f"Updated hey @{api_member_user.username}!"},
+        headers=_auth(api_access_token),
+    )
+    assert edit_same.status_code == 200
+    assert edit_same.json()["mentions"] == [api_member_user.username]
+
+    # Edit introducing @third_user -> notifies ONLY third_user (not member again)
+    edit_add = await client.patch(
+        f"/api/v1/messages/messages/{msg_id}",
+        json={"body": f"Hey @{api_member_user.username} and @{third_user.username}!"},
+        headers=_auth(api_access_token),
+    )
+    assert edit_add.status_code == 200
+    assert set(edit_add.json()["mentions"]) == {
+        api_member_user.username,
+        third_user.username,
+    }
+
+    # Direct message mention -> kind="chat_mention_direct"
+    dm = await client.post(
+        "/api/v1/messages/conversations/direct",
+        json={"user_id": str(api_member_user.id)},
+        headers=_auth(api_access_token),
+    )
+    assert dm.status_code in (200, 201)
+    dm_id = dm.json()["id"]
+    dm_sent = await client.post(
+        f"/api/v1/messages/conversations/{dm_id}/messages",
+        json={"body": f"Ping @{api_member_user.username} in DM"},
+        headers=_auth(api_access_token),
+    )
+    assert dm_sent.status_code == 201
+    assert dm_sent.json()["mentions"] == [api_member_user.username]
+
+    # Check Bell API returns the mention notification for third_user
+    bell_res = await client.get("/api/v1/notifications", headers=_auth(third_token))
+    assert bell_res.status_code == 200
+    assert any(item["kind"] == "chat_mention" for item in bell_res.json()["items"])
+
+    # Verify in-app notifications in DB and clean up
+    async with get_session_factory()() as session:
+        member_notes = list(
+            (
+                await session.scalars(
+                    select(Notification).where(
+                        Notification.user_id == api_member_user.id,
+                        Notification.kind.in_(("chat_mention", "chat_mention_direct")),
+                    )
+                )
+            ).all()
+        )
+        assert [n.kind for n in member_notes].count("chat_mention") == 1
+        assert [n.kind for n in member_notes].count("chat_mention_direct") == 1
+        grp_note = next(n for n in member_notes if n.kind == "chat_mention")
+        assert grp_note.link == f"/messages?c={conv_id}"
+        assert grp_note.params["conversation"] == "Mention Squad"
+
+        third_notes = list(
+            (
+                await session.scalars(
+                    select(Notification).where(
+                        Notification.user_id == third_user.id,
+                        Notification.kind == "chat_mention",
+                    )
+                )
+            ).all()
+        )
+        assert len(third_notes) == 1
+
+        await session.execute(
+            delete(Notification).where(
+                Notification.user_id.in_([api_member_user.id, third_user.id]),
+                Notification.kind.in_(("chat_mention", "chat_mention_direct")),
+            )
+        )
+        await session.commit()

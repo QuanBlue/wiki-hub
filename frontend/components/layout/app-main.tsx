@@ -17,6 +17,7 @@ export function AppMain({
   contentClassName,
   disableSidebarOffset = false,
   fullWidth = false,
+  lockViewport = false,
 }: {
   children: React.ReactNode;
   /** Reserve room for the fixed impersonation bar so it covers no content. */
@@ -28,6 +29,7 @@ export function AppMain({
   contentClassName?: string;
   disableSidebarOffset?: boolean;
   fullWidth?: boolean;
+  lockViewport?: boolean;
 }) {
   const { collapsed, sidebarWidth } = useSidebar();
   const bannerWrapRef = useRef<HTMLDivElement>(null);
@@ -36,7 +38,8 @@ export function AppMain({
   useEffect(() => {
     const el = bannerWrapRef.current;
     if (!el) return;
-    const measure = () => setBannerHeight(el.offsetHeight);
+    const measure = () =>
+      setBannerHeight(Math.ceil(el.getBoundingClientRect().height));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -47,6 +50,7 @@ export function AppMain({
     <main
       className={cn(
         "pt-topbar transition-[padding] duration-200 motion-reduce:transition-none",
+        lockViewport && "flex h-full flex-col overflow-hidden",
         // No left padding below md: there the sidebar is an overlay, not a rail.
         !disableSidebarOffset &&
           (collapsed ? "md:pl-14" : "md:pl-(--app-sidebar-width)"),
@@ -62,14 +66,20 @@ export function AppMain({
         // Sticky flush under the TopBar so it sits in the same place on every page.
         // z-29: just under the TopBar (z-30), so seasonal art hanging off the bar's
         // lower edge is drawn over the banner's top padding instead of being cut by it.
-        <div ref={bannerWrapRef} className="top-topbar sticky z-[29]">
+        <div
+          ref={bannerWrapRef}
+          className={
+            lockViewport ? "relative z-[29] shrink-0" : "top-topbar sticky z-[29]"
+          }
+        >
           {banner}
         </div>
       ) : null}
       <div
         className={cn(
           fullWidth ? "w-full px-6 py-8 sm:px-10 sm:py-10" : "max-w-content mx-auto w-full px-5 py-8 sm:px-8 sm:py-10",
-          hasBanner && "pb-24",
+          hasBanner && !lockViewport && "pb-24",
+          lockViewport && "flex min-h-0 flex-1 flex-col overflow-hidden",
           contentClassName,
         )}
       >

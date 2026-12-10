@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronRight,
   Copy,
   KeyRound,
   Loader2,
@@ -13,6 +14,7 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   User,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -343,6 +345,21 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
     const isRecoveryMethod = verifyMethod === "recovery";
     const emailDisplay = maskedEmail ?? "";
     const emailExpiresMinutes = Math.max(1, Math.round(emailOtpExpiresIn / 60));
+    const altMethods: {
+      id: TwoFactorVerifyMethod;
+      label: string;
+      icon: typeof Smartphone;
+    }[] = [
+      ...(verifyMethod !== "totp"
+        ? [{ id: "totp" as const, label: t("twoFactor.useAuthenticatorCode"), icon: Smartphone }]
+        : []),
+      ...(emailOtpAvailable && verifyMethod !== "email"
+        ? [{ id: "email" as const, label: t("twoFactor.sendEmailOtpButton"), icon: Mail }]
+        : []),
+      ...(verifyMethod !== "recovery"
+        ? [{ id: "recovery" as const, label: t("twoFactor.useRecoveryCode"), icon: KeyRound }]
+        : []),
+    ];
 
     return (
       <form
@@ -353,6 +370,8 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
         <div className="border-border/80 bg-surface-sunken/70 flex items-start gap-2.5 rounded-lg border p-3">
           {isEmailMethod ? (
             <Mail className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          ) : isRecoveryMethod ? (
+            <KeyRound className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
           ) : (
             <ShieldCheck className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
           )}
@@ -380,16 +399,46 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
         </div>
 
         <div className="space-y-1 sm:space-y-1.5">
-          <label
-            htmlFor="totp-verify-code"
-            className="text-foreground text-xs sm:text-sm font-medium"
-          >
-            {isRecoveryMethod
-              ? t("twoFactor.recoveryCodeLabel")
-              : isEmailMethod
-                ? t("twoFactor.emailOtpCodeLabel")
-                : t("twoFactor.codeLabel")}
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <label
+              htmlFor="totp-verify-code"
+              className="text-foreground text-xs sm:text-sm font-medium"
+            >
+              {isRecoveryMethod
+                ? t("twoFactor.recoveryCodeLabel")
+                : isEmailMethod
+                  ? t("twoFactor.emailOtpCodeLabel")
+                  : t("twoFactor.codeLabel")}
+            </label>
+            {isEmailMethod ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={emailOtpSending || resendCooldown > 0 || pending}
+                onClick={() => void requestEmailOtp()}
+                className="text-primary hover:text-primary-hover h-7 gap-1 px-2 text-xs"
+              >
+                {emailOtpSending ? (
+                  <>
+                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                    <span>{t("twoFactor.emailOtpSending")}</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="size-3" aria-hidden="true" />
+                    <span>
+                      {resendCooldown > 0
+                        ? t("twoFactor.resendEmailOtpCountdown", { seconds: resendCooldown })
+                        : emailOtpSent
+                          ? t("twoFactor.resendEmailOtp")
+                          : t("twoFactor.sendEmailOtpNow")}
+                    </span>
+                  </>
+                )}
+              </Button>
+            ) : null}
+          </div>
           {isRecoveryMethod ? (
             <Input
               id="totp-verify-code"
@@ -419,37 +468,6 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
             />
           )}
         </div>
-
-        {isEmailMethod ? (
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={emailOtpSending || resendCooldown > 0 || pending}
-              onClick={() => void requestEmailOtp()}
-              className="text-primary hover:text-primary-hover h-8 gap-1.5 px-2 text-xs"
-            >
-              {emailOtpSending ? (
-                <>
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                  <span>{t("twoFactor.emailOtpSending")}</span>
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {resendCooldown > 0
-                      ? t("twoFactor.resendEmailOtpCountdown", { seconds: resendCooldown })
-                      : emailOtpSent
-                        ? t("twoFactor.resendEmailOtp")
-                        : t("twoFactor.sendEmailOtpNow")}
-                  </span>
-                </>
-              )}
-            </Button>
-          </div>
-        ) : null}
 
         {error ? (
           <div
@@ -484,54 +502,53 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
           )}
         </Button>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-1">
-            {verifyMethod !== "totp" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => switchVerifyMethod("totp")}
-                className="text-primary hover:text-primary-hover h-8 px-2 text-xs"
-              >
-                {t("twoFactor.useAuthenticatorCode")}
-              </Button>
-            ) : null}
-            {emailOtpAvailable && verifyMethod !== "email" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => switchVerifyMethod("email")}
-                className="text-primary hover:text-primary-hover h-8 gap-1.5 px-2 text-xs"
-              >
-                <Mail className="size-3.5" aria-hidden="true" />
-                {t("twoFactor.sendEmailOtpButton")}
-              </Button>
-            ) : null}
-            {verifyMethod !== "recovery" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => switchVerifyMethod("recovery")}
-                className="text-primary hover:text-primary-hover h-8 px-2 text-xs"
-              >
-                {t("twoFactor.useRecoveryCode")}
-              </Button>
-            ) : null}
+        <div className="space-y-2.5 pt-0.5">
+          <div className="relative flex items-center py-0.5">
+            <div className="border-border/80 flex-1 border-t" aria-hidden="true" />
+            <span className="text-muted-foreground px-2.5 text-[11px] font-medium">
+              {t("twoFactor.otherWaysToVerify")}
+            </span>
+            <div className="border-border/80 flex-1 border-t" aria-hidden="true" />
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={resetToCredentials}
-            className="text-muted-foreground hover:text-foreground h-8 gap-1 px-2 text-xs"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            {t("twoFactor.backToSignIn")}
-          </Button>
+          <div className="border-border/80 bg-surface divide-border/70 divide-y overflow-hidden rounded-lg border shadow-2xs">
+            {altMethods.map((option) => {
+              const OptionIcon = option.icon;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => switchVerifyMethod(option.id)}
+                  className="group text-foreground hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex h-9.5 w-full cursor-pointer items-center justify-between gap-2.5 px-3 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <OptionIcon
+                      className="text-muted-foreground group-hover:text-primary size-4 shrink-0 transition-colors duration-150"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{option.label}</span>
+                  </span>
+                  <ChevronRight
+                    className="text-muted-foreground/60 group-hover:text-foreground size-3.5 shrink-0 transition-colors duration-150"
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex justify-center pt-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetToCredentials}
+              className="text-muted-foreground hover:text-foreground h-8 gap-1.5 px-3 text-xs"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              {t("twoFactor.backToSignIn")}
+            </Button>
+          </div>
         </div>
       </form>
     );

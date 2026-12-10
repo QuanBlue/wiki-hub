@@ -663,9 +663,10 @@ describe("MessageTimeline full branch coverage", () => {
     expect(screen.getByText("two.png (2/3)")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
 
-    // Open unsend dialog then cancel it (hits ConfirmDialog onOpenChange false branch)
-    const unsendBtns = screen.getAllByRole("button", { name: "Unsend" });
-    await user.click(unsendBtns[0]!);
+    // Open unsend dialog via More actions menu then cancel it (hits ConfirmDialog onOpenChange false branch)
+    const moreBtns = screen.getAllByRole("button", { name: "More actions" });
+    await user.click(moreBtns.at(-1)!);
+    await user.click(await screen.findByRole("menuitem", { name: "Unsend" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onUnsend).not.toHaveBeenCalled();
 

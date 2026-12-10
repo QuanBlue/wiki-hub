@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bell,
   BellOff,
   CheckCheck,
   Maximize2,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import {
   ChatUserAvatar,
@@ -31,7 +33,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -57,6 +58,10 @@ export function MessengerTopBarButton() {
     conversations,
     soundEnabled,
     setSoundEnabled,
+    desktopNotifyEnabled,
+    desktopNotifyPermission,
+    toggleDesktopNotify,
+    requestDesktopNotify,
     openConversation,
     openDirectChat,
     markConversationRead,
@@ -70,6 +75,16 @@ export function MessengerTopBarButton() {
   const [peopleResults, setPeopleResults] = useState<ChatUser[]>([]);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatTab, setNewChatTab] = useState<"direct" | "group">("direct");
+  const [promptDismissed, setPromptDismissed] = useState(false);
+
+  async function handleDesktopNotifyToggle() {
+    const perm = await toggleDesktopNotify();
+    if (perm === "denied") {
+      toast.info(t("messages.desktopNotifyBlocked"));
+    } else if (perm === "unsupported") {
+      toast.info(t("messages.desktopNotifyUnsupported"));
+    }
+  }
 
   useEffect(() => {
     if (!open || !chatEnabled) return;
@@ -146,54 +161,87 @@ export function MessengerTopBarButton() {
 
         <PopoverContent
           align="end"
-          className="w-[24rem] max-w-[calc(100vw-1.5rem)] overflow-hidden p-0"
+          className="border-border/80 bg-surface w-[360px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl p-0 shadow-[0_12px_36px_-6px_rgba(15,23,42,0.22),0_4px_12px_-2px_rgba(15,23,42,0.1)] dark:shadow-[0_16px_42px_-4px_rgba(0,0,0,0.68)]"
         >
-          <div className="border-border flex items-center justify-between gap-2 border-b px-3.5 py-2.5">
-            <h2 className="text-sm font-semibold">{t("messages.title")}</h2>
+          <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
+            <h2 className="text-xl font-bold tracking-tight">
+              {t("messages.title")}
+            </h2>
             <div className="flex items-center gap-1">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                    aria-label={t("messages.moreActions")}
+                    title={t("messages.moreActions")}
+                  >
+                    <MoreHorizontal className="size-4" aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-52">
+                  <DropdownMenuItem
+                    onSelect={() => void handleDesktopNotifyToggle()}
+                  >
+                    {desktopNotifyPermission === "granted" &&
+                    desktopNotifyEnabled ? (
+                      <Bell className="text-primary size-4" aria-hidden />
+                    ) : (
+                      <BellOff className="size-4" aria-hidden />
+                    )}
+                    {desktopNotifyPermission === "granted" &&
+                    desktopNotifyEnabled
+                      ? t("messages.desktopNotifyOn")
+                      : desktopNotifyPermission === "granted"
+                        ? t("messages.desktopNotifyOff")
+                        : t("messages.desktopNotifyEnable")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => setSoundEnabled(!soundEnabled)}
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="size-4" aria-hidden />
+                    ) : (
+                      <VolumeX className="size-4" aria-hidden />
+                    )}
+                    {soundEnabled
+                      ? t("messages.soundOn")
+                      : t("messages.soundOff")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setOpen(false);
+                      setNewChatTab("group");
+                      setNewChatOpen(true);
+                    }}
+                  >
+                    <Users className="size-4" aria-hidden />
+                    {t("messages.newGroup")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-7"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                aria-label={
-                  soundEnabled
-                    ? t("messages.soundOn")
-                    : t("messages.soundOff")
-                }
-                title={
-                  soundEnabled
-                    ? t("messages.soundOn")
-                    : t("messages.soundOff")
-                }
+                asChild
+                className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                aria-label={t("messages.openFull")}
+                title={t("messages.openFull")}
               >
-                {soundEnabled ? (
-                  <Volume2 className="size-3.5" aria-hidden />
-                ) : (
-                  <VolumeX className="size-3.5" aria-hidden />
-                )}
+                <Link href="/messages" onClick={() => setOpen(false)}>
+                  <Maximize2 className="size-4" aria-hidden />
+                </Link>
               </Button>
+
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-7"
-                onClick={() => {
-                  setOpen(false);
-                  setNewChatTab("group");
-                  setNewChatOpen(true);
-                }}
-                aria-label={t("messages.newGroup")}
-                title={t("messages.newGroup")}
-              >
-                <Users className="size-3.5" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-7"
+                className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
                 onClick={() => {
                   setOpen(false);
                   setNewChatTab("direct");
@@ -202,39 +250,70 @@ export function MessengerTopBarButton() {
                 aria-label={t("messages.newMessage")}
                 title={t("messages.newMessage")}
               >
-                <SquarePen className="size-3.5" aria-hidden />
+                <SquarePen className="size-4" aria-hidden />
               </Button>
             </div>
           </div>
 
-          <div className="border-border space-y-2 border-b px-3 py-2">
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("messages.searchConversationsPlaceholder")}
-              leadingIcon={<Search className="size-3.5" />}
-              className="h-8 text-xs"
-            />
-            <div className="flex items-center gap-1">
+          <div className="space-y-2.5 px-4 pb-2.5">
+            <div className="bg-surface-hover/85 focus-within:border-primary/45 focus-within:bg-surface focus-within:ring-ring flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2">
+              <Search
+                className="text-muted-foreground size-4 shrink-0"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("messages.searchConversationsPlaceholder")}
+                aria-label={t("messages.searchConversationsPlaceholder")}
+                className="placeholder:text-muted-foreground w-full bg-transparent text-sm focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5">
               {(["all", "unread", "groups"] as const).map((tabKey) => (
                 <button
                   key={tabKey}
                   type="button"
                   onClick={() => setFilter(tabKey)}
                   className={cn(
-                    "focus-visible:ring-ring cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-ring cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                     filter === tabKey
                       ? "bg-primary-subtle text-primary"
-                      : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                      : "text-foreground/80 hover:bg-surface-hover active:bg-surface-selected",
                   )}
                 >
                   {t(`messages.filter_${tabKey}`)}
                 </button>
               ))}
             </div>
+
+            {desktopNotifyPermission === "default" && !promptDismissed ? (
+              <div className="bg-surface-sunken/90 border-border/60 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
+                <span className="text-muted-foreground min-w-0 truncate">
+                  {t("messages.desktopNotifyPrompt")}{" "}
+                  <button
+                    type="button"
+                    onClick={() => void requestDesktopNotify()}
+                    className="text-primary focus-visible:ring-ring cursor-pointer rounded font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {t("messages.desktopNotifyEnableBtn")}
+                  </button>
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("messages.close")}
+                  onClick={() => setPromptDismissed(true)}
+                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer rounded-full px-1.5 py-0.5 transition-colors duration-150"
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
           </div>
 
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-[420px] overflow-y-auto px-2 pb-2">
             {filteredConversations.length === 0 && activePeopleResults.length === 0 ? (
               <div className="px-6 py-8 text-center">
                 <p className="text-sm font-medium">
@@ -245,7 +324,7 @@ export function MessengerTopBarButton() {
                 </p>
               </div>
             ) : (
-              <ul className="divide-border divide-y">
+              <ul className="space-y-0.5">
                 {filteredConversations.map((conv) => {
                   const title = getConversationDisplayName(
                     conv,
@@ -269,70 +348,70 @@ export function MessengerTopBarButton() {
                           setOpen(false);
                           openConversation(conv.id);
                         }}
-                        className={cn(
-                          "hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2.5 pr-10 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-                          isUnread && "bg-primary-subtle/35",
-                        )}
+                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 pr-9 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
                       >
                         <ConversationAvatar
                           conversation={conv}
                           currentUserId={currentUser?.id}
-                          size="md"
+                          size="lg"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span
-                              className={cn(
-                                "truncate text-xs",
-                                isUnread ? "font-semibold" : "font-medium",
-                              )}
-                            >
-                              {title}
-                            </span>
-                            {timeLabel ? (
-                              <span className="text-muted-foreground shrink-0 text-[10px]">
-                                {timeLabel}
-                              </span>
-                            ) : null}
+                          <span
+                            className={cn(
+                              "text-foreground block truncate text-[14px]",
+                              isUnread ? "font-semibold" : "font-medium",
+                            )}
+                          >
+                            {title}
                           </span>
-                          <span className="mt-0.5 flex items-center gap-1.5">
+                          <span className="mt-0.5 flex items-center gap-1 text-[13px]">
                             <span
                               className={cn(
-                                "min-w-0 flex-1 truncate text-[11px]",
+                                "min-w-0 truncate",
                                 isUnread
-                                  ? "text-foreground font-medium"
+                                  ? "text-foreground font-semibold"
                                   : "text-muted-foreground",
                               )}
                             >
                               {preview}
                             </span>
-                            {conv.is_muted ? (
-                              <BellOff
-                                className="text-muted-foreground size-3 shrink-0"
-                                aria-label={t("messages.muted")}
-                              />
-                            ) : null}
-                            {isUnread ? (
-                              <span
-                                aria-hidden
-                                className="bg-primary size-2 shrink-0 rounded-full"
-                              />
+                            {timeLabel ? (
+                              <span className="text-muted-foreground shrink-0 text-xs">
+                                · {timeLabel}
+                              </span>
                             ) : null}
                           </span>
                         </span>
                       </button>
 
-                      <div className="absolute right-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+                      {conv.is_muted || isUnread ? (
+                        <div className="pointer-events-none absolute right-3 flex items-center gap-1.5 transition-opacity duration-150 group-focus-within:opacity-0 group-hover:opacity-0">
+                          {conv.is_muted ? (
+                            <BellOff
+                              className="text-muted-foreground size-3.5 shrink-0"
+                              aria-label={t("messages.muted")}
+                            />
+                          ) : null}
+                          {isUnread ? (
+                            <span
+                              aria-hidden
+                              className="bg-primary size-2.5 shrink-0 rounded-full"
+                            />
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      <div className="absolute right-2.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-7 rounded-full"
+                              className="border-border bg-surface hover:bg-surface-hover size-8 rounded-full border shadow-sm"
                               aria-label={t("messages.conversationActions")}
                             >
-                              <MoreHorizontal className="size-3.5" aria-hidden />
+                              <MoreHorizontal className="size-4" aria-hidden />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -378,7 +457,7 @@ export function MessengerTopBarButton() {
                 })}
 
                 {activePeopleResults.length > 0 ? (
-                  <li className="bg-surface-sunken/70 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <li className="px-2.5 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     {t("messages.peopleSection")}
                   </li>
                 ) : null}
@@ -391,14 +470,14 @@ export function MessengerTopBarButton() {
                         setOpen(false);
                         void openDirectChat(person.id);
                       }}
-                      className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                     >
-                      <ChatUserAvatar user={person} size="sm" />
+                      <ChatUserAvatar user={person} size="md" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium">
+                        <span className="block truncate text-sm font-medium">
                           {person.full_name.trim() || person.username}
                         </span>
-                        <span className="text-muted-foreground block truncate text-[11px]">
+                        <span className="text-muted-foreground block truncate text-xs">
                           @{person.username}
                         </span>
                       </span>
@@ -412,7 +491,7 @@ export function MessengerTopBarButton() {
           <Link
             href="/messages"
             onClick={() => setOpen(false)}
-            className="border-border text-primary hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex items-center justify-center border-t px-4 py-2 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+            className="border-border/70 text-primary hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex items-center justify-center border-t py-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
           >
             {t("messages.seeAllInMessages")}
           </Link>

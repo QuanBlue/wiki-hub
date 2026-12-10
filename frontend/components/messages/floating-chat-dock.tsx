@@ -4,10 +4,12 @@ import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { getChatHeaderTheme } from "@/components/messages/chat-header-theme";
 import { ConversationAvatar } from "@/components/messages/conversation-avatar";
 import { FloatingChatWindow } from "@/components/messages/floating-chat-window";
 import {
   getConversationDisplayName,
+  getOtherDirectParticipant,
   useMessages,
 } from "@/components/messages/messages-provider";
 import {
@@ -18,6 +20,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/context";
 import { formatConversationPreview } from "@/lib/messages/format";
+import { cn } from "@/lib/utils";
 
 function maxWindowsForWidth(width: number): number {
   if (width >= 1440) return 3;
@@ -65,17 +68,23 @@ export function FloatingChatDock() {
       .filter((c): c is NonNullable<typeof c> => Boolean(c)),
   ].slice(0, 6);
 
-  // Publish dock offset so ScrollToTop shifts neatly above the floating dock.
+  // Publish dynamic dock offset so ScrollToTop shifts neatly above either
+  // expanded mini windows or stacked minimized chat bubbles.
   useEffect(() => {
     const root = document.documentElement;
     if (!visible || (visibleWindows.length === 0 && bubbleConvs.length === 0)) {
       root.style.removeProperty("--wh-messenger-dock-offset");
       return;
     }
-    root.style.setProperty(
-      "--wh-messenger-dock-offset",
-      visibleWindows.length > 0 ? "472px" : "68px",
-    );
+    const bubblesHeight =
+      bubbleConvs.length > 0
+        ? 20 +
+          bubbleConvs.length * 48 +
+          Math.max(0, bubbleConvs.length - 1) * 10
+        : 0;
+    const windowHeight = visibleWindows.length > 0 ? 472 : 0;
+    const offsetPx = Math.max(windowHeight, bubblesHeight);
+    root.style.setProperty("--wh-messenger-dock-offset", `${offsetPx}px`);
     return () => {
       root.style.removeProperty("--wh-messenger-dock-offset");
     };
@@ -89,10 +98,16 @@ export function FloatingChatDock() {
       <div className="wh-messenger-dock pointer-events-none fixed right-4 bottom-0 z-[38] hidden flex-row-reverse items-end gap-3 sm:flex">
         {/* Minimized avatar bubbles stack on the right */}
         {bubbleConvs.length > 0 ? (
-          <div className="pointer-events-auto mb-3 flex flex-col items-center gap-2">
+          <div className="pointer-events-auto mb-3 flex flex-col items-center gap-2.5">
             {bubbleConvs.map((conv) => {
               const title = getConversationDisplayName(conv, currentUser.id);
               const preview = formatConversationPreview(conv, currentUser.id, t);
+              const other =
+                conv.kind === "direct"
+                  ? getOtherDirectParticipant(conv, currentUser.id)
+                  : null;
+              const bubbleTheme = getChatHeaderTheme(other?.user.welcome_effect);
+              const BubbleEffectIcon = bubbleTheme?.Icon;
               return (
                 <div key={conv.id} className="group relative">
                   <Tooltip>
@@ -101,15 +116,26 @@ export function FloatingChatDock() {
                         type="button"
                         onClick={() => openConversation(conv.id)}
                         aria-label={title}
-                        className="border-border bg-surface hover:border-primary focus-visible:ring-ring relative flex size-11 cursor-pointer items-center justify-center rounded-full border shadow-lg transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:outline-none"
+                        className={cn(
+                          "ring-surface border-border-strong/75 bg-surface hover:border-primary/80 focus-visible:ring-ring relative flex size-12 cursor-pointer items-center justify-center rounded-full border ring-2 shadow-[0_8px_24px_-4px_rgba(15,23,42,0.32),0_3px_8px_rgba(15,23,42,0.16)] transition-[transform,box-shadow,border-color] duration-150 hover:scale-105 hover:shadow-[0_12px_28px_-4px_rgba(15,23,42,0.4)] focus-visible:ring-2 focus-visible:outline-none dark:shadow-[0_10px_28px_rgba(0,0,0,0.72)]",
+                          bubbleTheme?.ringClass,
+                        )}
                       >
                         <ConversationAvatar
                           conversation={conv}
                           currentUserId={currentUser.id}
                           size="md"
                         />
+                        {BubbleEffectIcon ? (
+                          <span
+                            aria-hidden
+                            className="border-surface bg-surface text-foreground absolute -bottom-0.5 -left-0.5 flex size-4 items-center justify-center rounded-full border shadow-xs group-hover:hidden"
+                          >
+                            <BubbleEffectIcon className="size-2.5" aria-hidden />
+                          </span>
+                        ) : null}
                         {conv.unread_count > 0 ? (
-                          <span className="bg-danger text-danger-foreground ring-surface absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold ring-2">
+                          <span className="bg-danger text-danger-foreground ring-surface absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold ring-2 shadow-xs">
                             {conv.unread_count > 99 ? "99+" : conv.unread_count}
                           </span>
                         ) : null}
@@ -127,7 +153,7 @@ export function FloatingChatDock() {
                     type="button"
                     aria-label={t("messages.close")}
                     onClick={() => closeWindow(conv.id)}
-                    className="border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring absolute -top-1 -left-1 hidden size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs group-focus-within:flex group-hover:flex focus-visible:ring-2 focus-visible:outline-none"
+                    className="border-border-strong bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring absolute -top-1 -left-1 hidden size-4.5 cursor-pointer items-center justify-center rounded-full border shadow-sm group-focus-within:flex group-hover:flex focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <X className="size-2.5" aria-hidden />
                   </button>

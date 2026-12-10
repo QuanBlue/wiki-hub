@@ -2790,3 +2790,48 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   }
 }
 
+/* User-to-user messaging polish: gradient outgoing bubbles & smooth typing wave */
+.wh-chat-bubble-mine {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 92%, white),
+    var(--primary) 42%,
+    color-mix(in oklab, var(--primary) 90%, black)
+  );
+  color: var(--primary-foreground);
+}
+
+.dark .wh-chat-bubble-mine {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 94%, white),
+    var(--primary) 50%,
+    color-mix(in oklab, var(--primary) 86%, black)
+  );
+  color: var(--primary-foreground);
+}
+
+@keyframes wh-typing-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(0.92);
+    opacity: 0.42;
+  }
+  30% {
+    transform: translateY(-3.5px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+.wh-typing-dot {
+  animation: wh-typing-dot 1.25s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-typing-dot {
+    animation: none !important;
+    opacity: 0.72;
+  }
+}
+

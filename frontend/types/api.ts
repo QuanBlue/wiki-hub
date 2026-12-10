@@ -2048,6 +2048,7 @@ export interface ChatUser {
   status_emoji?: string;
   status_text?: string;
   status_expires_at?: string | null;
+  welcome_effect?: WelcomeEffect | "";
 }
 
 export type ChatParticipantRole = "owner" | "admin" | "member";
@@ -2116,6 +2117,7 @@ export interface ChatMessage {
   shared_page: ChatSharedPage | null;
   attachments: ChatAttachment[];
   reactions: ChatReactionSummary[];
+  mentions?: string[];
   edited_at: string | null;
   deleted_at: string | null;
   created_at: string;

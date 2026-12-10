@@ -3,6 +3,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,7 +56,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: { success: m.toastSuccess, error: m.toastError },
+  toast: { success: m.toastSuccess, error: m.toastError, info: vi.fn() },
 }));
 
 vi.mock("@/lib/messages/api", () => ({
@@ -102,9 +103,13 @@ vi.mock("@/components/messages/messages-provider", async (importOriginal) => {
       openWindowIds: [],
       minimizedIds: [],
       soundEnabled: true,
+      desktopNotifyEnabled: true,
+      desktopNotifyPermission: "granted" as const,
       activeWorkspaceConversationId: null,
       setActiveWorkspaceConversationId: m.setActiveWorkspaceConversationId,
       setSoundEnabled: m.setSoundEnabled,
+      toggleDesktopNotify: vi.fn().mockResolvedValue("granted"),
+      requestDesktopNotify: vi.fn().mockResolvedValue("granted"),
       openDirectChat: m.openDirectChat,
       openConversation: m.openConversation,
       minimizeWindow: vi.fn(),
@@ -391,15 +396,24 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     await user.click(screen.getByRole("button", { name: /Replied to Alice Nguyen/ }));
 
     // Reply then Edit then Cancel
+    const mineNode = document.querySelector(
+      '[data-message-id="m2"]',
+    ) as HTMLElement;
     await user.click(screen.getAllByRole("button", { name: "Reply" })[0]!);
     expect(screen.getByText("Replying to Bob Tran")).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     expect(screen.getByText("Editing message")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText("Editing message")).not.toBeInTheDocument();
 
     // Edit & save
-    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const box = screen.getByLabelText("Aa");
     await user.clear(box);
     await user.type(box, "Edited message");
@@ -414,7 +428,7 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     await waitFor(() => expect(m.listConversationMedia).toHaveBeenCalledTimes(2));
 
     // Reaction error + success
-    await user.click(screen.getAllByRole("button", { name: "React" })[0]!);
+    await user.click(within(mineNode).getByRole("button", { name: "React" }));
     m.toggleReaction.mockRejectedValueOnce(
       new ApiError(500, "err", "React error"),
     );
@@ -423,12 +437,15 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
       expect(m.toastError).toHaveBeenCalledWith("React error"),
     );
 
-    await user.click(screen.getAllByRole("button", { name: "React" })[0]!);
+    await user.click(within(mineNode).getByRole("button", { name: "React" }));
     await user.click(screen.getByRole("button", { name: "👍" }));
     await waitFor(() => expect(screen.getByText("👍")).toBeInTheDocument());
 
     // Unsend error + success
-    await user.click(screen.getAllByRole("button", { name: "Unsend" })[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unsend" }));
     m.unsendMessage.mockRejectedValueOnce(
       new ApiError(500, "err", "Unsend error"),
     );
@@ -437,7 +454,10 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
       expect(m.toastError).toHaveBeenCalledWith("Unsend error"),
     );
 
-    await user.click(screen.getAllByRole("button", { name: "Unsend" })[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unsend" }));
     await user.click(screen.getAllByRole("button", { name: "Unsend" }).at(-1)!);
     expect(await screen.findByText("Message unsent")).toBeInTheDocument();
   });

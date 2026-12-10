@@ -53,7 +53,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: { success: m.toastSuccess, error: m.toastError },
+  toast: { success: m.toastSuccess, error: m.toastError, info: vi.fn() },
 }));
 
 vi.mock("@/lib/messages/api", () => ({
@@ -95,9 +95,13 @@ vi.mock("@/components/messages/messages-provider", async (importOriginal) => {
       openWindowIds: [],
       minimizedIds: [],
       soundEnabled: m.soundEnabled,
+      desktopNotifyEnabled: true,
+      desktopNotifyPermission: "granted" as const,
       activeWorkspaceConversationId: null,
       setActiveWorkspaceConversationId: m.setActiveWorkspaceConversationId,
       setSoundEnabled: m.setSoundEnabled,
+      toggleDesktopNotify: vi.fn().mockResolvedValue("granted"),
+      requestDesktopNotify: vi.fn().mockResolvedValue("granted"),
       openDirectChat: m.openDirectChat,
       openConversation: m.openConversation,
       minimizeWindow: vi.fn(),

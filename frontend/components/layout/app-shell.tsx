@@ -38,6 +38,7 @@ export async function AppShell({
   contentClassName,
   hideSidebar = false,
   fullWidth = false,
+  lockViewport = false,
 }: {
   siteName: string;
   user: Me;
@@ -45,6 +46,7 @@ export async function AppShell({
   contentClassName?: string;
   hideSidebar?: boolean;
   fullWidth?: boolean;
+  lockViewport?: boolean;
 }) {
   // Only an administrator can be linked to a mailbox, so anyone else skips the
   // request now and never polls for it.
@@ -94,7 +96,13 @@ export async function AppShell({
         isAdmin={isSystemAdmin}
       >
       <NavigationProgressProvider>
-      <div className="bg-background min-h-screen">
+      <div
+        className={
+          lockViewport
+            ? "bg-background h-dvh overflow-hidden"
+            : "bg-background min-h-screen"
+        }
+      >
         <SeasonalAmbientLayer />
         <TopBar siteName={siteName} user={user} />
         {hideSidebar ? null : (
@@ -121,6 +129,7 @@ export async function AppShell({
           contentClassName={contentClassName}
           disableSidebarOffset={hideSidebar}
           fullWidth={fullWidth}
+          lockViewport={lockViewport}
         >
           {children}
         </AppMain>

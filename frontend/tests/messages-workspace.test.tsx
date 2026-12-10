@@ -13,6 +13,10 @@ const m = vi.hoisted(() => ({
   routerPush: vi.fn(),
   setActiveWorkspaceConversationId: vi.fn(),
   setSoundEnabled: vi.fn(),
+  desktopNotifyEnabled: true,
+  desktopNotifyPermission: "granted" as "granted" | "default" | "denied" | "unsupported",
+  toggleDesktopNotify: vi.fn().mockResolvedValue("granted"),
+  requestDesktopNotify: vi.fn().mockResolvedValue("granted"),
   openDirectChat: vi.fn(),
   markConversationRead: vi.fn().mockResolvedValue(undefined),
   toggleMute: vi.fn(),
@@ -39,7 +43,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock("@/lib/messages/api", () => ({
@@ -89,9 +93,13 @@ vi.mock("@/components/messages/messages-provider", async (importOriginal) => {
       openWindowIds: [],
       minimizedIds: [],
       soundEnabled: true,
+      desktopNotifyEnabled: m.desktopNotifyEnabled,
+      desktopNotifyPermission: m.desktopNotifyPermission,
       activeWorkspaceConversationId: null,
       setActiveWorkspaceConversationId: m.setActiveWorkspaceConversationId,
       setSoundEnabled: m.setSoundEnabled,
+      toggleDesktopNotify: m.toggleDesktopNotify,
+      requestDesktopNotify: m.requestDesktopNotify,
       openDirectChat: m.openDirectChat,
       openConversation: vi.fn(),
       minimizeWindow: vi.fn(),
@@ -180,6 +188,8 @@ describe("MessagesWorkspace", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.chatEnabled = true;
+    m.desktopNotifyEnabled = true;
+    m.desktopNotifyPermission = "granted";
     m.conversations = [GROUP_CONV];
     Object.defineProperty(window, "innerWidth", {
       configurable: true,
@@ -293,5 +303,59 @@ describe("MessagesWorkspace", () => {
       expect(m.searchChatUsers).toHaveBeenCalledWith("bob", 10),
     );
     await waitFor(() => expect(m.openDirectChat).toHaveBeenCalledWith("u-bob"));
+  });
+
+  it("styles 1-1 chat header by partner welcome_effect and handles desktop notification prompt", async () => {
+    m.desktopNotifyPermission = "default";
+    m.conversations = [
+      {
+        id: "c-sakura",
+        kind: "direct",
+        title: null,
+        avatar_url: null,
+        avatar_updated_at: null,
+        is_muted: false,
+        muted_until: null,
+        unread_count: 0,
+        last_message_at: "2026-12-10T04:10:00Z",
+        created_at: "2026-12-10T03:00:00Z",
+        last_message: null,
+        participants: [
+          {
+            user: ALICE_USER,
+            role: "member",
+            joined_at: "2026-12-10T03:00:00Z",
+            last_read_message_id: null,
+            last_read_at: null,
+          },
+          {
+            user: { ...BOB_USER, welcome_effect: "sakura" },
+            role: "member",
+            joined_at: "2026-12-10T03:00:00Z",
+            last_read_message_id: null,
+            last_read_at: null,
+          },
+        ],
+      },
+    ];
+    const user = userEvent.setup();
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-sakura" />
+      </LocaleProvider>,
+    );
+
+    expect(await screen.findByText("Sprint deploy today")).toBeInTheDocument();
+    const centerHeader = document.querySelector("[data-welcome-theme]");
+    expect(centerHeader).toHaveAttribute("data-welcome-theme", "sakura");
+
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(m.requestDesktopNotify).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "Enable desktop notifications" }),
+    );
+    expect(m.toggleDesktopNotify).toHaveBeenCalledTimes(1);
   });
 });

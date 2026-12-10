@@ -6,6 +6,7 @@ import html
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -38,8 +39,10 @@ from app.modules.attachments.store import (
     reject_svg,
     safe_attachment_filename,
 )
+from app.modules.comments.service import extract_mention_names
 from app.modules.messages.broker import publish_to_users
 from app.modules.messages.presence import resolve_presence
+from app.modules.notifications.service import notify
 from app.modules.permissions.service import PermissionService
 from app.schemas.message import (
     MAX_ATTACHMENTS_PER_MESSAGE,
@@ -95,6 +98,25 @@ def _display_name(user: User) -> str:
     return (user.full_name or "").strip() or user.username
 
 
+def _resolve_mentioned_members(
+    body: str,
+    members: Sequence[User],
+    *,
+    exclude_user_id: uuid.UUID | None = None,
+) -> list[User]:
+    """Match distinct ``@username`` tokens in ``body`` against active members."""
+    tokens = extract_mention_names(body)
+    if not tokens:
+        return []
+    by_username = {m.username.lower(): m for m in members if getattr(m, "is_active", True)}
+    found: list[User] = []
+    for token in tokens:
+        target = by_username.get(token)
+        if target is not None and target.id != exclude_user_id:
+            found.append(target)
+    return found
+
+
 def _escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -147,6 +169,7 @@ def _build_user_read(
         status_emoji=status_emoji,
         status_text=status_text,
         status_expires_at=expires,
+        welcome_effect=getattr(user, "welcome_effect", "") or "",
     )
 
 
@@ -1030,10 +1053,11 @@ class MessageService:
         conv.last_message_at = msg.created_at
         participant.last_read_message_id = msg.id
         participant.last_read_at = msg.created_at
+        members = await self._active_member_users(conv.id)
+        await self._notify_mentions(conv, user, clean_body, members)
         await self.session.flush()
 
         sender_view = (await self._hydrate_messages([msg], viewer=user))[0]
-        members = await self._active_member_users(conv.id)
         if shared_page_id is not None:
             # Evaluate shared-page visibility individually per recipient.
             for member in members:
@@ -1071,7 +1095,7 @@ class MessageService:
         msg = await self.session.get(ChatMessage, message_id)
         if msg is None:
             raise NotFoundError("Message not found.")
-        await self._get_active_participant(msg.conversation_id, user.id)
+        conv, _ = await self._get_active_participant(msg.conversation_id, user.id)
         if msg.sender_id != user.id:
             raise PermissionDeniedError("You can only edit your own messages.")
         if msg.kind != "text" or msg.deleted_at is not None:
@@ -1083,11 +1107,19 @@ class MessageService:
         if len(clean_body) > MAX_MESSAGE_LENGTH:
             raise BadRequestError(f"Messages cannot exceed {MAX_MESSAGE_LENGTH} characters.")
 
+        previous_body = msg.body
         msg.body = clean_body
         msg.edited_at = datetime.now(UTC)
+        members = await self._active_member_users(msg.conversation_id)
+        await self._notify_mentions(
+            conv,
+            user,
+            clean_body,
+            members,
+            previous_body=previous_body,
+        )
         await self.session.flush()
 
-        members = await self._active_member_users(msg.conversation_id)
         sender_view = (await self._hydrate_messages([msg], viewer=user))[0]
         if msg.shared_page_id is not None:
             for member in members:
@@ -1467,6 +1499,42 @@ class MessageService:
             created_at=att.created_at,
         )
 
+    async def _notify_mentions(
+        self,
+        conv: ChatConversation,
+        actor: User,
+        body: str,
+        members: Sequence[User],
+        *,
+        previous_body: str = "",
+    ) -> None:
+        targets = _resolve_mentioned_members(body, members, exclude_user_id=actor.id)
+        if not targets:
+            return
+        already_mentioned = set(extract_mention_names(previous_body)) if previous_body else set()
+        new_targets = [
+            target for target in targets if target.username.lower() not in already_mentioned
+        ]
+        if not new_targets:
+            return
+        preview = _excerpt_of(body, 120)
+        if conv.kind == "group" and conv.title:
+            kind = "chat_mention"
+            params: dict[str, object] = {"conversation": conv.title, "preview": preview}
+        else:
+            kind = "chat_mention_direct"
+            params = {"preview": preview}
+        link = f"/messages?c={conv.id}"
+        for target in new_targets:
+            await notify(
+                self.session,
+                target.id,
+                kind,
+                params=params,
+                link=link,
+                actor=actor,
+            )
+
     def _group_reactions(
         self,
         reactions: list[ChatReaction],
@@ -1515,6 +1583,31 @@ class MessageService:
         msg_ids = [m.id for m in messages]
         reply_ids = list({m.reply_to_id for m in messages if m.reply_to_id is not None})
         page_ids = list({m.shared_page_id for m in messages if m.shared_page_id is not None})
+
+        mention_tokens_by_msg: dict[uuid.UUID, list[str]] = {}
+        mention_conv_ids: set[uuid.UUID] = set()
+        for m in messages:
+            if m.deleted_at is None and m.kind == "text" and "@" in m.body:
+                tokens = extract_mention_names(m.body)
+                if tokens:
+                    mention_tokens_by_msg[m.id] = tokens
+                    mention_conv_ids.add(m.conversation_id)
+
+        member_usernames_by_conv: dict[uuid.UUID, dict[str, str]] = defaultdict(dict)
+        if mention_conv_ids:
+            mention_rows = (
+                await self.session.execute(
+                    select(ChatParticipant.conversation_id, User.username)
+                    .join(User, User.id == ChatParticipant.user_id)
+                    .where(
+                        ChatParticipant.conversation_id.in_(mention_conv_ids),
+                        ChatParticipant.left_at.is_(None),
+                        User.is_active.is_(True),
+                    )
+                )
+            ).all()
+            for cid, uname in mention_rows:
+                member_usernames_by_conv[cid][uname.lower()] = uname
 
         attachments_by_msg: dict[uuid.UUID, list[ChatAttachmentRead]] = defaultdict(list)
         att_rows = list(
@@ -1639,6 +1732,13 @@ class MessageService:
                     ChatSharedPageRead(id=m.shared_page_id, accessible=False),
                 )
 
+            msg_mentions: list[str] = []
+            if m.id in mention_tokens_by_msg:
+                conv_members = member_usernames_by_conv.get(m.conversation_id, {})
+                msg_mentions = [
+                    conv_members[tok] for tok in mention_tokens_by_msg[m.id] if tok in conv_members
+                ]
+
             result.append(
                 ChatMessageRead(
                     id=m.id,
@@ -1659,6 +1759,7 @@ class MessageService:
                             reactions_by_msg.get(m.id, []), users_by_id, viewer_id=viewer.id
                         )
                     ),
+                    mentions=msg_mentions,
                     edited_at=m.edited_at,
                     deleted_at=m.deleted_at,
                     created_at=m.created_at,

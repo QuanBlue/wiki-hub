@@ -294,6 +294,16 @@ describe("how each kind is worded and coloured", () => {
       { name: "Quân", type: "account" },
       "New *account request* from `Quân`.",
     ],
+    [
+      "chat_mention",
+      { conversation: "Ops", preview: "check @ada" },
+      "**Ada** mentioned you in *Ops*: check @ada",
+    ],
+    [
+      "chat_mention_direct",
+      { preview: "hello @ada" },
+      "**Ada** mentioned you in a message: hello @ada",
+    ],
   ])("%s", (kind, params, sentence) => {
     expect(
       describeNotification(t, note({ kind, params, actor_name: "Ada" })),
@@ -311,6 +321,8 @@ describe("how each kind is worded and coloured", () => {
     expect(notificationMeta("role_changed").tone).toBe("info");
     expect(notificationMeta("space_member_removed").tone).toBe("warning");
     expect(notificationMeta("password_reset_by_admin").tone).toBe("warning");
+    expect(notificationMeta("chat_mention").tone).toBe("info");
+    expect(notificationMeta("chat_mention_direct").tone).toBe("info");
     expect(notificationMeta("who_knows").tone).toBe("info");
   });
 });

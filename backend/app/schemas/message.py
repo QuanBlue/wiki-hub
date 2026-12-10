@@ -38,6 +38,7 @@ class ChatUserRead(BaseModel):
     status_emoji: str = ""
     status_text: str = ""
     status_expires_at: datetime | None = None
+    welcome_effect: str = ""
 
 
 class ChatParticipantRead(BaseModel):
@@ -122,6 +123,7 @@ class ChatMessageRead(BaseModel):
     shared_page: ChatSharedPageRead | None = None
     attachments: list[ChatAttachmentRead] = Field(default_factory=list)
     reactions: list[ChatReactionSummary] = Field(default_factory=list)
+    mentions: list[str] = Field(default_factory=list)
     edited_at: datetime | None = None
     deleted_at: datetime | None = None
     created_at: datetime

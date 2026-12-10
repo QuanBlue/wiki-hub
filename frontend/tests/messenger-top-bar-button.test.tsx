@@ -10,8 +10,12 @@ const m = vi.hoisted(() => ({
   chatEnabled: true,
   unreadConversations: 2,
   soundEnabled: true,
+  desktopNotifyEnabled: true,
+  desktopNotifyPermission: "granted" as "granted" | "default" | "denied" | "unsupported",
   conversations: [] as ChatConversation[],
   setSoundEnabled: vi.fn(),
+  toggleDesktopNotify: vi.fn().mockResolvedValue("granted"),
+  requestDesktopNotify: vi.fn().mockResolvedValue("granted"),
   openConversation: vi.fn(),
   openDirectChat: vi.fn(),
   markConversationRead: vi.fn(),
@@ -59,9 +63,13 @@ vi.mock("@/components/messages/messages-provider", async (importOriginal) => {
       openWindowIds: [],
       minimizedIds: [],
       soundEnabled: m.soundEnabled,
+      desktopNotifyEnabled: m.desktopNotifyEnabled,
+      desktopNotifyPermission: m.desktopNotifyPermission,
       activeWorkspaceConversationId: null,
       setActiveWorkspaceConversationId: vi.fn(),
       setSoundEnabled: m.setSoundEnabled,
+      toggleDesktopNotify: m.toggleDesktopNotify,
+      requestDesktopNotify: m.requestDesktopNotify,
       openDirectChat: m.openDirectChat,
       openConversation: m.openConversation,
       minimizeWindow: vi.fn(),
@@ -162,6 +170,8 @@ describe("MessengerTopBarButton", () => {
     m.chatEnabled = true;
     m.unreadConversations = 2;
     m.soundEnabled = true;
+    m.desktopNotifyEnabled = true;
+    m.desktopNotifyPermission = "granted";
     m.conversations = [
       makeDirect("c-bob", "Bob Tran", 2),
       makeGroup("c-team", "Platform Team"),
@@ -214,7 +224,8 @@ describe("MessengerTopBarButton", () => {
     expect(m.openConversation).toHaveBeenCalledWith("c-bob");
   });
 
-  it("searches people, toggles sound, and links to /messages", async () => {
+  it("searches people, toggles sound & desktop notifications, and links to /messages", async () => {
+    m.desktopNotifyPermission = "default";
     m.searchChatUsers.mockResolvedValue([
       {
         id: "u-chi",
@@ -237,8 +248,24 @@ describe("MessengerTopBarButton", () => {
       screen.getByRole("button", { name: "2 unread conversations" }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Message sound on" }));
+    // Desktop notification Allow prompt inside popover
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(m.requestDesktopNotify).toHaveBeenCalledTimes(1);
+
+    // Sound toggle & desktop notify live inside header "More actions" dropdown
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Message sound on" }),
+    );
     expect(m.setSoundEnabled).toHaveBeenCalledWith(false);
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Enable desktop notifications",
+      }),
+    );
+    expect(m.toggleDesktopNotify).toHaveBeenCalledTimes(1);
 
     const fullLink = screen.getByRole("link", { name: "Open full Messenger" });
     expect(fullLink).toHaveAttribute("href", "/messages");

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -245,6 +251,7 @@ describe("MessageTimeline & MessageComposer", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Edited")).toBeInTheDocument();
     expect(screen.getByText("Bob Tran typing...")).toBeInTheDocument();
+    expect(document.querySelectorAll(".wh-typing-dot")).toHaveLength(3);
 
     // Load older button
     await user.click(screen.getByRole("button", { name: "Load older messages" }));
@@ -265,13 +272,29 @@ describe("MessageTimeline & MessageComposer", () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
 
-    // Edit and Unsend own message using ConfirmDialog
-    const editButtons = screen.getAllByRole("button", { name: "Edit" });
-    await user.click(editButtons[0]!);
+    // Copy, Edit and Unsend own message via More actions menu & ConfirmDialog
+    const copySpy = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
+    const mineNode = document.querySelector(
+      '[data-message-id="m-2"]',
+    ) as HTMLElement;
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Copy" }));
+    expect(copySpy).toHaveBeenCalledWith("Looks good!");
+
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     expect(onEdit).toHaveBeenCalledWith(MESSAGES[2]);
 
-    const unsendButtons = screen.getAllByRole("button", { name: "Unsend" });
-    await user.click(unsendButtons[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unsend" }));
     expect(screen.getByText("Unsend this message?")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Unsend" }).at(-1)!);
     expect(onUnsend).toHaveBeenCalledWith(MESSAGES[2]);
@@ -369,5 +392,108 @@ describe("MessageTimeline & MessageComposer", () => {
 
     await user.keyboard("{Escape}");
     expect(onCancelReplyOrEdit).toHaveBeenCalled();
+  });
+
+  it("renders compact reaction pills, highlighted @mentions, and direct typing sr-only label", () => {
+    const directConv: ChatConversation = { ...CONV, kind: "direct" };
+    const mentionMsg: ChatMessage = {
+      ...MESSAGES[1]!,
+      id: "m-mention",
+      body: "Ping @alice and @bob.",
+      mentions: ["alice", "bob"],
+      reactions: [
+        {
+          emoji: "❤️",
+          count: 1,
+          reacted_by_me: false,
+          users: [
+            {
+              user_id: BOB.id,
+              username: BOB.username,
+              full_name: BOB.full_name,
+            },
+          ],
+        },
+        {
+          emoji: "👍",
+          count: 2,
+          reacted_by_me: true,
+          users: [],
+        },
+      ],
+    };
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={directConv}
+          messages={[mentionMsg]}
+          currentUserId={ALICE.id}
+          typingUsers={[
+            {
+              user_id: BOB.id,
+              username: BOB.username,
+              full_name: BOB.full_name,
+              expiresAt: Date.now() + 5000,
+            },
+          ]}
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const heartPill = screen.getByRole("button", { name: "❤️" });
+    expect(heartPill).toHaveTextContent("❤️");
+    expect(heartPill).not.toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /👍\s*2/ })).toBeInTheDocument();
+
+    expect(
+      document.querySelector('[data-mention="alice"]'),
+    ).toHaveTextContent("@alice");
+    expect(document.querySelector('[data-mention="bob"]')).toHaveTextContent(
+      "@bob",
+    );
+    expect(screen.getByText("Bob Tran typing...")).toHaveClass("sr-only");
+  });
+
+  it("autocompletes @mentions with keyboard Enter in MessageComposer", async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessageComposer
+          participants={[ALICE, BOB]}
+          currentUserId={ALICE.id}
+          onSend={onSend}
+          onSaveEdit={vi.fn()}
+          onCancelReplyOrEdit={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const input = screen.getByLabelText("Aa");
+    await user.type(input, "Hey @bo");
+
+    const listbox = screen.getByRole("listbox", { name: "Mention a member" });
+    expect(within(listbox).getByText("Bob Tran")).toBeInTheDocument();
+    expect(within(listbox).getByText("@bob")).toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input).toHaveValue("Hey @bob ");
+
+    await user.type(input, "please check{Enter}");
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith({
+        body: "Hey @bob please check",
+        replyToId: null,
+        sharedPageId: null,
+        files: [],
+      }),
+    );
   });
 });

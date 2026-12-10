@@ -32,6 +32,7 @@ export default async function MessagesPage({
       siteName={SITE_NAME}
       user={user}
       fullWidth
+      lockViewport
       contentClassName="p-0 sm:p-0"
     >
       <MessagesWorkspace

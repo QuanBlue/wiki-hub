@@ -35,6 +35,10 @@ import {
 import { toast } from "sonner";
 
 import {
+  ChatHeaderWelcomeDecor,
+  getChatHeaderTheme,
+} from "@/components/messages/chat-header-theme";
+import {
   ChatUserAvatar,
   ConversationAvatar,
 } from "@/components/messages/conversation-avatar";
@@ -105,6 +109,10 @@ export function MessagesWorkspace({
     typingByConversation,
     soundEnabled,
     setSoundEnabled,
+    desktopNotifyEnabled,
+    desktopNotifyPermission,
+    toggleDesktopNotify,
+    requestDesktopNotify,
     setActiveWorkspaceConversationId,
     markConversationRead,
     toggleMute,
@@ -114,6 +122,17 @@ export function MessagesWorkspace({
     removeConversation,
     subscribeEvents,
   } = useMessages();
+
+  const [promptDismissed, setPromptDismissed] = useState(false);
+
+  async function handleDesktopNotifyToggle() {
+    const perm = await toggleDesktopNotify();
+    if (perm === "denied") {
+      toast.info(t("messages.desktopNotifyBlocked"));
+    } else if (perm === "unsupported") {
+      toast.info(t("messages.desktopNotifyUnsupported"));
+    }
+  }
 
   const [selectedId, setSelectedId] = useState<string | null>(
     initialConversationId,
@@ -585,7 +604,7 @@ export function MessagesWorkspace({
 
   if (!chatEnabled) {
     return (
-      <div className="flex h-[calc(100dvh-var(--wh-topbar-height))] items-center justify-center p-8">
+      <div className="flex h-full min-h-0 w-full flex-1 items-center justify-center p-8">
         <div className="border-border bg-surface max-w-md rounded-xl border p-6 text-center shadow-sm">
           <MessageCircle
             className="text-muted-foreground mx-auto size-8"
@@ -610,6 +629,10 @@ export function MessagesWorkspace({
   const activeOther = activeConv
     ? getOtherDirectParticipant(activeConv, currentUser.id)
     : null;
+  const headerTheme =
+    activeConv?.kind === "direct"
+      ? getChatHeaderTheme(activeOther?.user.welcome_effect)
+      : null;
   const activeMyParticipant = activeConv?.participants.find(
     (p) => p.user.id === currentUser.id,
   );
@@ -619,19 +642,45 @@ export function MessagesWorkspace({
       activeMyParticipant?.role === "admin");
 
   return (
-    <div className="bg-background flex h-[calc(100dvh-var(--wh-topbar-height))] w-full overflow-hidden">
+    <div className="bg-background flex h-full min-h-0 w-full flex-1 overflow-hidden">
       {/* LEFT PANE: Conversations & Global Search */}
       <aside
         className={cn(
-          "border-border bg-surface flex w-full shrink-0 flex-col border-r md:w-80",
+          "border-border bg-surface flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-r md:w-72 xl:w-80",
           mobilePanel !== "list" && "hidden md:flex",
         )}
       >
-        <div className="border-border flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
           <h1 className="text-base font-semibold tracking-tight">
             {t("messages.title")}
           </h1>
           <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => void handleDesktopNotifyToggle()}
+              aria-label={
+                desktopNotifyPermission === "granted" && desktopNotifyEnabled
+                  ? t("messages.desktopNotifyOn")
+                  : desktopNotifyPermission === "granted"
+                    ? t("messages.desktopNotifyOff")
+                    : t("messages.desktopNotifyEnable")
+              }
+              title={
+                desktopNotifyPermission === "granted" && desktopNotifyEnabled
+                  ? t("messages.desktopNotifyOn")
+                  : desktopNotifyPermission === "granted"
+                    ? t("messages.desktopNotifyOff")
+                    : t("messages.desktopNotifyEnable")
+              }
+            >
+              {desktopNotifyPermission === "granted" && desktopNotifyEnabled ? (
+                <Bell className="text-primary size-4" aria-hidden />
+              ) : (
+                <BellOff className="size-4" aria-hidden />
+              )}
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -679,7 +728,31 @@ export function MessagesWorkspace({
           </div>
         </div>
 
-        <div className="border-border space-y-2 border-b px-3 py-2.5">
+        <div className="border-border shrink-0 space-y-2 border-b px-3 py-2.5">
+          {desktopNotifyPermission === "default" && !promptDismissed ? (
+            <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs">
+              <span className="text-foreground min-w-0 truncate">
+                {t("messages.desktopNotifyPrompt")}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void requestDesktopNotify()}
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded px-2 py-0.5 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {t("messages.desktopNotifyEnableBtn")}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("messages.close")}
+                  onClick={() => setPromptDismissed(true)}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer rounded p-0.5 transition-colors duration-150"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            </div>
+          ) : null}
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -706,7 +779,7 @@ export function MessagesWorkspace({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {filteredConversations.length === 0 &&
           globalMessageHits.length === 0 &&
           userSearchHits.length === 0 ? (
@@ -885,34 +958,96 @@ export function MessagesWorkspace({
       {/* CENTER PANE: Active Conversation */}
       <section
         className={cn(
-          "bg-background flex min-w-0 flex-1 flex-col",
+          "bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
           mobilePanel !== "chat" && "hidden md:flex",
         )}
       >
         {activeConv ? (
           <>
-            <header className="border-border bg-surface flex items-center justify-between gap-3 border-b px-4 py-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <header
+              data-welcome-theme={headerTheme?.effect}
+              className={cn(
+                "border-border relative flex shrink-0 items-center justify-between gap-3 overflow-hidden border-b px-4 py-2.5 transition-colors duration-200",
+                headerTheme
+                  ? cn(
+                      headerTheme.headerBgClass,
+                      headerTheme.isLight
+                        ? "border-black/10 text-slate-900"
+                        : "border-white/15 text-white",
+                    )
+                  : "bg-surface",
+              )}
+            >
+              {headerTheme ? (
+                <ChatHeaderWelcomeDecor theme={headerTheme} />
+              ) : null}
+
+              <div className="relative z-10 flex min-w-0 items-center gap-2.5">
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="md:hidden"
+                  className={cn(
+                    "md:hidden",
+                    headerTheme &&
+                      (headerTheme.isLight
+                        ? "text-slate-800 hover:bg-black/10 hover:text-slate-950"
+                        : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"),
+                  )}
                   onClick={() => setMobilePanel("list")}
                   aria-label={t("messages.back")}
                 >
                   <ArrowLeft className="size-4" aria-hidden />
                 </Button>
-                <ConversationAvatar
-                  conversation={activeConv}
-                  currentUserId={currentUser.id}
-                  size="md"
-                />
+                <div
+                  className={cn(
+                    "shrink-0 rounded-full",
+                    headerTheme && cn("ring-2", headerTheme.ringClass),
+                  )}
+                >
+                  <ConversationAvatar
+                    conversation={activeConv}
+                    currentUserId={currentUser.id}
+                    size="md"
+                  />
+                </div>
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold">
-                    {activeTitle}
-                  </h2>
-                  <p className="text-muted-foreground truncate text-xs">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <h2
+                      className={cn(
+                        "truncate text-sm font-semibold",
+                        headerTheme?.mono && "font-mono",
+                      )}
+                    >
+                      {activeTitle}
+                    </h2>
+                    {headerTheme ? (
+                      <span
+                        title={t(headerTheme.effectLabelKey)}
+                        className={cn(
+                          "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
+                          headerTheme.isLight
+                            ? "bg-black/10 text-slate-800"
+                            : "bg-white/20 text-white",
+                        )}
+                      >
+                        <headerTheme.Icon
+                          className="size-3.5"
+                          aria-hidden
+                        />
+                      </span>
+                    ) : null}
+                  </div>
+                  <p
+                    className={cn(
+                      "truncate text-xs",
+                      headerTheme
+                        ? headerTheme.isLight
+                          ? "text-slate-700/90"
+                          : "text-white/80"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {activeConv.kind === "direct"
                       ? formatPresenceLabel(activeOther?.user, locale, t)
                       : t("messages.memberCount", {
@@ -922,11 +1057,25 @@ export function MessagesWorkspace({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="relative z-10 flex items-center gap-1">
                 <Button
                   type="button"
-                  variant={inChatSearchOpen ? "secondary" : "ghost"}
+                  variant={
+                    !headerTheme && inChatSearchOpen ? "secondary" : "ghost"
+                  }
                   size="icon"
+                  className={cn(
+                    headerTheme
+                      ? headerTheme.isLight
+                        ? inChatSearchOpen
+                          ? "bg-black/15 text-slate-950 hover:bg-black/20"
+                          : "text-slate-800 hover:bg-black/10 hover:text-slate-950"
+                        : inChatSearchOpen
+                          ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
+                          : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
+                      : !inChatSearchOpen &&
+                          "text-primary hover:bg-primary-subtle hover:text-primary-hover",
+                  )}
                   onClick={() => setInChatSearchOpen((v) => !v)}
                   aria-label={t("messages.searchInChat")}
                   title={t("messages.searchInChat")}
@@ -935,8 +1084,20 @@ export function MessagesWorkspace({
                 </Button>
                 <Button
                   type="button"
-                  variant={infoOpen ? "secondary" : "ghost"}
+                  variant={!headerTheme && infoOpen ? "secondary" : "ghost"}
                   size="icon"
+                  className={cn(
+                    headerTheme
+                      ? headerTheme.isLight
+                        ? infoOpen
+                          ? "bg-black/15 text-slate-950 hover:bg-black/20"
+                          : "text-slate-800 hover:bg-black/10 hover:text-slate-950"
+                        : infoOpen
+                          ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
+                          : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
+                      : !infoOpen &&
+                          "text-primary hover:bg-primary-subtle hover:text-primary-hover",
+                  )}
                   onClick={() => {
                     if (
                       typeof window !== "undefined" &&
@@ -960,7 +1121,7 @@ export function MessagesWorkspace({
             </header>
 
             {inChatSearchOpen ? (
-              <div className="border-border bg-surface-sunken space-y-2 border-b px-4 py-2.5">
+              <div className="border-border bg-surface-sunken shrink-0 space-y-2 border-b px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <Input
                     value={inChatSearchQuery}
@@ -1037,6 +1198,8 @@ export function MessagesWorkspace({
             <MessageComposer
               replyTo={replyTo}
               editingMessage={editingMsg}
+              participants={activeConv.participants.map((p) => p.user)}
+              currentUserId={currentUser.id}
               onCancelReplyOrEdit={() => {
                 setReplyTo(null);
                 setEditingMsg(null);
@@ -1077,11 +1240,11 @@ export function MessagesWorkspace({
       {activeConv && (infoOpen || mobilePanel === "info") ? (
         <aside
           className={cn(
-            "border-border bg-surface flex w-full shrink-0 flex-col overflow-y-auto border-l lg:w-72 xl:w-80",
+            "border-border bg-surface flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-l lg:w-72 xl:w-80",
             mobilePanel === "info" ? "flex" : "hidden lg:flex",
           )}
         >
-          <div className="border-border flex items-center justify-between border-b px-4 py-3 lg:hidden">
+          <div className="border-border flex shrink-0 items-center justify-between border-b px-4 py-3 lg:hidden">
             <Button
               type="button"
               variant="ghost"
@@ -1097,7 +1260,7 @@ export function MessagesWorkspace({
             <span className="w-12" />
           </div>
 
-          <div className="flex flex-col items-center border-b border-border px-4 py-5 text-center">
+          <div className="border-border flex shrink-0 flex-col items-center border-b px-4 py-5 text-center">
             <div className="relative">
               <ConversationAvatar
                 conversation={activeConv}
@@ -1244,7 +1407,7 @@ export function MessagesWorkspace({
 
           {/* Group members */}
           {activeConv.kind === "group" ? (
-            <div className="border-border border-b px-4 py-3">
+            <div className="border-border shrink-0 border-b px-4 py-3">
               <div className="mb-2 flex items-center justify-between">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {t("messages.membersHeading", {
@@ -1264,7 +1427,7 @@ export function MessagesWorkspace({
                 ) : null}
               </div>
 
-              <ul className="space-y-1">
+              <ul className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
                 {activeConv.participants.map((part) => {
                   const name = part.user.full_name.trim() || part.user.username;
                   const canKick =
@@ -1335,8 +1498,8 @@ export function MessagesWorkspace({
           ) : null}
 
           {/* Shared Media & Files */}
-          <div className="flex-1 px-4 py-3">
-            <div className="mb-3 flex items-center gap-1">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3">
+            <div className="mb-3 flex shrink-0 items-center gap-1">
               {(["images", "files"] as const).map((kind) => (
                 <button
                   key={kind}
@@ -1356,54 +1519,56 @@ export function MessagesWorkspace({
               ))}
             </div>
 
-            {mediaItems.length === 0 ? (
-              <p className="text-muted-foreground py-4 text-center text-xs">
-                {mediaTab === "images"
-                  ? t("messages.noSharedImages")
-                  : t("messages.noSharedFiles")}
-              </p>
-            ) : mediaTab === "images" ? (
-              <div className="grid grid-cols-3 gap-1.5">
-                {mediaItems.map((img, index) => (
-                  <button
-                    key={img.id}
-                    type="button"
-                    onClick={() => setLightboxIndex(index)}
-                    className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <img
-                      src={img.content_url}
-                      alt={img.filename}
-                      className="size-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <ul className="space-y-1.5">
-                {mediaItems.map((file) => (
-                  <li key={file.id}>
-                    <a
-                      href={file.content_url}
-                      download={file.filename}
-                      className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+              {mediaItems.length === 0 ? (
+                <p className="text-muted-foreground py-4 text-center text-xs">
+                  {mediaTab === "images"
+                    ? t("messages.noSharedImages")
+                    : t("messages.noSharedFiles")}
+                </p>
+              ) : mediaTab === "images" ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {mediaItems.map((img, index) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setLightboxIndex(index)}
+                      className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
                     >
-                      <FileIcon
-                        className="text-primary size-4 shrink-0"
-                        aria-hidden
+                      <img
+                        src={img.content_url}
+                        alt={img.filename}
+                        className="size-full object-cover"
                       />
-                      <span className="min-w-0 flex-1 truncate font-medium">
-                        {file.filename}
-                      </span>
-                      <Download
-                        className="text-muted-foreground size-3.5 shrink-0"
-                        aria-hidden
-                      />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <ul className="space-y-1.5">
+                  {mediaItems.map((file) => (
+                    <li key={file.id}>
+                      <a
+                        href={file.content_url}
+                        download={file.filename}
+                        className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <FileIcon
+                          className="text-primary size-4 shrink-0"
+                          aria-hidden
+                        />
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {file.filename}
+                        </span>
+                        <Download
+                          className="text-muted-foreground size-3.5 shrink-0"
+                          aria-hidden
+                        />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </aside>
       ) : null}

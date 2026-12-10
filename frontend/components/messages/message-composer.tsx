@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
@@ -18,15 +19,17 @@ import {
 } from "react";
 
 import { WikiPagePicker } from "@/components/messages/wiki-page-picker";
+import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { mentionQueryAt } from "@/lib/comments";
 import { useTranslation } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
-import type { ChatMessage, SearchResultPage } from "@/types/api";
+import type { ChatMessage, ChatUser, SearchResultPage } from "@/types/api";
 
 const QUICK_EMOJIS = [
   "👍",
@@ -52,6 +55,8 @@ interface QueuedFile {
 export function MessageComposer({
   replyTo,
   editingMessage,
+  participants,
+  currentUserId,
   onCancelReplyOrEdit,
   onSend,
   onSaveEdit,
@@ -60,6 +65,8 @@ export function MessageComposer({
 }: {
   replyTo?: ChatMessage | null;
   editingMessage?: ChatMessage | null;
+  participants?: ChatUser[];
+  currentUserId?: string;
   onCancelReplyOrEdit: () => void;
   onSend: (payload: {
     body: string;
@@ -79,11 +86,40 @@ export function MessageComposer({
   const [dragging, setDragging] = useState(false);
   const [pagePickerOpen, setPagePickerOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [mention, setMention] = useState<{
+    query: string;
+    start: number;
+  } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimerRef = useRef<number | null>(null);
+  const blurTimerRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
+
+  const mentionableMembers = useMemo(
+    () => (participants ?? []).filter((u) => u.id !== currentUserId),
+    [participants, currentUserId],
+  );
+
+  const mentionCandidates = useMemo(() => {
+    if (!mention || mentionableMembers.length === 0) return [];
+    const q = mention.query.trim().toLowerCase();
+    return mentionableMembers
+      .filter(
+        (u) =>
+          !q ||
+          u.username.toLowerCase().includes(q) ||
+          u.full_name.toLowerCase().includes(q),
+      )
+      .slice(0, 8);
+  }, [mention, mentionableMembers]);
+
+  const activeMentionIndex =
+    mentionCandidates.length > 0
+      ? Math.min(mentionIndex, mentionCandidates.length - 1)
+      : 0;
   const [trackedEditingId, setTrackedEditingId] = useState<string | null>(
     editingMessage?.id ?? null,
   );
@@ -128,6 +164,9 @@ export function MessageComposer({
       }
       if (typingTimerRef.current !== null) {
         window.clearTimeout(typingTimerRef.current);
+      }
+      if (blurTimerRef.current !== null) {
+        window.clearTimeout(blurTimerRef.current);
       }
     };
   }, []);
@@ -233,6 +272,7 @@ export function MessageComposer({
 
   async function submitMessage(overrideBody?: string) {
     if (sending) return;
+    setMention(null);
 
     if (editingMessage) {
       const clean = body.trim();
@@ -281,7 +321,62 @@ export function MessageComposer({
     }
   }
 
+  function trackMention(nextBody: string, caret: number | null) {
+    if (mentionableMembers.length === 0) {
+      setMention(null);
+      return;
+    }
+    const found = mentionQueryAt(nextBody, caret ?? nextBody.length);
+    setMention(found);
+    setMentionIndex(0);
+  }
+
+  function pickMention(candidate: ChatUser) {
+    const el = textareaRef.current;
+    if (!el || !mention) return;
+    const caret = el.selectionStart ?? body.length;
+    const next = `${body.slice(0, mention.start)}@${candidate.username} ${body.slice(caret)}`;
+    const nextPos = mention.start + candidate.username.length + 2;
+    setBody(next);
+    setMention(null);
+    setMentionIndex(0);
+    window.requestAnimationFrame(() => {
+      const box = textareaRef.current;
+      if (!box) return;
+      box.focus();
+      box.setSelectionRange(nextPos, nextPos);
+    });
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (mention !== null) {
+      if (mentionCandidates.length > 0 && event.key === "ArrowDown") {
+        event.preventDefault();
+        setMentionIndex((i) => (i + 1) % mentionCandidates.length);
+        return;
+      }
+      if (mentionCandidates.length > 0 && event.key === "ArrowUp") {
+        event.preventDefault();
+        setMentionIndex(
+          (i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length,
+        );
+        return;
+      }
+      if (
+        mentionCandidates.length > 0 &&
+        ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab")
+      ) {
+        event.preventDefault();
+        const chosen = mentionCandidates[activeMentionIndex];
+        if (chosen) pickMention(chosen);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMention(null);
+        return;
+      }
+    }
     if (event.key === "Escape" && (replyTo || editingMessage)) {
       event.preventDefault();
       if (editingMessage) setBody("");
@@ -302,7 +397,7 @@ export function MessageComposer({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "border-border bg-surface relative border-t",
+        "border-border bg-surface relative shrink-0 border-t",
         compact ? "p-2" : "px-4 py-3",
       )}
     >
@@ -310,6 +405,61 @@ export function MessageComposer({
         <div className="border-primary bg-primary-subtle/90 text-primary pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium">
           {t("messages.dropFilesHint")}
         </div>
+      ) : null}
+
+      {mention !== null ? (
+        <ul
+          role="listbox"
+          aria-label={t("messages.mentionPickerAria")}
+          className={cn(
+            "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-xl border p-1 shadow-lg",
+            compact ? "left-2 max-w-[calc(100%-1rem)]" : "left-4 max-w-[calc(100%-2rem)]",
+          )}
+        >
+          {mentionCandidates.length === 0 ? (
+            <li className="text-muted-foreground px-2.5 py-1.5 text-xs">
+              {t("messages.mentionNoMatch")}
+            </li>
+          ) : (
+            mentionCandidates.map((candidate, index) => (
+              <li
+                key={candidate.id}
+                role="option"
+                aria-selected={index === activeMentionIndex}
+              >
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickMention(candidate)}
+                  className={cn(
+                    "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    index === activeMentionIndex
+                      ? "bg-surface-selected text-foreground"
+                      : "hover:bg-surface-hover active:bg-surface-selected",
+                  )}
+                >
+                  <Avatar
+                    name={candidate.full_name}
+                    username={candidate.username}
+                    src={versionedAvatarUrl(
+                      candidate.avatar_url,
+                      candidate.avatar_updated_at,
+                    )}
+                    crop={candidate.avatar_crop}
+                    contentType={candidate.avatar_content_type}
+                    className="size-6 shrink-0 text-[10px]"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {candidate.full_name.trim() || candidate.username}
+                  </span>
+                  <span className="text-muted-foreground shrink-0 truncate text-[11px]">
+                    @{candidate.username}
+                  </span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
       ) : null}
 
       {/* Reply or Edit context banner */}
@@ -416,7 +566,7 @@ export function MessageComposer({
               aria-label={t("messages.attachFile")}
               title={t("messages.attachFile")}
               onClick={() => fileInputRef.current?.click()}
-              className="shrink-0"
+              className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 shrink-0 rounded-full"
             >
               <Paperclip className="size-4" aria-hidden />
             </Button>
@@ -432,7 +582,7 @@ export function MessageComposer({
                   size="icon"
                   aria-label={t("messages.shareWikiPage")}
                   title={t("messages.shareWikiPage")}
-                  className="shrink-0"
+                  className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 shrink-0 rounded-full"
                 >
                   <FileText className="size-4" aria-hidden />
                 </Button>
@@ -441,7 +591,7 @@ export function MessageComposer({
           </>
         ) : null}
 
-        <div className="border-border bg-surface-sunken focus-within:border-border-strong focus-within:ring-ring flex min-w-0 flex-1 items-end rounded-2xl border px-3 py-1.5 transition-[border-color,box-shadow] duration-150 focus-within:ring-2">
+        <div className="bg-surface-hover/85 focus-within:border-primary/50 focus-within:bg-surface focus-within:ring-ring flex min-w-0 flex-1 items-end rounded-[20px] border border-transparent px-3 py-1 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -449,6 +599,26 @@ export function MessageComposer({
             onChange={(e) => {
               setBody(e.target.value);
               notifyTyping();
+              trackMention(e.target.value, e.target.selectionStart);
+            }}
+            onClick={(e) =>
+              trackMention(body, e.currentTarget.selectionStart)
+            }
+            onKeyUp={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                trackMention(
+                  e.currentTarget.value,
+                  e.currentTarget.selectionStart,
+                );
+              }
+            }}
+            onBlur={() => {
+              if (blurTimerRef.current !== null) {
+                window.clearTimeout(blurTimerRef.current);
+              }
+              blurTimerRef.current = window.setTimeout(() => {
+                setMention(null);
+              }, 120);
             }}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
@@ -463,7 +633,7 @@ export function MessageComposer({
                 type="button"
                 aria-label={t("messages.insertEmoji")}
                 title={t("messages.insertEmoji")}
-                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ml-1 shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 focus-visible:ring-ring ml-1 shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
               >
                 <Smile className="size-4" aria-hidden />
               </button>
@@ -513,7 +683,7 @@ export function MessageComposer({
             onClick={() => void submitMessage("👍")}
             aria-label={t("messages.sendThumbsUp")}
             title={t("messages.sendThumbsUp")}
-            className="text-primary shrink-0 rounded-full"
+            className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 shrink-0 rounded-full"
           >
             <ThumbsUp className="size-4" aria-hidden />
           </Button>

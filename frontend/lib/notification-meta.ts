@@ -1,4 +1,5 @@
 import {
+  AtSign,
   Bell,
   Bug,
   Eye,
@@ -56,6 +57,8 @@ const KINDS: Record<string, KindMeta> = {
   issue_done: { icon: Bug, tone: "success" },
   comment_reply: { icon: MessageSquare, tone: "info" },
   comment_mention: { icon: MessageSquare, tone: "info" },
+  chat_mention: { icon: AtSign, tone: "info" },
+  chat_mention_direct: { icon: AtSign, tone: "info" },
   comment_liked: { icon: ThumbsUp, tone: "info" },
   page_comment: { icon: MessageSquare, tone: "info" },
   page_shared: { icon: Share2, tone: "info" },
@@ -91,6 +94,8 @@ export function describeNotification(t: Translate, item: AppNotification): strin
     actor: item.actor_name ?? t("notifications.someone"),
     space: p.space ?? "",
     group: p.group ?? "",
+    conversation: p.conversation ?? "",
+    preview: p.preview ?? "",
     name: p.name ?? "",
     name_en: p.name_en ?? "",
     name_vi: p.name_vi ?? "",

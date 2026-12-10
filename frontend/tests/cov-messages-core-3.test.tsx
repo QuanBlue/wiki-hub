@@ -621,9 +621,15 @@ describe("MessengerTopBarButton integrated with real MessagesProvider", () => {
     expect(screen.getByText("Design")).toBeInTheDocument();
     await user.clear(search2);
 
-    // Sound toggle off -> on
-    await user.click(screen.getByRole("button", { name: "Message sound on" }));
-    await user.click(screen.getByRole("button", { name: "Message sound off" }));
+    // Sound toggle off -> on (inside header More actions dropdown)
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Message sound on" }),
+    );
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Message sound off" }),
+    );
 
     const unreadRow = screen.getByText("Bob Tran").closest("li")!;
     const mutedRow = screen.getByText("Design").closest("li")!;
@@ -666,9 +672,12 @@ describe("MessengerTopBarButton integrated with real MessagesProvider", () => {
     await user.click(screen.getByRole("button", { name: /Messages/i }));
     await user.click(screen.getByRole("link", { name: "Open full Messenger" }));
 
-    // Open popover and click New group chat & New message buttons
+    // Open popover and click New group chat (inside More actions) & New message buttons
     await user.click(screen.getByRole("button", { name: /Messages/i }));
-    await user.click(screen.getByRole("button", { name: "New group chat" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "New group chat" }),
+    );
     expect(screen.getByTestId("new-chat-dialog")).toHaveTextContent("group");
 
     await user.click(screen.getByRole("button", { name: /Messages/i }));

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -212,6 +213,7 @@ describe("FloatingChatWindow", () => {
       configurable: true,
       value: "visible",
     });
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     m.listMessages.mockResolvedValue({
       items: [MSG_BOB, MSG_MINE],
       has_more_before: true,
@@ -244,6 +246,7 @@ describe("FloatingChatWindow", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("loads messages, marks unread read, handles SSE events, loadOlder, and search/jump", async () => {
@@ -478,7 +481,13 @@ describe("FloatingChatWindow", () => {
     await waitFor(() => expect(m.sendMessage).toHaveBeenCalledTimes(2));
 
     // Edit success
-    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    const mineNode = document.querySelector(
+      '[data-message-id="m2"]',
+    ) as HTMLElement;
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const editBox = screen.getByLabelText("Aa");
     await user.clear(editBox);
     await user.type(editBox, "Edited Hi Bob!");
@@ -491,7 +500,7 @@ describe("FloatingChatWindow", () => {
     expect(await screen.findByText("Edited Hi Bob!")).toBeInTheDocument();
 
     // Reaction error + success
-    await user.click(screen.getAllByRole("button", { name: "React" })[0]!);
+    await user.click(within(mineNode).getByRole("button", { name: "React" }));
     m.toggleReaction.mockRejectedValueOnce(
       new ApiError(500, "err", "React failed"),
     );
@@ -500,12 +509,15 @@ describe("FloatingChatWindow", () => {
       expect(m.toastError).toHaveBeenCalledWith("React failed"),
     );
 
-    await user.click(screen.getAllByRole("button", { name: "React" })[0]!);
+    await user.click(within(mineNode).getByRole("button", { name: "React" }));
     await user.click(screen.getByRole("button", { name: "👍" }));
     await waitFor(() => expect(screen.getByText("👍")).toBeInTheDocument());
 
     // Unsend error + success
-    await user.click(screen.getAllByRole("button", { name: "Unsend" })[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unsend" }));
     m.unsendMessage.mockRejectedValueOnce(
       new ApiError(500, "err", "Unsend failed"),
     );
@@ -514,9 +526,47 @@ describe("FloatingChatWindow", () => {
       expect(m.toastError).toHaveBeenCalledWith("Unsend failed"),
     );
 
-    await user.click(screen.getAllByRole("button", { name: "Unsend" })[0]!);
+    await user.click(
+      within(mineNode).getByRole("button", { name: "More actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unsend" }));
     await user.click(screen.getAllByRole("button", { name: "Unsend" }).at(-1)!);
     expect(await screen.findByText("Message unsent")).toBeInTheDocument();
+  });
+
+  it("defers marking read when unfocused until pointerDown and applies welcome-effect header theme", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const themedConv: ChatConversation = {
+      ...DIRECT_CONV,
+      unread_count: 1,
+      participants: DIRECT_CONV.participants.map((p) =>
+        p.user.id === "u-bob"
+          ? { ...p, user: { ...p.user, welcome_effect: "sakura" } }
+          : p,
+      ),
+    };
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatWindow
+          conversation={themedConv}
+          currentUserId="u-me"
+          onMinimize={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(await screen.findByText("Hello Alice")).toBeInTheDocument();
+    expect(m.markConversationRead).not.toHaveBeenCalled();
+
+    const section = screen.getByLabelText("Bob Tran");
+    expect(section.querySelector("header")).toHaveAttribute(
+      "data-welcome-theme",
+      "sakura",
+    );
+    fireEvent.pointerDown(section);
+    expect(m.markConversationRead).toHaveBeenCalledWith("c-dm", "m2");
   });
 });
 

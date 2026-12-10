@@ -687,7 +687,7 @@ describe("MessagesProvider full integration (unmocked api/stream/sound)", () => 
       </MessagesProvider>,
     );
 
-    // message.new when NOT viewing & unmuted & sound on -> plays sound and minimizes c1
+    // message.new when NOT viewing & unmuted & sound on -> plays sound and auto-opens c1
     act(() => {
       es.emit("message.new", {
         type: "message.new",
@@ -696,7 +696,7 @@ describe("MessagesProvider full integration (unmocked api/stream/sound)", () => 
       });
     });
     expect(audioSpy).toHaveBeenCalled();
-    expect(screen.getByTestId("min")).toHaveTextContent("c1");
+    expect(screen.getByTestId("open")).toHaveTextContent("c1");
 
     // message.updated and message.deleted
     act(() => {

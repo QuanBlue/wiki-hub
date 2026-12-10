@@ -27,6 +27,16 @@ import {
   playMessageSound,
   setChatSoundEnabled,
 } from "@/lib/messages/sound";
+import { useNotifications } from "@/components/layout/notifications-provider";
+import { useTranslation } from "@/lib/i18n/context";
+import {
+  getDesktopNotificationEnabled,
+  getDesktopNotificationPermission,
+  requestDesktopNotificationPermission,
+  setDesktopNotificationEnabled,
+  showMessageDesktopNotification,
+  type DesktopNotificationPermission,
+} from "@/lib/messages/desktop-notify";
 import {
   connectMessagesStream,
   type MessagesStreamClient,
@@ -39,6 +49,7 @@ import type {
   ChatSummary,
   ChatUser,
   Me,
+  WelcomeEffect,
 } from "@/types/api";
 
 export interface TypingUserInfo {
@@ -68,9 +79,13 @@ export interface MessagesContextValue {
   openWindowIds: string[];
   minimizedIds: string[];
   soundEnabled: boolean;
+  desktopNotifyEnabled: boolean;
+  desktopNotifyPermission: DesktopNotificationPermission;
   activeWorkspaceConversationId: string | null;
   setActiveWorkspaceConversationId: (id: string | null) => void;
   setSoundEnabled: (enabled: boolean) => void;
+  toggleDesktopNotify: () => Promise<DesktopNotificationPermission>;
+  requestDesktopNotify: () => Promise<DesktopNotificationPermission>;
   openDirectChat: (userId: string) => Promise<ChatConversation | null>;
   openConversation: (conversationId: string) => void;
   minimizeWindow: (conversationId: string) => void;
@@ -108,9 +123,13 @@ const MessagesContext = createContext<MessagesContextValue>({
   openWindowIds: [],
   minimizedIds: [],
   soundEnabled: true,
+  desktopNotifyEnabled: true,
+  desktopNotifyPermission: "default",
   activeWorkspaceConversationId: null,
   setActiveWorkspaceConversationId: () => {},
   setSoundEnabled: () => {},
+  toggleDesktopNotify: async () => "default",
+  requestDesktopNotify: async () => "default",
   openDirectChat: async () => null,
   openConversation: () => {},
   minimizeWindow: () => {},
@@ -274,6 +293,8 @@ export function MessagesProvider({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { t } = useTranslation();
+  const { refresh: refreshNotifications } = useNotifications();
 
   const chatEnabled = !disabled && initial.chat_enabled !== false;
   const [summary, setSummary] = useState<ChatSummary>(() =>
@@ -290,6 +311,10 @@ export function MessagesProvider({
   const [openWindowIds, setOpenWindowIds] = useState<string[]>([]);
   const [minimizedIds, setMinimizedIds] = useState<string[]>([]);
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(true);
+  const [desktopNotifyEnabled, setDesktopNotifyEnabledState] =
+    useState<boolean>(true);
+  const [desktopNotifyPermission, setDesktopNotifyPermission] =
+    useState<DesktopNotificationPermission>("default");
   const [activeWorkspaceConversationId, setActiveWorkspaceConversationId] =
     useState<string | null>(null);
 
@@ -301,6 +326,9 @@ export function MessagesProvider({
   const activeWorkspaceRef = useRef(activeWorkspaceConversationId);
   const pathnameRef = useRef(pathname);
   const soundEnabledRef = useRef(soundEnabled);
+  const desktopNotifyEnabledRef = useRef(desktopNotifyEnabled);
+  const tRef = useRef(t);
+  const refreshNotificationsRef = useRef(refreshNotifications);
 
   useEffect(() => {
     conversationsRef.current = conversations;
@@ -309,6 +337,9 @@ export function MessagesProvider({
     activeWorkspaceRef.current = activeWorkspaceConversationId;
     pathnameRef.current = pathname;
     soundEnabledRef.current = soundEnabled;
+    desktopNotifyEnabledRef.current = desktopNotifyEnabled;
+    tRef.current = t;
+    refreshNotificationsRef.current = refreshNotifications;
   });
 
   useEffect(() => {
@@ -317,14 +348,23 @@ export function MessagesProvider({
       if (!active) return;
       setSummary(disabled ? EMPTY_SUMMARY : initial);
       setSoundEnabledState(getChatSoundEnabled());
+      setDesktopNotifyEnabledState(getDesktopNotificationEnabled());
+      setDesktopNotifyPermission(getDesktopNotificationPermission());
       if (chatEnabled) {
         const saved = loadDockState(user.id);
         setOpenWindowIds(saved.openIds);
         setMinimizedIds(saved.minimizedIds);
       }
     });
+    const syncPermission = () => {
+      setDesktopNotifyPermission(getDesktopNotificationPermission());
+    };
+    window.addEventListener("focus", syncPermission);
+    document.addEventListener("visibilitychange", syncPermission);
     return () => {
       active = false;
+      window.removeEventListener("focus", syncPermission);
+      document.removeEventListener("visibilitychange", syncPermission);
     };
   }, [
     chatEnabled,
@@ -350,6 +390,32 @@ export function MessagesProvider({
     setSoundEnabledState(enabled);
     setChatSoundEnabled(enabled);
   }, []);
+
+  const requestDesktopNotify =
+    useCallback(async (): Promise<DesktopNotificationPermission> => {
+      const nextPerm = await requestDesktopNotificationPermission();
+      setDesktopNotifyPermission(nextPerm);
+      if (nextPerm === "granted") {
+        setDesktopNotifyEnabledState(true);
+        setDesktopNotificationEnabled(true);
+      }
+      return nextPerm;
+    }, []);
+
+  const toggleDesktopNotify =
+    useCallback(async (): Promise<DesktopNotificationPermission> => {
+      const perm = getDesktopNotificationPermission();
+      setDesktopNotifyPermission(perm);
+      if (perm === "default") {
+        return requestDesktopNotify();
+      }
+      if (perm === "granted") {
+        const next = !desktopNotifyEnabledRef.current;
+        setDesktopNotifyEnabledState(next);
+        setDesktopNotificationEnabled(next);
+      }
+      return perm;
+    }, [requestDesktopNotify]);
 
   const seedPresenceFromConversations = useCallback(
     (items: ChatConversation[]) => {
@@ -395,6 +461,40 @@ export function MessagesProvider({
 
   useEffect(() => {
     if (!chatEnabled) return;
+    const onWelcomeChanged = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ username?: string; welcome_effect?: WelcomeEffect }>
+      ).detail;
+      const targetUsername = detail?.username?.trim().toLowerCase();
+      if (!targetUsername) return;
+      setConversations((prev) =>
+        prev.map((conv) => ({
+          ...conv,
+          participants: conv.participants.map((p) =>
+            p.user.username.toLowerCase() === targetUsername
+              ? {
+                  ...p,
+                  user: {
+                    ...p.user,
+                    welcome_effect: detail.welcome_effect ?? "",
+                  },
+                }
+              : p,
+          ),
+        })),
+      );
+    };
+    window.addEventListener("wikihub:user-welcome-changed", onWelcomeChanged);
+    return () => {
+      window.removeEventListener(
+        "wikihub:user-welcome-changed",
+        onWelcomeChanged,
+      );
+    };
+  }, [chatEnabled]);
+
+  useEffect(() => {
+    if (!chatEnabled) return;
     let active = true;
     void Promise.resolve().then(() => {
       if (active) void refreshConversations();
@@ -407,6 +507,40 @@ export function MessagesProvider({
   // Keep global presence alive while the tab is open and visible.
   useEffect(() => {
     if (!chatEnabled) return;
+    const onWelcomeChanged = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ username?: string; welcome_effect?: WelcomeEffect }>
+      ).detail;
+      const targetUsername = detail?.username?.trim().toLowerCase();
+      if (!targetUsername) return;
+      setConversations((prev) =>
+        prev.map((conv) => ({
+          ...conv,
+          participants: conv.participants.map((p) =>
+            p.user.username.toLowerCase() === targetUsername
+              ? {
+                  ...p,
+                  user: {
+                    ...p.user,
+                    welcome_effect: detail.welcome_effect ?? "",
+                  },
+                }
+              : p,
+          ),
+        })),
+      );
+    };
+    window.addEventListener("wikihub:user-welcome-changed", onWelcomeChanged);
+    return () => {
+      window.removeEventListener(
+        "wikihub:user-welcome-changed",
+        onWelcomeChanged,
+      );
+    };
+  }, [chatEnabled]);
+
+  useEffect(() => {
+    if (!chatEnabled) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void sendPresenceHeartbeat(true).catch(() => undefined);
@@ -416,6 +550,40 @@ export function MessagesProvider({
   }, [chatEnabled]);
 
   // Prune expired typing indicators every second.
+  useEffect(() => {
+    if (!chatEnabled) return;
+    const onWelcomeChanged = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ username?: string; welcome_effect?: WelcomeEffect }>
+      ).detail;
+      const targetUsername = detail?.username?.trim().toLowerCase();
+      if (!targetUsername) return;
+      setConversations((prev) =>
+        prev.map((conv) => ({
+          ...conv,
+          participants: conv.participants.map((p) =>
+            p.user.username.toLowerCase() === targetUsername
+              ? {
+                  ...p,
+                  user: {
+                    ...p.user,
+                    welcome_effect: detail.welcome_effect ?? "",
+                  },
+                }
+              : p,
+          ),
+        })),
+      );
+    };
+    window.addEventListener("wikihub:user-welcome-changed", onWelcomeChanged);
+    return () => {
+      window.removeEventListener(
+        "wikihub:user-welcome-changed",
+        onWelcomeChanged,
+      );
+    };
+  }, [chatEnabled]);
+
   useEffect(() => {
     if (!chatEnabled) return;
     const timer = window.setInterval(() => {
@@ -603,6 +771,40 @@ export function MessagesProvider({
 
   useEffect(() => {
     if (!chatEnabled) return;
+    const onWelcomeChanged = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ username?: string; welcome_effect?: WelcomeEffect }>
+      ).detail;
+      const targetUsername = detail?.username?.trim().toLowerCase();
+      if (!targetUsername) return;
+      setConversations((prev) =>
+        prev.map((conv) => ({
+          ...conv,
+          participants: conv.participants.map((p) =>
+            p.user.username.toLowerCase() === targetUsername
+              ? {
+                  ...p,
+                  user: {
+                    ...p.user,
+                    welcome_effect: detail.welcome_effect ?? "",
+                  },
+                }
+              : p,
+          ),
+        })),
+      );
+    };
+    window.addEventListener("wikihub:user-welcome-changed", onWelcomeChanged);
+    return () => {
+      window.removeEventListener(
+        "wikihub:user-welcome-changed",
+        onWelcomeChanged,
+      );
+    };
+  }, [chatEnabled]);
+
+  useEffect(() => {
+    if (!chatEnabled) return;
 
     const handleStreamEvent = (event: ChatStreamEvent) => {
       switch (event.type) {
@@ -708,24 +910,108 @@ export function MessagesProvider({
             });
           }
 
+          const viewingInWorkspace =
+            pathnameRef.current.startsWith("/messages") &&
+            activeWorkspaceRef.current === event.conversation_id;
+          const viewingInOpenDock = openIdsRef.current.includes(
+            event.conversation_id,
+          );
+          const tabVisible =
+            typeof document === "undefined" ||
+            document.visibilityState === "visible";
+          const windowFocused =
+            tabVisible &&
+            (typeof document === "undefined" ||
+              typeof document.hasFocus !== "function" ||
+              document.hasFocus());
+          const activelyViewing =
+            windowFocused && (viewingInWorkspace || viewingInOpenDock);
+
+          const mentionedMe =
+            isFromOther &&
+            msg.kind === "text" &&
+            (msg.mentions ?? []).some(
+              (name) => name.toLowerCase() === user.username.toLowerCase(),
+            );
+
+          const notifyAndAutoOpen = (conv: ChatConversation | undefined) => {
+            if (!isFromOther || msg.kind !== "text") return;
+            if (mentionedMe) {
+              refreshNotificationsRef.current();
+            }
+            const muted = conv?.is_muted ?? false;
+            if ((muted && !mentionedMe) || activelyViewing) return;
+
+            if (soundEnabledRef.current) {
+              playMessageSound();
+            }
+
+            if (
+              typeof window !== "undefined" &&
+              window.innerWidth >= 640 &&
+              !pathnameRef.current.startsWith("/messages")
+            ) {
+              const nextOpen = [
+                ...openIdsRef.current.filter(
+                  (id) => id !== event.conversation_id,
+                ),
+                event.conversation_id,
+              ];
+              const nextMin = minimizedIdsRef.current.filter(
+                (id) => id !== event.conversation_id,
+              );
+              setOpenWindowIds(nextOpen);
+              setMinimizedIds(nextMin);
+              saveDockState(user.id, nextOpen, nextMin);
+            }
+
+            if (desktopNotifyEnabledRef.current) {
+              const senderName =
+                msg.sender?.full_name.trim() ||
+                msg.sender?.username ||
+                (conv
+                  ? getConversationDisplayName(conv, user.id)
+                  : "WikiHub");
+              const title = mentionedMe
+                ? conv?.kind === "group" && conv.title
+                  ? tRef.current("messages.mentionedYouInGroup", {
+                      sender: senderName,
+                      group: conv.title,
+                    })
+                  : tRef.current("messages.mentionedYouTitle", {
+                      sender: senderName,
+                    })
+                : conv?.kind === "group" && conv.title
+                  ? `${senderName} · ${conv.title}`
+                  : senderName;
+              const bodyText =
+                msg.body.trim() ||
+                (msg.attachments.length > 0
+                  ? `[${msg.attachments.length}]`
+                  : msg.shared_page?.title || "WikiHub");
+              showMessageDesktopNotification({
+                messageId: msg.id,
+                title,
+                body: bodyText,
+                icon: msg.sender?.avatar_url,
+                onClick: () => openConversation(event.conversation_id),
+              });
+            }
+          };
+
           const existing = conversationsRef.current.find(
             (c) => c.id === event.conversation_id,
           );
           if (!existing) {
-            void refreshConversations();
+            void getConversation(event.conversation_id)
+              .then((conv) => {
+                upsertConversation(conv);
+                notifyAndAutoOpen(conv);
+              })
+              .catch(() => {
+                void refreshConversations();
+              });
           } else {
-            const viewingInWorkspace =
-              pathnameRef.current.startsWith("/messages") &&
-              activeWorkspaceRef.current === event.conversation_id;
-            const viewingInOpenDock = openIdsRef.current.includes(
-              event.conversation_id,
-            );
-            const tabVisible =
-              typeof document === "undefined" ||
-              document.visibilityState === "visible";
-            const activelyViewing =
-              tabVisible && (viewingInWorkspace || viewingInOpenDock);
-
             setConversations((prev) => {
               const next = prev.map((c) => {
                 if (c.id !== event.conversation_id) return c;
@@ -747,44 +1033,21 @@ export function MessagesProvider({
               setSummary(computeSummaryFromList(sorted, true));
               return sorted;
             });
-          }
-
-          if (isFromOther && msg.kind === "text") {
-            const conv = conversationsRef.current.find(
-              (c) => c.id === event.conversation_id,
-            );
-            const muted = conv?.is_muted ?? false;
-            const viewingInWorkspace =
-              pathnameRef.current.startsWith("/messages") &&
-              activeWorkspaceRef.current === event.conversation_id;
-            const viewingInOpenDock = openIdsRef.current.includes(
-              event.conversation_id,
-            );
-            const tabVisible =
-              typeof document === "undefined" ||
-              document.visibilityState === "visible";
-
-            if (!muted && !(tabVisible && (viewingInWorkspace || viewingInOpenDock))) {
-              if (soundEnabledRef.current) {
-                playMessageSound();
-              }
-              if (
-                typeof window !== "undefined" &&
-                window.innerWidth >= 640 &&
-                !pathnameRef.current.startsWith("/messages") &&
-                !openIdsRef.current.includes(event.conversation_id) &&
-                !minimizedIdsRef.current.includes(event.conversation_id)
-              ) {
-                const nextMin = [...minimizedIdsRef.current, event.conversation_id];
-                setMinimizedIds(nextMin);
-                saveDockState(user.id, openIdsRef.current, nextMin);
-              }
-            }
+            notifyAndAutoOpen(existing);
           }
           break;
         }
         case "message.updated":
         case "message.deleted": {
+          if (
+            event.type === "message.updated" &&
+            event.message.sender_id !== user.id &&
+            (event.message.mentions ?? []).some(
+              (name) => name.toLowerCase() === user.username.toLowerCase(),
+            )
+          ) {
+            refreshNotificationsRef.current();
+          }
           setConversations((prev) =>
             prev.map((c) =>
               c.id === event.conversation_id &&
@@ -826,10 +1089,12 @@ export function MessagesProvider({
     };
   }, [
     chatEnabled,
+    openConversation,
     refreshConversations,
     removeConversation,
     upsertConversation,
     user.id,
+    user.username,
   ]);
 
   const value = useMemo<MessagesContextValue>(
@@ -844,9 +1109,13 @@ export function MessagesProvider({
       openWindowIds,
       minimizedIds,
       soundEnabled,
+      desktopNotifyEnabled,
+      desktopNotifyPermission,
       activeWorkspaceConversationId,
       setActiveWorkspaceConversationId,
       setSoundEnabled,
+      toggleDesktopNotify,
+      requestDesktopNotify,
       openDirectChat,
       openConversation,
       minimizeWindow,
@@ -871,8 +1140,12 @@ export function MessagesProvider({
       openWindowIds,
       minimizedIds,
       soundEnabled,
+      desktopNotifyEnabled,
+      desktopNotifyPermission,
       activeWorkspaceConversationId,
       setSoundEnabled,
+      toggleDesktopNotify,
+      requestDesktopNotify,
       openDirectChat,
       openConversation,
       minimizeWindow,
