@@ -8,14 +8,12 @@ import {
   Check,
   ChevronDown,
   Download,
-  ExternalLink,
   File as FileIcon,
   Info,
   LogOut,
   MessageCircleMore,
   MoreHorizontal,
   Palette,
-  PanelRightClose,
   Pencil,
   Pin,
   Search,
@@ -23,6 +21,7 @@ import {
   Trash2,
   UserPen,
   UserPlus,
+  UserRound,
   Users,
   Volume2,
   VolumeX,
@@ -39,6 +38,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { ChatThemeHeaderDecor } from "@/components/messages/chat-canvas-backdrop";
 import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
@@ -49,6 +49,7 @@ import {
   ChatUserAvatar,
   ConversationAvatar,
 } from "@/components/messages/conversation-avatar";
+import { CreatePollDialog } from "@/components/messages/create-poll-dialog";
 import { ForwardMessageDialog } from "@/components/messages/forward-message-dialog";
 import { GroupMembersDialog } from "@/components/messages/group-members-dialog";
 import { MessageComposer } from "@/components/messages/message-composer";
@@ -82,6 +83,8 @@ import {
 import { describeApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import {
+  addPollOption,
+  closePoll,
   editMessage,
   getConversation,
   listConversationMedia,
@@ -93,6 +96,7 @@ import {
   searchChatUsers,
   searchMessages,
   sendMessage,
+  togglePollVote,
   toggleReaction,
   unpinMessage,
   unsendMessage,
@@ -183,10 +187,10 @@ export function MessagesWorkspace({
   const [inChatSearchQuery, setInChatSearchQuery] = useState("");
   const [inChatHits, setInChatHits] = useState<ChatSearchHit[]>([]);
 
-  const [infoOpen, setInfoOpen] = useState(true);
   const [mobilePanel, setMobilePanel] = useState<"list" | "chat" | "info">(
     initialConversationId || initialUsername ? "chat" : "list",
   );
+  const [pollDialogOpen, setPollDialogOpen] = useState(false);
   const [mediaTab, setMediaTab] = useState<"images" | "files">("images");
   const [mediaByTab, setMediaByTab] = useState<{
     images: ChatAttachment[];
@@ -648,6 +652,39 @@ export function MessagesWorkspace({
     }
   }
 
+  function mergeUpdatedMessage(updatedMsg: ChatMessage) {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m)),
+    );
+  }
+
+  async function handleVotePoll(pollId: string, optionId: string) {
+    try {
+      const updatedMsg = await togglePollVote(pollId, optionId);
+      mergeUpdatedMessage(updatedMsg);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pollVoteError")));
+    }
+  }
+
+  async function handleAddPollOption(pollId: string, text: string) {
+    try {
+      const updatedMsg = await addPollOption(pollId, text);
+      mergeUpdatedMessage(updatedMsg);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pollVoteError")));
+    }
+  }
+
+  async function handleClosePoll(pollId: string) {
+    try {
+      const updatedMsg = await closePoll(pollId);
+      mergeUpdatedMessage(updatedMsg);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pollVoteError")));
+    }
+  }
+
   async function handleRenameGroup() {
     if (!activeConv || !titleDraft.trim()) return;
     try {
@@ -764,12 +801,12 @@ export function MessagesWorkspace({
 
   return (
     <TooltipProvider delayDuration={250}>
-      <div className="bg-surface-sunken flex h-full min-h-0 w-full flex-1 overflow-hidden md:gap-3 md:p-3">
+      <div className="bg-background flex h-full min-h-0 w-full flex-1 overflow-hidden md:gap-3 md:p-3">
         {/* LEFT CARD: Conversations & Global Search */}
         <aside
           data-workspace-card="list"
           className={cn(
-            "bg-surface md:border-border/75 flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-72 md:rounded-2xl md:border md:shadow-xs xl:w-80",
+            "bg-surface-sunken/65 dark:bg-surface md:border-border flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-72 md:rounded-2xl md:border md:shadow-xs xl:w-80",
             mobilePanel !== "list" && "hidden md:flex",
           )}
         >
@@ -888,7 +925,7 @@ export function MessagesWorkspace({
               </div>
             ) : null}
 
-            <div className="bg-surface-hover/85 focus-within:border-primary/45 focus-within:bg-surface focus-within:ring-ring flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2">
+            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-colors duration-150">
               <Search
                 className="text-muted-foreground size-4 shrink-0"
                 aria-hidden
@@ -1132,7 +1169,7 @@ export function MessagesWorkspace({
           data-chat-theme={convTheme?.key}
           style={convTheme?.cssVars}
           className={cn(
-            "bg-surface md:border-border/75 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-xs",
+            "bg-surface dark:bg-surface-raised/75 md:border-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-sm",
             mobilePanel !== "chat" && "hidden md:flex",
           )}
         >
@@ -1159,7 +1196,12 @@ export function MessagesWorkspace({
                       : "bg-surface",
                 )}
               >
-                {welcomeTheme ? (
+                {convTheme ? (
+                  <ChatThemeHeaderDecor
+                    themeKey={convTheme.key}
+                    isLightHeader={isLightHeader}
+                  />
+                ) : welcomeTheme ? (
                   <ChatHeaderWelcomeDecor theme={welcomeTheme} />
                 ) : null}
 
@@ -1186,40 +1228,48 @@ export function MessagesWorkspace({
                     <TooltipContent>{t("messages.back")}</TooltipContent>
                   </Tooltip>
 
-                  <div
-                    className={cn(
-                      "shrink-0 rounded-full",
-                      welcomeTheme
-                        ? cn("ring-2", welcomeTheme.ringClass)
-                        : convTheme &&
-                          (isLightHeader
-                            ? "ring-2 ring-black/15"
-                            : "ring-2 ring-white/40"),
-                    )}
-                  >
-                    <ConversationAvatar
-                      conversation={activeConv}
-                      currentUserId={currentUser.id}
-                      size="md"
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <h2
+                  {activeConv.kind === "direct" && activeOther ? (
+                    <Link
+                      href={`/users/${encodeURIComponent(activeOther.user.username)}`}
+                      className={cn(
+                        "group/header-user focus-visible:ring-ring -mx-1.5 flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        hasStyledHeader
+                          ? isLightHeader
+                            ? "hover:bg-black/10"
+                            : "hover:bg-white/15 focus-visible:ring-white/70"
+                          : "hover:bg-surface-hover",
+                      )}
+                    >
+                      <div
                         className={cn(
-                          "truncate text-sm font-semibold",
-                          welcomeTheme?.mono && "font-mono",
+                          "inline-flex shrink-0 items-center justify-center rounded-full leading-none",
+                          welcomeTheme
+                            ? cn("ring-2", welcomeTheme.ringClass)
+                            : convTheme &&
+                              (isLightHeader
+                                ? "ring-2 ring-black/15"
+                                : "ring-2 ring-white/40"),
                         )}
                       >
-                        {activeTitle}
-                      </h2>
-                      {welcomeTheme ? (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
+                        <ConversationAvatar
+                          conversation={activeConv}
+                          currentUserId={currentUser.id}
+                          size="md"
+                        />
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <h2
+                            className={cn(
+                              "truncate text-sm font-semibold underline-offset-2 group-hover/header-user:underline",
+                              welcomeTheme?.mono && "font-mono",
+                            )}
+                          >
+                            {activeTitle}
+                          </h2>
+                          {welcomeTheme ? (
                             <span
-                              tabIndex={0}
-                              aria-label={t(welcomeTheme.effectLabelKey)}
                               className={cn(
                                 "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
                                 welcomeTheme.isLight
@@ -1232,30 +1282,94 @@ export function MessagesWorkspace({
                                 aria-hidden
                               />
                             </span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {t(welcomeTheme.effectLabelKey)}
-                          </TooltipContent>
-                        </Tooltip>
-                      ) : null}
-                    </div>
-                    <p
-                      className={cn(
-                        "truncate text-xs",
-                        hasStyledHeader
-                          ? isLightHeader
-                            ? "text-zinc-700 dark:text-zinc-200"
-                            : "text-white/80"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {activeConv.kind === "direct"
-                        ? formatPresenceLabel(activeOther?.user, locale, t)
-                        : t("messages.memberCount", {
+                          ) : null}
+                        </div>
+                        <p
+                          className={cn(
+                            "truncate text-xs",
+                            hasStyledHeader
+                              ? isLightHeader
+                                ? "text-zinc-700 dark:text-zinc-200"
+                                : "text-white/80"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {formatPresenceLabel(activeOther?.user, locale, t)}
+                        </p>
+                      </div>
+                    </Link>
+                  ) : (
+                    <>
+                      <div
+                        className={cn(
+                          "inline-flex shrink-0 items-center justify-center rounded-full leading-none",
+                          welcomeTheme
+                            ? cn("ring-2", welcomeTheme.ringClass)
+                            : convTheme &&
+                              (isLightHeader
+                                ? "ring-2 ring-black/15"
+                                : "ring-2 ring-white/40"),
+                        )}
+                      >
+                        <ConversationAvatar
+                          conversation={activeConv}
+                          currentUserId={currentUser.id}
+                          size="md"
+                        />
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <h2
+                            className={cn(
+                              "truncate text-sm font-semibold",
+                              welcomeTheme?.mono && "font-mono",
+                            )}
+                          >
+                            {activeTitle}
+                          </h2>
+                          {welcomeTheme ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span
+                                  tabIndex={0}
+                                  aria-label={t(welcomeTheme.effectLabelKey)}
+                                  className={cn(
+                                    "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
+                                    welcomeTheme.isLight
+                                      ? "bg-black/10 text-slate-800"
+                                      : "bg-white/20 text-white",
+                                  )}
+                                >
+                                  <welcomeTheme.Icon
+                                    className="size-3.5"
+                                    aria-hidden
+                                  />
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {t(welcomeTheme.effectLabelKey)}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : null}
+                        </div>
+                        <p
+                          className={cn(
+                            "truncate text-xs",
+                            hasStyledHeader
+                              ? isLightHeader
+                                ? "text-zinc-700 dark:text-zinc-200"
+                                : "text-white/80"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {t("messages.memberCount", {
                             count: activeConv.participants.length,
                           })}
-                    </p>
-                  </div>
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="relative z-10 flex items-center gap-1">
@@ -1296,39 +1410,20 @@ export function MessagesWorkspace({
                     <TooltipTrigger asChild>
                       <Button
                         type="button"
-                        variant={
-                          !hasStyledHeader && infoOpen ? "secondary" : "ghost"
-                        }
+                        variant="ghost"
                         size="icon"
                         className={cn(
+                          "lg:hidden",
                           hasStyledHeader
                             ? isLightHeader
-                              ? infoOpen
-                                ? "bg-black/15 text-zinc-950 hover:bg-black/20"
-                                : "text-zinc-900 hover:bg-black/10 hover:text-zinc-950"
-                              : infoOpen
-                                ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
-                                : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
-                            : !infoOpen &&
-                                "wh-chat-accent-text wh-chat-accent-hover",
+                              ? "text-zinc-900 hover:bg-black/10 hover:text-zinc-950"
+                              : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
+                            : "wh-chat-accent-text wh-chat-accent-hover",
                         )}
-                        onClick={() => {
-                          if (
-                            typeof window !== "undefined" &&
-                            window.innerWidth < 1024
-                          ) {
-                            setMobilePanel("info");
-                          } else {
-                            setInfoOpen((v) => !v);
-                          }
-                        }}
+                        onClick={() => setMobilePanel("info")}
                         aria-label={t("messages.conversationInfo")}
                       >
-                        {infoOpen ? (
-                          <PanelRightClose className="size-4" aria-hidden />
-                        ) : (
-                          <Info className="size-4" aria-hidden />
-                        )}
+                        <Info className="size-4" aria-hidden />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>
@@ -1353,7 +1448,7 @@ export function MessagesWorkspace({
                       onChange={(e) => setInChatSearchQuery(e.target.value)}
                       placeholder={t("messages.searchInChatPlaceholder")}
                       leadingIcon={<Search className="size-3.5" />}
-                      className="h-8 text-xs"
+                      className="h-8 text-xs focus-visible:border-border focus-visible:ring-0"
                       autoFocus
                     />
                     <Tooltip>
@@ -1411,6 +1506,7 @@ export function MessagesWorkspace({
                 loadingOlder={loadingOlder}
                 hasMoreBefore={hasMoreBefore}
                 highlightedMessageId={highlightedId}
+                welcomeMotif={welcomeTheme?.motifVariant ?? null}
                 onLoadOlder={handleLoadOlder}
                 onReply={(msg) => {
                   setEditingMsg(null);
@@ -1425,6 +1521,9 @@ export function MessagesWorkspace({
                 onTogglePin={handleTogglePin}
                 onForward={(msg) => setForwardTarget(msg)}
                 onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
+                onVotePoll={handleVotePoll}
+                onAddPollOption={handleAddPollOption}
+                onClosePoll={handleClosePoll}
               />
 
               <MessageComposer
@@ -1440,6 +1539,7 @@ export function MessagesWorkspace({
                 onSend={handleSend}
                 onSaveEdit={handleSaveEdit}
                 onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
+                onCreatePoll={() => setPollDialogOpen(true)}
               />
             </>
           ) : (
@@ -1470,11 +1570,11 @@ export function MessagesWorkspace({
         </section>
 
         {/* RIGHT CARD: Conversation Info, Customize Chat, Members & Shared Media */}
-        {activeConv && (infoOpen || mobilePanel === "info") ? (
+        {activeConv ? (
           <aside
             data-workspace-card="info"
             className={cn(
-              "bg-surface md:border-border/75 flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-xs lg:w-72 xl:w-80",
+              "bg-surface-sunken/65 dark:bg-surface md:border-border flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-xs lg:w-72 xl:w-80",
               mobilePanel === "info" ? "flex" : "hidden lg:flex",
             )}
           >
@@ -1501,7 +1601,7 @@ export function MessagesWorkspace({
                   <ConversationAvatar
                     conversation={activeConv}
                     currentUserId={currentUser.id}
-                    size="xl"
+                    size="2xl"
                   />
                   {canManageGroup ? (
                     <>
@@ -1540,7 +1640,7 @@ export function MessagesWorkspace({
                     <Input
                       value={titleDraft}
                       onChange={(e) => setTitleDraft(e.target.value)}
-                      className="h-8 text-xs"
+                      className="h-8 text-xs focus-visible:border-border focus-visible:ring-0"
                       maxLength={120}
                       autoFocus
                     />
@@ -1610,30 +1710,52 @@ export function MessagesWorkspace({
                 </p>
 
                 {/* Quick circular action buttons */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                <div className="mt-4 flex items-start justify-center gap-5">
                   {activeConv.kind === "direct" && activeOther ? (
-                    <Button variant="secondary" size="sm" asChild>
-                      <Link
-                        href={`/users/${encodeURIComponent(activeOther.user.username)}`}
+                    <Link
+                      href={`/users/${encodeURIComponent(activeOther.user.username)}`}
+                      aria-label={t("messages.viewProfile")}
+                      className="group/action flex w-16 flex-col items-center gap-1.5 text-center focus-visible:outline-none"
+                    >
+                      <span className="bg-muted text-foreground group-hover/action:bg-surface-hover group-active/action:bg-surface-selected group-focus-visible/action:ring-ring flex size-9 items-center justify-center rounded-full transition-colors duration-150 group-focus-visible/action:ring-2">
+                        <UserRound className="size-4" aria-hidden />
+                      </span>
+                      <span
+                        aria-hidden
+                        className="text-muted-foreground group-hover/action:text-foreground text-[11px] leading-tight font-medium"
                       >
-                        <ExternalLink className="size-3.5" aria-hidden />
-                        {t("messages.viewProfile")}
-                      </Link>
-                    </Button>
+                        {t("messages.profileShort")}
+                      </span>
+                    </Link>
                   ) : null}
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="secondary" size="sm">
-                        {activeConv.is_muted ? (
-                          <Bell className="size-3.5" aria-hidden />
-                        ) : (
-                          <BellOff className="size-3.5" aria-hidden />
-                        )}
-                        {activeConv.is_muted
-                          ? t("messages.unmute")
-                          : t("messages.mute")}
-                      </Button>
+                      <button
+                        type="button"
+                        aria-label={
+                          activeConv.is_muted
+                            ? t("messages.unmute")
+                            : t("messages.mute")
+                        }
+                        className="group/action flex w-16 cursor-pointer flex-col items-center gap-1.5 text-center focus-visible:outline-none"
+                      >
+                        <span className="bg-muted text-foreground group-hover/action:bg-surface-hover group-active/action:bg-surface-selected group-focus-visible/action:ring-ring flex size-9 items-center justify-center rounded-full transition-colors duration-150 group-focus-visible/action:ring-2">
+                          {activeConv.is_muted ? (
+                            <Bell className="size-4" aria-hidden />
+                          ) : (
+                            <BellOff className="size-4" aria-hidden />
+                          )}
+                        </span>
+                        <span
+                          aria-hidden
+                          className="text-muted-foreground group-hover/action:text-foreground text-[11px] leading-tight font-medium"
+                        >
+                          {activeConv.is_muted
+                            ? t("messages.unmute")
+                            : t("messages.muteShort")}
+                        </span>
+                      </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center">
                       {activeConv.is_muted ? (
@@ -1673,6 +1795,26 @@ export function MessagesWorkspace({
                       )}
                     </DropdownMenuContent>
                   </DropdownMenu>
+
+                  <button
+                    type="button"
+                    aria-label={t("messages.searchShort")}
+                    onClick={() => {
+                      setInChatSearchOpen(true);
+                      setMobilePanel("chat");
+                    }}
+                    className="group/action flex w-16 cursor-pointer flex-col items-center gap-1.5 text-center focus-visible:outline-none"
+                  >
+                    <span className="bg-muted text-foreground group-hover/action:bg-surface-hover group-active/action:bg-surface-selected group-focus-visible/action:ring-ring flex size-9 items-center justify-center rounded-full transition-colors duration-150 group-focus-visible/action:ring-2">
+                      <Search className="size-4" aria-hidden />
+                    </span>
+                    <span
+                      aria-hidden
+                      className="text-muted-foreground group-hover/action:text-foreground text-[11px] leading-tight font-medium"
+                    >
+                      {t("messages.searchShort")}
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -2019,11 +2161,29 @@ export function MessagesWorkspace({
               conversation={activeConv}
               open={themeDialogOpen}
               onOpenChange={setThemeDialogOpen}
+              onUpdated={(updated) => {
+                setSelectedConversation(updated);
+                upsertConversation(updated);
+              }}
             />
             <ChatNicknamesDialog
               conversation={activeConv}
               open={nicknamesDialogOpen}
               onOpenChange={setNicknamesDialogOpen}
+              onUpdated={(updated) => {
+                setSelectedConversation(updated);
+                upsertConversation(updated);
+              }}
+            />
+            <CreatePollDialog
+              conversationId={activeConv.id}
+              open={pollDialogOpen}
+              onOpenChange={setPollDialogOpen}
+              onCreated={(msg) => {
+                setMessages((prev) =>
+                  prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+                );
+              }}
             />
             <PinnedMessagesDialog
               conversation={activeConv}

@@ -1,7 +1,24 @@
 import type { CSSProperties } from "react";
 
+export type ChatThemePattern =
+  | "classic"
+  | "berry"
+  | "sunset"
+  | "ocean"
+  | "emerald"
+  | "rose"
+  | "amber"
+  | "lavender"
+  | "aurora"
+  | "midnight"
+  | "cherry"
+  | "mint"
+  | "peach"
+  | "monochrome";
+
 export interface ChatThemeSpec {
-  key: string;
+  key: ChatThemePattern;
+  pattern: ChatThemePattern;
   labelKey: string;
   swatchBackground: string;
   headerBgClass: string;
@@ -38,263 +55,265 @@ function makeThemeVars(opts: {
 export const CHAT_THEMES: readonly ChatThemeSpec[] = [
   {
     key: "classic",
+    pattern: "classic",
     labelKey: "messages.theme_classic",
-    swatchBackground: "linear-gradient(135deg, #2563eb, #0284c7)",
-    headerBgClass:
-      "bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 text-white",
+    swatchBackground: "#2563eb",
+    headerBgClass: "bg-blue-600 text-white",
     headerTextLight: false,
     ringClass: "ring-blue-500/80 border-blue-400",
     accentColor: "#2563eb",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #3b82f6, #1d4ed8)",
+      bubbleBg: "#2563eb",
       accent: "#2563eb",
       accentDark: "#60a5fa",
       accentSubtle: "rgba(37, 99, 235, 0.12)",
-      canvasLight: "rgba(239, 246, 255, 0.55)",
+      canvasLight: "#f4f8ff",
       canvasDark: "rgba(30, 58, 138, 0.14)",
     }),
   },
   {
     key: "berry",
+    pattern: "berry",
     labelKey: "messages.theme_berry",
-    swatchBackground: "linear-gradient(135deg, #7c3aed, #db2777)",
-    headerBgClass:
-      "bg-gradient-to-r from-violet-700 via-fuchsia-600 to-pink-600 text-white",
+    swatchBackground: "#9333ea",
+    headerBgClass: "bg-purple-700 text-white",
     headerTextLight: false,
-    ringClass: "ring-fuchsia-500/80 border-fuchsia-400",
+    ringClass: "ring-purple-500/80 border-purple-400",
     accentColor: "#9333ea",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #a855f7, #db2777)",
+      bubbleBg: "#9333ea",
       accent: "#9333ea",
-      accentDark: "#e879f9",
+      accentDark: "#d8b4fe",
       accentSubtle: "rgba(147, 51, 234, 0.12)",
-      canvasLight: "rgba(250, 245, 255, 0.65)",
+      canvasLight: "#faf5ff",
       canvasDark: "rgba(88, 28, 135, 0.16)",
     }),
   },
   {
     key: "sunset",
+    pattern: "sunset",
     labelKey: "messages.theme_sunset",
-    swatchBackground: "linear-gradient(135deg, #ea580c, #e11d48)",
-    headerBgClass:
-      "bg-gradient-to-r from-orange-600 via-rose-600 to-pink-600 text-white",
+    swatchBackground: "#ea580c",
+    headerBgClass: "bg-orange-600 text-white",
     headerTextLight: false,
     ringClass: "ring-orange-500/80 border-orange-400",
     accentColor: "#ea580c",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #f97316, #e11d48)",
+      bubbleBg: "#ea580c",
       accent: "#ea580c",
       accentDark: "#fb923c",
       accentSubtle: "rgba(234, 88, 12, 0.12)",
-      canvasLight: "rgba(255, 247, 237, 0.65)",
+      canvasLight: "#fff7ed",
       canvasDark: "rgba(124, 45, 18, 0.16)",
     }),
   },
   {
     key: "ocean",
+    pattern: "ocean",
     labelKey: "messages.theme_ocean",
-    swatchBackground: "linear-gradient(135deg, #0284c7, #0d9488)",
-    headerBgClass:
-      "bg-gradient-to-r from-sky-700 via-cyan-600 to-teal-600 text-white",
+    swatchBackground: "#0284c7",
+    headerBgClass: "bg-sky-700 text-white",
     headerTextLight: false,
-    ringClass: "ring-cyan-500/80 border-cyan-400",
+    ringClass: "ring-sky-500/80 border-sky-400",
     accentColor: "#0284c7",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #0ea5e9, #0f766e)",
+      bubbleBg: "#0284c7",
       accent: "#0284c7",
       accentDark: "#38bdf8",
       accentSubtle: "rgba(2, 132, 199, 0.12)",
-      canvasLight: "rgba(236, 254, 255, 0.65)",
+      canvasLight: "#f0f9ff",
       canvasDark: "rgba(22, 78, 99, 0.18)",
     }),
   },
   {
     key: "emerald",
+    pattern: "emerald",
     labelKey: "messages.theme_emerald",
-    swatchBackground: "linear-gradient(135deg, #059669, #15803d)",
-    headerBgClass:
-      "bg-gradient-to-r from-emerald-700 via-emerald-600 to-green-600 text-white",
+    swatchBackground: "#059669",
+    headerBgClass: "bg-emerald-700 text-white",
     headerTextLight: false,
     ringClass: "ring-emerald-500/80 border-emerald-400",
     accentColor: "#059669",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #10b981, #047857)",
+      bubbleBg: "#059669",
       accent: "#059669",
       accentDark: "#34d399",
       accentSubtle: "rgba(5, 150, 105, 0.12)",
-      canvasLight: "rgba(236, 253, 245, 0.65)",
+      canvasLight: "#f0fdf7",
       canvasDark: "rgba(6, 78, 59, 0.18)",
     }),
   },
   {
     key: "rose",
+    pattern: "rose",
     labelKey: "messages.theme_rose",
-    swatchBackground: "linear-gradient(135deg, #e11d48, #f43f5e)",
-    headerBgClass:
-      "bg-gradient-to-r from-rose-700 via-rose-600 to-pink-500 text-white",
+    swatchBackground: "#e11d48",
+    headerBgClass: "bg-rose-600 text-white",
     headerTextLight: false,
     ringClass: "ring-rose-500/80 border-rose-400",
     accentColor: "#e11d48",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #f43f5e, #be123c)",
+      bubbleBg: "#e11d48",
       accent: "#e11d48",
       accentDark: "#fb7185",
       accentSubtle: "rgba(225, 29, 72, 0.12)",
-      canvasLight: "rgba(255, 241, 242, 0.65)",
+      canvasLight: "#fff1f2",
       canvasDark: "rgba(136, 19, 55, 0.16)",
     }),
   },
   {
     key: "amber",
+    pattern: "amber",
     labelKey: "messages.theme_amber",
-    swatchBackground: "linear-gradient(135deg, #d97706, #b45309)",
-    headerBgClass:
-      "bg-gradient-to-r from-amber-700 via-amber-600 to-orange-500 text-white",
+    swatchBackground: "#d97706",
+    headerBgClass: "bg-amber-600 text-white",
     headerTextLight: false,
     ringClass: "ring-amber-500/80 border-amber-400",
     accentColor: "#b45309",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #d97706, #b45309)",
+      bubbleBg: "#d97706",
       accent: "#b45309",
       accentDark: "#fbbf24",
       accentSubtle: "rgba(217, 119, 6, 0.12)",
-      canvasLight: "rgba(255, 251, 235, 0.7)",
+      canvasLight: "#fffbeb",
       canvasDark: "rgba(120, 53, 15, 0.16)",
     }),
   },
   {
     key: "lavender",
+    pattern: "lavender",
     labelKey: "messages.theme_lavender",
-    swatchBackground: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-    headerBgClass:
-      "bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-500 text-white",
+    swatchBackground: "#6366f1",
+    headerBgClass: "bg-indigo-600 text-white",
     headerTextLight: false,
     ringClass: "ring-indigo-500/80 border-indigo-400",
     accentColor: "#6366f1",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #818cf8, #6d28d9)",
+      bubbleBg: "#6366f1",
       accent: "#6366f1",
       accentDark: "#a5b4fc",
       accentSubtle: "rgba(99, 102, 241, 0.12)",
-      canvasLight: "rgba(238, 242, 255, 0.65)",
+      canvasLight: "#eef2ff",
       canvasDark: "rgba(49, 46, 129, 0.18)",
     }),
   },
   {
     key: "aurora",
+    pattern: "aurora",
     labelKey: "messages.theme_aurora",
-    swatchBackground: "linear-gradient(135deg, #0d9488, #4f46e5)",
-    headerBgClass:
-      "bg-gradient-to-r from-teal-700 via-cyan-700 to-indigo-700 text-white",
+    swatchBackground: "#0f766e",
+    headerBgClass: "bg-teal-700 text-white",
     headerTextLight: false,
-    ringClass: "ring-teal-400/80 border-indigo-400",
-    accentColor: "#0d9488",
+    ringClass: "ring-teal-500/80 border-teal-400",
+    accentColor: "#0f766e",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #14b8a6, #4338ca)",
+      bubbleBg: "#0f766e",
       accent: "#0f766e",
       accentDark: "#2dd4bf",
       accentSubtle: "rgba(13, 148, 136, 0.12)",
-      canvasLight: "rgba(240, 253, 250, 0.65)",
+      canvasLight: "#f0fdfa",
       canvasDark: "rgba(19, 78, 74, 0.18)",
     }),
   },
   {
     key: "midnight",
+    pattern: "midnight",
     labelKey: "messages.theme_midnight",
-    swatchBackground: "linear-gradient(135deg, #0f172a, #334155)",
-    headerBgClass:
-      "bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white",
+    swatchBackground: "#1e293b",
+    headerBgClass: "bg-slate-900 text-white",
     headerTextLight: false,
     ringClass: "ring-slate-500/80 border-slate-400",
     accentColor: "#334155",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #334155, #0f172a)",
-      bubbleBgDark: "linear-gradient(180deg, #475569, #1e293b)",
+      bubbleBg: "#1e293b",
+      bubbleBgDark: "#334155",
       accent: "#334155",
       accentDark: "#94a3b8",
       accentSubtle: "rgba(51, 65, 85, 0.12)",
-      canvasLight: "rgba(241, 245, 249, 0.7)",
+      canvasLight: "#f1f5f9",
       canvasDark: "rgba(15, 23, 42, 0.35)",
     }),
   },
   {
     key: "cherry",
+    pattern: "cherry",
     labelKey: "messages.theme_cherry",
-    swatchBackground: "linear-gradient(135deg, #be123c, #7f1d1d)",
-    headerBgClass:
-      "bg-gradient-to-r from-red-900 via-rose-800 to-red-700 text-white",
+    swatchBackground: "#b91c1c",
+    headerBgClass: "bg-red-800 text-white",
     headerTextLight: false,
     ringClass: "ring-red-600/80 border-red-400",
     accentColor: "#b91c1c",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #dc2626, #991b1b)",
+      bubbleBg: "#b91c1c",
       accent: "#b91c1c",
       accentDark: "#f87171",
       accentSubtle: "rgba(185, 28, 28, 0.12)",
-      canvasLight: "rgba(254, 242, 242, 0.65)",
+      canvasLight: "#fef2f2",
       canvasDark: "rgba(127, 29, 29, 0.18)",
     }),
   },
   {
     key: "mint",
+    pattern: "mint",
     labelKey: "messages.theme_mint",
-    swatchBackground: "linear-gradient(135deg, #16a34a, #0d9488)",
-    headerBgClass:
-      "bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 text-white",
+    swatchBackground: "#16a34a",
+    headerBgClass: "bg-green-600 text-white",
     headerTextLight: false,
-    ringClass: "ring-green-500/80 border-teal-400",
+    ringClass: "ring-green-500/80 border-green-400",
     accentColor: "#15803d",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #22c55e, #0d9488)",
+      bubbleBg: "#16a34a",
       accent: "#15803d",
       accentDark: "#4ade80",
       accentSubtle: "rgba(22, 163, 74, 0.12)",
-      canvasLight: "rgba(240, 253, 244, 0.65)",
+      canvasLight: "#f0fdf4",
       canvasDark: "rgba(20, 83, 45, 0.16)",
     }),
   },
   {
     key: "peach",
+    pattern: "peach",
     labelKey: "messages.theme_peach",
-    swatchBackground: "linear-gradient(135deg, #f97316, #ec4899)",
-    headerBgClass:
-      "bg-gradient-to-r from-orange-500 via-rose-500 to-pink-500 text-white",
+    swatchBackground: "#f97316",
+    headerBgClass: "bg-orange-500 text-white",
     headerTextLight: false,
-    ringClass: "ring-orange-400/80 border-pink-300",
-    accentColor: "#ea580c",
+    ringClass: "ring-orange-400/80 border-orange-300",
+    accentColor: "#e11d48",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #fb923c, #ec4899)",
-      accent: "#e11d48",
-      accentDark: "#fda4af",
-      accentSubtle: "rgba(244, 63, 94, 0.12)",
-      canvasLight: "rgba(255, 245, 242, 0.7)",
-      canvasDark: "rgba(136, 19, 55, 0.15)",
+      bubbleBg: "#f97316",
+      accent: "#ea580c",
+      accentDark: "#fdba74",
+      accentSubtle: "rgba(249, 115, 22, 0.12)",
+      canvasLight: "#fff5f2",
+      canvasDark: "rgba(154, 52, 18, 0.15)",
     }),
   },
   {
     key: "monochrome",
+    pattern: "monochrome",
     labelKey: "messages.theme_monochrome",
-    swatchBackground: "linear-gradient(135deg, #3f3f46, #18181b)",
-    headerBgClass:
-      "bg-gradient-to-r from-zinc-200 via-zinc-100 to-zinc-200 text-zinc-900 dark:from-zinc-900 dark:via-zinc-800 dark:to-zinc-900 dark:text-zinc-100",
+    swatchBackground: "#27272a",
+    headerBgClass: "bg-zinc-200 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100",
     headerTextLight: true,
     ringClass: "ring-zinc-400/80 border-zinc-400",
     accentColor: "#3f3f46",
     cssVars: makeThemeVars({
-      bubbleBg: "linear-gradient(180deg, #3f3f46, #18181b)",
+      bubbleBg: "#27272a",
       bubbleFg: "#fafafa",
-      bubbleBgDark: "linear-gradient(180deg, #e4e4e7, #d4d4d8)",
+      bubbleBgDark: "#e4e4e7",
       bubbleFgDark: "#18181b",
       accent: "#3f3f46",
       accentDark: "#d4d4d8",
       accentSubtle: "rgba(113, 113, 122, 0.14)",
-      canvasLight: "rgba(244, 244, 245, 0.65)",
+      canvasLight: "#f4f4f5",
       canvasDark: "rgba(39, 39, 42, 0.28)",
     }),
   },
 ];
 
-const THEME_BY_KEY = new Map(CHAT_THEMES.map((t) => [t.key, t]));
+const THEME_BY_KEY = new Map<string, ChatThemeSpec>(
+  CHAT_THEMES.map((t) => [t.key, t]),
+);
 
 export function getChatTheme(
   themeKey: string | null | undefined,

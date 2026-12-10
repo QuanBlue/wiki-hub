@@ -942,6 +942,15 @@ export function MessagesProvider({
           if (event.removed) {
             removeConversation(event.conversation_id);
           } else {
+            if ("theme_key" in event && event.theme_key !== undefined) {
+              setConversations((prev) =>
+                prev.map((conv) =>
+                  conv.id === event.conversation_id
+                    ? { ...conv, theme_key: event.theme_key ?? null }
+                    : conv,
+                ),
+              );
+            }
             void getConversation(event.conversation_id)
               .then(upsertConversation)
               .catch(() => undefined);
@@ -1041,6 +1050,7 @@ export function MessagesProvider({
                   ? `${senderName} · ${conv.title}`
                   : senderName;
               const bodyText =
+                msg.poll?.question ||
                 msg.body.trim() ||
                 (msg.attachments.length > 0
                   ? `[${msg.attachments.length}]`

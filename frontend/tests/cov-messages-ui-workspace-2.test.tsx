@@ -605,7 +605,7 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     );
 
     expect(await screen.findByText("My message")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View profile" })).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "View profile" })[0]).toHaveAttribute(
       "href",
       "/users/bob",
     );
@@ -619,18 +619,11 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     );
     expect(m.toggleMute).toHaveBeenCalledWith("c-dm", null);
 
-    // Desktop toggle info pane off and on
-    await user.click(
-      screen.getByRole("button", { name: "Conversation info" }),
-    );
+    // Info button is only for narrow viewports (lg:hidden); right panel stays mounted on desktop
+    const infoBtn = screen.getByRole("button", { name: "Conversation info" });
+    expect(infoBtn.className).toContain("lg:hidden");
     expect(
-      screen.queryByRole("link", { name: "View profile" }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", { name: "Conversation info" }),
-    );
-    expect(
-      screen.getByRole("link", { name: "View profile" }),
+      document.querySelector('[data-workspace-card="info"]'),
     ).toBeInTheDocument();
 
     // Narrow viewport (<1024px): Conversation info switches mobilePanel to "info", Back returns to "chat", Back returns to "list"

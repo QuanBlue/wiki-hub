@@ -13,6 +13,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -252,3 +253,95 @@ class ChatPinnedMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<ChatPinnedMessage conv={self.conversation_id} msg={self.message_id}>"
+
+
+class ChatPoll(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A poll attached to a conversation message."""
+
+    __tablename__ = "chat_polls"
+    __table_args__ = (
+        Index("ix_chat_polls_conv_id", "conversation_id"),
+    )
+
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_messages.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    question: Mapped[str] = mapped_column(String(240), nullable=False)
+    allow_multiple: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    allow_add_options: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    is_closed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<ChatPoll {self.id} msg={self.message_id}>"
+
+
+class ChatPollOption(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """An individual answer choice on a chat poll."""
+
+    __tablename__ = "chat_poll_options"
+    __table_args__ = (
+        Index("ix_chat_poll_options_poll_pos", "poll_id", "position"),
+    )
+
+    poll_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_polls.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    text: Mapped[str] = mapped_column(String(160), nullable=False)
+    position: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<ChatPollOption {self.id} poll={self.poll_id}>"
+
+
+class ChatPollVote(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A single vote from a user on a chat poll option."""
+
+    __tablename__ = "chat_poll_votes"
+    __table_args__ = (
+        UniqueConstraint("option_id", "user_id", name="uq_chat_poll_votes_option_user"),
+        Index("ix_chat_poll_votes_poll_id", "poll_id"),
+        Index("ix_chat_poll_votes_option_id", "option_id"),
+    )
+
+    poll_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_polls.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    option_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_poll_options.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<ChatPollVote poll={self.poll_id} opt={self.option_id} user={self.user_id}>"

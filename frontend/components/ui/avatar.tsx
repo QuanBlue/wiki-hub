@@ -238,7 +238,7 @@ export function Avatar({
     <span
       aria-hidden
       className={cn(
-        "relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-xs font-semibold select-none ring-1 ring-inset ring-black/5 dark:ring-white/10",
+        "relative isolate flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cover bg-center text-xs font-semibold select-none ring-1 ring-inset ring-black/5 dark:ring-white/10",
         colorClass,
         className,
       )}

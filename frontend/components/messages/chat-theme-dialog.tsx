@@ -4,6 +4,7 @@ import { Check, Loader2, Palette } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ChatThemeSwatchArtwork } from "@/components/messages/chat-canvas-backdrop";
 import { useMessages } from "@/components/messages/messages-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -95,11 +96,13 @@ export function ChatThemeDialog({
               >
                 <span
                   className="relative flex size-8 items-center justify-center rounded-full shadow-xs"
-                  style={{ background: theme.swatchBackground }}
+                  style={{ backgroundColor: theme.swatchBackground }}
                 >
                   {active ? (
                     <Check className="size-4 text-white" aria-hidden />
-                  ) : null}
+                  ) : (
+                    <ChatThemeSwatchArtwork pattern={theme.pattern} />
+                  )}
                 </span>
                 <span className="max-w-full truncate">{t(theme.labelKey)}</span>
               </button>

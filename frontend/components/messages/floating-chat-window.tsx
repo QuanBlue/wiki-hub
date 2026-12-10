@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ChatThemeHeaderDecor } from "@/components/messages/chat-canvas-backdrop";
 import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
@@ -29,6 +30,7 @@ import {
 import { ChatNicknamesDialog } from "@/components/messages/chat-nicknames-dialog";
 import { ChatThemeDialog } from "@/components/messages/chat-theme-dialog";
 import { ConversationAvatar } from "@/components/messages/conversation-avatar";
+import { CreatePollDialog } from "@/components/messages/create-poll-dialog";
 import { ForwardMessageDialog } from "@/components/messages/forward-message-dialog";
 import {
   GroupMembersRosterDialog,
@@ -66,6 +68,8 @@ import {
 import { describeApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import {
+  addPollOption,
+  closePoll,
   editMessage,
   listMessages,
   listPinnedMessages,
@@ -73,6 +77,7 @@ import {
   removeOrLeaveGroupMember,
   searchMessages,
   sendMessage,
+  togglePollVote,
   toggleReaction,
   unpinMessage,
   unsendMessage,
@@ -126,6 +131,7 @@ export function FloatingChatWindow({
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
   const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
   const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
+  const [pollDialogOpen, setPollDialogOpen] = useState(false);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [membersRosterOpen, setMembersRosterOpen] = useState(false);
   const [addMembersOpen, setAddMembersOpen] = useState(false);
@@ -389,6 +395,39 @@ export function FloatingChatWindow({
     }
   }
 
+  function mergeUpdatedMessage(updatedMsg: ChatMessage) {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m)),
+    );
+  }
+
+  async function handleVotePoll(pollId: string, optionId: string) {
+    try {
+      const updatedMsg = await togglePollVote(pollId, optionId);
+      mergeUpdatedMessage(updatedMsg);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pollVoteError")));
+    }
+  }
+
+  async function handleAddPollOption(pollId: string, text: string) {
+    try {
+      const updatedMsg = await addPollOption(pollId, text);
+      mergeUpdatedMessage(updatedMsg);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pollVoteError")));
+    }
+  }
+
+  async function handleClosePoll(pollId: string) {
+    try {
+      const updatedMsg = await closePoll(pollId);
+      mergeUpdatedMessage(updatedMsg);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pollVoteError")));
+    }
+  }
+
   async function applyMuteDuration(hours: number | null) {
     try {
       const until =
@@ -536,7 +575,14 @@ export function FloatingChatWindow({
                 : "border-border/80 bg-surface shadow-[0_2px_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.45)]",
           )}
         >
-          {welcomeTheme ? <ChatHeaderWelcomeDecor theme={welcomeTheme} /> : null}
+          {convTheme ? (
+            <ChatThemeHeaderDecor
+              themeKey={convTheme.key}
+              isLightHeader={isLightHeader}
+            />
+          ) : welcomeTheme ? (
+            <ChatHeaderWelcomeDecor theme={welcomeTheme} />
+          ) : null}
 
           <DropdownMenu>
             <Tooltip>
@@ -608,9 +654,12 @@ export function FloatingChatWindow({
             </Tooltip>
 
             <DropdownMenuContent
+              side="left"
               align="start"
-              side="bottom"
-              className="w-60"
+              sideOffset={12}
+              alignOffset={-6}
+              collisionPadding={12}
+              className="w-64 rounded-xl py-1.5 shadow-xl"
             >
               <DropdownMenuItem asChild>
                 <Link
@@ -800,7 +849,7 @@ export function FloatingChatWindow({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("messages.searchInChatPlaceholder")}
-              className="h-7 text-xs"
+              className="h-7 text-xs focus-visible:border-border focus-visible:ring-0"
               autoFocus
             />
             {activeSearchHits.length > 0 ? (
@@ -834,6 +883,7 @@ export function FloatingChatWindow({
           hasMoreBefore={hasMoreBefore}
           highlightedMessageId={highlightedId}
           compact
+          welcomeMotif={welcomeTheme?.motifVariant ?? null}
           onLoadOlder={handleLoadOlder}
           onReply={(msg) => {
             setEditingMsg(null);
@@ -848,6 +898,9 @@ export function FloatingChatWindow({
           onTogglePin={handleTogglePin}
           onForward={(msg) => setForwardTarget(msg)}
           onJumpToMessage={(id) => void jumpToMessage(id)}
+          onVotePoll={handleVotePoll}
+          onAddPollOption={handleAddPollOption}
+          onClosePoll={handleClosePoll}
         />
 
         <MessageComposer
@@ -863,6 +916,7 @@ export function FloatingChatWindow({
           onSend={handleSend}
           onSaveEdit={handleSaveEdit}
           onTypingChange={(typing) => sendTyping(conversation.id, typing)}
+          onCreatePoll={() => setPollDialogOpen(true)}
           compact
         />
 
@@ -870,12 +924,25 @@ export function FloatingChatWindow({
           conversation={conversation}
           open={themeDialogOpen}
           onOpenChange={setThemeDialogOpen}
+          onUpdated={upsertConversation}
         />
 
         <ChatNicknamesDialog
           conversation={conversation}
           open={nicknamesDialogOpen}
           onOpenChange={setNicknamesDialogOpen}
+          onUpdated={upsertConversation}
+        />
+
+        <CreatePollDialog
+          conversationId={conversation.id}
+          open={pollDialogOpen}
+          onOpenChange={setPollDialogOpen}
+          onCreated={(msg) => {
+            setMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+            );
+          }}
         />
 
         <PinnedMessagesDialog

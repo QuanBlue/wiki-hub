@@ -34,6 +34,11 @@ MAX_GROUP_TITLE_LENGTH = 120
 MAX_NICKNAME_LENGTH = 64
 MAX_FORWARD_TARGETS = 10
 MAX_PINS_PER_CONVERSATION = 50
+MAX_POLL_QUESTION_LENGTH = 240
+MAX_POLL_OPTION_LENGTH = 160
+MIN_POLL_OPTIONS = 2
+MAX_INITIAL_POLL_OPTIONS = 12
+MAX_POLL_OPTIONS = 20
 
 ConversationKind = Literal["direct", "group"]
 ConversationFilter = Literal["all", "unread", "groups"]
@@ -142,6 +147,43 @@ class ChatLinkPreviewRead(BaseModel):
     favicon_url: str | None = None
 
 
+class ChatPollVoterRead(BaseModel):
+    """A participant who voted for a poll option."""
+
+    user_id: uuid.UUID
+    username: str
+    full_name: str = ""
+    avatar_url: str | None = None
+    avatar_crop: dict[str, float] | None = None
+    avatar_content_type: str | None = None
+    avatar_updated_at: datetime | None = None
+
+
+class ChatPollOptionRead(BaseModel):
+    """Single poll option with aggregated votes."""
+
+    id: uuid.UUID
+    text: str
+    position: int
+    vote_count: int = 0
+    voted_by_me: bool = False
+    voters: list[ChatPollVoterRead] = Field(default_factory=list)
+
+
+class ChatPollRead(BaseModel):
+    """Hydrated poll attached to a conversation message."""
+
+    id: uuid.UUID
+    question: str
+    allow_multiple: bool = True
+    allow_add_options: bool = True
+    is_closed: bool = False
+    closed_at: datetime | None = None
+    total_votes: int = 0
+    total_voters: int = 0
+    options: list[ChatPollOptionRead] = Field(default_factory=list)
+
+
 class ChatMessageRead(BaseModel):
     """Single message returned by the API and over the real-time SSE stream."""
 
@@ -156,6 +198,7 @@ class ChatMessageRead(BaseModel):
     reply_to: ChatReplyPreview | None = None
     shared_page: ChatSharedPageRead | None = None
     link_preview: ChatLinkPreviewRead | None = None
+    poll: ChatPollRead | None = None
     attachments: list[ChatAttachmentRead] = Field(default_factory=list)
     reactions: list[ChatReactionSummary] = Field(default_factory=list)
     mentions: list[str] = Field(default_factory=list)
@@ -352,3 +395,64 @@ class PresenceStatusRead(BaseModel):
     user_id: uuid.UUID
     is_online: bool
     last_active_at: datetime | None = None
+
+
+class PollCreate(BaseModel):
+    """Create a poll inside a conversation."""
+
+    question: str = Field(min_length=1, max_length=MAX_POLL_QUESTION_LENGTH)
+    options: list[str] = Field(min_length=MIN_POLL_OPTIONS, max_length=MAX_INITIAL_POLL_OPTIONS)
+    allow_multiple: bool = True
+    allow_add_options: bool = True
+
+    @field_validator("question")
+    @classmethod
+    def _clean_question(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Poll question cannot be empty.")
+        return stripped
+
+    @field_validator("options")
+    @classmethod
+    def _clean_options(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for raw in values:
+            item = raw.strip()
+            if not item:
+                continue
+            if len(item) > MAX_POLL_OPTION_LENGTH:
+                raise ValueError(
+                    f"Poll options cannot exceed {MAX_POLL_OPTION_LENGTH} characters."
+                )
+            lowered = item.lower()
+            if lowered in seen:
+                continue
+            seen.add(lowered)
+            cleaned.append(item)
+        if len(cleaned) < MIN_POLL_OPTIONS:
+            raise ValueError(f"Provide at least {MIN_POLL_OPTIONS} distinct non-empty options.")
+        if len(cleaned) > MAX_INITIAL_POLL_OPTIONS:
+            raise ValueError(f"Provide at most {MAX_INITIAL_POLL_OPTIONS} initial options.")
+        return cleaned
+
+
+class PollVoteToggle(BaseModel):
+    """Toggle the caller's vote on one poll option."""
+
+    option_id: uuid.UUID
+
+
+class PollOptionCreate(BaseModel):
+    """Append a new answer option to an open poll."""
+
+    text: str = Field(min_length=1, max_length=MAX_POLL_OPTION_LENGTH)
+
+    @field_validator("text")
+    @classmethod
+    def _clean_text(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Option text cannot be empty.")
+        return stripped

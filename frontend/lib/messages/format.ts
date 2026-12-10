@@ -30,7 +30,9 @@ export function formatConversationPreview(
   }
 
   let content = msg.body.trim();
-  if (!content && msg.attachments.length > 0) {
+  if (msg.poll) {
+    content = t("messages.pollPreview", { question: msg.poll.question });
+  } else if (!content && msg.attachments.length > 0) {
     const imgCount = msg.attachments.filter((a) => a.is_image).length;
     content =
       imgCount === msg.attachments.length

@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import and_, case, func, or_, select, tuple_
+from sqlalchemy import and_, case, delete, func, or_, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +31,9 @@ from app.models.message import (
     ChatMessage,
     ChatParticipant,
     ChatPinnedMessage,
+    ChatPoll,
+    ChatPollOption,
+    ChatPollVote,
     ChatReaction,
 )
 from app.models.page import WikiPage
@@ -55,6 +58,10 @@ from app.schemas.message import (
     MAX_GROUP_MEMBERS,
     MAX_MESSAGE_LENGTH,
     MAX_PINS_PER_CONVERSATION,
+    MAX_POLL_OPTION_LENGTH,
+    MAX_POLL_OPTIONS,
+    MAX_POLL_QUESTION_LENGTH,
+    MIN_POLL_OPTIONS,
     ChatAttachmentRead,
     ChatConversationRead,
     ChatLinkPreviewRead,
@@ -62,6 +69,9 @@ from app.schemas.message import (
     ChatMessageRead,
     ChatParticipantRead,
     ChatPinnedMessageRead,
+    ChatPollOptionRead,
+    ChatPollRead,
+    ChatPollVoterRead,
     ChatReactionSummary,
     ChatReactorRead,
     ChatReplyPreview,
@@ -566,13 +576,15 @@ class MessageService:
                 p.seen_at = now
         await self.session.flush()
 
+        result = (await self._hydrate_conversations([conv], viewer=user))[0]
+        await self._commit_before_publish()
         all_ids = [user.id, *(u.id for u in found_users)]
         await publish_to_users(
             all_ids,
             "conversation.updated",
             {"conversation_id": str(conv.id)},
         )
-        return (await self._hydrate_conversations([conv], viewer=user))[0]
+        return result
 
     async def update_group(
         self,
@@ -646,12 +658,14 @@ class MessageService:
             await storage.delete(old_key)
 
         member_ids = await self._active_member_ids(conv.id)
+        result = (await self._hydrate_conversations([conv], viewer=user))[0]
+        await self._commit_before_publish()
         await publish_to_users(
             member_ids,
             "conversation.updated",
             {"conversation_id": str(conv.id)},
         )
-        return (await self._hydrate_conversations([conv], viewer=user))[0]
+        return result
 
     async def read_group_avatar(
         self,
@@ -826,18 +840,21 @@ class MessageService:
         await self.session.flush()
 
         remaining_ids = [p.user_id for p in remaining]
+        msg_read = (
+            (await self._hydrate_messages([sys_msg], viewer=user))[0] if remaining_ids else None
+        )
+        await self._commit_before_publish()
         await publish_to_users(
             [target_user_id],
             "conversation.updated",
             {"conversation_id": str(conv.id), "removed": True},
         )
-        if remaining_ids:
+        if remaining_ids and msg_read is not None:
             await publish_to_users(
                 remaining_ids,
                 "conversation.updated",
                 {"conversation_id": str(conv.id)},
             )
-            msg_read = (await self._hydrate_messages([sys_msg], viewer=user))[0]
             await publish_to_users(
                 remaining_ids,
                 "message.new",
@@ -858,12 +875,14 @@ class MessageService:
         conv, participant = await self._get_active_participant(conversation_id, user.id)
         participant.muted_until = _utc(muted_until)
         await self.session.flush()
+        result = (await self._hydrate_conversations([conv], viewer=user))[0]
+        await self._commit_before_publish()
         await publish_to_users(
             [user.id],
             "conversation.updated",
             {"conversation_id": str(conv.id)},
         )
-        return (await self._hydrate_conversations([conv], viewer=user))[0]
+        return result
 
     async def update_theme(
         self,
@@ -885,6 +904,7 @@ class MessageService:
                     "actor_name": _display_name(user),
                     "theme_key": theme_key,
                 },
+                conversation_payload={"theme_key": theme_key},
             )
         return (await self._hydrate_conversations([conv], viewer=user))[0]
 
@@ -1458,6 +1478,14 @@ class MessageService:
             raise BadRequestError(f"Messages cannot exceed {MAX_MESSAGE_LENGTH} characters.")
 
         previous_body = msg.body
+        poll_id = (
+            await self.session.execute(
+                select(ChatPoll.id).where(ChatPoll.message_id == msg.id)
+            )
+        ).scalar_one_or_none()
+        if poll_id is not None:
+            raise BadRequestError("Polls cannot be edited.")
+
         msg.body = clean_body
         msg.edited_at = datetime.now(UTC)
         if msg.shared_page_id is None:
@@ -1539,6 +1567,7 @@ class MessageService:
 
         msg_read = (await self._hydrate_messages([msg], viewer=user))[0]
         member_ids = await self._active_member_ids(msg.conversation_id)
+        await self._commit_before_publish()
         await publish_to_users(
             member_ids,
             "message.deleted",
@@ -1617,11 +1646,16 @@ class MessageService:
                 ).all()
             }
 
-        for member in members:
-            summaries = self._group_reactions(reactions, reactors, viewer_id=member.id)
-            summaries_by_viewer[member.id] = summaries
+        summaries_to_publish = [
+            (member.id, self._group_reactions(reactions, reactors, viewer_id=member.id))
+            for member in members
+        ]
+        for member_id, summaries in summaries_to_publish:
+            summaries_by_viewer[member_id] = summaries
+        await self._commit_before_publish()
+        for member_id, summaries in summaries_to_publish:
             await publish_to_users(
-                [member.id],
+                [member_id],
                 "reaction.updated",
                 {
                     "conversation_id": str(msg.conversation_id),
@@ -1665,6 +1699,7 @@ class MessageService:
         await self.session.flush()
 
         member_ids = await self._active_member_ids(conv.id)
+        await self._commit_before_publish()
         await publish_to_users(
             member_ids,
             "read_receipt",
@@ -1820,6 +1855,234 @@ class MessageService:
         return hits
 
     # ------------------------------------------------------------------
+    # Polls
+    # ------------------------------------------------------------------
+
+    async def create_poll(
+        self,
+        user: User,
+        conversation_id: uuid.UUID,
+        *,
+        question: str,
+        options: list[str],
+        allow_multiple: bool = True,
+        allow_add_options: bool = True,
+    ) -> ChatMessageRead:
+        await self.require_enabled()
+        conv, participant = await self._get_active_participant(conversation_id, user.id)
+
+        clean_question = question.strip()
+        if not clean_question:
+            raise BadRequestError("Poll question cannot be empty.")
+        if len(clean_question) > MAX_POLL_QUESTION_LENGTH:
+            raise BadRequestError(
+                f"Poll question cannot exceed {MAX_POLL_QUESTION_LENGTH} characters."
+            )
+
+        clean_options: list[str] = []
+        seen: set[str] = set()
+        for raw in options:
+            opt = raw.strip()
+            if not opt:
+                continue
+            if len(opt) > MAX_POLL_OPTION_LENGTH:
+                raise BadRequestError(
+                    f"Poll options cannot exceed {MAX_POLL_OPTION_LENGTH} characters."
+                )
+            lowered = opt.lower()
+            if lowered in seen:
+                continue
+            seen.add(lowered)
+            clean_options.append(opt)
+        if len(clean_options) < MIN_POLL_OPTIONS:
+            raise BadRequestError(
+                f"Provide at least {MIN_POLL_OPTIONS} distinct non-empty options."
+            )
+
+        msg = ChatMessage(
+            conversation_id=conv.id,
+            sender_id=user.id,
+            kind="text",
+            body=clean_question,
+        )
+        self.session.add(msg)
+        await self.session.flush()
+
+        poll = ChatPoll(
+            message_id=msg.id,
+            conversation_id=conv.id,
+            question=clean_question,
+            allow_multiple=allow_multiple,
+            allow_add_options=allow_add_options,
+        )
+        self.session.add(poll)
+        await self.session.flush()
+
+        self.session.add_all(
+            [
+                ChatPollOption(
+                    poll_id=poll.id,
+                    text=opt_text,
+                    position=idx,
+                    created_by_id=user.id,
+                )
+                for idx, opt_text in enumerate(clean_options)
+            ]
+        )
+
+        now = datetime.now(UTC)
+        conv.last_message_id = msg.id
+        conv.last_message_at = msg.created_at
+        participant.last_read_message_id = msg.id
+        participant.last_read_at = msg.created_at
+        participant.seen_at = now
+        await self.session.flush()
+
+        members = await self._active_member_users(conv.id)
+        sender_view = (await self._hydrate_messages([msg], viewer=user))[0]
+        await self._broadcast_message_event("message.new", msg, sender_view, members, actor=user)
+        return sender_view
+
+    async def _get_poll_and_message(self, poll_id: uuid.UUID) -> tuple[ChatPoll, ChatMessage]:
+        poll = await self.session.get(ChatPoll, poll_id)
+        if poll is None:
+            raise NotFoundError("Poll not found.")
+        msg = await self.session.get(ChatMessage, poll.message_id)
+        if msg is None or msg.deleted_at is not None:
+            raise NotFoundError("Poll not found.")
+        return poll, msg
+
+    async def _finish_poll_mutation(
+        self,
+        poll: ChatPoll,
+        msg: ChatMessage,
+        *,
+        viewer: User,
+    ) -> ChatMessageRead:
+        members = await self._active_member_users(poll.conversation_id)
+        sender_view = (await self._hydrate_messages([msg], viewer=viewer))[0]
+        await self._broadcast_message_event(
+            "message.updated", msg, sender_view, members, actor=viewer
+        )
+        return sender_view
+
+    async def toggle_poll_vote(
+        self,
+        user: User,
+        poll_id: uuid.UUID,
+        *,
+        option_id: uuid.UUID,
+    ) -> ChatMessageRead:
+        await self.require_enabled()
+        poll, msg = await self._get_poll_and_message(poll_id)
+        await self._get_active_participant(poll.conversation_id, user.id)
+        if poll.is_closed:
+            raise BadRequestError("This poll has been closed.")
+
+        opt = await self.session.get(ChatPollOption, option_id)
+        if opt is None or opt.poll_id != poll.id:
+            raise NotFoundError("Poll option not found.")
+
+        existing = (
+            await self.session.execute(
+                select(ChatPollVote).where(
+                    ChatPollVote.option_id == opt.id,
+                    ChatPollVote.user_id == user.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            await self.session.delete(existing)
+        else:
+            if not poll.allow_multiple:
+                await self.session.execute(
+                    delete(ChatPollVote).where(
+                        ChatPollVote.poll_id == poll.id,
+                        ChatPollVote.user_id == user.id,
+                    )
+                )
+            self.session.add(ChatPollVote(poll_id=poll.id, option_id=opt.id, user_id=user.id))
+        await self.session.flush()
+        return await self._finish_poll_mutation(poll, msg, viewer=user)
+
+    async def add_poll_option(
+        self,
+        user: User,
+        poll_id: uuid.UUID,
+        *,
+        text: str,
+    ) -> ChatMessageRead:
+        await self.require_enabled()
+        poll, msg = await self._get_poll_and_message(poll_id)
+        await self._get_active_participant(poll.conversation_id, user.id)
+        if poll.is_closed:
+            raise BadRequestError("This poll has been closed.")
+        if not poll.allow_add_options:
+            raise PermissionDeniedError("Adding options is disabled for this poll.")
+
+        clean_text = text.strip()
+        if not clean_text:
+            raise BadRequestError("Option text cannot be empty.")
+        if len(clean_text) > MAX_POLL_OPTION_LENGTH:
+            raise BadRequestError(
+                f"Poll options cannot exceed {MAX_POLL_OPTION_LENGTH} characters."
+            )
+
+        existing_opts = list(
+            (
+                await self.session.scalars(
+                    select(ChatPollOption).where(ChatPollOption.poll_id == poll.id)
+                )
+            ).all()
+        )
+        if len(existing_opts) >= MAX_POLL_OPTIONS:
+            raise BadRequestError(f"Polls can have at most {MAX_POLL_OPTIONS} options.")
+        if any(o.text.strip().lower() == clean_text.lower() for o in existing_opts):
+            raise BadRequestError("That option already exists.")
+
+        next_pos = max((o.position for o in existing_opts), default=-1) + 1
+        new_opt = ChatPollOption(
+            poll_id=poll.id,
+            text=clean_text,
+            position=next_pos,
+            created_by_id=user.id,
+        )
+        self.session.add(new_opt)
+        await self.session.flush()
+
+        if not poll.allow_multiple:
+            await self.session.execute(
+                delete(ChatPollVote).where(
+                    ChatPollVote.poll_id == poll.id,
+                    ChatPollVote.user_id == user.id,
+                )
+            )
+        self.session.add(ChatPollVote(poll_id=poll.id, option_id=new_opt.id, user_id=user.id))
+        await self.session.flush()
+        return await self._finish_poll_mutation(poll, msg, viewer=user)
+
+    async def close_poll(
+        self,
+        user: User,
+        poll_id: uuid.UUID,
+    ) -> ChatMessageRead:
+        await self.require_enabled()
+        poll, msg = await self._get_poll_and_message(poll_id)
+        conv, participant = await self._get_active_participant(poll.conversation_id, user.id)
+        is_admin = conv.kind == "group" and participant.role in ("owner", "admin")
+        if msg.sender_id != user.id and not is_admin:
+            raise PermissionDeniedError(
+                "Only the poll creator or a group admin can close this poll."
+            )
+
+        if not poll.is_closed:
+            poll.is_closed = True
+            poll.closed_at = datetime.now(UTC)
+            await self.session.flush()
+
+        return await self._finish_poll_mutation(poll, msg, viewer=user)
+
+    # ------------------------------------------------------------------
     # Internal Hydration Helpers
     # ------------------------------------------------------------------
 
@@ -1851,6 +2114,11 @@ class MessageService:
         conv.last_message_at = msg.created_at
         return msg
 
+    async def _commit_before_publish(self) -> None:
+        # Flush-only handlers publish SSE before FastAPI's get_db() commits,
+        # causing SSE listeners to fetch stale state from another session.
+        await self.session.commit()
+
     async def _emit_system_event(
         self,
         conv: ChatConversation,
@@ -1858,6 +2126,7 @@ class MessageService:
         actor: User,
         actor_part: ChatParticipant,
         event: dict[str, Any],
+        conversation_payload: dict[str, Any] | None = None,
     ) -> None:
         sys_msg = await self._add_system_message(conv, actor=actor, event=event)
         now = datetime.now(UTC)
@@ -1867,12 +2136,16 @@ class MessageService:
         await self.session.flush()
 
         member_ids = await self._active_member_ids(conv.id)
+        msg_read = (await self._hydrate_messages([sys_msg], viewer=actor))[0]
+        await self._commit_before_publish()
+        conv_event: dict[str, Any] = {"conversation_id": str(conv.id)}
+        if conversation_payload:
+            conv_event.update(conversation_payload)
         await publish_to_users(
             member_ids,
             "conversation.updated",
-            {"conversation_id": str(conv.id)},
+            conv_event,
         )
-        msg_read = (await self._hydrate_messages([sys_msg], viewer=actor))[0]
         await publish_to_users(
             member_ids,
             "message.new",
@@ -1891,15 +2164,20 @@ class MessageService:
         *,
         actor: User,
     ) -> None:
-        if msg.shared_page_id is not None:
-            for member in members:
-                member_view = (
+        if msg.shared_page_id is not None or sender_view.poll is not None:
+            per_member_views = [
+                (
+                    member.id,
                     sender_view
                     if member.id == actor.id
-                    else (await self._hydrate_messages([msg], viewer=member))[0]
+                    else (await self._hydrate_messages([msg], viewer=member))[0],
                 )
+                for member in members
+            ]
+            await self._commit_before_publish()
+            for member_id, member_view in per_member_views:
                 await publish_to_users(
-                    [member.id],
+                    [member_id],
                     event_name,
                     {
                         "conversation_id": str(msg.conversation_id),
@@ -1907,6 +2185,7 @@ class MessageService:
                     },
                 )
         else:
+            await self._commit_before_publish()
             await publish_to_users(
                 [m.id for m in members],
                 event_name,
@@ -2113,6 +2392,36 @@ class MessageService:
             ).all()
         )
 
+        polls_by_msg: dict[uuid.UUID, ChatPoll] = {}
+        options_by_poll: dict[uuid.UUID, list[ChatPollOption]] = defaultdict(list)
+        votes_by_option: dict[uuid.UUID, list[ChatPollVote]] = defaultdict(list)
+        poll_rows = list(
+            (
+                await self.session.scalars(
+                    select(ChatPoll).where(ChatPoll.message_id.in_(msg_ids))
+                )
+            ).all()
+        )
+        if poll_rows:
+            polls_by_msg = {p.message_id: p for p in poll_rows}
+            poll_ids = [p.id for p in poll_rows]
+            for opt in (
+                await self.session.scalars(
+                    select(ChatPollOption)
+                    .where(ChatPollOption.poll_id.in_(poll_ids))
+                    .order_by(ChatPollOption.position.asc(), ChatPollOption.created_at.asc())
+                )
+            ).all():
+                options_by_poll[opt.poll_id].append(opt)
+            for vote in (
+                await self.session.scalars(
+                    select(ChatPollVote)
+                    .where(ChatPollVote.poll_id.in_(poll_ids))
+                    .order_by(ChatPollVote.created_at.asc())
+                )
+            ).all():
+                votes_by_option[vote.option_id].append(vote)
+
         reply_msgs: dict[uuid.UUID, ChatMessage] = {}
         reply_att_counts: dict[uuid.UUID, int] = {}
         if reply_ids:
@@ -2135,6 +2444,9 @@ class MessageService:
                 user_ids.add(m.sender_id)
         for reaction in reaction_rows:
             user_ids.add(reaction.user_id)
+        for opt_votes in votes_by_option.values():
+            for vote in opt_votes:
+                user_ids.add(vote.user_id)
         for rm in reply_msgs.values():
             if rm.sender_id is not None:
                 user_ids.add(rm.sender_id)
@@ -2217,6 +2529,56 @@ class MessageService:
                     conv_members[tok] for tok in mention_tokens_by_msg[m.id] if tok in conv_members
                 ]
 
+            poll_read: ChatPollRead | None = None
+            if not is_deleted and m.id in polls_by_msg:
+                p = polls_by_msg[m.id]
+                opt_reads: list[ChatPollOptionRead] = []
+                total_votes = 0
+                unique_voters: set[uuid.UUID] = set()
+                for opt in options_by_poll.get(p.id, []):
+                    opt_votes = votes_by_option.get(opt.id, [])
+                    total_votes += len(opt_votes)
+                    voters: list[ChatPollVoterRead] = []
+                    voted_by_me = False
+                    for v in opt_votes:
+                        unique_voters.add(v.user_id)
+                        if v.user_id == viewer.id:
+                            voted_by_me = True
+                        voter_user = users_by_id.get(v.user_id)
+                        if voter_user is not None:
+                            voters.append(
+                                ChatPollVoterRead(
+                                    user_id=voter_user.id,
+                                    username=voter_user.username,
+                                    full_name=voter_user.full_name or "",
+                                    avatar_url=_avatar_url_of(voter_user),
+                                    avatar_crop=voter_user.avatar_crop,
+                                    avatar_content_type=voter_user.avatar_content_type,
+                                    avatar_updated_at=voter_user.avatar_updated_at,
+                                )
+                            )
+                    opt_reads.append(
+                        ChatPollOptionRead(
+                            id=opt.id,
+                            text=opt.text,
+                            position=opt.position,
+                            vote_count=len(opt_votes),
+                            voted_by_me=voted_by_me,
+                            voters=voters,
+                        )
+                    )
+                poll_read = ChatPollRead(
+                    id=p.id,
+                    question=p.question,
+                    allow_multiple=p.allow_multiple,
+                    allow_add_options=p.allow_add_options,
+                    is_closed=p.is_closed,
+                    closed_at=p.closed_at,
+                    total_votes=total_votes,
+                    total_voters=len(unique_voters),
+                    options=opt_reads,
+                )
+
             result.append(
                 ChatMessageRead(
                     id=m.id,
@@ -2234,6 +2596,7 @@ class MessageService:
                         if is_deleted or not m.link_preview
                         else ChatLinkPreviewRead.model_validate(m.link_preview)
                     ),
+                    poll=poll_read,
                     attachments=[] if is_deleted else attachments_by_msg.get(m.id, []),
                     reactions=(
                         []

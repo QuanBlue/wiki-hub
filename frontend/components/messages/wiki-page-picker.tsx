@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -18,18 +19,12 @@ import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import type { SearchResultPage, SearchResults } from "@/types/api";
 
-export function WikiPagePicker({
+export function WikiPagePickerPanel({
   open,
-  onOpenChange,
   onSelect,
-  trigger,
-  tooltip,
 }: {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
   onSelect: (page: SearchResultPage) => void;
-  trigger: React.ReactNode;
-  tooltip?: string;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -62,68 +57,101 @@ export function WikiPagePicker({
   }, [open, query]);
 
   return (
+    <>
+      <div className="mb-2">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("messages.sharePagePlaceholder")}
+          leadingIcon={<Search className="size-3.5" />}
+          className="h-8 text-xs focus-visible:border-border focus-visible:ring-0"
+          autoFocus
+        />
+      </div>
+      <div className="max-h-56 overflow-y-auto">
+        {loading ? (
+          <div className="text-muted-foreground flex items-center justify-center gap-2 py-6 text-xs">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <span>{t("messages.loading")}</span>
+          </div>
+        ) : pages.length === 0 ? (
+          <p className="text-muted-foreground py-5 text-center text-xs">
+            {t("messages.noPagesFound")}
+          </p>
+        ) : (
+          <ul className="space-y-0.5">
+            {pages.map((page) => (
+              <li key={page.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(page)}
+                  className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <FileText
+                    className="text-primary mt-0.5 size-3.5 shrink-0"
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium">
+                      {page.title}
+                    </span>
+                    <span className="text-muted-foreground block truncate text-[11px]">
+                      {page.space_name}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function WikiPagePicker({
+  open,
+  onOpenChange,
+  onSelect,
+  trigger,
+  tooltip,
+  anchorRef,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (page: SearchResultPage) => void;
+  trigger?: React.ReactNode;
+  tooltip?: string;
+  anchorRef?: React.RefObject<HTMLElement | null>;
+}) {
+  return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      {tooltip ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent>{tooltip}</TooltipContent>
-        </Tooltip>
+      {trigger ? (
+        tooltip ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{tooltip}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        )
+      ) : anchorRef ? (
+        <PopoverAnchor virtualRef={anchorRef as React.RefObject<HTMLElement>} />
       ) : (
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        <PopoverAnchor asChild>
+          <span aria-hidden className="sr-only" />
+        </PopoverAnchor>
       )}
       <PopoverContent align="start" side="top" className="w-72 p-2">
-        <div className="mb-2">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("messages.sharePagePlaceholder")}
-            leadingIcon={<Search className="size-3.5" />}
-            className="h-8 text-xs"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto">
-          {loading ? (
-            <div className="text-muted-foreground flex items-center justify-center gap-2 py-6 text-xs">
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
-              <span>{t("messages.loading")}</span>
-            </div>
-          ) : pages.length === 0 ? (
-            <p className="text-muted-foreground py-5 text-center text-xs">
-              {t("messages.noPagesFound")}
-            </p>
-          ) : (
-            <ul className="space-y-0.5">
-              {pages.map((page) => (
-                <li key={page.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelect(page);
-                      onOpenChange(false);
-                    }}
-                    className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <FileText
-                      className="text-primary mt-0.5 size-3.5 shrink-0"
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-medium">
-                        {page.title}
-                      </span>
-                      <span className="text-muted-foreground block truncate text-[11px]">
-                        {page.space_name}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <WikiPagePickerPanel
+          open={open}
+          onSelect={(page) => {
+            onSelect(page);
+            onOpenChange(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

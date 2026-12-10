@@ -348,7 +348,8 @@ describe("MessageTimeline & MessageComposer", () => {
     await user.click(screen.getByRole("button", { name: "Remove attachment" }));
     expect(screen.queryByText("notes.txt")).not.toBeInTheDocument();
 
-    // Share a Wiki page via WikiPagePicker
+    // Share a Wiki page via + menu -> WikiPagePicker
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByRole("button", { name: "Share a Wiki page" }));
     await user.type(
       screen.getByPlaceholderText("Search Wiki pages to share..."),
@@ -458,10 +459,170 @@ describe("MessageTimeline & MessageComposer", () => {
     expect(aliceMention).toHaveTextContent("@alice");
     expect(aliceMention).toHaveClass("font-bold");
     expect(aliceMention.className).not.toMatch(/\bbg-|\bring-|\brounded|\bpx-/);
+    const mentionBtn = aliceMention.closest("button") as HTMLButtonElement;
+    expect(mentionBtn).not.toBeNull();
+    expect(mentionBtn.className).toContain("cursor-pointer");
+    expect(mentionBtn.className).toContain("hover:underline");
+
+    const capsuleBtns = within(capsule).getAllByRole("button");
+    expect(capsuleBtns.every((b) => !b.className.includes("bg-primary-subtle"))).toBe(true);
     expect(document.querySelector('[data-mention="bob"]')).toHaveTextContent(
       "@bob",
     );
     expect(screen.getByText("Bob Tran typing...")).toHaveClass("sr-only");
+  });
+
+  it("opens profile menu on clicking @mention, renders flat SVG backdrop & compact link preview, and supports Poll interactions", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.get).mockResolvedValue({
+      username: "bob",
+      full_name: "Bob Tran",
+      avatar_url: null,
+      avatar_content_type: null,
+      avatar_crop: null,
+      cover_url: null,
+      cover_updated_at: null,
+      bio: "Platform lead",
+      pronouns: "",
+      profile_url: "",
+      social_links: [],
+      company: "WikiHub",
+      status_emoji: null,
+      status_text: null,
+      status_expires_at: null,
+      welcome_effect: "",
+      welcome_message: "",
+      is_workspace_admin: false,
+    });
+
+    const onVotePoll = vi.fn().mockResolvedValue(undefined);
+    const onAddPollOption = vi.fn().mockResolvedValue(undefined);
+    const onClosePoll = vi.fn().mockResolvedValue(undefined);
+    const onCreatePoll = vi.fn();
+
+    const themedConv: ChatConversation = { ...CONV, theme_key: "ocean" };
+    const richMsg: ChatMessage = {
+      ...MESSAGES[2]!,
+      id: "m-rich",
+      sender_id: ALICE.id,
+      reply_to_id: null,
+      reply_to: null,
+      shared_page: null,
+      body: "Check @bob https://instagram.com/reel/123",
+      mentions: ["bob"],
+      link_preview: {
+        url: "https://instagram.com/reel/123",
+        title: "Reel preview",
+        description: "Compact portrait preview",
+        image_url: "https://cdn.example.com/reel.jpg",
+        site_name: "Instagram",
+        favicon_url: null,
+      },
+    };
+    const pollMsg: ChatMessage = {
+      ...MESSAGES[1]!,
+      id: "m-poll",
+      sender_id: ALICE.id,
+      body: "Lunch spot?",
+      poll: {
+        id: "poll-1",
+        question: "Lunch spot?",
+        allow_multiple: true,
+        allow_add_options: true,
+        is_closed: false,
+        closed_at: null,
+        total_votes: 1,
+        total_voters: 1,
+        options: [
+          {
+            id: "opt-1",
+            text: "Pho",
+            position: 0,
+            vote_count: 1,
+            voted_by_me: true,
+            voters: [
+              {
+                user_id: ALICE.id,
+                username: ALICE.username,
+                full_name: ALICE.full_name,
+              },
+            ],
+          },
+          {
+            id: "opt-2",
+            text: "Banh mi",
+            position: 1,
+            vote_count: 0,
+            voted_by_me: false,
+            voters: [],
+          },
+        ],
+      },
+    };
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={themedConv}
+          messages={[richMsg, pollMsg]}
+          currentUserId={ALICE.id}
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+          onVotePoll={onVotePoll}
+          onAddPollOption={onAddPollOption}
+          onClosePoll={onClosePoll}
+        />
+        <MessageComposer
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSaveEdit={vi.fn().mockResolvedValue(undefined)}
+          onCancelReplyOrEdit={vi.fn()}
+          onCreatePoll={onCreatePoll}
+        />
+      </LocaleProvider>,
+    );
+
+    // Drawn SVG backdrop renders with zero gradients
+    const backdrop = container.querySelector('[data-chat-backdrop="ocean"]') as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    expect(backdrop.querySelector("linearGradient, radialGradient")).toBeNull();
+
+    // Compact Facebook-style link preview sizing & natural image aspect
+    const linkCard = container.querySelector('[data-link-preview-card="true"]') as HTMLElement;
+    expect(linkCard.className).toContain("w-[272px]");
+    const previewImg = linkCard.querySelector("img") as HTMLImageElement;
+    expect(previewImg.className).toContain("h-auto");
+
+    // Clicking @bob opens UserProfileTrigger popover card
+    const bobMention = container.querySelector('[data-mention="bob"]') as HTMLElement;
+    await user.click(bobMention.closest("button")!);
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/v1/users/bob/profile"),
+    );
+    expect(await screen.findByText("Platform lead")).toBeInTheDocument();
+
+    // Poll voting, add option, and close actions
+    await user.click(screen.getByRole("button", { name: /Banh mi/ }));
+    await waitFor(() =>
+      expect(onVotePoll).toHaveBeenCalledWith("poll-1", "opt-2"),
+    );
+    await user.type(
+      screen.getByLabelText("Add an option..."),
+      "Bun cha{Enter}",
+    );
+    await waitFor(() =>
+      expect(onAddPollOption).toHaveBeenCalledWith("poll-1", "Bun cha"),
+    );
+    await user.click(screen.getByRole("button", { name: "Close poll" }));
+    await waitFor(() => expect(onClosePoll).toHaveBeenCalledWith("poll-1"));
+
+    // Composer + menu opens Create a poll
+    await user.click(
+      screen.getAllByRole("button", { name: "More actions" }).at(-1)!,
+    );
+    await user.click(screen.getByRole("button", { name: "Create a poll" }));
+    expect(onCreatePoll).toHaveBeenCalledTimes(1);
   });
 
   it("autocompletes @mentions with keyboard Enter in MessageComposer", async () => {

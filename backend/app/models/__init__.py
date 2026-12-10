@@ -28,6 +28,9 @@ from app.models.message import (
     ChatMessage,
     ChatParticipant,
     ChatPinnedMessage,
+    ChatPoll,
+    ChatPollOption,
+    ChatPollVote,
     ChatReaction,
 )
 from app.models.notification import Notification
@@ -93,6 +96,9 @@ __all__ = [
     "ChatMessage",
     "ChatParticipant",
     "ChatPinnedMessage",
+    "ChatPoll",
+    "ChatPollOption",
+    "ChatPollVote",
     "ChatReaction",
     "CommentLike",
     "ContentViewDaily",

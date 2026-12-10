@@ -26,6 +26,11 @@ import {
 import { toast } from "sonner";
 
 import {
+  ChatCanvasBackdrop,
+} from "@/components/messages/chat-canvas-backdrop";
+import type { HeaderMotifVariant } from "@/components/messages/chat-header-theme";
+import { ChatPollCard } from "@/components/messages/chat-poll-card";
+import {
   formatSystemEvent,
   getParticipantDisplayName,
   type TypingUserInfo,
@@ -33,6 +38,7 @@ import {
 import { MessageImageLightbox } from "@/components/messages/message-image-lightbox";
 import { WikiPageCard } from "@/components/messages/wiki-page-card";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
+import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -124,6 +130,7 @@ function renderMentionsSegment(
   segment: string,
   mentions: readonly string[] | undefined,
   currentUsername: string | undefined,
+  participantsByUsername: ReadonlyMap<string, ChatUser> | undefined,
   isMine: boolean,
   keyPrefix: string,
 ): ReactNode {
@@ -151,20 +158,36 @@ function renderMentionsSegment(
       parts.push(segment.slice(lastIndex, tokenStart));
     }
     const isMe = Boolean(currentUsername && lower === currentUsername);
+    const matchedUser = participantsByUsername?.get(lower);
     parts.push(
-      <span
+      <UserProfileTrigger
         key={`${keyPrefix}-m-${idx}`}
-        data-mention={lower}
+        variant="name"
+        openOnHover={false}
+        username={matchedUser?.username ?? trimmedName}
+        fullName={matchedUser?.full_name}
+        avatarUrl={matchedUser?.avatar_url}
+        avatarCrop={matchedUser?.avatar_crop}
+        avatarContentType={matchedUser?.avatar_content_type}
+        popoverAlign={isMine ? "end" : "start"}
         className={cn(
-          isMine
-            ? "font-bold text-inherit"
-            : isMe
-              ? "wh-chat-accent-text font-bold"
-              : "wh-chat-accent-text font-semibold",
+          "inline cursor-pointer rounded-none text-inherit underline-offset-2 hover:text-inherit hover:underline focus-visible:rounded-sm",
+          isMine ? "focus-visible:ring-white/80" : "focus-visible:ring-ring",
         )}
       >
-        @{trimmedName}
-      </span>,
+        <span
+          data-mention={lower}
+          className={cn(
+            isMine
+              ? "font-bold text-inherit"
+              : isMe
+                ? "wh-chat-accent-text font-bold"
+                : "wh-chat-accent-text font-semibold",
+          )}
+        >
+          @{trimmedName}
+        </span>
+      </UserProfileTrigger>,
     );
     idx += 1;
     lastIndex = tokenStart + 1 + trimmedName.length;
@@ -185,6 +208,7 @@ function renderMessageBody(
   body: string,
   mentions: readonly string[] | undefined,
   currentUsername: string | undefined,
+  participantsByUsername: ReadonlyMap<string, ChatUser> | undefined,
   isMine: boolean,
 ): ReactNode {
   if (!body) return body;
@@ -205,6 +229,7 @@ function renderMessageBody(
           body.slice(lastIndex, start),
           mentions,
           currentUsername,
+          participantsByUsername,
           isMine,
           `seg-${idx}`,
         ),
@@ -237,6 +262,7 @@ function renderMessageBody(
       body,
       mentions,
       currentUsername,
+      participantsByUsername,
       isMine,
       "root",
     );
@@ -247,6 +273,7 @@ function renderMessageBody(
         body.slice(lastIndex),
         mentions,
         currentUsername,
+        participantsByUsername,
         isMine,
         `tail-${idx}`,
       ),
@@ -363,14 +390,14 @@ function LinkPreviewEmbed({ preview }: { preview: ChatLinkPreview }) {
           alt={preview.title || siteLabel || ""}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="bg-surface-hover max-h-56 w-full object-cover"
+          className="bg-surface-hover block h-auto max-h-[340px] w-full object-cover"
         />
       ) : null}
 
       {preview.title || preview.description ? (
-        <div className="px-3 py-2">
+        <div className="bg-surface-sunken/70 dark:bg-surface-hover/55 px-3 py-2.5">
           {preview.title ? (
-            <p className="text-foreground line-clamp-2 text-xs font-semibold">
+            <p className="text-foreground line-clamp-2 text-[13px] leading-snug font-semibold">
               {preview.title}
             </p>
           ) : null}
@@ -395,6 +422,7 @@ export function MessageTimeline({
   hasMoreBefore = false,
   highlightedMessageId = null,
   compact = false,
+  welcomeMotif = null,
   onLoadOlder,
   onReply,
   onEdit,
@@ -403,6 +431,9 @@ export function MessageTimeline({
   onTogglePin,
   onForward,
   onJumpToMessage,
+  onVotePoll,
+  onAddPollOption,
+  onClosePoll,
 }: {
   conversation: ChatConversation;
   messages: ChatMessage[];
@@ -413,6 +444,7 @@ export function MessageTimeline({
   hasMoreBefore?: boolean;
   highlightedMessageId?: string | null;
   compact?: boolean;
+  welcomeMotif?: HeaderMotifVariant | null;
   onLoadOlder?: () => Promise<void> | void;
   onReply: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
@@ -421,6 +453,9 @@ export function MessageTimeline({
   onTogglePin?: (message: ChatMessage) => Promise<void> | void;
   onForward?: (message: ChatMessage) => void;
   onJumpToMessage?: (messageId: string) => void;
+  onVotePoll?: (pollId: string, optionId: string) => Promise<void> | void;
+  onAddPollOption?: (pollId: string, text: string) => Promise<void> | void;
+  onClosePoll?: (pollId: string) => Promise<void> | void;
 }) {
   const { t, locale } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -456,6 +491,20 @@ export function MessageTimeline({
     }
     return map;
   }, [conversation.participants]);
+
+  const participantsByUsername = useMemo(() => {
+    const map = new Map<string, ChatUser>();
+    for (const p of conversation.participants) {
+      map.set(p.user.username.toLowerCase(), p.user);
+    }
+    return map;
+  }, [conversation.participants]);
+
+  const currentParticipant = participantById.get(currentUserId);
+  const isGroupAdmin =
+    conversation.kind === "group" &&
+    (currentParticipant?.role === "owner" ||
+      currentParticipant?.role === "admin");
 
   function displayNameForUser(
     userId: string | null | undefined,
@@ -599,9 +648,13 @@ export function MessageTimeline({
 
   if (loading && messages.length === 0) {
     return (
-      <div className="wh-chat-canvas flex min-h-0 flex-1 items-center justify-center p-6">
+      <div className="wh-chat-canvas relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-6">
+        <ChatCanvasBackdrop
+          themeKey={conversation.theme_key}
+          welcomeMotif={!conversation.theme_key ? welcomeMotif : null}
+        />
         <Loader2
-          className="text-muted-foreground size-5 animate-spin"
+          className="text-muted-foreground relative z-10 size-5 animate-spin"
           aria-hidden
         />
       </div>
@@ -611,11 +664,15 @@ export function MessageTimeline({
   return (
     <TooltipProvider delayDuration={250}>
       <div className="wh-chat-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ChatCanvasBackdrop
+          themeKey={conversation.theme_key}
+          welcomeMotif={!conversation.theme_key ? welcomeMotif : null}
+        />
         <div
           ref={scrollRef}
           onScroll={handleScroll}
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto",
+            "relative z-10 min-h-0 flex-1 overflow-y-auto",
             compact ? "px-3 py-2.5" : "px-4 py-4",
           )}
         >
@@ -727,10 +784,12 @@ export function MessageTimeline({
                   })
               : "";
 
+            const hasPoll = !isDeleted && Boolean(msg.poll);
             const hasLinkPreview =
-              !isDeleted && !msg.shared_page && Boolean(msg.link_preview);
+              !isDeleted && !hasPoll && !msg.shared_page && Boolean(msg.link_preview);
             const isEmojiOnly =
               !isDeleted &&
+              !hasPoll &&
               images.length === 0 &&
               files.length === 0 &&
               !msg.shared_page &&
@@ -908,7 +967,7 @@ export function MessageTimeline({
                                 {t("messages.copy")}
                               </DropdownMenuItem>
                             ) : null}
-                            {onForward ? (
+                            {onForward && !hasPoll ? (
                               <DropdownMenuItem onSelect={() => onForward(msg)}>
                                 <Forward className="size-3.5" aria-hidden />
                                 {t("messages.forward")}
@@ -930,10 +989,12 @@ export function MessageTimeline({
                             ) : null}
                             {isMine ? (
                               <>
-                                <DropdownMenuItem onSelect={() => onEdit(msg)}>
-                                  <Pencil className="size-3.5" aria-hidden />
-                                  {t("messages.edit")}
-                                </DropdownMenuItem>
+                                {!hasPoll ? (
+                                  <DropdownMenuItem onSelect={() => onEdit(msg)}>
+                                    <Pencil className="size-3.5" aria-hidden />
+                                    {t("messages.edit")}
+                                  </DropdownMenuItem>
+                                ) : null}
                                 <DropdownMenuItem
                                   destructive
                                   onSelect={() => setUnsendTarget(msg)}
@@ -1009,7 +1070,7 @@ export function MessageTimeline({
                         isMine ? "items-end" : "items-start",
                       )}
                     >
-                      {/* Bubble / Emoji-only / Unified Link Preview Card */}
+                      {/* Bubble / Poll / Emoji-only / Unified Link Preview Card */}
                       {isDeleted ? (
                         <div
                           className={cn(
@@ -1020,6 +1081,15 @@ export function MessageTimeline({
                         >
                           <span>{t("messages.unsentLabel")}</span>
                         </div>
+                      ) : hasPoll && msg.poll ? (
+                        <ChatPollCard
+                          poll={msg.poll}
+                          canClose={isMine || isGroupAdmin}
+                          isHighlighted={isHighlighted}
+                          onVote={onVotePoll}
+                          onAddOption={onAddPollOption}
+                          onClosePoll={onClosePoll}
+                        />
                       ) : isEmojiOnly ? (
                         <div
                           data-emoji-only="true"
@@ -1053,7 +1123,7 @@ export function MessageTimeline({
                         <div
                           data-link-preview-card="true"
                           className={cn(
-                            "border-border/70 max-w-full overflow-hidden border shadow-xs transition-shadow duration-300",
+                            "border-border/70 bg-surface w-[272px] max-w-full overflow-hidden border shadow-xs transition-shadow duration-300 sm:w-[292px]",
                             isHighlighted && "ring-ring ring-2 ring-offset-2",
                             bubbleRadius,
                           )}
@@ -1071,6 +1141,7 @@ export function MessageTimeline({
                                 msg.body,
                                 msg.mentions,
                                 currentUsername,
+                                participantsByUsername,
                                 isMine,
                               )}
                             </div>
@@ -1105,6 +1176,7 @@ export function MessageTimeline({
                               msg.body,
                               msg.mentions,
                               currentUsername,
+                              participantsByUsername,
                               isMine,
                             )}
                           </div>
@@ -1215,44 +1287,43 @@ export function MessageTimeline({
                         <div
                           data-reaction-capsule="true"
                           className={cn(
-                            "bg-surface ring-surface relative z-20 -mt-2 mr-1.5 inline-flex h-[22px] items-center gap-0.5 self-end rounded-full border px-1.5 text-[12px] leading-none shadow-sm ring-2",
+                            "bg-surface ring-surface relative z-20 -mt-2 mr-1 inline-flex h-[20px] items-center self-end rounded-full border px-1 text-[12px] leading-none shadow-sm ring-2",
                             hasMyReaction
                               ? "border-primary/35"
-                              : "border-border",
+                              : "border-border/80",
                           )}
                         >
-                          {msg.reactions.map((react) => (
-                            <Tooltip key={react.emoji}>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  aria-label={react.emoji}
-                                  onClick={() =>
-                                    void onToggleReaction(msg.id, react.emoji)
-                                  }
-                                  className={cn(
-                                    "focus-visible:ring-ring inline-flex size-[18px] cursor-pointer items-center justify-center rounded-full text-[13px] leading-none transition-transform duration-150 hover:scale-125 focus-visible:ring-2 focus-visible:outline-none",
-                                    react.reacted_by_me && "bg-primary-subtle/80",
-                                  )}
-                                >
-                                  {react.emoji}
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {react.users
-                                  .map((u) =>
-                                    displayNameForUser(
-                                      u.user_id,
-                                      u.full_name,
-                                      u.username,
-                                    ),
-                                  )
-                                  .join(", ") || react.emoji}
-                              </TooltipContent>
-                            </Tooltip>
-                          ))}
+                          <span className="inline-flex items-center -space-x-0.5">
+                            {msg.reactions.map((react) => (
+                              <Tooltip key={react.emoji}>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    aria-label={react.emoji}
+                                    onClick={() =>
+                                      void onToggleReaction(msg.id, react.emoji)
+                                    }
+                                    className="focus-visible:ring-ring inline-flex size-[16px] cursor-pointer items-center justify-center rounded-full p-0 text-[12px] leading-none transition-transform duration-150 hover:scale-125 focus-visible:ring-2 focus-visible:outline-none"
+                                  >
+                                    {react.emoji}
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {react.users
+                                    .map((u) =>
+                                      displayNameForUser(
+                                        u.user_id,
+                                        u.full_name,
+                                        u.username,
+                                      ),
+                                    )
+                                    .join(", ") || react.emoji}
+                                </TooltipContent>
+                              </Tooltip>
+                            ))}
+                          </span>
                           {reactionTotalCount > 1 ? (
-                            <span className="text-muted-foreground px-0.5 text-[11px] font-medium tabular-nums">
+                            <span className="text-muted-foreground ml-1 pr-0.5 text-[11px] font-medium tabular-nums">
                               {reactionTotalCount}
                             </span>
                           ) : null}
@@ -1375,7 +1446,7 @@ export function MessageTimeline({
           <button
             type="button"
             onClick={scrollToBottom}
-            className="bg-surface border-border wh-chat-accent-text hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring absolute bottom-3 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium shadow-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+            className="bg-surface border-border wh-chat-accent-text hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium shadow-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
           >
             <ArrowDown className="size-3.5" aria-hidden />
             {t("messages.newMessages")}

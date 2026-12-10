@@ -32,6 +32,9 @@ from app.models.message import (
     ChatMessage,
     ChatParticipant,
     ChatPinnedMessage,
+    ChatPoll,
+    ChatPollOption,
+    ChatPollVote,
 )
 from app.modules.messages import service as msg_service_mod
 from app.modules.messages.service import (
@@ -50,6 +53,8 @@ from app.schemas.message import (
     MAX_GROUP_MEMBERS,
     MAX_MESSAGE_LENGTH,
     MAX_PINS_PER_CONVERSATION,
+    MAX_POLL_OPTION_LENGTH,
+    MAX_POLL_OPTIONS,
     ChatMessageRead,
     ConversationThemeUpdate,
     GroupConversationCreate,
@@ -57,6 +62,8 @@ from app.schemas.message import (
     MessageForwardRequest,
     MessageUpdate,
     ParticipantNicknameUpdate,
+    PollCreate,
+    PollOptionCreate,
     ReactionToggle,
 )
 
@@ -857,3 +864,281 @@ async def test_security_upload_sniffing_pin_cap_and_stream_revocation(
     frames4 = [chunk async for chunk in resp4.body_iterator]
     assert any(": keepalive" in f for f in frames4)
     assert any("noop" in f for f in frames4)
+
+
+def test_poll_schema_validators() -> None:
+    valid = PollCreate(
+        question="  Lunch today?  ",
+        options=["  Pho ", "pho", "Banh mi", "  "],
+        allow_multiple=False,
+        allow_add_options=True,
+    )
+    assert valid.question == "Lunch today?"
+    assert valid.options == ["Pho", "Banh mi"]
+    assert valid.allow_multiple is False
+
+    with pytest.raises(PydanticValidationError):
+        PollCreate(question="   ", options=["A", "B"])
+    with pytest.raises(PydanticValidationError):
+        PollCreate(question="Q", options=["Same", "same", "  "])
+    with pytest.raises(PydanticValidationError):
+        PollCreate(question="Q", options=["A", "x" * (MAX_POLL_OPTION_LENGTH + 1)])
+
+    assert PollOptionCreate(text="  Com tam ").text == "Com tam"
+    with pytest.raises(PydanticValidationError):
+        PollOptionCreate(text="   ")
+
+
+@pytest.mark.asyncio
+async def test_theme_commit_before_publish_and_polls_service_and_routes(
+    app,
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor = _user(name="Actor")
+    member = _user(name="Member")
+    conv_id = uuid.uuid4()
+    conv = ChatConversation(id=conv_id, kind="group", title="Team", created_by_id=actor.id)
+    part_owner = ChatParticipant(conversation_id=conv_id, user_id=actor.id, role="owner")
+    part_member = ChatParticipant(conversation_id=conv_id, user_id=member.id, role="member")
+
+    events_order: list[str] = []
+    published_calls: list[tuple[list[uuid.UUID], str, dict]] = []
+
+    async def fake_publish(user_ids, event_type, payload):
+        events_order.append(f"publish:{event_type}")
+        published_calls.append((list(user_ids), event_type, payload))
+
+    async def fake_commit():
+        events_order.append("commit")
+
+    monkeypatch.setattr(msg_service_mod, "publish_to_users", fake_publish)
+
+    session = AsyncMock()
+    session.add = Mock()
+    session.add_all = Mock()
+    session.delete = AsyncMock()
+
+    async def fake_flush():
+        for call in session.add.call_args_list:
+            obj = call.args[0]
+            if getattr(obj, "id", None) is None:
+                obj.id = uuid.uuid4()
+            if getattr(obj, "created_at", None) is None:
+                obj.created_at = datetime.now(UTC)
+
+    session.flush = AsyncMock(side_effect=fake_flush)
+    session.commit = AsyncMock(side_effect=fake_commit)
+    session.execute = AsyncMock(
+        return_value=SimpleNamespace(scalar_one_or_none=lambda: None, all=lambda: [])
+    )
+    session.scalars = AsyncMock(return_value=SimpleNamespace(all=lambda: []))
+
+    svc = MessageService(session)
+    monkeypatch.setattr(svc, "require_enabled", AsyncMock())
+    monkeypatch.setattr(svc, "_get_active_participant", AsyncMock(return_value=(conv, part_owner)))
+    monkeypatch.setattr(svc, "_active_member_ids", AsyncMock(return_value=[actor.id, member.id]))
+    monkeypatch.setattr(svc, "_active_member_users", AsyncMock(return_value=[actor, member]))
+    monkeypatch.setattr(
+        svc,
+        "_hydrate_messages",
+        AsyncMock(
+            return_value=[
+                ChatMessageRead(
+                    id=uuid.uuid4(),
+                    conversation_id=conv_id,
+                    sender_id=actor.id,
+                    sender=None,
+                    kind="system",
+                    body="",
+                    system_event={"action": "theme_changed", "theme_key": "ocean"},
+                    created_at=datetime.now(UTC),
+                )
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        svc,
+        "_hydrate_conversations",
+        AsyncMock(return_value=[SimpleNamespace(id=conv_id, theme_key="ocean")]),
+    )
+
+    updated_conv = await svc.update_theme(actor, conv_id, theme_key="ocean")
+    assert updated_conv.theme_key == "ocean"
+    assert events_order[0] == "commit"
+    assert events_order[1] == "publish:conversation.updated"
+    assert published_calls[0][2]["theme_key"] == "ocean"
+
+    # Real _hydrate_messages with poll + options + votes
+    msg_id = uuid.uuid4()
+    poll_id = uuid.uuid4()
+    opt1_id = uuid.uuid4()
+    opt2_id = uuid.uuid4()
+    msg_obj = ChatMessage(
+        id=msg_id,
+        conversation_id=conv_id,
+        sender_id=actor.id,
+        kind="text",
+        body="Best editor?",
+        created_at=datetime.now(UTC),
+    )
+    poll_obj = ChatPoll(
+        id=poll_id,
+        message_id=msg_id,
+        conversation_id=conv_id,
+        question="Best editor?",
+        allow_multiple=False,
+        allow_add_options=True,
+        is_closed=False,
+        closed_at=None,
+    )
+    opt1 = ChatPollOption(id=opt1_id, poll_id=poll_id, text="Neovim", position=0)
+    opt2 = ChatPollOption(id=opt2_id, poll_id=poll_id, text="VS Code", position=1)
+    vote1 = ChatPollVote(id=uuid.uuid4(), poll_id=poll_id, option_id=opt1_id, user_id=actor.id)
+    vote2 = ChatPollVote(id=uuid.uuid4(), poll_id=poll_id, option_id=opt2_id, user_id=member.id)
+
+    svc_real = MessageService(session)
+    monkeypatch.setattr(svc_real, "require_enabled", AsyncMock())
+    monkeypatch.setattr(msg_service_mod, "resolve_presence", AsyncMock(return_value={}))
+    session.scalars = AsyncMock(
+        side_effect=[
+            SimpleNamespace(all=lambda: []),  # attachments
+            SimpleNamespace(all=lambda: []),  # reactions
+            SimpleNamespace(all=lambda: []),  # pinned
+            SimpleNamespace(all=lambda: [poll_obj]),  # polls
+            SimpleNamespace(all=lambda: [opt1, opt2]),  # poll options
+            SimpleNamespace(all=lambda: [vote1, vote2]),  # poll votes
+            SimpleNamespace(all=lambda: [actor, member]),  # users
+        ]
+    )
+    hydrated_list = await svc_real._hydrate_messages([msg_obj], viewer=actor)  # type: ignore[arg-type]
+    assert hydrated_list[0].poll is not None
+    assert hydrated_list[0].poll.total_votes == 2
+    assert hydrated_list[0].poll.total_voters == 2
+    assert hydrated_list[0].poll.options[0].voted_by_me is True
+    assert hydrated_list[0].poll.options[1].voted_by_me is False
+
+    # Poll create / vote / add option / close & permission errors
+    fake_poll_msg = ChatMessageRead(
+        id=msg_id,
+        conversation_id=conv_id,
+        sender_id=actor.id,
+        sender=None,
+        kind="text",
+        body="Q?",
+        poll=hydrated_list[0].poll,
+        created_at=datetime.now(UTC),
+    )
+    monkeypatch.setattr(svc_real, "_get_active_participant", AsyncMock(return_value=(conv, part_owner)))
+    monkeypatch.setattr(svc_real, "_active_member_users", AsyncMock(return_value=[actor, member]))
+    monkeypatch.setattr(svc_real, "_hydrate_messages", AsyncMock(return_value=[fake_poll_msg]))
+
+    with pytest.raises(BadRequestError):
+        await svc_real.create_poll(actor, conv_id, question="   ", options=["A", "B"])
+    with pytest.raises(BadRequestError):
+        await svc_real.create_poll(actor, conv_id, question="Q?", options=["OnlyOne", "onlyone"])
+
+    created_poll = await svc_real.create_poll(
+        actor, conv_id, question="Best editor?", options=["Neovim", "VS Code"], allow_multiple=False
+    )
+    assert created_poll.poll is not None
+
+    # Vote toggle off & switch on single-choice poll
+    session.get = AsyncMock(side_effect=[poll_obj, msg_obj, opt1])
+    session.execute = AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: vote1))
+    await svc_real.toggle_poll_vote(actor, poll_id, option_id=opt1_id)
+    session.delete.assert_awaited_with(vote1)
+
+    session.get = AsyncMock(side_effect=[poll_obj, msg_obj, opt2])
+    session.execute = AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: None))
+    await svc_real.toggle_poll_vote(actor, poll_id, option_id=opt2_id)
+
+    # Vote invalid option -> NotFoundError
+    session.get = AsyncMock(side_effect=[poll_obj, msg_obj, None])
+    with pytest.raises(NotFoundError):
+        await svc_real.toggle_poll_vote(actor, poll_id, option_id=uuid.uuid4())
+
+    # Add option duplicate / max / disallowed / success
+    session.get = AsyncMock(side_effect=[poll_obj, msg_obj])
+    session.scalars = AsyncMock(return_value=SimpleNamespace(all=lambda: [opt1, opt2]))
+    with pytest.raises(BadRequestError):
+        await svc_real.add_poll_option(actor, poll_id, text="neovim")
+
+    session.get = AsyncMock(side_effect=[poll_obj, msg_obj])
+    session.scalars = AsyncMock(
+        return_value=SimpleNamespace(
+            all=lambda: [
+                ChatPollOption(id=uuid.uuid4(), poll_id=poll_id, text=f"O{i}", position=i)
+                for i in range(MAX_POLL_OPTIONS)
+            ]
+        )
+    )
+    with pytest.raises(BadRequestError):
+        await svc_real.add_poll_option(actor, poll_id, text="Overflow")
+
+    session.get = AsyncMock(side_effect=[poll_obj, msg_obj])
+    session.scalars = AsyncMock(return_value=SimpleNamespace(all=lambda: [opt1, opt2]))
+    await svc_real.add_poll_option(actor, poll_id, text="Emacs")
+
+    # Non-creator member cannot close poll -> PermissionDeniedError
+    member_msg = ChatMessage(
+        id=msg_id, conversation_id=conv_id, sender_id=actor.id, kind="text", body="Q?"
+    )
+    monkeypatch.setattr(svc_real, "_get_active_participant", AsyncMock(return_value=(conv, part_member)))
+    session.get = AsyncMock(side_effect=[poll_obj, member_msg])
+    with pytest.raises(PermissionDeniedError):
+        await svc_real.close_poll(member, poll_id)
+
+    # Creator closes poll -> is_closed=True & subsequent votes rejected
+    monkeypatch.setattr(svc_real, "_get_active_participant", AsyncMock(return_value=(conv, part_owner)))
+    session.get = AsyncMock(side_effect=[poll_obj, member_msg])
+    await svc_real.close_poll(actor, poll_id)
+    assert poll_obj.is_closed is True
+
+    session.get = AsyncMock(side_effect=[poll_obj, member_msg])
+    with pytest.raises(BadRequestError):
+        await svc_real.toggle_poll_vote(actor, poll_id, option_id=opt1_id)
+
+    # Disallowed add option error
+    no_add_poll = ChatPoll(
+        id=poll_id,
+        message_id=msg_id,
+        conversation_id=conv_id,
+        question="Closed?",
+        allow_multiple=True,
+        allow_add_options=False,
+        is_closed=False,
+    )
+    session.get = AsyncMock(side_effect=[no_add_poll, member_msg])
+    with pytest.raises(PermissionDeniedError):
+        await svc_real.add_poll_option(actor, poll_id, text="New")
+
+    # Router endpoint smoke tests
+    app.dependency_overrides[get_current_user] = lambda: actor
+    app.dependency_overrides[get_db] = lambda: session
+    app.dependency_overrides[get_impersonator] = lambda: None
+    monkeypatch.setattr(messages_api.rate_limit, "enforce", AsyncMock())
+    monkeypatch.setattr(MessageService, "create_poll", AsyncMock(return_value=fake_poll_msg))
+    monkeypatch.setattr(MessageService, "toggle_poll_vote", AsyncMock(return_value=fake_poll_msg))
+    monkeypatch.setattr(MessageService, "add_poll_option", AsyncMock(return_value=fake_poll_msg))
+    monkeypatch.setattr(MessageService, "close_poll", AsyncMock(return_value=fake_poll_msg))
+    try:
+        r1 = await client.post(
+            f"/api/v1/messages/conversations/{conv_id}/polls",
+            json={"question": "Q?", "options": ["A", "B"]},
+        )
+        assert r1.status_code == 201
+        r2 = await client.post(
+            f"/api/v1/messages/polls/{poll_id}/vote",
+            json={"option_id": str(opt1_id)},
+        )
+        assert r2.status_code == 200
+        r3 = await client.post(
+            f"/api/v1/messages/polls/{poll_id}/options",
+            json={"text": "C"},
+        )
+        assert r3.status_code == 201
+        r4 = await client.post(f"/api/v1/messages/polls/{poll_id}/close")
+        assert r4.status_code == 200
+    finally:
+        app.dependency_overrides.clear()

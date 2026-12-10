@@ -24,13 +24,24 @@ export const DialogContent = React.forwardRef<
   Omit<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>, "title"> & {
     title: React.ReactNode;
     description?: string;
+    /** Center title with a bottom divider and circular close control. */
+    headerCentered?: boolean;
     /** Sits beside the title, e.g. an info button. Not part of the accessible name. */
     titleAddon?: React.ReactNode;
     /** Omit the corner close button, for dialogs that must be answered. */
     hideClose?: boolean;
   }
 >(function DialogContent(
-  { className, children, title, description, titleAddon, hideClose, ...props },
+  {
+    className,
+    children,
+    title,
+    description,
+    headerCentered = false,
+    titleAddon,
+    hideClose,
+    ...props
+  },
   ref,
 ) {
   return (
@@ -54,8 +65,20 @@ export const DialogContent = React.forwardRef<
         )}
         {...props}
       >
-        <div className="mb-4 pr-6">
-          <div className="flex items-center gap-1.5">
+        <div
+          className={
+            headerCentered
+              ? "border-border -mx-5 -mt-5 mb-3 flex flex-col items-center justify-center border-b px-12 py-3.5 text-center"
+              : "mb-4 pr-6"
+          }
+        >
+          <div
+            className={
+              headerCentered
+                ? "flex items-center justify-center gap-1.5"
+                : "flex items-center gap-1.5"
+            }
+          >
             <DialogPrimitive.Title className="text-base font-semibold">
               {title}
             </DialogPrimitive.Title>
@@ -81,9 +104,11 @@ export const DialogContent = React.forwardRef<
           aria-label="Close"
           className={cn(
             "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
-            "focus-visible:ring-ring active:bg-surface-selected absolute top-4 right-4",
-            "cursor-pointer rounded-md p-1 transition-colors duration-150",
+            "focus-visible:ring-ring active:bg-surface-selected absolute cursor-pointer transition-colors duration-150",
             "focus-visible:ring-2 focus-visible:outline-none",
+            headerCentered
+              ? "bg-muted top-3 right-3 rounded-full p-1.5"
+              : "top-4 right-4 rounded-md p-1",
           )}
         >
           <X className="size-4" />

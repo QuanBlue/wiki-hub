@@ -67,6 +67,9 @@ from app.schemas.message import (
     MessageForwardRequest,
     MessageUpdate,
     ParticipantNicknameUpdate,
+    PollCreate,
+    PollOptionCreate,
+    PollVoteToggle,
     PresenceHeartbeatRequest,
     PresenceStatusRead,
     ReactionToggle,
@@ -818,3 +821,83 @@ async def search_messages(
     return await MessageService(session).search_messages(
         user, q=q, conversation_id=conversation_id, limit=limit
     )
+
+
+@router.post(
+    "/conversations/{conversation_id}/polls",
+    response_model=ChatMessageRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a poll inside a conversation",
+)
+async def create_poll(
+    conversation_id: uuid.UUID,
+    payload: PollCreate,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatMessageRead:
+    await rate_limit.enforce(f"msg_poll_create:{user.id}", "20/minute")
+    return await MessageService(session).create_poll(
+        user,
+        conversation_id,
+        question=payload.question,
+        options=payload.options,
+        allow_multiple=payload.allow_multiple,
+        allow_add_options=payload.allow_add_options,
+    )
+
+
+@router.post(
+    "/polls/{poll_id}/vote",
+    response_model=ChatMessageRead,
+    summary="Toggle your vote on a poll option",
+)
+async def toggle_poll_vote(
+    poll_id: uuid.UUID,
+    payload: PollVoteToggle,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatMessageRead:
+    await rate_limit.enforce(f"msg_poll_vote:{user.id}", "60/minute")
+    return await MessageService(session).toggle_poll_vote(
+        user,
+        poll_id,
+        option_id=payload.option_id,
+    )
+
+
+@router.post(
+    "/polls/{poll_id}/options",
+    response_model=ChatMessageRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a new option to an open poll",
+)
+async def add_poll_option(
+    poll_id: uuid.UUID,
+    payload: PollOptionCreate,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatMessageRead:
+    await rate_limit.enforce(f"msg_poll_option:{user.id}", "30/minute")
+    return await MessageService(session).add_poll_option(
+        user,
+        poll_id,
+        text=payload.text,
+    )
+
+
+@router.post(
+    "/polls/{poll_id}/close",
+    response_model=ChatMessageRead,
+    summary="Close a poll so no further votes or options are accepted",
+)
+async def close_poll(
+    poll_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatMessageRead:
+    await rate_limit.enforce(f"msg_poll_close:{user.id}", "30/minute")
+    return await MessageService(session).close_poll(user, poll_id)

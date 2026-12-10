@@ -10,6 +10,7 @@ const SIZE_CLASSES = {
   md: "size-10",
   lg: "size-12",
   xl: "size-16",
+  "2xl": "size-20",
 } as const;
 
 export function ChatUserAvatar({
@@ -26,9 +27,11 @@ export function ChatUserAvatar({
   const dotSize =
     size === "sm"
       ? "size-2"
-      : size === "xl"
-        ? "size-3.5"
-        : "size-2.5";
+      : size === "2xl"
+        ? "size-4"
+        : size === "xl"
+          ? "size-3.5"
+          : "size-2.5";
 
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
@@ -137,7 +140,10 @@ export function ConversationAvatar({
       {anyOnline ? (
         <span
           aria-hidden
-          className="bg-success ring-surface absolute right-0 bottom-0 size-2.5 rounded-full ring-2"
+          className={cn(
+            "bg-success ring-surface absolute right-0 bottom-0 rounded-full ring-2",
+            size === "2xl" ? "size-3.5" : "size-2.5",
+          )}
         />
       ) : null}
     </span>

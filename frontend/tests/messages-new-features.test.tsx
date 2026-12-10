@@ -8,8 +8,10 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getChatHeaderTheme } from "@/components/messages/chat-header-theme";
 import { ChatNicknamesDialog } from "@/components/messages/chat-nicknames-dialog";
 import { ChatThemeDialog } from "@/components/messages/chat-theme-dialog";
+import { CreatePollDialog } from "@/components/messages/create-poll-dialog";
 import { FloatingChatWindow } from "@/components/messages/floating-chat-window";
 import { ForwardMessageDialog } from "@/components/messages/forward-message-dialog";
 import {
@@ -76,6 +78,10 @@ const m = vi.hoisted(() => ({
   editMessage: vi.fn(),
   unsendMessage: vi.fn(),
   toggleReaction: vi.fn(),
+  createPoll: vi.fn(),
+  togglePollVote: vi.fn(),
+  addPollOption: vi.fn(),
+  closePoll: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -108,6 +114,10 @@ vi.mock("@/lib/messages/api", async (importOriginal) => ({
   editMessage: m.editMessage,
   unsendMessage: m.unsendMessage,
   toggleReaction: m.toggleReaction,
+  createPoll: m.createPoll,
+  togglePollVote: m.togglePollVote,
+  addPollOption: m.addPollOption,
+  closePoll: m.closePoll,
 }));
 
 vi.mock("@/components/messages/messages-provider", async (importOriginal) => ({
@@ -516,7 +526,7 @@ describe("Chat v2 new features & Messenger UI", () => {
       expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", null),
     );
 
-    // Nicknames dialog: save + clear
+    // Nicknames dialog: list -> click Edit -> pill input + save + clear
     const nickUpdated = makeGroupConversation({
       participants: [
         conv.participants[0]!,
@@ -534,6 +544,13 @@ describe("Chat v2 new features & Messenger UI", () => {
       </LocaleProvider>,
     );
 
+    // Display mode hides inputs until Edit is clicked
+    expect(
+      screen.queryByLabelText("Nickname for Bob Tran"),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Edit nickname for Bob Tran" }),
+    );
     const bobInput = screen.getByLabelText("Nickname for Bob Tran");
     await user.clear(bobInput);
     await user.type(bobInput, "Bobster{enter}");
@@ -544,13 +561,52 @@ describe("Chat v2 new features & Messenger UI", () => {
         "Bobster",
       ),
     );
-    await user.click(screen.getAllByRole("button", { name: "Clear nickname" })[0]!);
+
+    // Escape cancels editing row cleanly without saving
+    await user.click(
+      screen.getByRole("button", { name: "Edit nickname for Bob Tran" }),
+    );
+    expect(screen.getByLabelText("Nickname for Bob Tran")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByLabelText("Nickname for Bob Tran"),
+    ).not.toBeInTheDocument();
+
+    // Clear nickname via inline clear button + Save
+    await user.click(
+      screen.getByRole("button", { name: "Edit nickname for Bob Tran" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Clear nickname" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateParticipantNickname).toHaveBeenCalledWith(
         "c-group",
         "u-bob",
         null,
       ),
+    );
+
+    // CreatePollDialog submits trimmed question + distinct options
+    m.createPoll.mockResolvedValue(makeMessage({ id: "m-poll" }));
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <CreatePollDialog conversationId="c-group" open onOpenChange={vi.fn()} />
+      </LocaleProvider>,
+    );
+    await user.type(
+      screen.getByPlaceholderText("Ask a question..."),
+      "Friday deploy?",
+    );
+    await user.type(screen.getByLabelText("Option 1"), "Yes");
+    await user.type(screen.getByLabelText("Option 2"), "Wait");
+    await user.click(screen.getByRole("button", { name: "Create poll" }));
+    await waitFor(() =>
+      expect(m.createPoll).toHaveBeenCalledWith("c-group", {
+        question: "Friday deploy?",
+        options: ["Yes", "Wait"],
+        allowMultiple: true,
+        allowAddOptions: true,
+      }),
     );
 
     // Forward message dialog: forward to conversation and searched user
@@ -658,9 +714,12 @@ describe("Chat v2 new features & Messenger UI", () => {
     await user.click(
       screen.getByRole("button", { name: "Conversation settings" }),
     );
-    expect(
-      await screen.findByRole("menuitem", { name: "Open in Messages" }),
-    ).toBeInTheDocument();
+    const openInMsgs = await screen.findByRole("menuitem", {
+      name: "Open in Messages",
+    });
+    expect(openInMsgs).toBeInTheDocument();
+    const menuEl = openInMsgs.closest('[role="menu"]') as HTMLElement;
+    expect(menuEl.getAttribute("data-side")).toBe("left");
     expect(
       screen.getByRole("menuitem", { name: "Change theme" }),
     ).toBeInTheDocument();
@@ -673,6 +732,18 @@ describe("Chat v2 new features & Messenger UI", () => {
     expect(
       screen.getByRole("menuitem", { name: "View members" }),
     ).toBeInTheDocument();
+
+    // All 14 chat themes & header presets avoid gradients
+    for (const theme of CHAT_THEMES) {
+      expect(theme.swatchBackground).not.toMatch(/gradient/i);
+      expect(theme.headerBgClass).not.toMatch(/gradient/i);
+      expect(String(theme.cssVars["--wh-chat-bubble-bg" as keyof typeof theme.cssVars])).not.toMatch(/gradient/i);
+    }
+    for (const preset of ["phoenix", "hacker", "sakura", "ocean", "cyberpunk", "kawaii"]) {
+      const hdr = getChatHeaderTheme(preset);
+      expect(hdr?.headerBgClass).not.toMatch(/gradient/i);
+      expect(hdr?.decorClass).not.toMatch(/gradient/i);
+    }
   });
 
   it("renders MessengerTopBarButton with MessageCircleMore icon and standard Popover rounding", async () => {
@@ -758,5 +829,62 @@ describe("Chat v2 new features & Messenger UI", () => {
 
     expect(m.listMessages).toHaveBeenCalledTimes(listMsgsBefore);
     expect(container.querySelectorAll("[title]")).toHaveLength(0);
+
+    // App-matched bg-background workspace wrapper
+    expect(container.firstElementChild?.className).toContain("bg-background");
+  });
+
+  it("renders direct chat clickable profile header, 3 right-panel circular actions, and no desktop info toggle", async () => {
+    const dmConv: ChatConversation = {
+      id: "c-direct-ui",
+      kind: "direct",
+      title: null,
+      avatar_url: null,
+      avatar_updated_at: null,
+      participants: [
+        {
+          user: ALICE,
+          role: "member",
+          joined_at: "2026-12-10T10:00:00Z",
+          last_read_message_id: null,
+          last_read_at: null,
+        },
+        {
+          user: BOB,
+          role: "member",
+          joined_at: "2026-12-10T10:00:00Z",
+          last_read_message_id: null,
+          last_read_at: null,
+        },
+      ],
+      last_message: null,
+      last_message_at: "2026-12-10T10:00:00Z",
+      unread_count: 0,
+      muted_until: null,
+      is_muted: false,
+      created_at: "2026-12-10T10:00:00Z",
+    };
+    m.conversations = [dmConv];
+    m.listConversationMedia.mockResolvedValue([]);
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-direct-ui" />
+      </LocaleProvider>,
+    );
+
+    const chatCard = container.querySelector('[data-workspace-card="chat"]') as HTMLElement;
+    const headerLink = within(chatCard).getByRole("link", { name: /Bob Tran/ });
+    expect(headerLink).toHaveAttribute("href", "/users/bob");
+
+    const infoCard = container.querySelector('[data-workspace-card="info"]') as HTMLElement;
+    expect(within(infoCard).getByRole("link", { name: "View profile" })).toHaveAttribute("href", "/users/bob");
+    expect(within(infoCard).getByRole("button", { name: "Mute notifications" })).toBeInTheDocument();
+    expect(within(infoCard).getByRole("button", { name: "Search" })).toBeInTheDocument();
+
+    const desktopInfoBtn = within(chatCard).getByRole("button", {
+      name: "Conversation info",
+    });
+    expect(desktopInfoBtn.className).toContain("lg:hidden");
   });
 });

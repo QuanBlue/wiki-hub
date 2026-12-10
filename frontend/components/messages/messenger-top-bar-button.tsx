@@ -279,7 +279,7 @@ export function MessengerTopBarButton() {
           </div>
 
           <div className="space-y-2.5 px-4 pb-2.5">
-            <div className="bg-surface-hover/85 focus-within:border-primary/45 focus-within:bg-surface focus-within:ring-ring flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2">
+            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-colors duration-150">
               <Search
                 className="text-muted-foreground size-4 shrink-0"
                 aria-hidden

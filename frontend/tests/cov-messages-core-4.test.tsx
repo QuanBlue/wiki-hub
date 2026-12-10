@@ -196,7 +196,8 @@ describe("MessageComposer full branch coverage", () => {
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [] } });
 
-    // Share Wiki page then remove shared page pill
+    // Share Wiki page via + menu then remove shared page pill
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Share a Wiki page" }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250);
@@ -266,6 +267,7 @@ describe("MessageComposer full branch coverage", () => {
     });
 
     // Shared-page-only send (empty body, no files, sharedPage set -> hits `sharedPage === null` false branch)
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Share a Wiki page" }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250);

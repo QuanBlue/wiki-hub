@@ -2115,6 +2115,37 @@ export interface ChatLinkPreview {
   favicon_url: string | null;
 }
 
+export interface ChatPollVoter {
+  user_id: string;
+  username: string;
+  full_name: string;
+  avatar_url?: string | null;
+  avatar_crop?: { zoom: number; x: number; y: number } | null;
+  avatar_content_type?: string | null;
+  avatar_updated_at?: string | null;
+}
+
+export interface ChatPollOption {
+  id: string;
+  text: string;
+  position: number;
+  vote_count: number;
+  voted_by_me: boolean;
+  voters: ChatPollVoter[];
+}
+
+export interface ChatPoll {
+  id: string;
+  question: string;
+  allow_multiple: boolean;
+  allow_add_options: boolean;
+  is_closed: boolean;
+  closed_at: string | null;
+  total_votes: number;
+  total_voters: number;
+  options: ChatPollOption[];
+}
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
@@ -2127,6 +2158,7 @@ export interface ChatMessage {
   reply_to: ChatReplyPreview | null;
   shared_page: ChatSharedPage | null;
   link_preview?: ChatLinkPreview | null;
+  poll?: ChatPoll | null;
   attachments: ChatAttachment[];
   reactions: ChatReactionSummary[];
   mentions?: string[];
@@ -2217,6 +2249,7 @@ export type ChatStreamEvent =
       type: "conversation.updated";
       conversation_id: string;
       removed?: boolean;
+      theme_key?: string | null;
     }
   | {
       type: "presence";

@@ -40,304 +40,259 @@ interface PresetStyle {
 
 const PRESET_STYLES: Record<string, PresetStyle> = {
   phoenix: {
-    headerBgClass: "bg-gradient-to-r from-red-950 via-orange-600 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_15%,rgba(254,240,138,0.4),transparent_55%)]",
+    headerBgClass: "bg-orange-700",
+    decorClass: "",
     ringClass: "ring-orange-400/80 border-orange-300",
     motifVariant: "embers",
   },
   hacker: {
-    headerBgClass: "bg-gradient-to-r from-zinc-950 via-emerald-950 to-zinc-900",
-    decorClass:
-      "bg-[radial-gradient(rgba(16,185,129,0.28)_1px,transparent_1px)] bg-[size:10px_10px]",
+    headerBgClass: "bg-emerald-950",
+    decorClass: "",
     ringClass: "ring-emerald-400/80 border-emerald-400",
     motifVariant: "matrix",
     mono: true,
   },
   admin: {
-    headerBgClass: "bg-gradient-to-r from-amber-950 via-amber-700 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_80%_20%,rgba(253,230,138,0.4),transparent_55%)]",
+    headerBgClass: "bg-amber-700",
+    decorClass: "",
     ringClass: "ring-amber-300/85 border-amber-300",
     motifVariant: "rays",
   },
   aurora: {
-    headerBgClass: "bg-gradient-to-r from-slate-950 via-indigo-900 to-sky-700",
-    decorClass:
-      "bg-[radial-gradient(circle_at_78%_22%,rgba(56,189,248,0.35),transparent_55%)]",
+    headerBgClass: "bg-indigo-900",
+    decorClass: "",
     ringClass: "ring-sky-300/80 border-sky-300",
     motifVariant: "stars",
   },
   sakura: {
-    headerBgClass: "bg-gradient-to-r from-rose-900 via-pink-600 to-pink-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_82%_20%,rgba(251,207,232,0.45),transparent_55%)]",
+    headerBgClass: "bg-pink-700",
+    decorClass: "",
     ringClass: "ring-pink-300/85 border-pink-300",
     motifVariant: "petals",
   },
   fireworks: {
-    headerBgClass:
-      "bg-gradient-to-r from-slate-950 via-indigo-900 to-fuchsia-700",
-    decorClass:
-      "bg-[radial-gradient(circle_at_80%_25%,rgba(232,121,249,0.35),transparent_55%)]",
+    headerBgClass: "bg-indigo-950",
+    decorClass: "",
     ringClass: "ring-fuchsia-400/80 border-fuchsia-300",
     motifVariant: "stars",
   },
   ocean: {
-    headerBgClass: "bg-gradient-to-r from-blue-950 via-sky-700 to-cyan-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_85%,rgba(103,232,249,0.35),transparent_55%)]",
+    headerBgClass: "bg-sky-700",
+    decorClass: "",
     ringClass: "ring-cyan-300/85 border-cyan-300",
     motifVariant: "waves",
   },
   neon: {
-    headerBgClass:
-      "bg-gradient-to-r from-zinc-950 via-purple-900 to-fuchsia-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(34,211,238,0.35),transparent_50%)]",
+    headerBgClass: "bg-purple-900",
+    decorClass: "",
     ringClass: "ring-fuchsia-400/85 border-cyan-300",
     motifVariant: "grid",
   },
   vice: {
-    headerBgClass:
-      "bg-gradient-to-r from-fuchsia-700 via-pink-500 to-orange-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_80%_20%,rgba(253,186,116,0.4),transparent_55%)]",
+    headerBgClass: "bg-fuchsia-700",
+    decorClass: "",
     ringClass: "ring-pink-300/85 border-orange-300",
     motifVariant: "rays",
   },
   storm: {
-    headerBgClass: "bg-gradient-to-r from-slate-900 via-slate-700 to-indigo-900",
-    decorClass:
-      "bg-[radial-gradient(circle_at_75%_20%,rgba(167,139,250,0.35),transparent_55%)]",
+    headerBgClass: "bg-slate-800",
+    decorClass: "",
     ringClass: "ring-violet-400/80 border-violet-300",
     motifVariant: "rays",
   },
   cosmos: {
-    headerBgClass: "bg-gradient-to-r from-slate-950 via-indigo-900 to-purple-700",
-    decorClass:
-      "bg-[radial-gradient(circle_at_80%_25%,rgba(192,132,252,0.35),transparent_55%)]",
+    headerBgClass: "bg-indigo-950",
+    decorClass: "",
     ringClass: "ring-indigo-300/85 border-indigo-300",
     motifVariant: "stars",
   },
   snow: {
-    headerBgClass: "bg-gradient-to-r from-blue-900 via-sky-600 to-sky-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(224,242,254,0.45),transparent_55%)]",
+    headerBgClass: "bg-sky-700",
+    decorClass: "",
     ringClass: "ring-sky-200/90 border-sky-200",
     motifVariant: "snow",
   },
   lantern: {
-    headerBgClass: "bg-gradient-to-r from-indigo-950 via-red-800 to-amber-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(252,211,77,0.4),transparent_55%)]",
+    headerBgClass: "bg-red-800",
+    decorClass: "",
     ringClass: "ring-amber-300/85 border-amber-300",
     motifVariant: "lanterns",
   },
   arcade: {
-    headerBgClass: "bg-gradient-to-r from-indigo-950 via-violet-800 to-fuchsia-700",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(232,121,249,0.35),transparent_50%)]",
+    headerBgClass: "bg-violet-900",
+    decorClass: "",
     ringClass: "ring-violet-400/85 border-fuchsia-300",
     motifVariant: "grid",
     mono: true,
   },
   koi: {
-    headerBgClass: "bg-gradient-to-r from-teal-950 via-teal-700 to-cyan-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_82%_20%,rgba(251,146,60,0.35),transparent_55%)]",
+    headerBgClass: "bg-teal-800",
+    decorClass: "",
     ringClass: "ring-teal-300/85 border-orange-300",
     motifVariant: "waves",
   },
   blockcraft: {
-    headerBgClass: "bg-gradient-to-r from-stone-900 via-emerald-800 to-lime-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(190,242,100,0.3),transparent_55%)]",
+    headerBgClass: "bg-emerald-800",
+    decorClass: "",
     ringClass: "ring-lime-400/80 border-lime-300",
     motifVariant: "grid",
     mono: true,
   },
   platformer: {
-    headerBgClass: "bg-gradient-to-r from-sky-800 via-sky-500 to-orange-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(253,224,71,0.4),transparent_55%)]",
+    headerBgClass: "bg-sky-600",
+    decorClass: "",
     ringClass: "ring-yellow-300/85 border-yellow-300",
     motifVariant: "stars",
     mono: true,
   },
   racing: {
-    headerBgClass: "bg-gradient-to-r from-zinc-900 via-red-700 to-red-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(254,202,202,0.3),transparent_55%)]",
+    headerBgClass: "bg-red-700",
+    decorClass: "",
     ringClass: "ring-red-400/85 border-red-300",
     motifVariant: "rays",
   },
   tet: {
-    headerBgClass: "bg-gradient-to-r from-red-950 via-red-700 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_82%_20%,rgba(253,224,71,0.42),transparent_55%)]",
+    headerBgClass: "bg-red-700",
+    decorClass: "",
     ringClass: "ring-yellow-400/85 border-yellow-300",
     motifVariant: "lanterns",
   },
   halloween: {
-    headerBgClass: "bg-gradient-to-r from-purple-950 via-violet-800 to-orange-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(251,146,60,0.38),transparent_55%)]",
+    headerBgClass: "bg-violet-900",
+    decorClass: "",
     ringClass: "ring-orange-400/85 border-orange-300",
     motifVariant: "stars",
   },
   christmas: {
-    headerBgClass: "bg-gradient-to-r from-green-950 via-emerald-800 to-red-700",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(254,202,202,0.32),transparent_55%)]",
+    headerBgClass: "bg-emerald-800",
+    decorClass: "",
     ringClass: "ring-emerald-300/85 border-red-300",
     motifVariant: "snow",
   },
   midautumn: {
-    headerBgClass: "bg-gradient-to-r from-indigo-950 via-amber-800 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_82%_20%,rgba(254,240,138,0.42),transparent_55%)]",
+    headerBgClass: "bg-amber-800",
+    decorClass: "",
     ringClass: "ring-amber-300/85 border-amber-300",
     motifVariant: "lanterns",
   },
   valentine: {
-    headerBgClass: "bg-gradient-to-r from-rose-950 via-rose-700 to-pink-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(253,164,175,0.4),transparent_55%)]",
+    headerBgClass: "bg-rose-700",
+    decorClass: "",
     ringClass: "ring-rose-300/85 border-rose-300",
     motifVariant: "hearts",
   },
   floral: {
-    headerBgClass: "bg-gradient-to-r from-rose-900 via-pink-600 to-rose-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(251,207,232,0.42),transparent_55%)]",
+    headerBgClass: "bg-pink-700",
+    decorClass: "",
     ringClass: "ring-pink-300/85 border-pink-300",
     motifVariant: "petals",
   },
   teachers: {
-    headerBgClass: "bg-gradient-to-r from-teal-950 via-teal-700 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(252,211,77,0.35),transparent_55%)]",
+    headerBgClass: "bg-teal-800",
+    decorClass: "",
     ringClass: "ring-amber-300/85 border-teal-300",
     motifVariant: "stars",
   },
   mensday: {
-    headerBgClass: "bg-gradient-to-r from-slate-950 via-sky-800 to-cyan-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(103,232,249,0.35),transparent_55%)]",
+    headerBgClass: "bg-sky-800",
+    decorClass: "",
     ringClass: "ring-cyan-300/85 border-cyan-300",
     motifVariant: "rays",
   },
   national: {
-    headerBgClass: "bg-gradient-to-r from-red-950 via-red-700 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_82%_20%,rgba(253,224,71,0.42),transparent_55%)]",
+    headerBgClass: "bg-red-700",
+    decorClass: "",
     ringClass: "ring-yellow-400/85 border-red-300",
     motifVariant: "stars",
   },
   heritage: {
-    headerBgClass: "bg-gradient-to-r from-stone-950 via-amber-800 to-amber-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_82%_20%,rgba(251,191,36,0.35),transparent_55%)]",
+    headerBgClass: "bg-amber-800",
+    decorClass: "",
     ringClass: "ring-amber-400/80 border-amber-300",
     motifVariant: "rays",
   },
   lotus: {
-    headerBgClass: "bg-gradient-to-r from-teal-950 via-pink-700 to-pink-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(251,207,232,0.4),transparent_55%)]",
+    headerBgClass: "bg-pink-700",
+    decorClass: "",
     ringClass: "ring-pink-300/85 border-pink-300",
     motifVariant: "petals",
   },
   kids: {
-    headerBgClass: "bg-gradient-to-r from-indigo-900 via-sky-500 to-orange-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(253,224,71,0.45),transparent_55%)]",
+    headerBgClass: "bg-sky-600",
+    decorClass: "",
     ringClass: "ring-yellow-300/85 border-sky-300",
     motifVariant: "stars",
   },
   easter: {
-    headerBgClass: "bg-gradient-to-r from-violet-950 via-purple-600 to-emerald-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(167,243,208,0.4),transparent_55%)]",
+    headerBgClass: "bg-purple-700",
+    decorClass: "",
     ringClass: "ring-violet-300/85 border-emerald-300",
     motifVariant: "stars",
   },
   spring: {
-    headerBgClass: "bg-gradient-to-r from-green-950 via-emerald-700 to-lime-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(217,249,157,0.4),transparent_55%)]",
+    headerBgClass: "bg-emerald-700",
+    decorClass: "",
     ringClass: "ring-green-300/85 border-lime-300",
     motifVariant: "leaves",
   },
   harvest: {
-    headerBgClass: "bg-gradient-to-r from-amber-950 via-orange-700 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_20%,rgba(253,186,116,0.4),transparent_55%)]",
+    headerBgClass: "bg-orange-700",
+    decorClass: "",
     ringClass: "ring-orange-300/85 border-amber-300",
     motifVariant: "leaves",
   },
   memorial: {
-    headerBgClass: "bg-gradient-to-r from-stone-950 via-stone-800 to-amber-800",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(251,191,36,0.28),transparent_55%)]",
+    headerBgClass: "bg-stone-800",
+    decorClass: "",
     ringClass: "ring-amber-400/75 border-amber-300",
     motifVariant: "embers",
   },
   pirate: {
-    headerBgClass: "bg-gradient-to-r from-slate-900 via-sky-700 to-cyan-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(252,211,77,0.3),transparent_55%)]",
+    headerBgClass: "bg-sky-800",
+    decorClass: "",
     ringClass: "ring-amber-300/85 border-sky-300",
     motifVariant: "waves",
   },
   ninja: {
-    headerBgClass: "bg-gradient-to-r from-slate-950 via-slate-800 to-red-700",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(248,113,113,0.35),transparent_55%)]",
+    headerBgClass: "bg-slate-900",
+    decorClass: "",
     ringClass: "ring-red-400/85 border-slate-300",
     motifVariant: "embers",
   },
   rocket: {
-    headerBgClass: "bg-gradient-to-r from-indigo-950 via-indigo-700 to-orange-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(253,186,116,0.38),transparent_55%)]",
+    headerBgClass: "bg-indigo-800",
+    decorClass: "",
     ringClass: "ring-indigo-300/85 border-orange-300",
     motifVariant: "stars",
   },
   jungle: {
-    headerBgClass: "bg-gradient-to-r from-green-950 via-green-700 to-lime-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(190,242,100,0.38),transparent_55%)]",
+    headerBgClass: "bg-green-800",
+    decorClass: "",
     ringClass: "ring-green-300/85 border-lime-300",
     motifVariant: "leaves",
   },
   cyberpunk: {
-    headerBgClass: "bg-gradient-to-r from-slate-950 via-fuchsia-800 to-cyan-600",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(34,211,238,0.38),transparent_50%)]",
+    headerBgClass: "bg-fuchsia-900",
+    decorClass: "",
     ringClass: "ring-cyan-300/85 border-pink-400",
     motifVariant: "grid",
     mono: true,
   },
   steampunk: {
-    headerBgClass: "bg-gradient-to-r from-stone-950 via-amber-800 to-amber-500",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(252,211,77,0.35),transparent_55%)]",
+    headerBgClass: "bg-amber-900",
+    decorClass: "",
     ringClass: "ring-amber-400/80 border-amber-300",
     motifVariant: "rays",
   },
   candy: {
-    headerBgClass: "bg-gradient-to-r from-pink-500 via-fuchsia-500 to-sky-400",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(255,255,255,0.35),transparent_55%)]",
+    headerBgClass: "bg-pink-600",
+    decorClass: "",
     ringClass: "ring-pink-300/85 border-sky-300",
     motifVariant: "hearts",
   },
   kawaii: {
-    headerBgClass: "bg-gradient-to-r from-pink-200 via-rose-200 to-violet-200",
-    decorClass:
-      "bg-[radial-gradient(circle_at_85%_25%,rgba(255,255,255,0.6),transparent_55%)]",
+    headerBgClass: "bg-pink-200",
+    decorClass: "",
     ringClass: "ring-pink-300/90 border-pink-300",
     motifVariant: "hearts",
     isLight: true,

@@ -300,3 +300,50 @@ export async function searchMessages(
 export async function sendPresenceHeartbeat(active = true): Promise<void> {
   await api.post("/api/v1/messages/presence/heartbeat", { active });
 }
+
+export async function createPoll(
+  conversationId: string,
+  payload: {
+    question: string;
+    options: string[];
+    allowMultiple?: boolean;
+    allowAddOptions?: boolean;
+  },
+): Promise<ChatMessage> {
+  return api.post<ChatMessage>(
+    `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/polls`,
+    {
+      question: payload.question,
+      options: payload.options,
+      allow_multiple: payload.allowMultiple ?? true,
+      allow_add_options: payload.allowAddOptions ?? true,
+    },
+  );
+}
+
+export async function togglePollVote(
+  pollId: string,
+  optionId: string,
+): Promise<ChatMessage> {
+  return api.post<ChatMessage>(
+    `/api/v1/messages/polls/${encodeURIComponent(pollId)}/vote`,
+    { option_id: optionId },
+  );
+}
+
+export async function addPollOption(
+  pollId: string,
+  text: string,
+): Promise<ChatMessage> {
+  return api.post<ChatMessage>(
+    `/api/v1/messages/polls/${encodeURIComponent(pollId)}/options`,
+    { text },
+  );
+}
+
+export async function closePoll(pollId: string): Promise<ChatMessage> {
+  return api.post<ChatMessage>(
+    `/api/v1/messages/polls/${encodeURIComponent(pollId)}/close`,
+    {},
+  );
+}

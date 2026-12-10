@@ -167,6 +167,7 @@ export function NewChatDialog({
               placeholder={t("messages.groupNamePlaceholder")}
               aria-label={t("messages.groupNamePlaceholder")}
               maxLength={120}
+              className="focus-visible:border-border focus-visible:ring-0"
             />
             {selectedUsers.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
@@ -196,6 +197,7 @@ export function NewChatDialog({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("messages.searchPeoplePlaceholder")}
           leadingIcon={<Search className="size-4" />}
+          className="focus-visible:border-border focus-visible:ring-0"
           autoFocus
         />
 

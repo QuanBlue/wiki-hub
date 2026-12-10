@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  BarChart3,
   FileText,
   Paperclip,
+  Plus,
   SendHorizontal,
   Smile,
   ThumbsUp,
@@ -19,7 +21,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-import { WikiPagePicker } from "@/components/messages/wiki-page-picker";
+import { WikiPagePickerPanel } from "@/components/messages/wiki-page-picker";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +75,7 @@ export function MessageComposer({
   onSend,
   onSaveEdit,
   onTypingChange,
+  onCreatePoll,
   compact = false,
 }: {
   replyTo?: ChatMessage | null;
@@ -89,6 +92,7 @@ export function MessageComposer({
   }) => Promise<void>;
   onSaveEdit: (messageId: string, body: string) => Promise<void>;
   onTypingChange?: (isTyping: boolean) => void;
+  onCreatePoll?: () => void;
   compact?: boolean;
 }) {
   const { t } = useTranslation();
@@ -97,7 +101,7 @@ export function MessageComposer({
   const [sharedPage, setSharedPage] = useState<SearchResultPage | null>(null);
   const [sending, setSending] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [pagePickerOpen, setPagePickerOpen] = useState(false);
+  const [moreMode, setMoreMode] = useState<"closed" | "menu" | "wiki">("closed");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [mention, setMention] = useState<{
     query: string;
@@ -591,6 +595,81 @@ export function MessageComposer({
       <div className="flex items-end gap-1.5">
         {!editingMessage ? (
           <>
+            <Popover
+              open={moreMode !== "closed"}
+              onOpenChange={(next) => setMoreMode(next ? "menu" : "closed")}
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("messages.moreActions")}
+                      className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
+                    >
+                      <Plus
+                        className={cn(
+                          "size-4 transition-transform duration-150",
+                          moreMode !== "closed" && "rotate-45",
+                        )}
+                        aria-hidden
+                      />
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>{t("messages.moreActions")}</TooltipContent>
+              </Tooltip>
+              <PopoverContent
+                side="top"
+                align="start"
+                sideOffset={10}
+                className={cn(
+                  "shadow-xl",
+                  moreMode === "wiki" ? "w-72 p-2" : "w-60 rounded-2xl p-1.5",
+                )}
+              >
+                {moreMode === "wiki" ? (
+                  <WikiPagePickerPanel
+                    open
+                    onSelect={(page) => {
+                      setSharedPage(page);
+                      setMoreMode("closed");
+                    }}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    {onCreatePoll ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMode("closed");
+                          onCreatePoll();
+                        }}
+                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <BarChart3 className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="truncate">{t("messages.createPoll")}</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setMoreMode("wiki")}
+                      className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
+                        <FileText className="size-3.5" aria-hidden />
+                      </span>
+                      <span className="truncate">{t("messages.shareWikiPage")}</span>
+                    </button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+
             <input
               ref={fileInputRef}
               type="file"
@@ -616,28 +695,10 @@ export function MessageComposer({
               </TooltipTrigger>
               <TooltipContent>{t("messages.attachFile")}</TooltipContent>
             </Tooltip>
-
-            <WikiPagePicker
-              open={pagePickerOpen}
-              onOpenChange={setPagePickerOpen}
-              onSelect={(page) => setSharedPage(page)}
-              tooltip={t("messages.shareWikiPage")}
-              trigger={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("messages.shareWikiPage")}
-                  className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
-                >
-                  <FileText className="size-4" aria-hidden />
-                </Button>
-              }
-            />
           </>
         ) : null}
 
-        <div className="bg-surface-hover/85 focus-within:border-primary/50 focus-within:bg-surface focus-within:ring-ring flex min-w-0 flex-1 items-end rounded-[20px] border border-transparent px-3 py-1 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2">
+        <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex min-w-0 flex-1 items-end rounded-[20px] border border-transparent px-3 py-1 transition-colors duration-150">
           <textarea
             ref={textareaRef}
             rows={1}

@@ -72,6 +72,7 @@ export function GroupRenameDialog({
           onChange={(e) => setTitle(e.target.value)}
           maxLength={120}
           placeholder={t("messages.groupNamePlaceholder")}
+          className="focus-visible:border-border focus-visible:ring-0"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();

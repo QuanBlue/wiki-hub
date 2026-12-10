@@ -2790,32 +2790,16 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   }
 }
 
-/* User-to-user messaging polish: gradient outgoing bubbles & smooth typing wave */
+/* User-to-user messaging polish: flat solid outgoing bubbles, theme watermarks & typing wave */
 .wh-chat-bubble-mine {
-  background: var(
-    --wh-chat-bubble-bg,
-    linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--primary) 92%, white),
-      var(--primary) 42%,
-      color-mix(in oklab, var(--primary) 90%, black)
-    )
-  );
+  background-color: var(--wh-chat-bubble-bg, var(--primary));
   color: var(--wh-chat-bubble-fg, var(--primary-foreground));
 }
 
 .dark .wh-chat-bubble-mine {
-  background: var(
+  background-color: var(
     --wh-chat-bubble-bg-dark,
-    var(
-      --wh-chat-bubble-bg,
-      linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--primary) 94%, white),
-        var(--primary) 50%,
-        color-mix(in oklab, var(--primary) 86%, black)
-      )
-    )
+    var(--wh-chat-bubble-bg, var(--primary))
   );
   color: var(
     --wh-chat-bubble-fg-dark,
@@ -2831,6 +2815,14 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   background-color: var(--wh-chat-canvas-dark, transparent);
 }
 
+.wh-chat-backdrop-ink {
+  color: var(--wh-chat-accent, var(--primary));
+}
+
+.dark .wh-chat-backdrop-ink {
+  color: var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary)));
+}
+
 .wh-chat-accent-text {
   color: var(--wh-chat-accent, var(--primary));
 }
@@ -2844,7 +2836,7 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .wh-chat-accent-bg {
-  background: var(
+  background-color: var(
     --wh-chat-bubble-bg,
     var(--wh-chat-accent, var(--primary))
   );
@@ -2852,12 +2844,9 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .dark .wh-chat-accent-bg {
-  background: var(
+  background-color: var(
     --wh-chat-bubble-bg-dark,
-    var(
-      --wh-chat-bubble-bg,
-      var(--wh-chat-accent-dark, var(--primary))
-    )
+    var(--wh-chat-bubble-bg, var(--wh-chat-accent-dark, var(--primary)))
   );
   color: var(
     --wh-chat-bubble-fg-dark,

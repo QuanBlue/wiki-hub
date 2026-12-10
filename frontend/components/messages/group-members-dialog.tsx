@@ -103,6 +103,7 @@ export function GroupMembersDialog({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("messages.searchPeoplePlaceholder")}
           leadingIcon={<Search className="size-4" />}
+          className="focus-visible:border-border focus-visible:ring-0"
           autoFocus
         />
 
