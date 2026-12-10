@@ -11,13 +11,40 @@ from typing import Any
 
 from redis.exceptions import RedisError
 
+from app.core.exceptions import RateLimitedError
 from app.core.logging import get_logger
 from app.core.redis import get_redis
 
 logger = get_logger(__name__)
 
 _CHANNEL_PREFIX = "wikihub:messages:user:"
+MAX_CONCURRENT_STREAMS_PER_USER = 8
 _local_subscribers: dict[str, set[asyncio.Queue[str]]] = {}
+_active_streams: dict[str, int] = {}
+
+
+def acquire_stream_slot(user_id: uuid.UUID) -> None:
+    """Reserve a concurrent SSE slot for ``user_id``, capping open connections per user."""
+    uid = str(user_id)
+    current = _active_streams.get(uid, 0)
+    if current >= MAX_CONCURRENT_STREAMS_PER_USER:
+        raise RateLimitedError("Too many active messaging streams.")
+    _active_streams[uid] = current + 1
+
+
+def release_stream_slot(user_id: uuid.UUID) -> None:
+    """Release a previously reserved SSE slot for ``user_id``."""
+    uid = str(user_id)
+    current = _active_streams.get(uid, 0)
+    if current <= 1:
+        _active_streams.pop(uid, None)
+    else:
+        _active_streams[uid] = current - 1
+
+
+def clear_stream_slots() -> None:
+    """Reset active stream slot counters (primarily for tests)."""
+    _active_streams.clear()
 
 
 def user_channel(user_id: uuid.UUID | str) -> str:

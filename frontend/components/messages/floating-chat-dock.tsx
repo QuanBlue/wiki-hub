@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { getChatHeaderTheme } from "@/components/messages/chat-header-theme";
+import { getChatTheme } from "@/lib/messages/chat-themes";
 import { ConversationAvatar } from "@/components/messages/conversation-avatar";
 import { FloatingChatWindow } from "@/components/messages/floating-chat-window";
 import {
@@ -106,8 +107,12 @@ export function FloatingChatDock() {
                 conv.kind === "direct"
                   ? getOtherDirectParticipant(conv, currentUser.id)
                   : null;
-              const bubbleTheme = getChatHeaderTheme(other?.user.welcome_effect);
+              const convTheme = getChatTheme(conv.theme_key);
+              const bubbleTheme = convTheme
+                ? null
+                : getChatHeaderTheme(other?.user.welcome_effect);
               const BubbleEffectIcon = bubbleTheme?.Icon;
+              const ringClass = convTheme?.ringClass ?? bubbleTheme?.ringClass;
               return (
                 <div key={conv.id} className="group relative">
                   <Tooltip>
@@ -118,7 +123,7 @@ export function FloatingChatDock() {
                         aria-label={title}
                         className={cn(
                           "ring-surface border-border-strong/75 bg-surface hover:border-primary/80 focus-visible:ring-ring relative flex size-12 cursor-pointer items-center justify-center rounded-full border ring-2 shadow-[0_8px_24px_-4px_rgba(15,23,42,0.32),0_3px_8px_rgba(15,23,42,0.16)] transition-[transform,box-shadow,border-color] duration-150 hover:scale-105 hover:shadow-[0_12px_28px_-4px_rgba(15,23,42,0.4)] focus-visible:ring-2 focus-visible:outline-none dark:shadow-[0_10px_28px_rgba(0,0,0,0.72)]",
-                          bubbleTheme?.ringClass,
+                          ringClass,
                         )}
                       >
                         <ConversationAvatar

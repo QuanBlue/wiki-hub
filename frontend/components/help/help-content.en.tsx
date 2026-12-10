@@ -622,22 +622,27 @@ export const sectionsEn: HelpSection[] = [
             automatically if the owner leaves).
           </li>
           <li>
-            <strong>Files, images &amp; Wiki pages</strong>: attach multiple images or files via the
-            paperclip, drag-and-drop, or <Kbd>Ctrl+V</Kbd> clipboard paste, view photos in a
-            full-screen lightbox, and share rich WikiHub page cards (access checks are enforced per
-            viewer so private pages stay protected).
+            <strong>Files, images, links &amp; Wiki pages</strong>: attach multiple images or files
+            (up to 5 MB each) via the paperclip, drag-and-drop, or <Kbd>Ctrl+V</Kbd> clipboard
+            paste, view photos in a full-screen lightbox, unfurl rich link previews for web URLs,
+            and share rich WikiHub page cards (access checks are enforced per viewer so private pages
+            stay protected).
           </li>
           <li>
-            <strong>Reactions, replies, edit &amp; unsend</strong>: react with{" "}
-            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, quote any message to reply and jump to it later, edit your
-            own messages, or unsend a message (deleting uploaded attachments as well). Live online
-            presence, typing indicators, and seen avatars update over a shared real-time stream.
+            <strong>Reactions, replies, pins, forwarding, edit &amp; unsend</strong>: react with{" "}
+            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, quote any message to reply and jump to it later, pin
+            important messages to the conversation header, forward messages to other teammates or
+            groups, edit your own messages, or unsend a message (deleting uploaded attachments as
+            well). Live online presence, typing indicators, and seen avatars with read timestamps
+            update over a shared real-time stream.
           </li>
           <li>
-            <strong>Muting &amp; availability</strong>: mute noisy threads for 15 minutes, 1 hour, 8
-            hours, 24 hours, or until unmuted. Administrators can enable or disable user messaging
-            under <em>Administration &rarr; Settings</em>, and messaging is disabled while
-            impersonating another user.
+            <strong>Themes, nicknames, muting &amp; availability</strong>: customize any
+            conversation&apos;s color theme and member nicknames from the mini window header menu or
+            the right info panel, or mute noisy threads for 15 minutes, 1 hour, 8 hours, 24 hours,
+            or until unmuted. Administrators can enable or disable user messaging under{" "}
+            <em>Administration &rarr; Settings</em>, and messaging is disabled while impersonating
+            another user.
           </li>
         </ul>
       </>

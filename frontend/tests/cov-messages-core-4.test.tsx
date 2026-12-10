@@ -238,7 +238,7 @@ describe("MessageComposer full branch coverage", () => {
         />
       </LocaleProvider>,
     );
-    expect(screen.getByText("1 attachment(s)")).toBeInTheDocument();
+    expect(screen.getByText("Attachment")).toBeInTheDocument();
 
     // Send with pending promise: second click is ignored by `if (sending) return`
     const sendBtn = screen.getByRole("button", { name: "Send" });

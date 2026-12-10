@@ -770,4 +770,23 @@ describe("lib/messages/stream.ts", () => {
     clientThrow.broadcastDockSync(["c1"], []);
     clientThrow.close();
   });
+
+  it("closes stream cleanly without reconnect when receiving auth_revoked event", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+
+    const onEnvelope = vi.fn();
+    connectMessagesStream(onEnvelope);
+    const es = FakeEventSource.instances.at(-1)!;
+    expect(es.closed).toBe(false);
+
+    es.emit("auth_revoked", JSON.stringify({ type: "auth_revoked" }));
+    expect(es.closed).toBe(true);
+
+    // Even if timers advance or leader storage clears, stream stays permanently closed
+    vi.advanceTimersByTime(60_000);
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(window.localStorage.getItem("wikihub:chat-sse-leader")).toBeNull();
+  });
 });

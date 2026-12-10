@@ -160,6 +160,17 @@ export function getOtherDirectParticipant(
   );
 }
 
+export function getParticipantDisplayName(
+  part: ChatParticipant | null | undefined,
+): string {
+  if (!part) return "";
+  return (
+    part.nickname?.trim() ||
+    part.user.full_name.trim() ||
+    part.user.username
+  );
+}
+
 export function getConversationDisplayName(
   conv: ChatConversation,
   currentUserId: string | null | undefined,
@@ -169,7 +180,7 @@ export function getConversationDisplayName(
   }
   const other = getOtherDirectParticipant(conv, currentUserId);
   if (!other) return "Conversation";
-  return other.user.full_name.trim() || other.user.username;
+  return getParticipantDisplayName(other);
 }
 
 export function formatSystemEvent(
@@ -203,6 +214,34 @@ export function formatSystemEvent(
       });
     case "member_left":
       return t("messages.sysMemberLeft", { actor });
+    case "theme_changed": {
+      const themeKey =
+        typeof event.theme_key === "string" && event.theme_key
+          ? event.theme_key
+          : "";
+      if (!themeKey) {
+        return t("messages.sysThemeReset", { actor });
+      }
+      return t("messages.sysThemeChanged", {
+        actor,
+        theme: t(`messages.theme_${themeKey}`),
+      });
+    }
+    case "nickname_changed":
+      return t("messages.sysNicknameChanged", {
+        actor,
+        target: String(event.target_name ?? ""),
+        nickname: String(event.nickname ?? ""),
+      });
+    case "nickname_cleared":
+      return t("messages.sysNicknameCleared", {
+        actor,
+        target: String(event.target_name ?? ""),
+      });
+    case "message_pinned":
+      return t("messages.sysMessagePinned", { actor });
+    case "message_unpinned":
+      return t("messages.sysMessageUnpinned", { actor });
     default:
       return "";
   }
@@ -723,6 +762,7 @@ export function MessagesProvider({
                     ...p,
                     last_read_message_id: effectiveMessageId,
                     last_read_at: new Date().toISOString(),
+                    seen_at: new Date().toISOString(),
                   }
                 : p,
             ),
@@ -873,12 +913,28 @@ export function MessagesProvider({
                             ...p,
                             last_read_message_id: event.last_read_message_id,
                             last_read_at: event.last_read_at,
+                            seen_at: event.seen_at ?? event.last_read_at,
                           }
                         : p,
                     ),
                   }
                 : conv,
             ),
+          );
+          break;
+        }
+        case "pin.updated": {
+          setConversations((prev) =>
+            prev.map((conv) => {
+              if (conv.id !== event.conversation_id) return conv;
+              const cur = conv.pinned_count ?? 0;
+              return {
+                ...conv,
+                pinned_count: event.is_pinned
+                  ? cur + 1
+                  : Math.max(0, cur - 1),
+              };
+            }),
           );
           break;
         }

@@ -10,12 +10,14 @@ from unittest.mock import Mock
 import pytest
 from redis.exceptions import RedisError
 
+from app.core.exceptions import RateLimitedError
 from app.modules.messages import broker
 
 
 @pytest.fixture(autouse=True)
 def clear_local_subscribers() -> None:
     broker._local_subscribers.clear()
+    broker.clear_stream_slots()
 
 
 @pytest.mark.asyncio
@@ -151,3 +153,23 @@ async def test_push_local_with_full_queue_handles_empty(
 
     broker._push_local(uid, "frame")
     fake_queue.put_nowait.assert_called_once_with("frame")
+
+
+def test_stream_slot_cap_and_release() -> None:
+    uid = uuid.uuid4()
+    for _ in range(broker.MAX_CONCURRENT_STREAMS_PER_USER):
+        broker.acquire_stream_slot(uid)
+
+    with pytest.raises(RateLimitedError):
+        broker.acquire_stream_slot(uid)
+
+    for _ in range(broker.MAX_CONCURRENT_STREAMS_PER_USER):
+        broker.release_stream_slot(uid)
+    # Extra release is safe and map entry was removed
+    broker.release_stream_slot(uid)
+    assert str(uid) not in broker._active_streams
+
+    broker.acquire_stream_slot(uid)
+    assert broker._active_streams[str(uid)] == 1
+    broker.clear_stream_slots()
+    assert broker._active_streams == {}

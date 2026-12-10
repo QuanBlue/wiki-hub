@@ -1,0 +1,762 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ChatNicknamesDialog } from "@/components/messages/chat-nicknames-dialog";
+import { ChatThemeDialog } from "@/components/messages/chat-theme-dialog";
+import { FloatingChatWindow } from "@/components/messages/floating-chat-window";
+import { ForwardMessageDialog } from "@/components/messages/forward-message-dialog";
+import {
+  GroupMembersRosterDialog,
+  GroupRenameDialog,
+} from "@/components/messages/group-manage-dialogs";
+import { MessageComposer } from "@/components/messages/message-composer";
+import { MessageTimeline } from "@/components/messages/message-timeline";
+import type { StreamEventListener } from "@/components/messages/messages-provider";
+import { MessagesWorkspace } from "@/components/messages/messages-workspace";
+import { MessengerTopBarButton } from "@/components/messages/messenger-top-bar-button";
+import { PinnedMessagesBar } from "@/components/messages/pinned-messages-bar";
+import { PinnedMessagesDialog } from "@/components/messages/pinned-messages-dialog";
+import { LocaleProvider } from "@/lib/i18n/context";
+import { MAX_CHAT_ATTACHMENT_BYTES } from "@/lib/messages/api";
+import { CHAT_THEMES } from "@/lib/messages/chat-themes";
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatPinnedMessage,
+  ChatUser,
+  Me,
+} from "@/types/api";
+
+const m = vi.hoisted(() => ({
+  pathname: "/spaces/ENG",
+  currentUser: null as Me | null,
+  conversations: [] as ChatConversation[],
+  openWindowIds: [] as string[],
+  minimizedIds: [] as string[],
+  listeners: new Set<StreamEventListener>(),
+  routerPush: vi.fn(),
+  routerReplace: vi.fn(),
+  upsertConversation: vi.fn(),
+  removeConversation: vi.fn(),
+  setActiveWorkspaceConversationId: vi.fn(),
+  markConversationRead: vi.fn().mockResolvedValue(undefined),
+  toggleMute: vi.fn().mockResolvedValue(undefined),
+  sendTyping: vi.fn(),
+  openConversation: vi.fn(),
+  openDirectChat: vi.fn(),
+  minimizeWindow: vi.fn(),
+  closeWindow: vi.fn(),
+  setSoundEnabled: vi.fn(),
+  toggleDesktopNotify: vi.fn().mockResolvedValue("granted"),
+  requestDesktopNotify: vi.fn().mockResolvedValue("granted"),
+  toastError: vi.fn(),
+  updateConversationTheme: vi.fn(),
+  updateParticipantNickname: vi.fn(),
+  listPinnedMessages: vi.fn(),
+  pinMessage: vi.fn(),
+  unpinMessage: vi.fn(),
+  forwardMessage: vi.fn(),
+  renameGroup: vi.fn(),
+  uploadGroupAvatar: vi.fn(),
+  addGroupMembers: vi.fn(),
+  removeOrLeaveGroupMember: vi.fn(),
+  searchChatUsers: vi.fn(),
+  getConversation: vi.fn(),
+  listMessages: vi.fn(),
+  listConversationMedia: vi.fn(),
+  searchMessages: vi.fn(),
+  sendMessage: vi.fn(),
+  editMessage: vi.fn(),
+  unsendMessage: vi.fn(),
+  toggleReaction: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => m.pathname,
+  useRouter: () => ({ push: m.routerPush, replace: m.routerReplace }),
+}));
+
+vi.mock("sonner", () => ({
+  toast: { error: m.toastError, success: vi.fn() },
+}));
+
+vi.mock("@/lib/messages/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/messages/api")>()),
+  updateConversationTheme: m.updateConversationTheme,
+  updateParticipantNickname: m.updateParticipantNickname,
+  listPinnedMessages: m.listPinnedMessages,
+  pinMessage: m.pinMessage,
+  unpinMessage: m.unpinMessage,
+  forwardMessage: m.forwardMessage,
+  renameGroup: m.renameGroup,
+  uploadGroupAvatar: m.uploadGroupAvatar,
+  addGroupMembers: m.addGroupMembers,
+  removeOrLeaveGroupMember: m.removeOrLeaveGroupMember,
+  searchChatUsers: m.searchChatUsers,
+  getConversation: m.getConversation,
+  listMessages: m.listMessages,
+  listConversationMedia: m.listConversationMedia,
+  searchMessages: m.searchMessages,
+  sendMessage: m.sendMessage,
+  editMessage: m.editMessage,
+  unsendMessage: m.unsendMessage,
+  toggleReaction: m.toggleReaction,
+}));
+
+vi.mock("@/components/messages/messages-provider", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/components/messages/messages-provider")
+  >()),
+  useMessages: () => ({
+    chatEnabled: true,
+    isImpersonating: false,
+    currentUser: m.currentUser,
+    summary: { unread_messages: 3, unread_conversations: 1 },
+    conversations: m.conversations,
+    conversationsLoaded: true,
+    presence: {},
+    typingByConversation: {},
+    openWindowIds: m.openWindowIds,
+    minimizedIds: m.minimizedIds,
+    activeWorkspaceConversationId: m.conversations[0]?.id ?? null,
+    setActiveWorkspaceConversationId: m.setActiveWorkspaceConversationId,
+    soundEnabled: true,
+    setSoundEnabled: m.setSoundEnabled,
+    desktopNotifyEnabled: false,
+    desktopNotifyPermission: "default" as const,
+    toggleDesktopNotify: m.toggleDesktopNotify,
+    requestDesktopNotify: m.requestDesktopNotify,
+    openDirectChat: m.openDirectChat,
+    openConversation: m.openConversation,
+    minimizeWindow: m.minimizeWindow,
+    closeWindow: m.closeWindow,
+    markConversationRead: m.markConversationRead,
+    toggleMute: m.toggleMute,
+    sendTyping: m.sendTyping,
+    refreshConversations: vi.fn().mockResolvedValue(undefined),
+    refreshSummary: vi.fn().mockResolvedValue(undefined),
+    upsertConversation: m.upsertConversation,
+    removeConversation: m.removeConversation,
+    subscribeEvents: (fn: StreamEventListener) => {
+      m.listeners.add(fn);
+      return () => {
+        m.listeners.delete(fn);
+      };
+    },
+  }),
+}));
+
+const ALICE: ChatUser = {
+  id: "u-alice",
+  username: "alice",
+  full_name: "Alice Nguyen",
+  avatar_url: null,
+  is_online: true,
+  last_active_at: null,
+};
+
+const BOB: ChatUser = {
+  id: "u-bob",
+  username: "bob",
+  full_name: "Bob Tran",
+  avatar_url: null,
+  is_online: true,
+  last_active_at: null,
+};
+
+const CHARLIE: ChatUser = {
+  id: "u-charlie",
+  username: "charlie",
+  full_name: "Charlie Le",
+  avatar_url: null,
+  is_online: false,
+  last_active_at: null,
+};
+
+const ME_ALICE: Me = {
+  id: ALICE.id,
+  username: ALICE.username,
+  full_name: ALICE.full_name,
+  email: "alice@example.com",
+  avatar_url: null,
+} as Me;
+
+function makeGroupConversation(
+  overrides: Partial<ChatConversation> = {},
+): ChatConversation {
+  return {
+    id: "c-group",
+    kind: "group",
+    title: "Design Guild",
+    avatar_url: null,
+    avatar_updated_at: null,
+    theme_key: null,
+    is_muted: false,
+    muted_until: null,
+    unread_count: 0,
+    last_message_at: "2026-12-10T10:00:00Z",
+    created_at: "2026-12-01T00:00:00Z",
+    last_message: null,
+    participants: [
+      {
+        user: ALICE,
+        role: "owner",
+        nickname: null,
+        joined_at: "2026-12-01T00:00:00Z",
+        last_read_message_id: null,
+        last_read_at: null,
+        seen_at: null,
+      },
+      {
+        user: BOB,
+        role: "member",
+        nickname: null,
+        joined_at: "2026-12-01T00:00:00Z",
+        last_read_message_id: "m-seen",
+        last_read_at: "2026-12-10T10:05:00Z",
+        seen_at: "2026-12-10T10:06:00Z",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: "m-1",
+    conversation_id: "c-group",
+    sender_id: ALICE.id,
+    sender: ALICE,
+    kind: "text",
+    body: "Hello team",
+    system_event: null,
+    reply_to_id: null,
+    reply_to: null,
+    shared_page: null,
+    link_preview: null,
+    attachments: [],
+    reactions: [],
+    mentions: [],
+    is_pinned: false,
+    is_forwarded: false,
+    edited_at: null,
+    deleted_at: null,
+    created_at: "2026-12-10T10:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("Chat v2 new features & Messenger UI", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.currentUser = ME_ALICE;
+    m.pathname = "/spaces/ENG";
+    m.openWindowIds = [];
+    m.minimizedIds = [];
+    m.conversations = [makeGroupConversation()];
+    m.listPinnedMessages.mockResolvedValue([]);
+    m.listMessages.mockResolvedValue({ items: [], has_more_before: false });
+    m.listConversationMedia.mockResolvedValue([]);
+    m.searchChatUsers.mockResolvedValue([CHARLIE]);
+    m.searchMessages.mockResolvedValue({ items: [] });
+  });
+
+  it("renders emoji-only messages borderless, auto-linkifies safe URLs with LinkPreviewEmbed, shows seen_at tooltips, and has zero DOM title attributes", () => {
+    const conv = makeGroupConversation();
+    const emojiSingle = makeMessage({ id: "m-e1", body: "👍" });
+    const emojiDouble = makeMessage({ id: "m-e2", body: "❤️🔥" });
+    const mixedEmoji = makeMessage({ id: "m-mix", body: "Hello 👍" });
+    const fourEmojis = makeMessage({ id: "m-4e", body: "😀😃😄😁" });
+    const unsafeText = makeMessage({
+      id: "m-unsafe",
+      body: "Do not link javascript:alert(1)",
+    });
+    const linkMsg = makeMessage({
+      id: "m-seen",
+      body: "Check https://example.com/guide @bob",
+      mentions: ["bob"],
+      is_forwarded: true,
+      is_pinned: true,
+      link_preview: {
+        url: "https://example.com/guide",
+        title: "Architecture Guide",
+        description: "Deep dive into messaging.",
+        site_name: "WikiDocs",
+        image_url: "https://example.com/og.png",
+        favicon_url: null,
+      },
+    });
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={conv}
+          messages={[
+            emojiSingle,
+            emojiDouble,
+            mixedEmoji,
+            fourEmojis,
+            unsafeText,
+            linkMsg,
+          ]}
+          currentUserId={ALICE.id}
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    // 1–3 emojis render borderless via [data-emoji-only="true"], mixed & 4+ stay in bubbles
+    const emojiNodes = container.querySelectorAll('[data-emoji-only="true"]');
+    expect(emojiNodes).toHaveLength(2);
+    expect(emojiNodes[0]).toHaveTextContent("👍");
+    expect(emojiNodes[0]!.className).not.toContain("wh-chat-bubble-mine");
+    expect(emojiNodes[1]).toHaveTextContent("❤️🔥");
+
+    const mixRow = container.querySelector('[data-message-id="m-mix"]')!;
+    expect(mixRow.querySelector('[data-emoji-only="true"]')).toBeNull();
+    expect(mixRow.querySelector(".wh-chat-bubble-mine")).not.toBeNull();
+
+    const fourRow = container.querySelector('[data-message-id="m-4e"]')!;
+    expect(fourRow.querySelector('[data-emoji-only="true"]')).toBeNull();
+    expect(fourRow.querySelector(".wh-chat-bubble-mine")).not.toBeNull();
+
+    // Auto-linkified safe URL & no javascript: links
+    const extLink = screen.getByRole("link", {
+      name: "https://example.com/guide",
+    });
+    expect(extLink).toHaveAttribute("href", "https://example.com/guide");
+    expect(extLink).toHaveAttribute("target", "_blank");
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+
+    // LinkPreviewEmbed card, no-referrer policy & broken image fallback
+    expect(screen.getByText("Architecture Guide")).toBeInTheDocument();
+    expect(screen.getByText("WikiDocs")).toBeInTheDocument();
+    const ogImg = container.querySelector(
+      'img[src="https://example.com/og.png"]',
+    ) as HTMLImageElement;
+    expect(ogImg).not.toBeNull();
+    expect(ogImg).toHaveAttribute("referrerpolicy", "no-referrer");
+    fireEvent.error(ogImg);
+    expect(
+      container.querySelector('img[src="https://example.com/og.png"]'),
+    ).toBeNull();
+
+    // Forwarded & Pinned tags
+    expect(screen.getByText("Forwarded")).toBeInTheDocument();
+    expect(screen.getByText("Pinned")).toBeInTheDocument();
+
+    // Per-user seen_at accessible label (no native title attribute)
+    expect(
+      screen.getByLabelText(/^Seen by Bob Tran at /),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll("[title]")).toHaveLength(0);
+  });
+
+  it("renders borderless composer reply banner, enforces 5 MB file limit, and avoids DOM title tooltips", () => {
+    const replyTarget = makeMessage({
+      id: "m-rep",
+      sender: BOB,
+      sender_id: BOB.id,
+      body: "",
+      attachments: [
+        {
+          id: "att-1",
+          message_id: "m-rep",
+          filename: "spec.pdf",
+          content_type: "application/pdf",
+          size_bytes: 100,
+          is_image: false,
+          content_url: "/att-1",
+          created_at: "2026-12-10T00:00:00Z",
+        },
+      ],
+    });
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageComposer
+          replyTo={replyTarget}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSaveEdit={vi.fn().mockResolvedValue(undefined)}
+          onCancelReplyOrEdit={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const bannerTitle = screen.getByText("Replying to Bob Tran");
+    expect(bannerTitle.parentElement!.parentElement!.className).not.toMatch(
+      /\bborder-l/,
+    );
+    expect(screen.getByText("Attachment")).toBeInTheDocument();
+
+    // > 5 MB file rejected with toast error and not queued
+    const fileInput = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const huge = new File(["x"], "huge.zip", { type: "application/zip" });
+    Object.defineProperty(huge, "size", {
+      value: MAX_CHAT_ATTACHMENT_BYTES + 1,
+    });
+    fireEvent.change(fileInput, { target: { files: [huge] } });
+    expect(m.toastError).toHaveBeenCalledWith(
+      "Each file must be 5 MB or smaller",
+    );
+    expect(screen.queryByText("huge.zip")).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[title]")).toHaveLength(0);
+  });
+
+  it("supports PinnedMessagesBar and PinnedMessagesDialog jump, unpin, and modal actions", async () => {
+    const user = userEvent.setup();
+    const conv = makeGroupConversation();
+    const pin1: ChatPinnedMessage = {
+      id: "p-1",
+      conversation_id: conv.id,
+      message_id: "m-1",
+      message: makeMessage({ id: "m-1", body: "Important release note" }),
+      pinned_by: ALICE,
+      pinned_at: "2026-12-10T10:10:00Z",
+    };
+    const pin2: ChatPinnedMessage = {
+      id: "p-2",
+      conversation_id: conv.id,
+      message_id: "m-2",
+      message: makeMessage({ id: "m-2", body: "Older pin" }),
+      pinned_by: ALICE,
+      pinned_at: "2026-12-10T09:10:00Z",
+    };
+
+    const onJump = vi.fn();
+    const onOpenAll = vi.fn();
+    const onUnpin = vi.fn();
+
+    const { rerender } = render(
+      <LocaleProvider initialLocale="en">
+        <PinnedMessagesBar
+          pins={[pin1]}
+          onJumpToMessage={onJump}
+          onOpenAll={onOpenAll}
+          onUnpin={onUnpin}
+        />
+      </LocaleProvider>,
+    );
+
+    await user.click(screen.getByText("Important release note"));
+    expect(onJump).toHaveBeenCalledWith("m-1");
+    await user.click(screen.getByRole("button", { name: "Unpin" }));
+    expect(onUnpin).toHaveBeenCalledWith(pin1.message);
+    await user.click(screen.getByRole("button", { name: "View all" }));
+    expect(onOpenAll).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <>
+          <PinnedMessagesBar
+            pins={[pin1, pin2]}
+            onJumpToMessage={onJump}
+            onOpenAll={onOpenAll}
+            onUnpin={onUnpin}
+          />
+          <PinnedMessagesDialog
+            conversation={conv}
+            pins={[pin1, pin2]}
+            open
+            onOpenChange={vi.fn()}
+            onJumpToMessage={onJump}
+            onUnpin={onUnpin}
+          />
+        </>
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByText("2 pinned")).toBeInTheDocument();
+    const dlg = screen.getByRole("dialog", { name: "Pinned messages" });
+    await user.click(within(dlg).getByText("Older pin"));
+    expect(onJump).toHaveBeenCalledWith("m-2");
+    await user.click(within(dlg).getAllByRole("button", { name: "Unpin" })[0]!);
+    expect(onUnpin).toHaveBeenCalledWith(pin1.message);
+  });
+
+  it("supports ChatThemeDialog, ChatNicknamesDialog, ForwardMessageDialog, and GroupManageDialogs", async () => {
+    const user = userEvent.setup();
+    const conv = makeGroupConversation({ theme_key: "berry" });
+    const themedConv = makeGroupConversation({ theme_key: "ocean" });
+    m.updateConversationTheme.mockResolvedValue(themedConv);
+
+    const { rerender } = render(
+      <LocaleProvider initialLocale="en">
+        <ChatThemeDialog
+          conversation={conv}
+          open
+          onOpenChange={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    // 14 theme buttons + 1 Default button = 15 choices inside grid
+    expect(CHAT_THEMES).toHaveLength(14);
+    await user.click(screen.getByRole("button", { name: "Ocean" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", "ocean"),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Default" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", null),
+    );
+
+    // Nicknames dialog: save + clear
+    const nickUpdated = makeGroupConversation({
+      participants: [
+        conv.participants[0]!,
+        { ...conv.participants[1]!, nickname: "Bobby" },
+      ],
+    });
+    m.updateParticipantNickname.mockResolvedValue(nickUpdated);
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <ChatNicknamesDialog
+          conversation={nickUpdated}
+          open
+          onOpenChange={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const bobInput = screen.getByLabelText("Nickname for Bob Tran");
+    await user.clear(bobInput);
+    await user.type(bobInput, "Bobster{enter}");
+    await waitFor(() =>
+      expect(m.updateParticipantNickname).toHaveBeenCalledWith(
+        "c-group",
+        "u-bob",
+        "Bobster",
+      ),
+    );
+    await user.click(screen.getAllByRole("button", { name: "Clear nickname" })[0]!);
+    await waitFor(() =>
+      expect(m.updateParticipantNickname).toHaveBeenCalledWith(
+        "c-group",
+        "u-bob",
+        null,
+      ),
+    );
+
+    // Forward message dialog: forward to conversation and searched user
+    const msg = makeMessage({ id: "m-fwd", body: "Please share" });
+    m.forwardMessage.mockResolvedValue([makeMessage({ id: "m-copy" })]);
+    m.getConversation.mockResolvedValue(makeGroupConversation({ id: "c-new" }));
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <ForwardMessageDialog message={msg} open onOpenChange={vi.fn()} />
+      </LocaleProvider>,
+    );
+
+    await user.click(screen.getAllByRole("button", { name: "Send" })[0]!);
+    await waitFor(() =>
+      expect(m.forwardMessage).toHaveBeenCalledWith("m-fwd", {
+        conversationIds: ["c-group"],
+      }),
+    );
+    expect(screen.getByText("Sent")).toBeInTheDocument();
+
+    await user.type(
+      screen.getByPlaceholderText("Search people..."),
+      "charlie",
+    );
+    expect(await screen.findByText("Charlie Le")).toBeInTheDocument();
+    const charlieRow = screen.getByText("Charlie Le").closest("div")!;
+    await user.click(within(charlieRow).getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(m.forwardMessage).toHaveBeenCalledWith("m-fwd", {
+        userIds: ["u-charlie"],
+      }),
+    );
+
+    // GroupRenameDialog & GroupMembersRosterDialog (rendered sequentially so Radix modals don't stack)
+    m.renameGroup.mockResolvedValue(
+      makeGroupConversation({ title: "Platform Guild" }),
+    );
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <GroupRenameDialog conversation={conv} open onOpenChange={vi.fn()} />
+      </LocaleProvider>,
+    );
+
+    const nameBox = screen.getByPlaceholderText("Group name (optional)");
+    await user.clear(nameBox);
+    await user.type(nameBox, "Platform Guild");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(m.renameGroup).toHaveBeenCalledWith("c-group", "Platform Guild"),
+    );
+
+    const onKick = vi.fn();
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <GroupMembersRosterDialog
+          conversation={conv}
+          currentUserId={ALICE.id}
+          open
+          onOpenChange={vi.fn()}
+          onOpenAddMembers={vi.fn()}
+          onRemoveMember={onKick}
+        />
+      </LocaleProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Remove member" }));
+    expect(onKick).toHaveBeenCalledWith({ id: "u-bob", name: "Bob Tran" });
+  });
+
+  it("opens FloatingChatWindow badge dropdown cleanly with no standalone maximize button", async () => {
+    const user = userEvent.setup();
+    const conv = makeGroupConversation({ theme_key: "berry" });
+    m.conversations = [conv];
+    m.listPinnedMessages.mockResolvedValue([
+      {
+        id: "p-1",
+        conversation_id: conv.id,
+        message_id: "m-1",
+        message: makeMessage({ id: "m-1", body: "Pinned announcement" }),
+        pinned_by: ALICE,
+        pinned_at: "2026-12-10T10:10:00Z",
+      },
+    ]);
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatWindow
+          conversation={conv}
+          currentUserId={ALICE.id}
+          onMinimize={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(
+      await screen.findByText("Pinned announcement"),
+    ).toBeInTheDocument();
+    // Standalone Maximize2 header link button was moved inside badge dropdown
+    expect(
+      screen.queryByRole("link", { name: "Open in Messages" }),
+    ).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[title]")).toHaveLength(0);
+
+    await user.click(
+      screen.getByRole("button", { name: "Conversation settings" }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Open in Messages" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Change theme" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Nicknames" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: /Pinned messages/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "View members" }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders MessengerTopBarButton with MessageCircleMore icon and standard Popover rounding", async () => {
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessengerTopBarButton />
+      </LocaleProvider>,
+    );
+
+    const trigger = screen.getByRole("button", {
+      name: /1 unread conversation/,
+    });
+    expect(
+      trigger.querySelector(".lucide-message-circle-more"),
+    ).not.toBeNull();
+
+    await user.click(trigger);
+    const popover = document.body.querySelector('[role="dialog"]') as HTMLElement;
+    expect(popover).not.toBeNull();
+    expect(popover.className).toContain("rounded-lg");
+    expect(popover.className).not.toContain("rounded-2xl");
+  });
+
+  it("renders 3-card /messages workspace layout and switches Shared media/files without extra fetches or flicker", async () => {
+    const user = userEvent.setup();
+    m.listConversationMedia.mockImplementation(
+      async (_id: string, kind: "images" | "files") =>
+        kind === "images"
+          ? [
+              {
+                id: "img-1",
+                message_id: "m-img",
+                filename: "mockup.png",
+                content_type: "image/png",
+                size_bytes: 1024,
+                is_image: true,
+                content_url: "/img-1",
+                created_at: "2026-12-10T10:00:00Z",
+              },
+            ]
+          : [
+              {
+                id: "file-1",
+                message_id: "m-file",
+                filename: "budget.xlsx",
+                content_type:
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                size_bytes: 2048,
+                is_image: false,
+                content_url: "/file-1",
+                created_at: "2026-12-10T10:00:00Z",
+              },
+            ],
+    );
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-group" />
+      </LocaleProvider>,
+    );
+
+    expect(
+      container.querySelector('[data-workspace-card="list"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-workspace-card="chat"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-workspace-card="info"]'),
+    ).not.toBeNull();
+
+    // Wait for initial media prefetch + message load to settle
+    expect(await screen.findByAltText("mockup.png")).toBeInTheDocument();
+    const listMsgsBefore = m.listMessages.mock.calls.length;
+
+    // Even while background silent refresh stays pending, switching tabs shows cached items immediately without flicker or message refetch
+    m.listConversationMedia.mockImplementation(() => new Promise(() => {}));
+    await user.click(screen.getByRole("button", { name: "Shared files" }));
+    expect(screen.getByText("budget.xlsx")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Shared media" }));
+    expect(screen.getByAltText("mockup.png")).toBeInTheDocument();
+
+    expect(m.listMessages).toHaveBeenCalledTimes(listMsgsBefore);
+    expect(container.querySelectorAll("[title]")).toHaveLength(0);
+  });
+});

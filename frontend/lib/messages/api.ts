@@ -4,11 +4,15 @@ import type {
   ChatConversation,
   ChatMessage,
   ChatMessagePage,
+  ChatPinnedMessage,
   ChatReactionSummary,
   ChatSearchHit,
   ChatSummary,
   ChatUser,
 } from "@/types/api";
+
+export const MAX_CHAT_ATTACHMENT_MB = 5;
+export const MAX_CHAT_ATTACHMENT_BYTES = MAX_CHAT_ATTACHMENT_MB * 1024 * 1024;
 
 export type ConversationFilter = "all" | "unread" | "groups";
 
@@ -116,6 +120,63 @@ export async function muteConversation(
   return api.patch<ChatConversation>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/mute`,
     { muted_until: mutedUntil },
+  );
+}
+
+export async function updateConversationTheme(
+  conversationId: string,
+  themeKey: string | null,
+): Promise<ChatConversation> {
+  return api.patch<ChatConversation>(
+    `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/theme`,
+    { theme_key: themeKey },
+  );
+}
+
+export async function updateParticipantNickname(
+  conversationId: string,
+  memberId: string,
+  nickname: string | null,
+): Promise<ChatConversation> {
+  return api.patch<ChatConversation>(
+    `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/participants/${encodeURIComponent(memberId)}/nickname`,
+    { nickname },
+  );
+}
+
+export async function listPinnedMessages(
+  conversationId: string,
+): Promise<ChatPinnedMessage[]> {
+  return api.get<ChatPinnedMessage[]>(
+    `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/pins`,
+  );
+}
+
+export async function pinMessage(
+  messageId: string,
+): Promise<ChatPinnedMessage> {
+  return api.post<ChatPinnedMessage>(
+    `/api/v1/messages/messages/${encodeURIComponent(messageId)}/pin`,
+    {},
+  );
+}
+
+export async function unpinMessage(messageId: string): Promise<void> {
+  return api.delete<void>(
+    `/api/v1/messages/messages/${encodeURIComponent(messageId)}/pin`,
+  );
+}
+
+export async function forwardMessage(
+  messageId: string,
+  targets: { conversationIds?: string[]; userIds?: string[] },
+): Promise<ChatMessage[]> {
+  return api.post<ChatMessage[]>(
+    `/api/v1/messages/messages/${encodeURIComponent(messageId)}/forward`,
+    {
+      conversation_ids: targets.conversationIds ?? [],
+      user_ids: targets.userIds ?? [],
+    },
   );
 }
 

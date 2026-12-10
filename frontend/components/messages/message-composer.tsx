@@ -17,6 +17,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react";
+import { toast } from "sonner";
 
 import { WikiPagePicker } from "@/components/messages/wiki-page-picker";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
@@ -26,8 +27,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { mentionQueryAt } from "@/lib/comments";
 import { useTranslation } from "@/lib/i18n/context";
+import {
+  MAX_CHAT_ATTACHMENT_BYTES,
+  MAX_CHAT_ATTACHMENT_MB,
+} from "@/lib/messages/api";
 import { cn } from "@/lib/utils";
 import type { ChatMessage, ChatUser, SearchResultPage } from "@/types/api";
 
@@ -56,6 +67,7 @@ export function MessageComposer({
   replyTo,
   editingMessage,
   participants,
+  participantNicknames,
   currentUserId,
   onCancelReplyOrEdit,
   onSend,
@@ -66,6 +78,7 @@ export function MessageComposer({
   replyTo?: ChatMessage | null;
   editingMessage?: ChatMessage | null;
   participants?: ChatUser[];
+  participantNicknames?: Record<string, string | null | undefined>;
   currentUserId?: string;
   onCancelReplyOrEdit: () => void;
   onSend: (payload: {
@@ -211,13 +224,23 @@ export function MessageComposer({
 
   function addFiles(incoming: FileList | File[]) {
     const next: QueuedFile[] = [];
+    let rejectedOversize = false;
     for (const file of Array.from(incoming)) {
+      if (file.size > MAX_CHAT_ATTACHMENT_BYTES) {
+        rejectedOversize = true;
+        continue;
+      }
       const isImage = file.type.startsWith("image/") && file.type !== "image/svg+xml";
       next.push({
         id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
         file,
         previewUrl: isImage ? URL.createObjectURL(file) : null,
       });
+    }
+    if (rejectedOversize) {
+      toast.error(
+        t("messages.fileTooLarge", { maxMb: MAX_CHAT_ATTACHMENT_MB }),
+      );
     }
     if (next.length > 0) {
       setFiles((prev) => [...prev, ...next].slice(0, 10));
@@ -391,112 +414,131 @@ export function MessageComposer({
     }
   }
 
-  return (
-    <div
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      className={cn(
-        "border-border bg-surface relative shrink-0 border-t",
-        compact ? "p-2" : "px-4 py-3",
-      )}
-    >
-      {dragging ? (
-        <div className="border-primary bg-primary-subtle/90 text-primary pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium">
-          {t("messages.dropFilesHint")}
-        </div>
-      ) : null}
+  const replySenderName = replyTo
+    ? (replyTo.sender_id && participantNicknames?.[replyTo.sender_id]?.trim()) ||
+      replyTo.sender?.full_name.trim() ||
+      replyTo.sender?.username ||
+      ""
+    : "";
 
-      {mention !== null ? (
-        <ul
-          role="listbox"
-          aria-label={t("messages.mentionPickerAria")}
-          className={cn(
-            "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-xl border p-1 shadow-lg",
-            compact ? "left-2 max-w-[calc(100%-1rem)]" : "left-4 max-w-[calc(100%-2rem)]",
-          )}
-        >
-          {mentionCandidates.length === 0 ? (
-            <li className="text-muted-foreground px-2.5 py-1.5 text-xs">
-              {t("messages.mentionNoMatch")}
-            </li>
-          ) : (
-            mentionCandidates.map((candidate, index) => (
-              <li
-                key={candidate.id}
-                role="option"
-                aria-selected={index === activeMentionIndex}
-              >
+  const replyOrEditPreview = editingMessage
+    ? editingMessage.body
+    : replyTo
+      ? replyTo.body.trim() ||
+        (replyTo.attachments.length > 0
+          ? t("messages.attachmentLabel")
+          : replyTo.shared_page?.title || t("messages.sharedPagePreview"))
+      : "";
+
+  return (
+    <TooltipProvider delayDuration={250}>
+      <div
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={cn(
+          "border-border bg-surface relative shrink-0 border-t",
+          compact ? "p-2" : "px-4 py-3",
+        )}
+      >
+        {dragging ? (
+          <div className="border-primary bg-primary-subtle/90 text-primary pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium">
+            {t("messages.dropFilesHint")}
+          </div>
+        ) : null}
+
+        {mention !== null ? (
+          <ul
+            role="listbox"
+            aria-label={t("messages.mentionPickerAria")}
+            className={cn(
+              "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-xl border p-1 shadow-lg",
+              compact ? "left-2 max-w-[calc(100%-1rem)]" : "left-4 max-w-[calc(100%-2rem)]",
+            )}
+          >
+            {mentionCandidates.length === 0 ? (
+              <li className="text-muted-foreground px-2.5 py-1.5 text-xs">
+                {t("messages.mentionNoMatch")}
+              </li>
+            ) : (
+              mentionCandidates.map((candidate, index) => {
+                const displayName =
+                  participantNicknames?.[candidate.id]?.trim() ||
+                  candidate.full_name.trim() ||
+                  candidate.username;
+                return (
+                  <li
+                    key={candidate.id}
+                    role="option"
+                    aria-selected={index === activeMentionIndex}
+                  >
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pickMention(candidate)}
+                      className={cn(
+                        "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        index === activeMentionIndex
+                          ? "bg-surface-selected text-foreground"
+                          : "hover:bg-surface-hover active:bg-surface-selected",
+                      )}
+                    >
+                      <Avatar
+                        name={candidate.full_name}
+                        username={candidate.username}
+                        src={versionedAvatarUrl(
+                          candidate.avatar_url,
+                          candidate.avatar_updated_at,
+                        )}
+                        crop={candidate.avatar_crop}
+                        contentType={candidate.avatar_content_type}
+                        className="size-6 shrink-0 text-[10px]"
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {displayName}
+                      </span>
+                      <span className="text-muted-foreground shrink-0 truncate text-[11px]">
+                        @{candidate.username}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        ) : null}
+
+        {/* Clean borderless Reply or Edit context banner */}
+        {editingMessage || replyTo ? (
+          <div className="mb-2 flex items-start justify-between gap-2 pb-1">
+            <div className="min-w-0 flex-1">
+              <p className="text-foreground truncate text-xs font-semibold">
+                {editingMessage
+                  ? t("messages.editingBanner")
+                  : t("messages.replyingToBanner", { name: replySenderName })}
+              </p>
+              <p className="text-muted-foreground truncate text-xs">
+                {replyOrEditPreview}
+              </p>
+            </div>
+            <Tooltip>
+              <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => pickMention(candidate)}
-                  className={cn(
-                    "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                    index === activeMentionIndex
-                      ? "bg-surface-selected text-foreground"
-                      : "hover:bg-surface-hover active:bg-surface-selected",
-                  )}
+                  aria-label={t("messages.cancel")}
+                  onClick={() => {
+                    if (editingMessage) setBody("");
+                    onCancelReplyOrEdit();
+                  }}
+                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                 >
-                  <Avatar
-                    name={candidate.full_name}
-                    username={candidate.username}
-                    src={versionedAvatarUrl(
-                      candidate.avatar_url,
-                      candidate.avatar_updated_at,
-                    )}
-                    crop={candidate.avatar_crop}
-                    contentType={candidate.avatar_content_type}
-                    className="size-6 shrink-0 text-[10px]"
-                  />
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {candidate.full_name.trim() || candidate.username}
-                  </span>
-                  <span className="text-muted-foreground shrink-0 truncate text-[11px]">
-                    @{candidate.username}
-                  </span>
+                  <X className="size-3.5" aria-hidden />
                 </button>
-              </li>
-            ))
-          )}
-        </ul>
-      ) : null}
-
-      {/* Reply or Edit context banner */}
-      {editingMessage || replyTo ? (
-        <div className="border-border bg-surface-sunken mb-2 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs">
-          <div className="min-w-0 flex-1">
-            <p className="text-primary font-medium">
-              {editingMessage
-                ? t("messages.editingBanner")
-                : t("messages.replyingToBanner", {
-                    name:
-                      replyTo?.sender?.full_name.trim() ||
-                      replyTo?.sender?.username ||
-                      "",
-                  })}
-            </p>
-            <p className="text-muted-foreground truncate text-[11px]">
-              {editingMessage?.body ||
-                replyTo?.body ||
-                t("messages.attachmentCount", {
-                  count: replyTo?.attachments.length ?? 0,
-                })}
-            </p>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.cancel")}</TooltipContent>
+            </Tooltip>
           </div>
-          <button
-            type="button"
-            aria-label={t("messages.cancel")}
-            onClick={() => {
-              if (editingMessage) setBody("");
-              onCancelReplyOrEdit();
-            }}
-            className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-md p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-          >
-            <X className="size-3.5" aria-hidden />
-          </button>
-        </div>
-      ) : null}
+        ) : null}
 
       {/* Pending attachments / shared Wiki page preview */}
       {!editingMessage && (files.length > 0 || sharedPage) ? (
@@ -559,30 +601,34 @@ export function MessageComposer({
                 e.target.value = "";
               }}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("messages.attachFile")}
-              title={t("messages.attachFile")}
-              onClick={() => fileInputRef.current?.click()}
-              className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 shrink-0 rounded-full"
-            >
-              <Paperclip className="size-4" aria-hidden />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("messages.attachFile")}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
+                >
+                  <Paperclip className="size-4" aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.attachFile")}</TooltipContent>
+            </Tooltip>
 
             <WikiPagePicker
               open={pagePickerOpen}
               onOpenChange={setPagePickerOpen}
               onSelect={(page) => setSharedPage(page)}
+              tooltip={t("messages.shareWikiPage")}
               trigger={
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   aria-label={t("messages.shareWikiPage")}
-                  title={t("messages.shareWikiPage")}
-                  className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 shrink-0 rounded-full"
+                  className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
                 >
                   <FileText className="size-4" aria-hidden />
                 </Button>
@@ -628,16 +674,20 @@ export function MessageComposer({
           />
 
           <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={t("messages.insertEmoji")}
-                title={t("messages.insertEmoji")}
-                className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 focus-visible:ring-ring ml-1 shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <Smile className="size-4" aria-hidden />
-              </button>
-            </PopoverTrigger>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t("messages.insertEmoji")}
+                    className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 focus-visible:ring-ring ml-1 shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <Smile className="size-4" aria-hidden />
+                  </button>
+                </PopoverTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.insertEmoji")}</TooltipContent>
+            </Tooltip>
             <PopoverContent
               align="end"
               side="top"
@@ -662,33 +712,42 @@ export function MessageComposer({
         </div>
 
         {hasContent || editingMessage ? (
-          <Button
-            type="button"
-            variant="primary"
-            size="icon"
-            disabled={sending || (editingMessage ? !body.trim() : false)}
-            onClick={() => void submitMessage()}
-            aria-label={t("messages.send")}
-            title={t("messages.send")}
-            className="shrink-0 rounded-full"
-          >
-            <SendHorizontal className="size-4" aria-hidden />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="primary"
+                size="icon"
+                disabled={sending || (editingMessage ? !body.trim() : false)}
+                onClick={() => void submitMessage()}
+                aria-label={t("messages.send")}
+                className="wh-chat-accent-bg shrink-0 rounded-full hover:opacity-90"
+              >
+                <SendHorizontal className="size-4" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("messages.send")}</TooltipContent>
+          </Tooltip>
         ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={sending}
-            onClick={() => void submitMessage("👍")}
-            aria-label={t("messages.sendThumbsUp")}
-            title={t("messages.sendThumbsUp")}
-            className="text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15 shrink-0 rounded-full"
-          >
-            <ThumbsUp className="size-4" aria-hidden />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={sending}
+                onClick={() => void submitMessage("👍")}
+                aria-label={t("messages.sendThumbsUp")}
+                className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
+              >
+                <ThumbsUp className="size-4" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("messages.sendThumbsUp")}</TooltipContent>
+          </Tooltip>
         )}
       </div>
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }

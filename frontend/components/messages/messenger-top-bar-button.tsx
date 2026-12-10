@@ -5,7 +5,7 @@ import {
   BellOff,
   CheckCheck,
   Maximize2,
-  MessageCircle,
+  MessageCircleMore,
   MoreHorizontal,
   Search,
   SquarePen,
@@ -38,6 +38,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/context";
 import { searchChatUsers, type ConversationFilter } from "@/lib/messages/api";
 import { formatConversationPreview } from "@/lib/messages/format";
@@ -123,7 +129,8 @@ export function MessengerTopBarButton() {
         (p) =>
           p.user.id !== currentUser?.id &&
           (p.user.username.toLowerCase().includes(term) ||
-            p.user.full_name.toLowerCase().includes(term)),
+            p.user.full_name.toLowerCase().includes(term) ||
+            (p.nickname && p.nickname.toLowerCase().includes(term))),
       );
     });
   }, [conversations, currentUser?.id, filter, query]);
@@ -137,31 +144,35 @@ export function MessengerTopBarButton() {
       : t("messages.title");
 
   return (
-    <>
+    <TooltipProvider delayDuration={250}>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative"
-            aria-label={ariaLabel}
-            title={ariaLabel}
-          >
-            <MessageCircle className="size-4" aria-hidden />
-            {unread > 0 ? (
-              <span
-                aria-hidden
-                className="bg-danger text-danger-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold ring-2"
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative"
+                aria-label={ariaLabel}
               >
-                {formatMessageBadge(unread)}
-              </span>
-            ) : null}
-          </Button>
-        </PopoverTrigger>
+                <MessageCircleMore className="size-4" aria-hidden />
+                {unread > 0 ? (
+                  <span
+                    aria-hidden
+                    className="bg-danger text-danger-foreground ring-background absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold ring-2"
+                  >
+                    {formatMessageBadge(unread)}
+                  </span>
+                ) : null}
+              </Button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{ariaLabel}</TooltipContent>
+        </Tooltip>
 
         <PopoverContent
           align="end"
-          className="border-border/80 bg-surface w-[360px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl p-0 shadow-[0_12px_36px_-6px_rgba(15,23,42,0.22),0_4px_12px_-2px_rgba(15,23,42,0.1)] dark:shadow-[0_16px_42px_-4px_rgba(0,0,0,0.68)]"
+          className="w-[360px] max-w-[calc(100vw-1.5rem)] overflow-hidden p-0"
         >
           <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
             <h2 className="text-xl font-bold tracking-tight">
@@ -169,18 +180,22 @@ export function MessengerTopBarButton() {
             </h2>
             <div className="flex items-center gap-1">
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
-                    aria-label={t("messages.moreActions")}
-                    title={t("messages.moreActions")}
-                  >
-                    <MoreHorizontal className="size-4" aria-hidden />
-                  </Button>
-                </DropdownMenuTrigger>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                        aria-label={t("messages.moreActions")}
+                      >
+                        <MoreHorizontal className="size-4" aria-hidden />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("messages.moreActions")}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent align="end" className="min-w-52">
                   <DropdownMenuItem
                     onSelect={() => void handleDesktopNotifyToggle()}
@@ -223,35 +238,43 @@ export function MessengerTopBarButton() {
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                asChild
-                className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
-                aria-label={t("messages.openFull")}
-                title={t("messages.openFull")}
-              >
-                <Link href="/messages" onClick={() => setOpen(false)}>
-                  <Maximize2 className="size-4" aria-hidden />
-                </Link>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    asChild
+                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                    aria-label={t("messages.openFull")}
+                  >
+                    <Link href="/messages" onClick={() => setOpen(false)}>
+                      <Maximize2 className="size-4" aria-hidden />
+                    </Link>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("messages.openFull")}</TooltipContent>
+              </Tooltip>
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
-                onClick={() => {
-                  setOpen(false);
-                  setNewChatTab("direct");
-                  setNewChatOpen(true);
-                }}
-                aria-label={t("messages.newMessage")}
-                title={t("messages.newMessage")}
-              >
-                <SquarePen className="size-4" aria-hidden />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                    onClick={() => {
+                      setOpen(false);
+                      setNewChatTab("direct");
+                      setNewChatOpen(true);
+                    }}
+                    aria-label={t("messages.newMessage")}
+                  >
+                    <SquarePen className="size-4" aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("messages.newMessage")}</TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
@@ -503,6 +526,6 @@ export function MessengerTopBarButton() {
         onOpenChange={setNewChatOpen}
         initialTab={newChatTab}
       />
-    </>
+    </TooltipProvider>
   );
 }

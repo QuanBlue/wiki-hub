@@ -5,9 +5,12 @@ import {
   Copy,
   Download,
   File as FileIcon,
+  Forward,
   Loader2,
   MoreVertical,
   Pencil,
+  Pin,
+  PinOff,
   Reply,
   Smile,
   Trash2,
@@ -24,6 +27,7 @@ import { toast } from "sonner";
 
 import {
   formatSystemEvent,
+  getParticipantDisplayName,
   type TypingUserInfo,
 } from "@/components/messages/messages-provider";
 import { MessageImageLightbox } from "@/components/messages/message-image-lightbox";
@@ -36,69 +40,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const MENTION_MATCH_RE = /(^|[^\w@.])(@[A-Za-z0-9][A-Za-z0-9_.-]{0,63})/g;
-
-function renderMessageBody(
-  body: string,
-  mentions: readonly string[] | undefined,
-  currentUsername: string | undefined,
-  isMine: boolean,
-): ReactNode {
-  if (!mentions || mentions.length === 0 || !body.includes("@")) {
-    return body;
-  }
-  const valid = new Set(mentions.map((name) => name.toLowerCase()));
-  const parts: ReactNode[] = [];
-  let lastIndex = 0;
-  let idx = 0;
-
-  for (const match of body.matchAll(MENTION_MATCH_RE)) {
-    const start = match.index ?? 0;
-    const prefix = match[1] ?? "";
-    const token = match[2] ?? "";
-    const rawName = token.slice(1);
-    const trimmedName = rawName.replace(/[.-]+$/, "");
-    const trailingPunct = rawName.slice(trimmedName.length);
-    const lower = trimmedName.toLowerCase();
-    if (!trimmedName || !valid.has(lower)) {
-      continue;
-    }
-    const tokenStart = start + prefix.length;
-    if (tokenStart > lastIndex) {
-      parts.push(body.slice(lastIndex, tokenStart));
-    }
-    const isMe = Boolean(currentUsername && lower === currentUsername);
-    parts.push(
-      <span
-        key={`mention-${idx}`}
-        data-mention={lower}
-        className={cn(
-          "inline-block rounded px-1 font-semibold",
-          isMine
-            ? "bg-white/20 text-primary-foreground"
-            : isMe
-              ? "bg-primary-subtle text-primary ring-primary/30 ring-1"
-              : "bg-primary/10 text-primary",
-        )}
-      >
-        @{trimmedName}
-      </span>,
-    );
-    idx += 1;
-    lastIndex = tokenStart + 1 + trimmedName.length;
-    if (trailingPunct) {
-      parts.push(trailingPunct);
-      lastIndex += trailingPunct.length;
-    }
-  }
-
-  if (parts.length === 0) return body;
-  if (lastIndex < body.length) {
-    parts.push(body.slice(lastIndex));
-  }
-  return parts;
-}
 import {
   Popover,
   PopoverContent,
@@ -115,6 +56,7 @@ import { cn } from "@/lib/utils";
 import type {
   ChatAttachment,
   ChatConversation,
+  ChatLinkPreview,
   ChatMessage,
   ChatUser,
 } from "@/types/api";
@@ -122,6 +64,196 @@ import type {
 export const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "😡"] as const;
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
+const MENTION_MATCH_RE = /(^|[^\w@.])(@[A-Za-z0-9][A-Za-z0-9_.-]{0,63})/g;
+const URL_IN_TEXT_RE = /https?:\/\/[^\s<>'"`]+/gi;
+const EMOJI_CHAR_RE = /\p{Extended_Pictographic}/u;
+const KEYCAP_EMOJI_RE = /^[0-9#*]\uFE0F?\u20E3$/u;
+
+function graphemeSegments(text: string): string[] {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    return Array.from(
+      new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+      (s) => s.segment,
+    ).filter((s) => s.trim().length > 0);
+  }
+  return Array.from(text.replace(/\s+/g, ""));
+}
+
+export function isEmojiOnlyMessage(body: string): boolean {
+  const trimmed = body.trim();
+  if (!trimmed) return false;
+  const segments = graphemeSegments(trimmed);
+  if (segments.length === 0 || segments.length > 3) return false;
+  return segments.every(
+    (seg) => EMOJI_CHAR_RE.test(seg) || KEYCAP_EMOJI_RE.test(seg),
+  );
+}
+
+function safeHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch {
+    // invalid url
+  }
+  return null;
+}
+
+function splitUrlAndTrailingPunct(raw: string): { url: string; trailing: string } {
+  let url = raw.replace(/[.,;:!?]+$/, "");
+  const pairs: readonly [string, string][] = [
+    ["(", ")"],
+    ["[", "]"],
+    ["{", "}"],
+  ];
+  for (const [opener, closer] of pairs) {
+    while (
+      url.endsWith(closer) &&
+      url.split(closer).length > url.split(opener).length
+    ) {
+      url = url.slice(0, -1).replace(/[.,;:!?]+$/, "");
+    }
+  }
+  return { url, trailing: raw.slice(url.length) };
+}
+
+function renderMentionsSegment(
+  segment: string,
+  mentions: readonly string[] | undefined,
+  currentUsername: string | undefined,
+  isMine: boolean,
+  keyPrefix: string,
+): ReactNode {
+  if (!mentions || mentions.length === 0 || !segment.includes("@")) {
+    return segment;
+  }
+  const valid = new Set(mentions.map((name) => name.toLowerCase()));
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let idx = 0;
+
+  for (const match of segment.matchAll(MENTION_MATCH_RE)) {
+    const start = match.index ?? 0;
+    const prefix = match[1] ?? "";
+    const token = match[2] ?? "";
+    const rawName = token.slice(1);
+    const trimmedName = rawName.replace(/[.-]+$/, "");
+    const trailingPunct = rawName.slice(trimmedName.length);
+    const lower = trimmedName.toLowerCase();
+    if (!trimmedName || !valid.has(lower)) {
+      continue;
+    }
+    const tokenStart = start + prefix.length;
+    if (tokenStart > lastIndex) {
+      parts.push(segment.slice(lastIndex, tokenStart));
+    }
+    const isMe = Boolean(currentUsername && lower === currentUsername);
+    parts.push(
+      <span
+        key={`${keyPrefix}-m-${idx}`}
+        data-mention={lower}
+        className={cn(
+          isMine
+            ? "font-bold text-inherit"
+            : isMe
+              ? "wh-chat-accent-text font-bold"
+              : "wh-chat-accent-text font-semibold",
+        )}
+      >
+        @{trimmedName}
+      </span>,
+    );
+    idx += 1;
+    lastIndex = tokenStart + 1 + trimmedName.length;
+    if (trailingPunct) {
+      parts.push(trailingPunct);
+      lastIndex += trailingPunct.length;
+    }
+  }
+
+  if (parts.length === 0) return segment;
+  if (lastIndex < segment.length) {
+    parts.push(segment.slice(lastIndex));
+  }
+  return parts;
+}
+
+function renderMessageBody(
+  body: string,
+  mentions: readonly string[] | undefined,
+  currentUsername: string | undefined,
+  isMine: boolean,
+): ReactNode {
+  if (!body) return body;
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let idx = 0;
+
+  for (const match of body.matchAll(URL_IN_TEXT_RE)) {
+    const start = match.index ?? 0;
+    const rawToken = match[0] ?? "";
+    const { url, trailing } = splitUrlAndTrailingPunct(rawToken);
+    const safeHref = safeHttpUrl(url);
+    if (!safeHref) continue;
+
+    if (start > lastIndex) {
+      parts.push(
+        renderMentionsSegment(
+          body.slice(lastIndex, start),
+          mentions,
+          currentUsername,
+          isMine,
+          `seg-${idx}`,
+        ),
+      );
+    }
+    parts.push(
+      <a
+        key={`url-${idx}`}
+        href={safeHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        className={cn(
+          "underline underline-offset-2 break-all transition-opacity duration-150 hover:opacity-80",
+          isMine ? "text-inherit" : "wh-chat-accent-text",
+        )}
+      >
+        {url}
+      </a>,
+    );
+    if (trailing) {
+      parts.push(trailing);
+    }
+    idx += 1;
+    lastIndex = start + rawToken.length;
+  }
+
+  if (parts.length === 0) {
+    return renderMentionsSegment(
+      body,
+      mentions,
+      currentUsername,
+      isMine,
+      "root",
+    );
+  }
+  if (lastIndex < body.length) {
+    parts.push(
+      renderMentionsSegment(
+        body.slice(lastIndex),
+        mentions,
+        currentUsername,
+        isMine,
+        `tail-${idx}`,
+      ),
+    );
+  }
+  return parts;
+}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -162,6 +294,97 @@ function formatTime(iso: string, locale: string): string {
   );
 }
 
+function formatSeenAt(
+  iso: string,
+  locale: string,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const date = new Date(iso);
+  const now = new Date();
+  const time = formatTime(iso, locale);
+  if (sameDay(date, now)) return time;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) {
+    return t("messages.yesterdayAt", { time });
+  }
+  const day = date.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  return `${day} ${time}`;
+}
+
+function LinkPreviewEmbed({ preview }: { preview: ChatLinkPreview }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const [faviconFailed, setFaviconFailed] = useState(false);
+  const href = safeHttpUrl(preview.url);
+  if (!href) return null;
+
+  const imageHref = safeHttpUrl(preview.image_url);
+  const faviconHref = safeHttpUrl(preview.favicon_url);
+  let fallbackHost = "";
+  try {
+    fallbackHost = new URL(href).hostname.replace(/^www\./, "");
+  } catch {
+    fallbackHost = "";
+  }
+  const siteLabel = preview.site_name || fallbackHost;
+
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="bg-surface-sunken/85 hover:bg-surface-hover border-border/60 focus-visible:ring-ring block border-t text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+    >
+      {siteLabel ? (
+        <div className="flex items-center gap-2 px-3 py-2">
+          {faviconHref && !faviconFailed ? (
+            <img
+              key={faviconHref}
+              src={faviconHref}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setFaviconFailed(true)}
+              className="size-4 shrink-0 rounded-full object-cover"
+            />
+          ) : null}
+          <span className="text-foreground truncate text-xs font-semibold">
+            {siteLabel}
+          </span>
+        </div>
+      ) : null}
+
+      {imageHref && !imgFailed ? (
+        <img
+          key={imageHref}
+          src={imageHref}
+          alt={preview.title || siteLabel || ""}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="bg-surface-hover max-h-56 w-full object-cover"
+        />
+      ) : null}
+
+      {preview.title || preview.description ? (
+        <div className="px-3 py-2">
+          {preview.title ? (
+            <p className="text-foreground line-clamp-2 text-xs font-semibold">
+              {preview.title}
+            </p>
+          ) : null}
+          {preview.description ? (
+            <p className="text-muted-foreground mt-0.5 line-clamp-2 text-[11px]">
+              {preview.description}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </a>
+  );
+}
+
 export function MessageTimeline({
   conversation,
   messages,
@@ -177,6 +400,8 @@ export function MessageTimeline({
   onEdit,
   onUnsend,
   onToggleReaction,
+  onTogglePin,
+  onForward,
   onJumpToMessage,
 }: {
   conversation: ChatConversation;
@@ -193,6 +418,8 @@ export function MessageTimeline({
   onEdit: (message: ChatMessage) => void;
   onUnsend: (message: ChatMessage) => Promise<void> | void;
   onToggleReaction: (messageId: string, emoji: string) => Promise<void> | void;
+  onTogglePin?: (message: ChatMessage) => Promise<void> | void;
+  onForward?: (message: ChatMessage) => void;
   onJumpToMessage?: (messageId: string) => void;
 }) {
   const { t, locale } = useTranslation();
@@ -207,6 +434,10 @@ export function MessageTimeline({
   const [unsendPending, setUnsendPending] = useState(false);
   const [reactPopoverId, setReactPopoverId] = useState<string | null>(null);
   const [moreMenuId, setMoreMenuId] = useState<string | null>(null);
+  const [lightboxState, setLightboxState] = useState<{
+    images: ChatAttachment[];
+    index: number;
+  } | null>(null);
 
   async function handleCopyMessage(text: string) {
     if (!text) return;
@@ -217,10 +448,26 @@ export function MessageTimeline({
       // ignore clipboard restrictions
     }
   }
-  const [lightboxState, setLightboxState] = useState<{
-    images: ChatAttachment[];
-    index: number;
-  } | null>(null);
+
+  const participantById = useMemo(() => {
+    const map = new Map<string, ChatConversation["participants"][number]>();
+    for (const p of conversation.participants) {
+      map.set(p.user.id, p);
+    }
+    return map;
+  }, [conversation.participants]);
+
+  function displayNameForUser(
+    userId: string | null | undefined,
+    fallbackFullName?: string | null,
+    fallbackUsername?: string | null,
+  ): string {
+    if (userId) {
+      const part = participantById.get(userId);
+      if (part) return getParticipantDisplayName(part);
+    }
+    return (fallbackFullName ?? "").trim() || fallbackUsername || "";
+  }
 
   const allImages = useMemo(
     () =>
@@ -239,9 +486,12 @@ export function MessageTimeline({
   );
 
   // Compute Messenger-style "Seen" avatars: place each other participant's
-  // small avatar under the latest message they have read up to.
+  // small avatar under the latest message they have read up to, along with seen_at.
   const seenByMessageId = useMemo(() => {
-    const map: Record<string, ChatUser[]> = {};
+    const map: Record<
+      string,
+      { user: ChatUser; seenAt: string | null; displayName: string }[]
+    > = {};
     if (messages.length === 0) return map;
     for (const part of conversation.participants) {
       if (part.user.id === currentUserId || !part.last_read_at) continue;
@@ -261,7 +511,12 @@ export function MessageTimeline({
         }
       }
       if (targetId) {
-        map[targetId] = [...(map[targetId] ?? []), part.user];
+        const entry = {
+          user: part.user,
+          seenAt: part.seen_at ?? null,
+          displayName: getParticipantDisplayName(part),
+        };
+        map[targetId] = [...(map[targetId] ?? []), entry];
       }
     }
     return map;
@@ -344,7 +599,7 @@ export function MessageTimeline({
 
   if (loading && messages.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+      <div className="wh-chat-canvas flex min-h-0 flex-1 items-center justify-center p-6">
         <Loader2
           className="text-muted-foreground size-5 animate-spin"
           aria-hidden
@@ -355,7 +610,7 @@ export function MessageTimeline({
 
   return (
     <TooltipProvider delayDuration={250}>
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="wh-chat-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           ref={scrollRef}
           onScroll={handleScroll}
@@ -381,7 +636,7 @@ export function MessageTimeline({
                   }
                   void onLoadOlder();
                 }}
-                className="text-primary hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                className="wh-chat-accent-text hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
               >
                 {t("messages.loadOlder")}
               </button>
@@ -390,7 +645,7 @@ export function MessageTimeline({
 
           {messages.length === 0 ? (
             <div className="text-muted-foreground flex h-full min-h-36 flex-col items-center justify-center px-4 text-center text-xs">
-              <p className="font-medium text-foreground">
+              <p className="text-foreground font-medium">
                 {t("messages.emptyTimelineTitle")}
               </p>
               <p className="mt-1">{t("messages.emptyTimelineHint")}</p>
@@ -451,8 +706,18 @@ export function MessageTimeline({
             const seenUsers = seenByMessageId[msg.id] ?? [];
             const isHighlighted = highlightedMessageId === msg.id;
 
-            const senderName =
-              msg.sender?.full_name.trim() || msg.sender?.username || "";
+            const senderName = displayNameForUser(
+              msg.sender_id,
+              msg.sender?.full_name,
+              msg.sender?.username,
+            );
+            const replyTargetName = msg.reply_to
+              ? displayNameForUser(
+                  msg.reply_to.sender_id,
+                  msg.reply_to.sender_name,
+                  msg.reply_to.sender_name,
+                )
+              : "";
             const replyPreview = msg.reply_to
               ? msg.reply_to.is_deleted
                 ? t("messages.unsentLabel")
@@ -461,6 +726,19 @@ export function MessageTimeline({
                     count: msg.reply_to.attachment_count,
                   })
               : "";
+
+            const hasLinkPreview =
+              !isDeleted && !msg.shared_page && Boolean(msg.link_preview);
+            const isEmojiOnly =
+              !isDeleted &&
+              images.length === 0 &&
+              files.length === 0 &&
+              !msg.shared_page &&
+              !hasLinkPreview &&
+              isEmojiOnlyMessage(msg.body);
+            const emojiCount = isEmojiOnly
+              ? graphemeSegments(msg.body.trim()).length
+              : 0;
 
             const bubbleRadius = isMine
               ? cn(
@@ -473,6 +751,12 @@ export function MessageTimeline({
                   groupedWithPrev && "rounded-tl-[5px]",
                   groupedWithNext && "rounded-bl-[5px]",
                 );
+
+            const reactionTotalCount = msg.reactions.reduce(
+              (acc, r) => acc + r.count,
+              0,
+            );
+            const hasMyReaction = msg.reactions.some((r) => r.reacted_by_me);
 
             return (
               <div
@@ -494,7 +778,30 @@ export function MessageTimeline({
                   </p>
                 ) : null}
 
-                <div className="group/msg relative">
+                <div className="group/msg relative flex flex-col">
+                  {/* Forwarded / Pinned meta tags */}
+                  {!isDeleted && (msg.is_forwarded || msg.is_pinned) ? (
+                    <div
+                      className={cn(
+                        "text-muted-foreground mb-0.5 flex items-center gap-2 text-[10px]",
+                        isMine ? "justify-end pr-1" : "justify-start pl-9",
+                      )}
+                    >
+                      {msg.is_forwarded ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Forward className="size-2.5" aria-hidden />
+                          {t("messages.forwardedTag")}
+                        </span>
+                      ) : null}
+                      {msg.is_pinned ? (
+                        <span className="wh-chat-accent-text inline-flex items-center gap-1 font-medium">
+                          <Pin className="size-2.5" aria-hidden />
+                          {t("messages.pinnedTag")}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {/* Tucked Messenger-style reply quote above the bubble+toolbar row */}
                   {!isDeleted && msg.reply_to ? (
                     <div
@@ -507,7 +814,7 @@ export function MessageTimeline({
                         <Reply className="size-3 shrink-0" aria-hidden />
                         <span className="max-w-52 truncate">
                           {t("messages.repliedTo", {
-                            name: msg.reply_to.sender_name,
+                            name: replyTargetName,
                           })}
                         </span>
                       </span>
@@ -515,7 +822,7 @@ export function MessageTimeline({
                         type="button"
                         onClick={() => onJumpToMessage?.(msg.reply_to!.id)}
                         aria-label={`${t("messages.repliedTo", {
-                          name: msg.reply_to.sender_name,
+                          name: replyTargetName,
                         })}: ${replyPreview}`}
                         className={cn(
                           "bg-surface-hover/85 text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring max-w-[74%] cursor-pointer rounded-[16px] px-3 pt-1.5 pb-3.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none sm:max-w-[70%]",
@@ -564,66 +871,94 @@ export function MessageTimeline({
                             : "opacity-0 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100",
                         )}
                       >
-                        {Boolean(msg.body) || isMine ? (
-                          <DropdownMenu
-                            open={moreMenuId === msg.id}
-                            onOpenChange={(open) =>
-                              setMoreMenuId(open ? msg.id : null)
-                            }
-                          >
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label={t("messages.moreActions")}
-                                title={t("messages.moreActions")}
-                                className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                              >
-                                <MoreVertical className="size-3.5" aria-hidden />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              side="top"
-                              align={isMine ? "end" : "start"}
-                              className="min-w-36"
-                            >
-                              {msg.body ? (
-                                <DropdownMenuItem
-                                  onSelect={() =>
-                                    void handleCopyMessage(msg.body)
-                                  }
-                                >
-                                  <Copy className="size-3.5" aria-hidden />
-                                  {t("messages.copy")}
-                                </DropdownMenuItem>
-                              ) : null}
-                              {isMine ? (
-                                <>
-                                  <DropdownMenuItem onSelect={() => onEdit(msg)}>
-                                    <Pencil className="size-3.5" aria-hidden />
-                                    {t("messages.edit")}
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    destructive
-                                    onSelect={() => setUnsendTarget(msg)}
-                                  >
-                                    <Trash2 className="size-3.5" aria-hidden />
-                                    {t("messages.unsend")}
-                                  </DropdownMenuItem>
-                                </>
-                              ) : null}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-
-                        <button
-                          type="button"
-                          onClick={() => onReply(msg)}
-                          aria-label={t("messages.reply")}
-                          title={t("messages.reply")}
-                          className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                        <DropdownMenu
+                          open={moreMenuId === msg.id}
+                          onOpenChange={(open) =>
+                            setMoreMenuId(open ? msg.id : null)
+                          }
                         >
-                          <Reply className="size-3.5" aria-hidden />
-                        </button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={t("messages.moreActions")}
+                                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                >
+                                  <MoreVertical className="size-3.5" aria-hidden />
+                                </button>
+                              </DropdownMenuTrigger>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t("messages.moreActions")}
+                            </TooltipContent>
+                          </Tooltip>
+                          <DropdownMenuContent
+                            side="top"
+                            align={isMine ? "end" : "start"}
+                            className="min-w-40"
+                          >
+                            {msg.body ? (
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  void handleCopyMessage(msg.body)
+                                }
+                              >
+                                <Copy className="size-3.5" aria-hidden />
+                                {t("messages.copy")}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {onForward ? (
+                              <DropdownMenuItem onSelect={() => onForward(msg)}>
+                                <Forward className="size-3.5" aria-hidden />
+                                {t("messages.forward")}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {onTogglePin ? (
+                              <DropdownMenuItem
+                                onSelect={() => void onTogglePin(msg)}
+                              >
+                                {msg.is_pinned ? (
+                                  <PinOff className="size-3.5" aria-hidden />
+                                ) : (
+                                  <Pin className="size-3.5" aria-hidden />
+                                )}
+                                {msg.is_pinned
+                                  ? t("messages.unpinMessage")
+                                  : t("messages.pinMessage")}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {isMine ? (
+                              <>
+                                <DropdownMenuItem onSelect={() => onEdit(msg)}>
+                                  <Pencil className="size-3.5" aria-hidden />
+                                  {t("messages.edit")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  destructive
+                                  onSelect={() => setUnsendTarget(msg)}
+                                >
+                                  <Trash2 className="size-3.5" aria-hidden />
+                                  {t("messages.unsend")}
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => onReply(msg)}
+                              aria-label={t("messages.reply")}
+                              className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                            >
+                              <Reply className="size-3.5" aria-hidden />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("messages.reply")}</TooltipContent>
+                        </Tooltip>
 
                         <Popover
                           open={reactPopoverId === msg.id}
@@ -631,16 +966,20 @@ export function MessageTimeline({
                             setReactPopoverId(open ? msg.id : null)
                           }
                         >
-                          <PopoverTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={t("messages.react")}
-                              title={t("messages.react")}
-                              className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                              <Smile className="size-3.5" aria-hidden />
-                            </button>
-                          </PopoverTrigger>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <PopoverTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={t("messages.react")}
+                                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                >
+                                  <Smile className="size-3.5" aria-hidden />
+                                </button>
+                              </PopoverTrigger>
+                            </TooltipTrigger>
+                            <TooltipContent>{t("messages.react")}</TooltipContent>
+                          </Tooltip>
                           <PopoverContent
                             side="top"
                             align="center"
@@ -670,7 +1009,7 @@ export function MessageTimeline({
                         isMine ? "items-end" : "items-start",
                       )}
                     >
-                      {/* Bubble */}
+                      {/* Bubble / Emoji-only / Unified Link Preview Card */}
                       {isDeleted ? (
                         <div
                           className={cn(
@@ -681,13 +1020,82 @@ export function MessageTimeline({
                         >
                           <span>{t("messages.unsentLabel")}</span>
                         </div>
+                      ) : isEmojiOnly ? (
+                        <div
+                          data-emoji-only="true"
+                          className={cn(
+                            "select-text px-1 py-0.5 transition-shadow duration-300",
+                            isHighlighted && "ring-ring rounded-xl ring-2 ring-offset-2",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "block select-text",
+                              emojiCount <= 1
+                                ? "text-[40px] leading-none"
+                                : "text-[32px] leading-tight",
+                            )}
+                          >
+                            {msg.body.trim()}
+                          </span>
+                          {msg.edited_at ? (
+                            <span
+                              className={cn(
+                                "text-muted-foreground mt-0.5 block text-[10px]",
+                                isMine ? "text-right" : "text-left",
+                              )}
+                            >
+                              {t("messages.edited")}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : msg.body && hasLinkPreview && msg.link_preview ? (
+                        <div
+                          data-link-preview-card="true"
+                          className={cn(
+                            "border-border/70 max-w-full overflow-hidden border shadow-xs transition-shadow duration-300",
+                            isHighlighted && "ring-ring ring-2 ring-offset-2",
+                            bubbleRadius,
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "px-3.5 py-2 text-[13.5px] leading-[1.4] break-words whitespace-pre-wrap",
+                              isMine
+                                ? "wh-chat-bubble-mine"
+                                : "bg-surface-hover text-foreground",
+                            )}
+                          >
+                            <div>
+                              {renderMessageBody(
+                                msg.body,
+                                msg.mentions,
+                                currentUsername,
+                                isMine,
+                              )}
+                            </div>
+                            {msg.edited_at ? (
+                              <span
+                                className={cn(
+                                  "mt-0.5 block text-[10px]",
+                                  isMine
+                                    ? "opacity-80"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {t("messages.edited")}
+                              </span>
+                            ) : null}
+                          </div>
+                          <LinkPreviewEmbed preview={msg.link_preview} />
+                        </div>
                       ) : msg.body ? (
                         <div
                           className={cn(
                             "max-w-full px-3.5 py-2 text-[13.5px] leading-[1.4] break-words whitespace-pre-wrap transition-shadow duration-300",
                             isHighlighted && "ring-ring ring-2 ring-offset-2",
                             isMine
-                              ? "wh-chat-bubble-mine text-primary-foreground shadow-xs"
+                              ? "wh-chat-bubble-mine shadow-xs"
                               : "bg-surface-hover text-foreground",
                             bubbleRadius,
                           )}
@@ -704,9 +1112,7 @@ export function MessageTimeline({
                             <span
                               className={cn(
                                 "mt-0.5 block text-[10px]",
-                                isMine
-                                  ? "text-primary-foreground/80"
-                                  : "text-muted-foreground",
+                                isMine ? "opacity-80" : "text-muted-foreground",
                               )}
                             >
                               {t("messages.edited")}
@@ -765,7 +1171,7 @@ export function MessageTimeline({
                               className="border-border bg-surface hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1.5 text-xs shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <FileIcon
-                                className="text-primary size-4 shrink-0"
+                                className="wh-chat-accent-text size-4 shrink-0"
                                 aria-hidden
                               />
                               <span className="min-w-0 flex-1 overflow-hidden">
@@ -803,49 +1209,57 @@ export function MessageTimeline({
                           />
                         </div>
                       ) : null}
+
+                      {/* Unified Messenger-style overlapping reaction capsule */}
+                      {!isDeleted && msg.reactions.length > 0 ? (
+                        <div
+                          data-reaction-capsule="true"
+                          className={cn(
+                            "bg-surface ring-surface relative z-20 -mt-2 mr-1.5 inline-flex h-[22px] items-center gap-0.5 self-end rounded-full border px-1.5 text-[12px] leading-none shadow-sm ring-2",
+                            hasMyReaction
+                              ? "border-primary/35"
+                              : "border-border",
+                          )}
+                        >
+                          {msg.reactions.map((react) => (
+                            <Tooltip key={react.emoji}>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={react.emoji}
+                                  onClick={() =>
+                                    void onToggleReaction(msg.id, react.emoji)
+                                  }
+                                  className={cn(
+                                    "focus-visible:ring-ring inline-flex size-[18px] cursor-pointer items-center justify-center rounded-full text-[13px] leading-none transition-transform duration-150 hover:scale-125 focus-visible:ring-2 focus-visible:outline-none",
+                                    react.reacted_by_me && "bg-primary-subtle/80",
+                                  )}
+                                >
+                                  {react.emoji}
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {react.users
+                                  .map((u) =>
+                                    displayNameForUser(
+                                      u.user_id,
+                                      u.full_name,
+                                      u.username,
+                                    ),
+                                  )
+                                  .join(", ") || react.emoji}
+                              </TooltipContent>
+                            </Tooltip>
+                          ))}
+                          {reactionTotalCount > 1 ? (
+                            <span className="text-muted-foreground px-0.5 text-[11px] font-medium tabular-nums">
+                              {reactionTotalCount}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
-
-                  {/* Overlapping corner reaction badges (omit count when count === 1) */}
-                  {!isDeleted && msg.reactions.length > 0 ? (
-                    <div
-                      className={cn(
-                        "relative z-20 -mt-2 mb-0.5 flex flex-wrap gap-1",
-                        isMine ? "justify-end pr-1.5" : "justify-start pl-10",
-                      )}
-                    >
-                      {msg.reactions.map((react) => (
-                        <Tooltip key={react.emoji}>
-                          <TooltipTrigger asChild>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void onToggleReaction(msg.id, react.emoji)
-                              }
-                              className={cn(
-                                "ring-surface focus-visible:ring-ring inline-flex h-[22px] min-w-[22px] cursor-pointer items-center justify-center gap-0.5 rounded-full border px-1.5 text-[12px] leading-none shadow-sm ring-2 transition-transform duration-150 hover:scale-110 focus-visible:ring-2 focus-visible:outline-none",
-                                react.reacted_by_me
-                                  ? "border-primary/30 bg-primary-subtle text-primary font-semibold"
-                                  : "border-border bg-surface text-foreground hover:bg-surface-hover",
-                              )}
-                            >
-                              <span>{react.emoji}</span>
-                              {react.count > 1 ? (
-                                <span className="text-[11px] font-medium tabular-nums">
-                                  {react.count}
-                                </span>
-                              ) : null}
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {react.users
-                              .map((u) => u.full_name.trim() || u.username)
-                              .join(", ") || react.emoji}
-                          </TooltipContent>
-                        </Tooltip>
-                      ))}
-                    </div>
-                  ) : null}
 
                   {/* Timestamp (shown on last message of group) */}
                   {!groupedWithNext ? (
@@ -866,28 +1280,34 @@ export function MessageTimeline({
                 {seenUsers.length > 0 ? (
                   <div className="mt-1 flex justify-end gap-1 pr-1">
                     {seenUsers.map((viewer) => {
-                      const viewerName =
-                        viewer.full_name.trim() || viewer.username;
+                      const seenText = viewer.seenAt
+                        ? t("messages.seenByAt", {
+                            name: viewer.displayName,
+                            time: formatSeenAt(viewer.seenAt, locale, t),
+                          })
+                        : t("messages.seenBy", { name: viewer.displayName });
                       return (
-                        <Tooltip key={viewer.id}>
+                        <Tooltip key={viewer.user.id}>
                           <TooltipTrigger asChild>
-                            <span className="inline-flex">
+                            <span
+                              tabIndex={0}
+                              aria-label={seenText}
+                              className="focus-visible:ring-ring inline-flex rounded-full focus-visible:ring-2 focus-visible:outline-none"
+                            >
                               <Avatar
-                                name={viewer.full_name}
-                                username={viewer.username}
+                                name={viewer.user.full_name}
+                                username={viewer.user.username}
                                 src={versionedAvatarUrl(
-                                  viewer.avatar_url,
-                                  viewer.avatar_updated_at,
+                                  viewer.user.avatar_url,
+                                  viewer.user.avatar_updated_at,
                                 )}
-                                crop={viewer.avatar_crop}
-                                contentType={viewer.avatar_content_type}
+                                crop={viewer.user.avatar_crop}
+                                contentType={viewer.user.avatar_content_type}
                                 className="size-3.5 text-[8px]"
                               />
                             </span>
                           </TooltipTrigger>
-                          <TooltipContent>
-                            {t("messages.seenBy", { name: viewerName })}
-                          </TooltipContent>
+                          <TooltipContent>{seenText}</TooltipContent>
                         </Tooltip>
                       );
                     })}
@@ -935,7 +1355,9 @@ export function MessageTimeline({
                 >
                   {t("messages.typingIndicator", {
                     names: typingUsers
-                      .map((u) => u.full_name || u.username)
+                      .map((u) =>
+                        displayNameForUser(u.user_id, u.full_name, u.username),
+                      )
                       .join(", "),
                   })}
                 </span>
@@ -953,7 +1375,7 @@ export function MessageTimeline({
           <button
             type="button"
             onClick={scrollToBottom}
-            className="bg-surface border-border text-primary hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring absolute bottom-3 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium shadow-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+            className="bg-surface border-border wh-chat-accent-text hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring absolute bottom-3 left-1/2 flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium shadow-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
           >
             <ArrowDown className="size-3.5" aria-hidden />
             {t("messages.newMessages")}

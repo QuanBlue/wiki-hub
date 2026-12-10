@@ -2059,6 +2059,8 @@ export interface ChatParticipant {
   joined_at: string;
   last_read_message_id: string | null;
   last_read_at: string | null;
+  seen_at?: string | null;
+  nickname?: string | null;
 }
 
 export interface ChatAttachment {
@@ -2104,6 +2106,15 @@ export interface ChatSharedPage {
   excerpt: string | null;
 }
 
+export interface ChatLinkPreview {
+  url: string;
+  title: string | null;
+  description: string | null;
+  image_url: string | null;
+  site_name: string | null;
+  favicon_url: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
@@ -2115,18 +2126,32 @@ export interface ChatMessage {
   reply_to_id: string | null;
   reply_to: ChatReplyPreview | null;
   shared_page: ChatSharedPage | null;
+  link_preview?: ChatLinkPreview | null;
   attachments: ChatAttachment[];
   reactions: ChatReactionSummary[];
   mentions?: string[];
+  is_pinned?: boolean;
+  is_forwarded?: boolean;
   edited_at: string | null;
   deleted_at: string | null;
   created_at: string;
+}
+
+export interface ChatPinnedMessage {
+  id: string;
+  conversation_id: string;
+  message_id: string;
+  message: ChatMessage;
+  pinned_by: ChatUser | null;
+  pinned_at: string;
 }
 
 export interface ChatConversation {
   id: string;
   kind: "direct" | "group";
   title: string | null;
+  theme_key?: string | null;
+  pinned_count?: number;
   avatar_url: string | null;
   avatar_updated_at: string | null;
   participants: ChatParticipant[];
@@ -2180,6 +2205,13 @@ export type ChatStreamEvent =
       user_id: string;
       last_read_message_id: string;
       last_read_at: string;
+      seen_at?: string | null;
+    }
+  | {
+      type: "pin.updated";
+      conversation_id: string;
+      message_id: string;
+      is_pinned: boolean;
     }
   | {
       type: "conversation.updated";

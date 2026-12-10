@@ -18,6 +18,7 @@ const EVENT_TYPES: ChatStreamEvent["type"][] = [
   "message.updated",
   "message.deleted",
   "reaction.updated",
+  "pin.updated",
   "typing",
   "read_receipt",
   "conversation.updated",
@@ -150,6 +151,13 @@ export function connectMessagesStream(
         }
       });
     }
+
+    es.addEventListener("auth_revoked", () => {
+      closed = true;
+      isLeader = false;
+      closeSource();
+      clearLeaderIfOwner(tabId);
+    });
 
     es.onerror = () => {
       if (source !== es) return;

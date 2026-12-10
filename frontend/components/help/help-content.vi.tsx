@@ -617,22 +617,24 @@ export const sectionsVi: HelpSection[] = [
             trưởng nhóm rời đi).
           </li>
           <li>
-            <strong>Ảnh, tệp đính kèm &amp; trang Wiki</strong>: đính kèm nhiều ảnh/tệp bằng nút
-            kẹp giấy, kéo-thả hoặc dán <Kbd>Ctrl+V</Kbd>, xem ảnh phóng to, và chia sẻ thẻ trang
-            Wiki (quyền xem trang luôn được kiểm tra theo từng người nhận để bảo mật nội dung riêng
-            tư).
+            <strong>Ảnh, tệp đính kèm, liên kết &amp; trang Wiki</strong>: đính kèm nhiều ảnh/tệp
+            (tối đa 5 MB mỗi tệp) bằng nút kẹp giấy, kéo-thả hoặc dán <Kbd>Ctrl+V</Kbd>, xem ảnh
+            phóng to, tự động hiển thị thẻ xem trước liên kết web, và chia sẻ thẻ trang Wiki (quyền
+            xem trang luôn được kiểm tra theo từng người nhận để bảo mật nội dung riêng tư).
           </li>
           <li>
-            <strong>Cảm xúc, trả lời, sửa &amp; thu hồi</strong>: thả cảm xúc{" "}
-            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, trích dẫn trả lời và nhảy tới tin gốc, chỉnh sửa tin đã
-            gửi hoặc thu hồi tin nhắn (xóa luôn tệp đã tải lên). Trạng thái trực tuyến, đang nhập và
-            ảnh đại diện đã xem cập nhật theo thời gian thực.
+            <strong>Cảm xúc, trả lời, ghim, chuyển tiếp, sửa &amp; thu hồi</strong>: thả cảm xúc{" "}
+            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, trích dẫn trả lời và nhảy tới tin gốc, ghim tin nhắn
+            quan trọng lên đầu đoạn chat, chuyển tiếp tin nhắn sang người dùng hoặc nhóm khác, chỉnh
+            sửa tin đã gửi hoặc thu hồi tin nhắn (xóa luôn tệp đã tải lên). Trạng thái trực tuyến,
+            đang nhập và ảnh đại diện đã xem kèm thời điểm đọc cập nhật theo thời gian thực.
           </li>
           <li>
-            <strong>Tắt thông báo &amp; quyền bật/tắt</strong>: tắt tiếng thông báo theo 15 phút, 1
-            giờ, 8 giờ, 24 giờ hoặc cho tới khi bật lại. Quản trị viên có thể bật/tắt tính năng
-            nhắn tin trong <em>Quản trị &rarr; Cài đặt</em>, và nhắn tin bị chặn khi đang giả lập tài
-            khoản khác.
+            <strong>Chủ đề, biệt danh, tắt thông báo &amp; quyền bật/tắt</strong>: tùy chỉnh chủ đề
+            màu sắc và biệt danh thành viên ngay từ badge tiêu đề khung chat mini hoặc cột thông tin
+            bên phải, hoặc tắt tiếng thông báo theo 15 phút, 1 giờ, 8 giờ, 24 giờ hoặc cho tới khi
+            bật lại. Quản trị viên có thể bật/tắt tính năng nhắn tin trong{" "}
+            <em>Quản trị &rarr; Cài đặt</em>, và nhắn tin bị chặn khi đang giả lập tài khoản khác.
           </li>
         </ul>
       </>

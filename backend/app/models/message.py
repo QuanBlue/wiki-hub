@@ -45,6 +45,7 @@ class ChatConversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     #: Canonical ``"<min_uuid>:<max_uuid>"`` key for direct conversations; NULL for groups.
     direct_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
     title: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    theme_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     avatar_object_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     avatar_content_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     avatar_updated_at: Mapped[datetime | None] = mapped_column(
@@ -108,6 +109,8 @@ class ChatParticipant(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=True,
     )
     last_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    nickname: Mapped[str | None] = mapped_column(String(64), nullable=True)
     muted_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
@@ -146,6 +149,15 @@ class ChatMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     shared_page_id: Mapped[uuid.UUID | None] = mapped_column(
         PgUUID(as_uuid=True),
         ForeignKey("pages.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    link_preview: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    is_forwarded: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    forwarded_from_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_messages.id", ondelete="SET NULL"),
         nullable=True,
     )
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -211,3 +223,32 @@ class ChatReaction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<ChatReaction {self.emoji} msg={self.message_id}>"
+
+
+class ChatPinnedMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A pinned message inside a conversation."""
+
+    __tablename__ = "chat_pinned_messages"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "message_id", name="uq_chat_pinned_messages_conv_msg"),
+        Index("ix_chat_pinned_messages_conv_created", "conversation_id", "created_at"),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("chat_messages.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    pinned_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<ChatPinnedMessage conv={self.conversation_id} msg={self.message_id}>"

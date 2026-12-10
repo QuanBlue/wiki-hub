@@ -11,7 +11,17 @@ from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError as PydanticValidationError
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -30,26 +40,33 @@ from app.db.session import get_session_factory
 from app.modules.auth.service import AuthService
 from app.modules.auth.sessions import SessionService
 from app.modules.messages import broker, presence
+from app.modules.messages.link_preview import extract_first_url, unfurl_message_link_preview
 from app.modules.messages.service import MAX_GROUP_AVATAR_BYTES, MessageService, UploadedChatFile
 from app.schemas.message import (
     MAX_ATTACHMENTS_PER_MESSAGE,
+    MAX_CHAT_ATTACHMENT_BYTES,
+    MAX_CHAT_ATTACHMENT_MB,
     ChatAttachmentRead,
     ChatConversationRead,
     ChatMessagePage,
     ChatMessageRead,
+    ChatPinnedMessageRead,
     ChatReactionSummary,
     ChatSearchHitRead,
     ChatSummaryRead,
     ChatUserRead,
     ConversationFilter,
     ConversationMuteUpdate,
+    ConversationThemeUpdate,
     DirectConversationCreate,
     GroupConversationCreate,
     GroupConversationUpdate,
     GroupMembersAdd,
     MediaKind,
     MessageCreate,
+    MessageForwardRequest,
     MessageUpdate,
+    ParticipantNicknameUpdate,
     PresenceHeartbeatRequest,
     PresenceStatusRead,
     ReactionToggle,
@@ -134,35 +151,60 @@ async def stream_events(request: Request) -> StreamingResponse:
         svc = MessageService(session)
         await svc.require_enabled()
         user_id = user.id
+        token_jti = identity.jti
+        token_exp = getattr(identity, "expires_at", None)
         partner_ids = await svc.list_partner_ids(user_id)
 
-    async def event_stream() -> AsyncIterator[str]:
-        became_online = await presence.mark_online(user_id)
-        if became_online and partner_ids:
-            await broker.publish_to_users(
-                partner_ids,
-                "presence",
-                {
-                    "user_id": str(user_id),
-                    "is_online": True,
-                    "last_active_at": datetime.now(UTC).isoformat(),
-                },
-            )
+    await rate_limit.enforce(f"msg_stream:{user_id}", "30/minute")
+    broker.acquire_stream_slot(user_id)
 
+    async def _is_stream_authorized() -> bool:
+        if token_exp is not None and datetime.now(UTC) >= token_exp:
+            return False
+        try:
+            async with get_session_factory()() as check_session:
+                await SessionService(check_session).require_active(
+                    user_id=user_id, token_jti=token_jti
+                )
+                await AuthService(check_session).get_active_user(user_id)
+                await MessageService(check_session).require_enabled()
+        except (AuthenticationError, PermissionDeniedError):
+            return False
+        return True
+
+    async def event_stream() -> AsyncIterator[str]:
         sub = broker.subscribe_user(user_id)
-        yield _sse_frame("connected", json.dumps({"type": "connected"}))
         pending_next: asyncio.Task[str] | None = None
         try:
+            became_online = await presence.mark_online(user_id)
+            if became_online and partner_ids:
+                await broker.publish_to_users(
+                    partner_ids,
+                    "presence",
+                    {
+                        "user_id": str(user_id),
+                        "is_online": True,
+                        "last_active_at": datetime.now(UTC).isoformat(),
+                    },
+                )
+
+            yield _sse_frame("connected", json.dumps({"type": "connected"}))
             while True:
                 if pending_next is None:
                     pending_next = asyncio.create_task(anext(sub))
                 done, _ = await asyncio.wait({pending_next}, timeout=_STREAM_KEEPALIVE_SECONDS)
                 if not done:
+                    if not await _is_stream_authorized():
+                        yield _sse_frame("auth_revoked", json.dumps({"type": "auth_revoked"}))
+                        return
                     await presence.refresh_online(user_id)
                     yield ": keepalive\n\n"
                     continue
                 frame = pending_next.result()
                 pending_next = None
+                if token_exp is not None and datetime.now(UTC) >= token_exp:
+                    yield _sse_frame("auth_revoked", json.dumps({"type": "auth_revoked"}))
+                    return
                 try:
                     parsed = json.loads(frame)
                     ev_type = str(parsed.get("type") or "message")
@@ -188,6 +230,7 @@ async def stream_events(request: Request) -> StreamingResponse:
                         "last_active_at": datetime.now(UTC).isoformat(),
                     },
                 )
+            broker.release_stream_slot(user_id)
 
     return StreamingResponse(
         event_stream(),
@@ -225,6 +268,7 @@ async def search_chat_users(
     q: str = Query(default="", max_length=128),
     limit: int = Query(default=20, ge=1, le=50),
 ) -> list[ChatUserRead]:
+    await rate_limit.enforce(f"msg_user_search:{user.id}", "60/minute")
     return await MessageService(session).search_users(user, q=q, limit=limit)
 
 
@@ -258,6 +302,7 @@ async def get_or_create_direct_conversation(
     session: DbSession,
     _guard: NotImpersonating,
 ) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_conv_create:{user.id}", "30/minute")
     return await MessageService(session).get_or_create_direct(user, payload.user_id)
 
 
@@ -273,6 +318,7 @@ async def create_group_conversation(
     session: DbSession,
     _guard: NotImpersonating,
 ) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_group_create:{user.id}", "10/minute")
     return await MessageService(session).create_group(
         user, title=payload.title, member_ids=payload.member_ids
     )
@@ -304,6 +350,7 @@ async def update_group_conversation(
     session: DbSession,
     _guard: NotImpersonating,
 ) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_conv_mutate:{user.id}", "30/minute")
     return await MessageService(session).update_group(user, conversation_id, title=payload.title)
 
 
@@ -320,6 +367,7 @@ async def upload_group_avatar(
     _guard: NotImpersonating,
     storage: StorageDep,
 ) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_conv_mutate:{user.id}", "30/minute")
     data = await file.read(MAX_GROUP_AVATAR_BYTES + 1)
     return await MessageService(session).upload_group_avatar(
         user,
@@ -348,7 +396,11 @@ async def read_group_avatar(
     return Response(
         content=data,
         media_type=content_type,
-        headers={"Cache-Control": "private, no-store"},
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
     )
 
 
@@ -364,6 +416,7 @@ async def add_group_members(
     session: DbSession,
     _guard: NotImpersonating,
 ) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_conv_mutate:{user.id}", "30/minute")
     return await MessageService(session).add_members(
         user, conversation_id, user_ids=payload.user_ids
     )
@@ -401,6 +454,57 @@ async def mute_conversation(
     )
 
 
+@router.patch(
+    "/conversations/{conversation_id}/theme",
+    response_model=ChatConversationRead,
+    summary="Set or reset a conversation's visual theme",
+)
+async def update_conversation_theme(
+    conversation_id: uuid.UUID,
+    payload: ConversationThemeUpdate,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_conv_mutate:{user.id}", "30/minute")
+    return await MessageService(session).update_theme(
+        user, conversation_id, theme_key=payload.theme_key
+    )
+
+
+@router.patch(
+    "/conversations/{conversation_id}/participants/{member_id}/nickname",
+    response_model=ChatConversationRead,
+    summary="Set or clear a participant's nickname in a conversation",
+)
+async def update_participant_nickname(
+    conversation_id: uuid.UUID,
+    member_id: uuid.UUID,
+    payload: ParticipantNicknameUpdate,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatConversationRead:
+    await rate_limit.enforce(f"msg_conv_mutate:{user.id}", "30/minute")
+    return await MessageService(session).set_nickname(
+        user, conversation_id, member_id, nickname=payload.nickname
+    )
+
+
+@router.get(
+    "/conversations/{conversation_id}/pins",
+    response_model=list[ChatPinnedMessageRead],
+    summary="List pinned messages in a conversation",
+)
+async def list_pinned_messages(
+    conversation_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> list[ChatPinnedMessageRead]:
+    return await MessageService(session).list_pinned_messages(user, conversation_id)
+
+
 @router.get(
     "/conversations/{conversation_id}/messages",
     response_model=ChatMessagePage,
@@ -435,6 +539,7 @@ async def list_messages(
 async def send_message(
     conversation_id: uuid.UUID,
     request: Request,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DbSession,
     _guard: NotImpersonating,
@@ -468,13 +573,12 @@ async def send_message(
                 f"You can attach at most {MAX_ATTACHMENTS_PER_MESSAGE} files per message."
             )
         effective = await SiteSettingsService(session).get_effective()
-        max_bytes = effective.max_upload_size_bytes
+        max_bytes = min(MAX_CHAT_ATTACHMENT_BYTES, effective.max_upload_size_bytes)
+        max_mb = min(MAX_CHAT_ATTACHMENT_MB, effective.max_upload_size_mb)
         for entry in raw_files:
             data = await entry.read(max_bytes + 1)
             if len(data) > max_bytes:
-                raise PayloadTooLargeError(
-                    f"Attachments must be {effective.max_upload_size_mb} MB or smaller."
-                )
+                raise PayloadTooLargeError(f"Attachments must be {max_mb} MB or smaller.")
             uploaded_files.append(
                 UploadedChatFile(
                     filename=entry.filename,
@@ -495,7 +599,7 @@ async def send_message(
         reply_to_id = payload.reply_to_id
         shared_page_id = payload.shared_page_id
 
-    return await svc.send_message(
+    result = await svc.send_message(
         user,
         conversation_id,
         body=body,
@@ -504,6 +608,11 @@ async def send_message(
         files=uploaded_files,
         storage=storage,
     )
+    if result.shared_page is None and result.link_preview is None:
+        url = extract_first_url(result.body)
+        if url is not None:
+            background_tasks.add_task(unfurl_message_link_preview, result.id, url)
+    return result
 
 
 @router.patch(
@@ -514,11 +623,18 @@ async def send_message(
 async def edit_message(
     message_id: uuid.UUID,
     payload: MessageUpdate,
+    background_tasks: BackgroundTasks,
     user: CurrentUser,
     session: DbSession,
     _guard: NotImpersonating,
 ) -> ChatMessageRead:
-    return await MessageService(session).edit_message(user, message_id, body=payload.body)
+    await rate_limit.enforce(f"msg_mutate:{user.id}", "60/minute")
+    result = await MessageService(session).edit_message(user, message_id, body=payload.body)
+    if result.shared_page is None and result.link_preview is None:
+        url = extract_first_url(result.body)
+        if url is not None:
+            background_tasks.add_task(unfurl_message_link_preview, result.id, url)
+    return result
 
 
 @router.delete(
@@ -533,7 +649,63 @@ async def unsend_message(
     _guard: NotImpersonating,
     storage: StorageDep,
 ) -> ChatMessageRead:
+    await rate_limit.enforce(f"msg_mutate:{user.id}", "60/minute")
     return await MessageService(session).unsend_message(user, message_id, storage=storage)
+
+
+@router.post(
+    "/messages/{message_id}/pin",
+    response_model=ChatPinnedMessageRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Pin a message inside its conversation",
+)
+async def pin_message(
+    message_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> ChatPinnedMessageRead:
+    await rate_limit.enforce(f"msg_mutate:{user.id}", "60/minute")
+    return await MessageService(session).pin_message(user, message_id)
+
+
+@router.delete(
+    "/messages/{message_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Unpin a message inside its conversation",
+)
+async def unpin_message(
+    message_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+) -> None:
+    await rate_limit.enforce(f"msg_mutate:{user.id}", "60/minute")
+    await MessageService(session).unpin_message(user, message_id)
+
+
+@router.post(
+    "/messages/{message_id}/forward",
+    response_model=list[ChatMessageRead],
+    status_code=status.HTTP_201_CREATED,
+    summary="Forward a message to conversations or users",
+)
+async def forward_message(
+    message_id: uuid.UUID,
+    payload: MessageForwardRequest,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+    storage: StorageDep,
+) -> list[ChatMessageRead]:
+    await rate_limit.enforce(f"msg_send:{user.id}", "60/minute")
+    return await MessageService(session).forward_message(
+        user,
+        message_id,
+        conversation_ids=payload.conversation_ids,
+        user_ids=payload.user_ids,
+        storage=storage,
+    )
 
 
 @router.put(
@@ -548,6 +720,7 @@ async def toggle_reaction(
     session: DbSession,
     _guard: NotImpersonating,
 ) -> list[ChatReactionSummary]:
+    await rate_limit.enforce(f"msg_react:{user.id}", "120/minute")
     return await MessageService(session).toggle_reaction(user, message_id, emoji=payload.emoji)
 
 
@@ -614,13 +787,16 @@ async def read_chat_attachment(
 ) -> Response:
     att, data = await MessageService(session).read_attachment(user, attachment_id, storage=storage)
     disposition = "inline" if att.is_image else "attachment"
+    safe_media_type = att.content_type if att.is_image else "application/octet-stream"
     encoded_name = quote(att.filename)
     return Response(
         content=data,
-        media_type=att.content_type,
+        media_type=safe_media_type,
         headers={
             "Content-Disposition": f"{disposition}; filename*=UTF-8''{encoded_name}",
-            "Cache-Control": "private, max-age=3600",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     )
 
@@ -638,6 +814,7 @@ async def search_messages(
     conversation_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=25, ge=1, le=50),
 ) -> list[ChatSearchHitRead]:
+    await rate_limit.enforce(f"msg_search:{user.id}", "30/minute")
     return await MessageService(session).search_messages(
         user, q=q, conversation_id=conversation_id, limit=limit
     )

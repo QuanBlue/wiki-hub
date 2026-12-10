@@ -27,6 +27,7 @@ from app.models.message import (
     ChatConversation,
     ChatMessage,
     ChatParticipant,
+    ChatPinnedMessage,
     ChatReaction,
 )
 from app.models.notification import Notification
@@ -91,6 +92,7 @@ __all__ = [
     "ChatConversation",
     "ChatMessage",
     "ChatParticipant",
+    "ChatPinnedMessage",
     "ChatReaction",
     "CommentLike",
     "ContentViewDaily",

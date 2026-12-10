@@ -73,6 +73,7 @@ class TokenIdentity:
     subject: uuid.UUID
     jti: str
     impersonator: uuid.UUID | None = None
+    expires_at: datetime | None = None
 
     @property
     def is_impersonating(self) -> bool:
@@ -144,7 +145,8 @@ def decode_token_identity(token: str) -> TokenIdentity:
         except (KeyError, ValueError, TypeError) as exc:
             raise AuthenticationError("Invalid authentication token.") from exc
 
-    return TokenIdentity(subject=subject, jti=jti, impersonator=impersonator)
+    expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=UTC)
+    return TokenIdentity(subject=subject, jti=jti, impersonator=impersonator, expires_at=expires_at)
 
 
 def decode_access_token(token: str) -> uuid.UUID:

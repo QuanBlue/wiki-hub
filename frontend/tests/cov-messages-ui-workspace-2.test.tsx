@@ -425,7 +425,7 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     expect(m.sendTyping).toHaveBeenCalledWith("c-admin-group", true);
     await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(m.sendMessage).toHaveBeenCalled());
-    await waitFor(() => expect(m.listConversationMedia).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(m.listConversationMedia).toHaveBeenCalledTimes(4));
 
     // Reaction error + success
     await user.click(within(mineNode).getByRole("button", { name: "React" }));
@@ -579,7 +579,9 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     );
 
     // Open New group chat & New message dialogs -> create group triggers onCreated
-    await user.click(screen.getByRole("button", { name: "New group chat" }));
+    const leftCard = document.querySelector('[data-workspace-card="list"]') as HTMLElement;
+    await user.click(within(leftCard).getByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New group chat" }));
     await user.type(
       screen.getByPlaceholderText("Group name (optional)"),
       "New Squad",

@@ -6,13 +6,34 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ALLOWED_REACTION_EMOJIS: tuple[str, ...] = ("👍", "❤️", "😂", "😮", "😢", "😡")
+ALLOWED_CHAT_THEMES: tuple[str, ...] = (
+    "classic",
+    "berry",
+    "sunset",
+    "ocean",
+    "emerald",
+    "rose",
+    "amber",
+    "lavender",
+    "aurora",
+    "midnight",
+    "cherry",
+    "mint",
+    "peach",
+    "monochrome",
+)
 MAX_MESSAGE_LENGTH = 4000
 MAX_ATTACHMENTS_PER_MESSAGE = 10
+MAX_CHAT_ATTACHMENT_MB = 5
+MAX_CHAT_ATTACHMENT_BYTES = MAX_CHAT_ATTACHMENT_MB * 1024 * 1024
 MAX_GROUP_MEMBERS = 100
 MAX_GROUP_TITLE_LENGTH = 120
+MAX_NICKNAME_LENGTH = 64
+MAX_FORWARD_TARGETS = 10
+MAX_PINS_PER_CONVERSATION = 50
 
 ConversationKind = Literal["direct", "group"]
 ConversationFilter = Literal["all", "unread", "groups"]
@@ -49,6 +70,8 @@ class ChatParticipantRead(BaseModel):
     joined_at: datetime
     last_read_message_id: uuid.UUID | None = None
     last_read_at: datetime | None = None
+    seen_at: datetime | None = None
+    nickname: str | None = None
 
 
 class ChatAttachmentRead(BaseModel):
@@ -108,6 +131,17 @@ class ChatSharedPageRead(BaseModel):
     excerpt: str | None = None
 
 
+class ChatLinkPreviewRead(BaseModel):
+    """Rich metadata preview unfurled from the first public URL in a message."""
+
+    url: str
+    title: str | None = None
+    description: str | None = None
+    image_url: str | None = None
+    site_name: str | None = None
+    favicon_url: str | None = None
+
+
 class ChatMessageRead(BaseModel):
     """Single message returned by the API and over the real-time SSE stream."""
 
@@ -121,12 +155,26 @@ class ChatMessageRead(BaseModel):
     reply_to_id: uuid.UUID | None = None
     reply_to: ChatReplyPreview | None = None
     shared_page: ChatSharedPageRead | None = None
+    link_preview: ChatLinkPreviewRead | None = None
     attachments: list[ChatAttachmentRead] = Field(default_factory=list)
     reactions: list[ChatReactionSummary] = Field(default_factory=list)
     mentions: list[str] = Field(default_factory=list)
+    is_pinned: bool = False
+    is_forwarded: bool = False
     edited_at: datetime | None = None
     deleted_at: datetime | None = None
     created_at: datetime
+
+
+class ChatPinnedMessageRead(BaseModel):
+    """A pinned message record with who pinned it and when."""
+
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    message_id: uuid.UUID
+    message: ChatMessageRead
+    pinned_by: ChatUserRead | None = None
+    pinned_at: datetime
 
 
 class ChatConversationRead(BaseModel):
@@ -135,6 +183,8 @@ class ChatConversationRead(BaseModel):
     id: uuid.UUID
     kind: ConversationKind
     title: str | None = None
+    theme_key: str | None = None
+    pinned_count: int = 0
     avatar_url: str | None = None
     avatar_updated_at: datetime | None = None
     participants: list[ChatParticipantRead] = Field(default_factory=list)
@@ -205,6 +255,56 @@ class GroupMembersAdd(BaseModel):
 class ConversationMuteUpdate(BaseModel):
     #: ``None`` unmutes; a future timestamp mutes until that time (year 9999 = indefinite).
     muted_until: datetime | None = None
+
+
+class ConversationThemeUpdate(BaseModel):
+    """Set or reset (``None``) a conversation's visual theme."""
+
+    theme_key: str | None = None
+
+    @field_validator("theme_key")
+    @classmethod
+    def _check_theme_key(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if cleaned not in ALLOWED_CHAT_THEMES:
+            raise ValueError("Unsupported chat theme.")
+        return cleaned
+
+
+class ParticipantNicknameUpdate(BaseModel):
+    """Set or clear (``None`` / blank) a participant's nickname in a conversation."""
+
+    nickname: str | None = Field(default=None, max_length=MAX_NICKNAME_LENGTH)
+
+    @field_validator("nickname")
+    @classmethod
+    def _clean_nickname(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+
+class MessageForwardRequest(BaseModel):
+    """Target conversations and/or direct users to forward a message into."""
+
+    conversation_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_FORWARD_TARGETS)
+    user_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_FORWARD_TARGETS)
+
+    @model_validator(mode="after")
+    def _check_targets(self) -> MessageForwardRequest:
+        total = len(self.conversation_ids) + len(self.user_ids)
+        if total < 1:
+            raise ValueError("Select at least one recipient to forward to.")
+        if total > MAX_FORWARD_TARGETS:
+            raise ValueError(
+                f"You can forward to at most {MAX_FORWARD_TARGETS} recipients at once."
+            )
+        return self
 
 
 class MessageCreate(BaseModel):

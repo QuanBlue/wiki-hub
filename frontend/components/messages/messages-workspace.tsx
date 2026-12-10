@@ -6,17 +6,22 @@ import {
   BellOff,
   Camera,
   Check,
+  ChevronDown,
   Download,
   ExternalLink,
   File as FileIcon,
   Info,
   LogOut,
-  MessageCircle,
+  MessageCircleMore,
+  MoreHorizontal,
+  Palette,
   PanelRightClose,
   Pencil,
+  Pin,
   Search,
   SquarePen,
   Trash2,
+  UserPen,
   UserPlus,
   Users,
   Volume2,
@@ -38,20 +43,27 @@ import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
 } from "@/components/messages/chat-header-theme";
+import { ChatNicknamesDialog } from "@/components/messages/chat-nicknames-dialog";
+import { ChatThemeDialog } from "@/components/messages/chat-theme-dialog";
 import {
   ChatUserAvatar,
   ConversationAvatar,
 } from "@/components/messages/conversation-avatar";
+import { ForwardMessageDialog } from "@/components/messages/forward-message-dialog";
 import { GroupMembersDialog } from "@/components/messages/group-members-dialog";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageImageLightbox } from "@/components/messages/message-image-lightbox";
 import {
   getConversationDisplayName,
   getOtherDirectParticipant,
+  getParticipantDisplayName,
   useMessages,
 } from "@/components/messages/messages-provider";
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import { NewChatDialog } from "@/components/messages/new-chat-dialog";
+import { PinnedMessagesBar } from "@/components/messages/pinned-messages-bar";
+import { PinnedMessagesDialog } from "@/components/messages/pinned-messages-dialog";
+import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -61,6 +73,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { describeApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import {
@@ -68,16 +86,20 @@ import {
   getConversation,
   listConversationMedia,
   listMessages,
+  listPinnedMessages,
+  pinMessage,
   removeOrLeaveGroupMember,
   renameGroup,
   searchChatUsers,
   searchMessages,
   sendMessage,
   toggleReaction,
+  unpinMessage,
   unsendMessage,
   uploadGroupAvatar,
   type ConversationFilter,
 } from "@/lib/messages/api";
+import { getChatTheme } from "@/lib/messages/chat-themes";
 import {
   formatConversationPreview,
   formatPresenceLabel,
@@ -88,6 +110,7 @@ import type {
   ChatAttachment,
   ChatConversation,
   ChatMessage,
+  ChatPinnedMessage,
   ChatSearchHit,
   ChatUser,
 } from "@/types/api";
@@ -147,11 +170,13 @@ export function MessagesWorkspace({
   const [userSearchHits, setUserSearchHits] = useState<ChatUser[]>([]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pins, setPins] = useState<ChatPinnedMessage[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMoreBefore, setHasMoreBefore] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
+  const [forwardTarget, setForwardTarget] = useState<ChatMessage | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const [inChatSearchOpen, setInChatSearchOpen] = useState(false);
@@ -163,12 +188,25 @@ export function MessagesWorkspace({
     initialConversationId || initialUsername ? "chat" : "list",
   );
   const [mediaTab, setMediaTab] = useState<"images" | "files">("images");
-  const [mediaItems, setMediaItems] = useState<ChatAttachment[]>([]);
+  const [mediaByTab, setMediaByTab] = useState<{
+    images: ChatAttachment[];
+    files: ChatAttachment[];
+  }>({ images: [], files: [] });
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const [openSections, setOpenSections] = useState({
+    info: true,
+    customize: true,
+    members: true,
+    media: true,
+  });
 
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatTab, setNewChatTab] = useState<"direct" | "group">("direct");
   const [addMembersOpen, setAddMembersOpen] = useState(false);
+  const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
+  const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
 
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
@@ -182,6 +220,10 @@ export function MessagesWorkspace({
   const groupAvatarInputRef = useRef<HTMLInputElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const initUserHandledRef = useRef(false);
+  const selectedIdRef = useRef(selectedId);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
 
   useEffect(() => {
     setActiveWorkspaceConversationId(selectedId);
@@ -253,6 +295,7 @@ export function MessagesWorkspace({
       setLoadingMessages(true);
       try {
         const page = await listMessages(convId, { limit: 40 });
+        if (selectedIdRef.current !== convId) return;
         setMessages(page.items);
         setHasMoreBefore(page.has_more_before);
         const last = page.items[page.items.length - 1];
@@ -260,33 +303,57 @@ export function MessagesWorkspace({
           void markConversationRead(convId, last.id);
         }
       } catch {
-        setMessages([]);
+        if (selectedIdRef.current === convId) setMessages([]);
       } finally {
-        setLoadingMessages(false);
+        if (selectedIdRef.current === convId) setLoadingMessages(false);
       }
     },
     [markConversationRead],
   );
 
   const loadMedia = useCallback(
-    async (convId: string, kind: "images" | "files") => {
+    async (convId: string, kind?: "images" | "files") => {
       try {
-        const items = await listConversationMedia(convId, kind, 40, 0);
-        setMediaItems(items);
+        if (kind) {
+          const items = await listConversationMedia(convId, kind, 40, 0);
+          if (selectedIdRef.current !== convId) return;
+          setMediaByTab((prev) => ({ ...prev, [kind]: items }));
+          return;
+        }
+        const [imgs, files] = await Promise.all([
+          listConversationMedia(convId, "images", 40, 0).catch(() => []),
+          listConversationMedia(convId, "files", 40, 0).catch(() => []),
+        ]);
+        if (selectedIdRef.current !== convId) return;
+        setMediaByTab({ images: imgs, files });
       } catch {
-        setMediaItems([]);
+        // Keep existing cached items on transient failure to avoid flicker
       }
     },
     [],
   );
 
+  const loadPins = useCallback(async (convId: string) => {
+    try {
+      const list = await Promise.resolve(listPinnedMessages?.(convId));
+      if (selectedIdRef.current === convId && Array.isArray(list)) {
+        setPins(list);
+      }
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  // Load messages, pinned messages, and both media tabs ONLY when selectedId changes
+  // (never when switching between Shared media / Shared files tabs!).
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
       if (!selectedId || !chatEnabled) {
         setMessages([]);
-        setMediaItems([]);
+        setPins([]);
+        setMediaByTab({ images: [], files: [] });
         return;
       }
       setReplyTo(null);
@@ -294,13 +361,15 @@ export function MessagesWorkspace({
       setEditingTitle(false);
       setInChatSearchOpen(false);
       setInChatSearchQuery("");
+      setMediaByTab({ images: [], files: [] });
       void loadConversationMessages(selectedId);
-      void loadMedia(selectedId, mediaTab);
+      void loadMedia(selectedId);
+      void loadPins(selectedId);
     });
     return () => {
       active = false;
     };
-  }, [chatEnabled, loadConversationMessages, loadMedia, mediaTab, selectedId]);
+  }, [chatEnabled, loadConversationMessages, loadMedia, loadPins, selectedId]);
 
   useEffect(() => {
     return () => {
@@ -315,7 +384,8 @@ export function MessagesWorkspace({
     return subscribeEvents((event) => {
       if (event.type === "resync" && selectedId) {
         void loadConversationMessages(selectedId);
-        void loadMedia(selectedId, mediaTab);
+        void loadMedia(selectedId);
+        void loadPins(selectedId);
         return;
       }
       if (!selectedId || !("conversation_id" in event)) return;
@@ -334,7 +404,7 @@ export function MessagesWorkspace({
           void markConversationRead(selectedId, event.message.id);
         }
         if (event.message.attachments.length > 0) {
-          void loadMedia(selectedId, mediaTab);
+          void loadMedia(selectedId);
         }
       } else if (
         event.type === "message.updated" ||
@@ -344,7 +414,8 @@ export function MessagesWorkspace({
           prev.map((m) => (m.id === event.message.id ? event.message : m)),
         );
         if (event.type === "message.deleted") {
-          void loadMedia(selectedId, mediaTab);
+          void loadMedia(selectedId);
+          void loadPins(selectedId);
         }
       } else if (event.type === "reaction.updated") {
         setMessages((prev) =>
@@ -352,14 +423,23 @@ export function MessagesWorkspace({
             m.id === event.message_id ? { ...m, reactions: event.reactions } : m,
           ),
         );
+      } else if (event.type === "pin.updated") {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === event.message_id
+              ? { ...m, is_pinned: event.is_pinned }
+              : m,
+          ),
+        );
+        void loadPins(selectedId);
       }
     });
   }, [
     currentUser?.id,
     loadConversationMessages,
     loadMedia,
+    loadPins,
     markConversationRead,
-    mediaTab,
     selectedId,
     subscribeEvents,
   ]);
@@ -426,7 +506,8 @@ export function MessagesWorkspace({
         (p) =>
           p.user.id !== currentUser?.id &&
           (p.user.username.toLowerCase().includes(term) ||
-            p.user.full_name.toLowerCase().includes(term)),
+            p.user.full_name.toLowerCase().includes(term) ||
+            (p.nickname && p.nickname.toLowerCase().includes(term))),
       );
     });
   }, [conversations, currentUser?.id, filter, searchQuery]);
@@ -501,7 +582,7 @@ export function MessagesWorkspace({
         unread_count: 0,
       });
       if (created.attachments.length > 0) {
-        void loadMedia(activeConv.id, mediaTab);
+        void loadMedia(activeConv.id);
       }
     } catch (err) {
       toast.error(describeApiError(err, t("messages.sendError")));
@@ -528,7 +609,8 @@ export function MessagesWorkspace({
         prev.map((m) => (m.id === deleted.id ? deleted : m)),
       );
       if (activeConv) {
-        void loadMedia(activeConv.id, mediaTab);
+        void loadMedia(activeConv.id);
+        void loadPins(activeConv.id);
       }
     } catch (err) {
       toast.error(describeApiError(err, t("messages.unsendError")));
@@ -543,6 +625,26 @@ export function MessagesWorkspace({
       );
     } catch (err) {
       toast.error(describeApiError(err, t("messages.reactionError")));
+    }
+  }
+
+  async function handleTogglePin(msg: ChatMessage) {
+    if (!activeConv) return;
+    try {
+      if (msg.is_pinned) {
+        await unpinMessage(msg.id);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? { ...m, is_pinned: false } : m)),
+        );
+      } else {
+        await pinMessage(msg.id);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? { ...m, is_pinned: true } : m)),
+        );
+      }
+      void loadPins(activeConv.id);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pinError")));
     }
   }
 
@@ -602,11 +704,20 @@ export function MessagesWorkspace({
     void toggleMute(activeConv.id, targetDate.toISOString());
   }
 
+  const participantNicknames = useMemo(() => {
+    const map: Record<string, string | null | undefined> = {};
+    if (!activeConv) return map;
+    for (const p of activeConv.participants) {
+      map[p.user.id] = p.nickname;
+    }
+    return map;
+  }, [activeConv]);
+
   if (!chatEnabled) {
     return (
       <div className="flex h-full min-h-0 w-full flex-1 items-center justify-center p-8">
         <div className="border-border bg-surface max-w-md rounded-xl border p-6 text-center shadow-sm">
-          <MessageCircle
+          <MessageCircleMore
             className="text-muted-foreground mx-auto size-8"
             aria-hidden
           />
@@ -629,10 +740,16 @@ export function MessagesWorkspace({
   const activeOther = activeConv
     ? getOtherDirectParticipant(activeConv, currentUser.id)
     : null;
-  const headerTheme =
-    activeConv?.kind === "direct"
+  const convTheme = getChatTheme(activeConv?.theme_key);
+  const welcomeTheme =
+    !convTheme && activeConv?.kind === "direct"
       ? getChatHeaderTheme(activeOther?.user.welcome_effect)
       : null;
+  const isLightHeader = Boolean(
+    (convTheme && convTheme.headerTextLight) ||
+      (welcomeTheme && welcomeTheme.isLight),
+  );
+  const hasStyledHeader = Boolean(convTheme || welcomeTheme);
   const activeMyParticipant = activeConv?.participants.find(
     (p) => p.user.id === currentUser.id,
   );
@@ -641,233 +758,275 @@ export function MessagesWorkspace({
     (activeMyParticipant?.role === "owner" ||
       activeMyParticipant?.role === "admin");
 
+  const activeMediaItems =
+    mediaTab === "images" ? mediaByTab.images : mediaByTab.files;
+  const pinnedCount = Math.max(pins.length, activeConv?.pinned_count ?? 0);
+
   return (
-    <div className="bg-background flex h-full min-h-0 w-full flex-1 overflow-hidden">
-      {/* LEFT PANE: Conversations & Global Search */}
-      <aside
-        className={cn(
-          "border-border bg-surface flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-r md:w-72 xl:w-80",
-          mobilePanel !== "list" && "hidden md:flex",
-        )}
-      >
-        <div className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
-          <h1 className="text-base font-semibold tracking-tight">
-            {t("messages.title")}
-          </h1>
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => void handleDesktopNotifyToggle()}
-              aria-label={
-                desktopNotifyPermission === "granted" && desktopNotifyEnabled
-                  ? t("messages.desktopNotifyOn")
-                  : desktopNotifyPermission === "granted"
-                    ? t("messages.desktopNotifyOff")
-                    : t("messages.desktopNotifyEnable")
-              }
-              title={
-                desktopNotifyPermission === "granted" && desktopNotifyEnabled
-                  ? t("messages.desktopNotifyOn")
-                  : desktopNotifyPermission === "granted"
-                    ? t("messages.desktopNotifyOff")
-                    : t("messages.desktopNotifyEnable")
-              }
-            >
-              {desktopNotifyPermission === "granted" && desktopNotifyEnabled ? (
-                <Bell className="text-primary size-4" aria-hidden />
-              ) : (
-                <BellOff className="size-4" aria-hidden />
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setSoundEnabled(!soundEnabled)}
-              aria-label={
-                soundEnabled ? t("messages.soundOn") : t("messages.soundOff")
-              }
-              title={
-                soundEnabled ? t("messages.soundOn") : t("messages.soundOff")
-              }
-            >
-              {soundEnabled ? (
-                <Volume2 className="size-4" aria-hidden />
-              ) : (
-                <VolumeX className="size-4" aria-hidden />
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setNewChatTab("group");
-                setNewChatOpen(true);
-              }}
-              aria-label={t("messages.newGroup")}
-              title={t("messages.newGroup")}
-            >
-              <Users className="size-4" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setNewChatTab("direct");
-                setNewChatOpen(true);
-              }}
-              aria-label={t("messages.newMessage")}
-              title={t("messages.newMessage")}
-            >
-              <SquarePen className="size-4" aria-hidden />
-            </Button>
-          </div>
-        </div>
+    <TooltipProvider delayDuration={250}>
+      <div className="bg-surface-sunken flex h-full min-h-0 w-full flex-1 overflow-hidden md:gap-3 md:p-3">
+        {/* LEFT CARD: Conversations & Global Search */}
+        <aside
+          data-workspace-card="list"
+          className={cn(
+            "bg-surface md:border-border/75 flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-72 md:rounded-2xl md:border md:shadow-xs xl:w-80",
+            mobilePanel !== "list" && "hidden md:flex",
+          )}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3.5 pb-2">
+            <h1 className="text-xl font-bold tracking-tight">
+              {t("messages.title")}
+            </h1>
+            <div className="flex items-center gap-1">
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="bg-surface-hover/70 text-foreground/80 hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                        aria-label={t("messages.moreActions")}
+                      >
+                        <MoreHorizontal className="size-4" aria-hidden />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("messages.moreActions")}</TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end" className="min-w-52">
+                  <DropdownMenuItem
+                    onSelect={() => void handleDesktopNotifyToggle()}
+                  >
+                    {desktopNotifyPermission === "granted" &&
+                    desktopNotifyEnabled ? (
+                      <Bell className="text-primary size-4" aria-hidden />
+                    ) : (
+                      <BellOff className="size-4" aria-hidden />
+                    )}
+                    {desktopNotifyPermission === "granted" &&
+                    desktopNotifyEnabled
+                      ? t("messages.desktopNotifyOn")
+                      : desktopNotifyPermission === "granted"
+                        ? t("messages.desktopNotifyOff")
+                        : t("messages.desktopNotifyEnable")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => setSoundEnabled(!soundEnabled)}
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="size-4" aria-hidden />
+                    ) : (
+                      <VolumeX className="size-4" aria-hidden />
+                    )}
+                    {soundEnabled
+                      ? t("messages.soundOn")
+                      : t("messages.soundOff")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setNewChatTab("group");
+                      setNewChatOpen(true);
+                    }}
+                  >
+                    <Users className="size-4" aria-hidden />
+                    {t("messages.newGroup")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
-        <div className="border-border shrink-0 space-y-2 border-b px-3 py-2.5">
-          {desktopNotifyPermission === "default" && !promptDismissed ? (
-            <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs">
-              <span className="text-foreground min-w-0 truncate">
-                {t("messages.desktopNotifyPrompt")}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => void requestDesktopNotify()}
-                  className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded px-2 py-0.5 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  {t("messages.desktopNotifyEnableBtn")}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("messages.close")}
-                  onClick={() => setPromptDismissed(true)}
-                  className="text-muted-foreground hover:text-foreground cursor-pointer rounded p-0.5 transition-colors duration-150"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="bg-surface-hover/70 text-foreground/80 hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                    onClick={() => {
+                      setNewChatTab("direct");
+                      setNewChatOpen(true);
+                    }}
+                    aria-label={t("messages.newMessage")}
+                  >
+                    <SquarePen className="size-4" aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("messages.newMessage")}</TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+
+          <div className="shrink-0 space-y-2.5 px-4 pb-2.5">
+            {desktopNotifyPermission === "default" && !promptDismissed ? (
+              <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs">
+                <span className="text-foreground min-w-0 truncate">
+                  {t("messages.desktopNotifyPrompt")}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void requestDesktopNotify()}
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded px-2 py-0.5 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {t("messages.desktopNotifyEnableBtn")}
+                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={t("messages.close")}
+                        onClick={() => setPromptDismissed(true)}
+                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded p-0.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("messages.close")}</TooltipContent>
+                  </Tooltip>
+                </div>
               </div>
-            </div>
-          ) : null}
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("messages.searchAllPlaceholder")}
-            leadingIcon={<Search className="size-4" />}
-            className="h-8 text-xs"
-          />
-          <div className="flex items-center gap-1">
-            {(["all", "unread", "groups"] as const).map((tabKey) => (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => setFilter(tabKey)}
-                className={cn(
-                  "focus-visible:ring-ring cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                  filter === tabKey
-                    ? "bg-primary-subtle text-primary"
-                    : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
-                )}
-              >
-                {t(`messages.filter_${tabKey}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+            ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {filteredConversations.length === 0 &&
-          globalMessageHits.length === 0 &&
-          userSearchHits.length === 0 ? (
-            <div className="px-6 py-10 text-center">
-              <p className="text-sm font-medium">
-                {t("messages.emptyListTitle")}
-              </p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                {t("messages.emptyListHint")}
-              </p>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                className="mt-4"
-                onClick={() => {
-                  setNewChatTab("direct");
-                  setNewChatOpen(true);
-                }}
-              >
-                <SquarePen className="size-3.5" aria-hidden />
-                {t("messages.newMessage")}
-              </Button>
+            <div className="bg-surface-hover/85 focus-within:border-primary/45 focus-within:bg-surface focus-within:ring-ring flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-[border-color,background-color,box-shadow] duration-150 focus-within:ring-2">
+              <Search
+                className="text-muted-foreground size-4 shrink-0"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("messages.searchAllPlaceholder")}
+                aria-label={t("messages.searchAllPlaceholder")}
+                className="placeholder:text-muted-foreground w-full bg-transparent text-sm focus:outline-none"
+              />
             </div>
-          ) : (
-            <ul className="divide-border divide-y">
-              {filteredConversations.map((conv) => {
-                const isSelected = conv.id === selectedId;
-                const title = getConversationDisplayName(conv, currentUser.id);
-                const preview = formatConversationPreview(
-                  conv,
-                  currentUser.id,
-                  t,
-                );
-                const isUnread = conv.unread_count > 0;
-                const timeLabel = conv.last_message_at
-                  ? formatRelative(conv.last_message_at, locale)
-                  : "";
-                return (
-                  <li key={conv.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(conv.id);
-                        setMobilePanel("chat");
-                        router.replace(
-                          `/messages?c=${encodeURIComponent(conv.id)}`,
-                        );
-                      }}
-                      className={cn(
-                        "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-                        isSelected
-                          ? "bg-surface-selected"
-                          : "hover:bg-surface-hover active:bg-surface-selected",
-                      )}
-                    >
-                      <ConversationAvatar
-                        conversation={conv}
-                        currentUserId={currentUser.id}
-                        size="md"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
+
+            <div className="flex items-center gap-1.5">
+              {(["all", "unread", "groups"] as const).map((tabKey) => (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => setFilter(tabKey)}
+                  className={cn(
+                    "focus-visible:ring-ring cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    filter === tabKey
+                      ? "bg-primary-subtle text-primary"
+                      : "text-foreground/80 hover:bg-surface-hover active:bg-surface-selected",
+                  )}
+                >
+                  {t(`messages.filter_${tabKey}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            {filteredConversations.length === 0 &&
+            globalMessageHits.length === 0 &&
+            userSearchHits.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <p className="text-sm font-medium">
+                  {t("messages.emptyListTitle")}
+                </p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {t("messages.emptyListHint")}
+                </p>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => {
+                    setNewChatTab("direct");
+                    setNewChatOpen(true);
+                  }}
+                >
+                  <SquarePen className="size-3.5" aria-hidden />
+                  {t("messages.newMessage")}
+                </Button>
+              </div>
+            ) : (
+              <ul className="space-y-0.5">
+                {filteredConversations.map((conv) => {
+                  const isSelected = conv.id === selectedId;
+                  const title = getConversationDisplayName(conv, currentUser.id);
+                  const preview = formatConversationPreview(
+                    conv,
+                    currentUser.id,
+                    t,
+                  );
+                  const isUnread = conv.unread_count > 0;
+                  const timeLabel = conv.last_message_at
+                    ? formatRelative(conv.last_message_at, locale)
+                    : "";
+                  const lastMsg = conv.last_message;
+                  const lastReadPartner =
+                    !isUnread &&
+                    lastMsg &&
+                    lastMsg.sender_id === currentUser.id
+                      ? conv.participants.find(
+                          (p) =>
+                            p.user.id !== currentUser.id &&
+                            p.last_read_at &&
+                            new Date(p.last_read_at).getTime() >=
+                              new Date(lastMsg.created_at).getTime(),
+                        )
+                      : undefined;
+
+                  return (
+                    <li key={conv.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(conv.id);
+                          setMobilePanel("chat");
+                          router.replace(
+                            `/messages?c=${encodeURIComponent(conv.id)}`,
+                          );
+                        }}
+                        className={cn(
+                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+                          isSelected
+                            ? "bg-primary-subtle/75"
+                            : "hover:bg-surface-hover active:bg-surface-selected",
+                        )}
+                      >
+                        <ConversationAvatar
+                          conversation={conv}
+                          currentUserId={currentUser.id}
+                          size="lg"
+                        />
+                        <span className="min-w-0 flex-1">
                           <span
                             className={cn(
-                              "truncate text-sm",
+                              "text-foreground block truncate text-[14px]",
                               isUnread ? "font-semibold" : "font-medium",
                             )}
                           >
                             {title}
                           </span>
-                          {timeLabel ? (
-                            <span className="text-muted-foreground shrink-0 text-[11px]">
-                              {timeLabel}
+                          <span className="mt-0.5 flex items-center gap-1 text-[13px]">
+                            <span
+                              className={cn(
+                                "min-w-0 truncate",
+                                isUnread
+                                  ? "text-foreground font-semibold"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              {preview}
                             </span>
-                          ) : null}
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "min-w-0 flex-1 truncate text-xs",
-                              isUnread
-                                ? "text-foreground font-medium"
-                                : "text-muted-foreground",
-                            )}
-                          >
-                            {preview}
+                            {timeLabel ? (
+                              <span className="text-muted-foreground shrink-0 text-xs">
+                                · {timeLabel}
+                              </span>
+                            ) : null}
                           </span>
+                        </span>
+
+                        <span className="flex shrink-0 items-center gap-1.5 pl-1">
                           {conv.is_muted ? (
                             <BellOff
                               className="text-muted-foreground size-3.5 shrink-0"
@@ -875,760 +1034,1062 @@ export function MessagesWorkspace({
                             />
                           ) : null}
                           {isUnread ? (
-                            <span className="bg-primary text-primary-foreground flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold">
-                              {conv.unread_count > 99
-                                ? "99+"
-                                : conv.unread_count}
-                            </span>
+                            <span
+                              aria-label={String(conv.unread_count)}
+                              className="bg-primary size-2.5 shrink-0 rounded-full"
+                            />
+                          ) : lastReadPartner ? (
+                            <Avatar
+                              name={lastReadPartner.user.full_name}
+                              username={lastReadPartner.user.username}
+                              src={versionedAvatarUrl(
+                                lastReadPartner.user.avatar_url,
+                                lastReadPartner.user.avatar_updated_at,
+                              )}
+                              crop={lastReadPartner.user.avatar_crop}
+                              contentType={
+                                lastReadPartner.user.avatar_content_type
+                              }
+                              className="size-3.5 text-[8px]"
+                            />
                           ) : null}
                         </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-
-              {activeGlobalMessageHits.length > 0 ? (
-                <>
-                  <li className="bg-surface-sunken text-muted-foreground px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide">
-                    {t("messages.messageMatches")}
-                  </li>
-                  {activeGlobalMessageHits.map((hit) => (
-                    <li key={hit.message.id}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void jumpToMessage(
-                            hit.message.conversation_id,
-                            hit.message.id,
-                          )
-                        }
-                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring w-full cursor-pointer px-3.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        <p className="truncate text-xs font-semibold">
-                          {hit.conversation_title}
-                        </p>
-                        <p className="text-muted-foreground truncate text-xs">
-                          {hit.message.body}
-                        </p>
                       </button>
                     </li>
-                  ))}
-                </>
-              ) : null}
+                  );
+                })}
 
-              {activeUserSearchHits.length > 0 ? (
-                <>
-                  <li className="bg-surface-sunken text-muted-foreground px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide">
-                    {t("messages.peopleSection")}
-                  </li>
-                  {activeUserSearchHits.map((person) => (
-                    <li key={person.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void openDirectChat(person.id).then((conv) => {
-                            if (conv) {
-                              setSelectedId(conv.id);
-                              setMobilePanel("chat");
-                            }
-                          });
-                        }}
-                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        <ChatUserAvatar user={person} size="sm" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium">
-                            {person.full_name.trim() || person.username}
-                          </span>
-                          <span className="text-muted-foreground block truncate text-[11px]">
-                            @{person.username}
-                          </span>
-                        </span>
-                      </button>
+                {activeGlobalMessageHits.length > 0 ? (
+                  <>
+                    <li className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide">
+                      {t("messages.messageMatches")}
                     </li>
-                  ))}
-                </>
-              ) : null}
-            </ul>
-          )}
-        </div>
-      </aside>
-
-      {/* CENTER PANE: Active Conversation */}
-      <section
-        className={cn(
-          "bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-          mobilePanel !== "chat" && "hidden md:flex",
-        )}
-      >
-        {activeConv ? (
-          <>
-            <header
-              data-welcome-theme={headerTheme?.effect}
-              className={cn(
-                "border-border relative flex shrink-0 items-center justify-between gap-3 overflow-hidden border-b px-4 py-2.5 transition-colors duration-200",
-                headerTheme
-                  ? cn(
-                      headerTheme.headerBgClass,
-                      headerTheme.isLight
-                        ? "border-black/10 text-slate-900"
-                        : "border-white/15 text-white",
-                    )
-                  : "bg-surface",
-              )}
-            >
-              {headerTheme ? (
-                <ChatHeaderWelcomeDecor theme={headerTheme} />
-              ) : null}
-
-              <div className="relative z-10 flex min-w-0 items-center gap-2.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={cn(
-                    "md:hidden",
-                    headerTheme &&
-                      (headerTheme.isLight
-                        ? "text-slate-800 hover:bg-black/10 hover:text-slate-950"
-                        : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"),
-                  )}
-                  onClick={() => setMobilePanel("list")}
-                  aria-label={t("messages.back")}
-                >
-                  <ArrowLeft className="size-4" aria-hidden />
-                </Button>
-                <div
-                  className={cn(
-                    "shrink-0 rounded-full",
-                    headerTheme && cn("ring-2", headerTheme.ringClass),
-                  )}
-                >
-                  <ConversationAvatar
-                    conversation={activeConv}
-                    currentUserId={currentUser.id}
-                    size="md"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <h2
-                      className={cn(
-                        "truncate text-sm font-semibold",
-                        headerTheme?.mono && "font-mono",
-                      )}
-                    >
-                      {activeTitle}
-                    </h2>
-                    {headerTheme ? (
-                      <span
-                        title={t(headerTheme.effectLabelKey)}
-                        className={cn(
-                          "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
-                          headerTheme.isLight
-                            ? "bg-black/10 text-slate-800"
-                            : "bg-white/20 text-white",
-                        )}
-                      >
-                        <headerTheme.Icon
-                          className="size-3.5"
-                          aria-hidden
-                        />
-                      </span>
-                    ) : null}
-                  </div>
-                  <p
-                    className={cn(
-                      "truncate text-xs",
-                      headerTheme
-                        ? headerTheme.isLight
-                          ? "text-slate-700/90"
-                          : "text-white/80"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {activeConv.kind === "direct"
-                      ? formatPresenceLabel(activeOther?.user, locale, t)
-                      : t("messages.memberCount", {
-                          count: activeConv.participants.length,
-                        })}
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative z-10 flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant={
-                    !headerTheme && inChatSearchOpen ? "secondary" : "ghost"
-                  }
-                  size="icon"
-                  className={cn(
-                    headerTheme
-                      ? headerTheme.isLight
-                        ? inChatSearchOpen
-                          ? "bg-black/15 text-slate-950 hover:bg-black/20"
-                          : "text-slate-800 hover:bg-black/10 hover:text-slate-950"
-                        : inChatSearchOpen
-                          ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
-                          : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
-                      : !inChatSearchOpen &&
-                          "text-primary hover:bg-primary-subtle hover:text-primary-hover",
-                  )}
-                  onClick={() => setInChatSearchOpen((v) => !v)}
-                  aria-label={t("messages.searchInChat")}
-                  title={t("messages.searchInChat")}
-                >
-                  <Search className="size-4" aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant={!headerTheme && infoOpen ? "secondary" : "ghost"}
-                  size="icon"
-                  className={cn(
-                    headerTheme
-                      ? headerTheme.isLight
-                        ? infoOpen
-                          ? "bg-black/15 text-slate-950 hover:bg-black/20"
-                          : "text-slate-800 hover:bg-black/10 hover:text-slate-950"
-                        : infoOpen
-                          ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
-                          : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
-                      : !infoOpen &&
-                          "text-primary hover:bg-primary-subtle hover:text-primary-hover",
-                  )}
-                  onClick={() => {
-                    if (
-                      typeof window !== "undefined" &&
-                      window.innerWidth < 1024
-                    ) {
-                      setMobilePanel("info");
-                    } else {
-                      setInfoOpen((v) => !v);
-                    }
-                  }}
-                  aria-label={t("messages.conversationInfo")}
-                  title={t("messages.conversationInfo")}
-                >
-                  {infoOpen ? (
-                    <PanelRightClose className="size-4" aria-hidden />
-                  ) : (
-                    <Info className="size-4" aria-hidden />
-                  )}
-                </Button>
-              </div>
-            </header>
-
-            {inChatSearchOpen ? (
-              <div className="border-border bg-surface-sunken shrink-0 space-y-2 border-b px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={inChatSearchQuery}
-                    onChange={(e) => setInChatSearchQuery(e.target.value)}
-                    placeholder={t("messages.searchInChatPlaceholder")}
-                    leadingIcon={<Search className="size-3.5" />}
-                    className="h-8 text-xs"
-                    autoFocus
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    onClick={() => {
-                      setInChatSearchOpen(false);
-                      setInChatSearchQuery("");
-                    }}
-                    aria-label={t("messages.close")}
-                  >
-                    <X className="size-4" aria-hidden />
-                  </Button>
-                </div>
-                {activeInChatHits.length > 0 ? (
-                  <ul className="max-h-36 space-y-1 overflow-y-auto">
-                    {activeInChatHits.map((hit) => (
+                    {activeGlobalMessageHits.map((hit) => (
                       <li key={hit.message.id}>
                         <button
                           type="button"
                           onClick={() =>
-                            void jumpToMessage(activeConv.id, hit.message.id)
+                            void jumpToMessage(
+                              hit.message.conversation_id,
+                              hit.message.id,
+                            )
                           }
-                          className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-xs focus-visible:ring-2 focus-visible:outline-none"
+                          className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring w-full cursor-pointer rounded-xl px-3 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                         >
-                          <span className="truncate">{hit.message.body}</span>
-                          <span className="text-muted-foreground shrink-0 text-[10px]">
-                            {formatRelative(hit.message.created_at, locale)}
+                          <p className="truncate text-xs font-semibold">
+                            {hit.conversation_title}
+                          </p>
+                          <p className="text-muted-foreground truncate text-xs">
+                            {hit.message.body}
+                          </p>
+                        </button>
+                      </li>
+                    ))}
+                  </>
+                ) : null}
+
+                {activeUserSearchHits.length > 0 ? (
+                  <>
+                    <li className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide">
+                      {t("messages.peopleSection")}
+                    </li>
+                    {activeUserSearchHits.map((person) => (
+                      <li key={person.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void openDirectChat(person.id).then((conv) => {
+                              if (conv) {
+                                setSelectedId(conv.id);
+                                setMobilePanel("chat");
+                              }
+                            });
+                          }}
+                          className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <ChatUserAvatar user={person} size="sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-medium">
+                              {person.full_name.trim() || person.username}
+                            </span>
+                            <span className="text-muted-foreground block truncate text-[11px]">
+                              @{person.username}
+                            </span>
                           </span>
                         </button>
                       </li>
                     ))}
-                  </ul>
-                ) : inChatSearchQuery.trim() ? (
-                  <p className="text-muted-foreground text-xs">
-                    {t("messages.noMessagesFound")}
-                  </p>
+                  </>
                 ) : null}
-              </div>
-            ) : null}
-
-            <MessageTimeline
-              conversation={activeConv}
-              messages={messages}
-              currentUserId={currentUser.id}
-              typingUsers={typingByConversation[activeConv.id] ?? []}
-              loading={loadingMessages}
-              loadingOlder={loadingOlder}
-              hasMoreBefore={hasMoreBefore}
-              highlightedMessageId={highlightedId}
-              onLoadOlder={handleLoadOlder}
-              onReply={(msg) => {
-                setEditingMsg(null);
-                setReplyTo(msg);
-              }}
-              onEdit={(msg) => {
-                setReplyTo(null);
-                setEditingMsg(msg);
-              }}
-              onUnsend={handleUnsend}
-              onToggleReaction={handleToggleReaction}
-              onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
-            />
-
-            <MessageComposer
-              replyTo={replyTo}
-              editingMessage={editingMsg}
-              participants={activeConv.participants.map((p) => p.user)}
-              currentUserId={currentUser.id}
-              onCancelReplyOrEdit={() => {
-                setReplyTo(null);
-                setEditingMsg(null);
-              }}
-              onSend={handleSend}
-              onSaveEdit={handleSaveEdit}
-              onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
-            />
-          </>
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <span className="bg-surface-sunken text-primary flex size-14 items-center justify-center rounded-full">
-              <MessageCircle className="size-7" aria-hidden />
-            </span>
-            <h2 className="mt-4 text-base font-semibold">
-              {t("messages.selectConversationTitle")}
-            </h2>
-            <p className="text-muted-foreground mt-1 max-w-sm text-sm">
-              {t("messages.selectConversationHint")}
-            </p>
-            <Button
-              type="button"
-              variant="primary"
-              className="mt-4"
-              onClick={() => {
-                setNewChatTab("direct");
-                setNewChatOpen(true);
-              }}
-            >
-              <SquarePen className="size-4" aria-hidden />
-              {t("messages.newMessage")}
-            </Button>
+              </ul>
+            )}
           </div>
-        )}
-      </section>
+        </aside>
 
-      {/* RIGHT PANE: Conversation Info, Mute, Members & Shared Media */}
-      {activeConv && (infoOpen || mobilePanel === "info") ? (
-        <aside
+        {/* CENTER CARD: Active Conversation */}
+        <section
+          data-workspace-card="chat"
+          data-chat-theme={convTheme?.key}
+          style={convTheme?.cssVars}
           className={cn(
-            "border-border bg-surface flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-l lg:w-72 xl:w-80",
-            mobilePanel === "info" ? "flex" : "hidden lg:flex",
+            "bg-surface md:border-border/75 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-xs",
+            mobilePanel !== "chat" && "hidden md:flex",
           )}
         >
-          <div className="border-border flex shrink-0 items-center justify-between border-b px-4 py-3 lg:hidden">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setMobilePanel("chat")}
-            >
-              <ArrowLeft className="size-4" aria-hidden />
-              {t("messages.back")}
-            </Button>
-            <span className="text-sm font-semibold">
-              {t("messages.conversationInfo")}
-            </span>
-            <span className="w-12" />
-          </div>
-
-          <div className="border-border flex shrink-0 flex-col items-center border-b px-4 py-5 text-center">
-            <div className="relative">
-              <ConversationAvatar
-                conversation={activeConv}
-                currentUserId={currentUser.id}
-                size="xl"
-              />
-              {canManageGroup ? (
-                <>
-                  <input
-                    ref={groupAvatarInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/gif,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void handleUploadGroupAvatar(file);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => groupAvatarInputRef.current?.click()}
-                    aria-label={t("messages.changeGroupAvatar")}
-                    title={t("messages.changeGroupAvatar")}
-                    className="border-border bg-surface text-foreground hover:bg-surface-hover focus-visible:ring-ring absolute right-0 bottom-0 cursor-pointer rounded-full border p-1.5 shadow-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <Camera className="size-3.5" aria-hidden />
-                  </button>
-                </>
-              ) : null}
-            </div>
-
-            {editingTitle && activeConv.kind === "group" ? (
-              <div className="mt-3 flex w-full items-center gap-1.5">
-                <Input
-                  value={titleDraft}
-                  onChange={(e) => setTitleDraft(e.target.value)}
-                  className="h-8 text-xs"
-                  maxLength={120}
-                  autoFocus
-                />
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="icon"
-                  className="size-8 shrink-0"
-                  onClick={() => void handleRenameGroup()}
-                  aria-label={t("messages.save")}
-                >
-                  <Check className="size-3.5" aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0"
-                  onClick={() => setEditingTitle(false)}
-                  aria-label={t("messages.cancel")}
-                >
-                  <X className="size-3.5" aria-hidden />
-                </Button>
-              </div>
-            ) : (
-              <div className="mt-3 flex items-center gap-1.5">
-                <h3 className="text-sm font-semibold">{activeTitle}</h3>
-                {canManageGroup ? (
-                  <button
-                    type="button"
-                    aria-label={t("messages.renameGroup")}
-                    title={t("messages.renameGroup")}
-                    onClick={() => {
-                      setTitleDraft(activeConv.title ?? "");
-                      setEditingTitle(true);
-                    }}
-                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring cursor-pointer rounded p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <Pencil className="size-3.5" aria-hidden />
-                  </button>
+          {activeConv ? (
+            <>
+              <header
+                data-welcome-theme={welcomeTheme?.effect}
+                className={cn(
+                  "border-border relative flex shrink-0 items-center justify-between gap-3 overflow-hidden border-b px-4 py-2.5 transition-colors duration-200",
+                  convTheme
+                    ? cn(
+                        convTheme.headerBgClass,
+                        convTheme.headerTextLight
+                          ? "border-black/10"
+                          : "border-white/15",
+                      )
+                    : welcomeTheme
+                      ? cn(
+                          welcomeTheme.headerBgClass,
+                          welcomeTheme.isLight
+                            ? "border-black/10 text-slate-900"
+                            : "border-white/15 text-white",
+                        )
+                      : "bg-surface",
+                )}
+              >
+                {welcomeTheme ? (
+                  <ChatHeaderWelcomeDecor theme={welcomeTheme} />
                 ) : null}
-              </div>
-            )}
 
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              {activeConv.kind === "direct"
-                ? formatPresenceLabel(activeOther?.user, locale, t)
-                : t("messages.memberCount", {
-                    count: activeConv.participants.length,
-                  })}
-            </p>
+                <div className="relative z-10 flex min-w-0 items-center gap-2.5">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className={cn(
+                          "md:hidden",
+                          hasStyledHeader &&
+                            (isLightHeader
+                              ? "text-zinc-900 hover:bg-black/10 hover:text-zinc-950"
+                              : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"),
+                        )}
+                        onClick={() => setMobilePanel("list")}
+                        aria-label={t("messages.back")}
+                      >
+                        <ArrowLeft className="size-4" aria-hidden />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("messages.back")}</TooltipContent>
+                  </Tooltip>
 
-            <div className="mt-4 flex items-center gap-2">
-              {activeConv.kind === "direct" && activeOther ? (
-                <Button variant="secondary" size="sm" asChild>
-                  <Link
-                    href={`/users/${encodeURIComponent(activeOther.user.username)}`}
-                  >
-                    <ExternalLink className="size-3.5" aria-hidden />
-                    {t("messages.viewProfile")}
-                  </Link>
-                </Button>
-              ) : null}
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" size="sm">
-                    {activeConv.is_muted ? (
-                      <Bell className="size-3.5" aria-hidden />
-                    ) : (
-                      <BellOff className="size-3.5" aria-hidden />
+                  <div
+                    className={cn(
+                      "shrink-0 rounded-full",
+                      welcomeTheme
+                        ? cn("ring-2", welcomeTheme.ringClass)
+                        : convTheme &&
+                          (isLightHeader
+                            ? "ring-2 ring-black/15"
+                            : "ring-2 ring-white/40"),
                     )}
-                    {activeConv.is_muted
-                      ? t("messages.unmute")
-                      : t("messages.mute")}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center">
-                  {activeConv.is_muted ? (
-                    <DropdownMenuItem onClick={() => applyMuteDuration(null)}>
-                      {t("messages.unmute")}
-                    </DropdownMenuItem>
-                  ) : (
-                    <>
-                      <DropdownMenuItem onClick={() => applyMuteDuration(0.25)}>
-                        {t("messages.mute15m")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => applyMuteDuration(1)}>
-                        {t("messages.mute1h")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => applyMuteDuration(8)}>
-                        {t("messages.mute8h")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => applyMuteDuration(24)}>
-                        {t("messages.mute24h")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => applyMuteDuration(-1)}>
-                        {t("messages.muteForever")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          {/* Group members */}
-          {activeConv.kind === "group" ? (
-            <div className="border-border shrink-0 border-b px-4 py-3">
-              <div className="mb-2 flex items-center justify-between">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t("messages.membersHeading", {
-                    count: activeConv.participants.length,
-                  })}
-                </h4>
-                {canManageGroup ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setAddMembersOpen(true)}
                   >
-                    <UserPlus className="size-3.5" aria-hidden />
-                    {t("messages.add")}
-                  </Button>
-                ) : null}
-              </div>
+                    <ConversationAvatar
+                      conversation={activeConv}
+                      currentUserId={currentUser.id}
+                      size="md"
+                    />
+                  </div>
 
-              <ul className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
-                {activeConv.participants.map((part) => {
-                  const name = part.user.full_name.trim() || part.user.username;
-                  const canKick =
-                    part.user.id !== currentUser.id &&
-                    ((activeMyParticipant?.role === "owner") ||
-                      (activeMyParticipant?.role === "admin" &&
-                        part.role === "member"));
-                  return (
-                    <li
-                      key={part.user.id}
-                      className="flex items-center gap-2 rounded-md py-1"
-                    >
-                      <ChatUserAvatar user={part.user} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/users/${encodeURIComponent(part.user.username)}`}
-                          className="hover:text-primary block truncate text-xs font-medium"
-                        >
-                          {name}
-                        </Link>
-                        {part.role !== "member" ? (
-                          <span className="text-muted-foreground block text-[10px]">
-                            {part.role === "owner"
-                              ? t("messages.roleOwner")
-                              : t("messages.roleAdmin")}
-                          </span>
-                        ) : null}
-                      </div>
-                      {canKick ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRemoveTarget({
-                              id: part.user.id,
-                              name,
-                              isSelf: false,
-                            })
-                          }
-                          aria-label={t("messages.removeMember")}
-                          title={t("messages.removeMember")}
-                          className="text-muted-foreground hover:bg-danger-bg hover:text-danger focus-visible:ring-ring cursor-pointer rounded p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden />
-                        </button>
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <h2
+                        className={cn(
+                          "truncate text-sm font-semibold",
+                          welcomeTheme?.mono && "font-mono",
+                        )}
+                      >
+                        {activeTitle}
+                      </h2>
+                      {welcomeTheme ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span
+                              tabIndex={0}
+                              aria-label={t(welcomeTheme.effectLabelKey)}
+                              className={cn(
+                                "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
+                                welcomeTheme.isLight
+                                  ? "bg-black/10 text-slate-800"
+                                  : "bg-white/20 text-white",
+                              )}
+                            >
+                              <welcomeTheme.Icon
+                                className="size-3.5"
+                                aria-hidden
+                              />
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {t(welcomeTheme.effectLabelKey)}
+                          </TooltipContent>
+                        </Tooltip>
                       ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
+                    </div>
+                    <p
+                      className={cn(
+                        "truncate text-xs",
+                        hasStyledHeader
+                          ? isLightHeader
+                            ? "text-zinc-700 dark:text-zinc-200"
+                            : "text-white/80"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {activeConv.kind === "direct"
+                        ? formatPresenceLabel(activeOther?.user, locale, t)
+                        : t("messages.memberCount", {
+                            count: activeConv.participants.length,
+                          })}
+                    </p>
+                  </div>
+                </div>
 
+                <div className="relative z-10 flex items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={
+                          !hasStyledHeader && inChatSearchOpen
+                            ? "secondary"
+                            : "ghost"
+                        }
+                        size="icon"
+                        className={cn(
+                          hasStyledHeader
+                            ? isLightHeader
+                              ? inChatSearchOpen
+                                ? "bg-black/15 text-zinc-950 hover:bg-black/20"
+                                : "text-zinc-900 hover:bg-black/10 hover:text-zinc-950"
+                              : inChatSearchOpen
+                                ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
+                                : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
+                            : !inChatSearchOpen &&
+                                "wh-chat-accent-text wh-chat-accent-hover",
+                        )}
+                        onClick={() => setInChatSearchOpen((v) => !v)}
+                        aria-label={t("messages.searchInChat")}
+                      >
+                        <Search className="size-4" aria-hidden />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t("messages.searchInChat")}
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={
+                          !hasStyledHeader && infoOpen ? "secondary" : "ghost"
+                        }
+                        size="icon"
+                        className={cn(
+                          hasStyledHeader
+                            ? isLightHeader
+                              ? infoOpen
+                                ? "bg-black/15 text-zinc-950 hover:bg-black/20"
+                                : "text-zinc-900 hover:bg-black/10 hover:text-zinc-950"
+                              : infoOpen
+                                ? "bg-white/25 text-white hover:bg-white/30 focus-visible:ring-white/70"
+                                : "text-white/90 hover:bg-white/15 hover:text-white focus-visible:ring-white/70"
+                            : !infoOpen &&
+                                "wh-chat-accent-text wh-chat-accent-hover",
+                        )}
+                        onClick={() => {
+                          if (
+                            typeof window !== "undefined" &&
+                            window.innerWidth < 1024
+                          ) {
+                            setMobilePanel("info");
+                          } else {
+                            setInfoOpen((v) => !v);
+                          }
+                        }}
+                        aria-label={t("messages.conversationInfo")}
+                      >
+                        {infoOpen ? (
+                          <PanelRightClose className="size-4" aria-hidden />
+                        ) : (
+                          <Info className="size-4" aria-hidden />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t("messages.conversationInfo")}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </header>
+
+              <PinnedMessagesBar
+                pins={pins}
+                onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
+                onOpenAll={() => setPinsDialogOpen(true)}
+                onUnpin={(msg) => void handleTogglePin(msg)}
+              />
+
+              {inChatSearchOpen ? (
+                <div className="border-border bg-surface-sunken shrink-0 space-y-2 border-b px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={inChatSearchQuery}
+                      onChange={(e) => setInChatSearchQuery(e.target.value)}
+                      placeholder={t("messages.searchInChatPlaceholder")}
+                      leadingIcon={<Search className="size-3.5" />}
+                      className="h-8 text-xs"
+                      autoFocus
+                    />
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          onClick={() => {
+                            setInChatSearchOpen(false);
+                            setInChatSearchQuery("");
+                          }}
+                          aria-label={t("messages.close")}
+                        >
+                          <X className="size-4" aria-hidden />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t("messages.close")}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                  {activeInChatHits.length > 0 ? (
+                    <ul className="max-h-36 space-y-1 overflow-y-auto">
+                      {activeInChatHits.map((hit) => (
+                        <li key={hit.message.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void jumpToMessage(activeConv.id, hit.message.id)
+                            }
+                            className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-xs focus-visible:ring-2 focus-visible:outline-none"
+                          >
+                            <span className="truncate">{hit.message.body}</span>
+                            <span className="text-muted-foreground shrink-0 text-[10px]">
+                              {formatRelative(hit.message.created_at, locale)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : inChatSearchQuery.trim() ? (
+                    <p className="text-muted-foreground text-xs">
+                      {t("messages.noMessagesFound")}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <MessageTimeline
+                conversation={activeConv}
+                messages={messages}
+                currentUserId={currentUser.id}
+                typingUsers={typingByConversation[activeConv.id] ?? []}
+                loading={loadingMessages}
+                loadingOlder={loadingOlder}
+                hasMoreBefore={hasMoreBefore}
+                highlightedMessageId={highlightedId}
+                onLoadOlder={handleLoadOlder}
+                onReply={(msg) => {
+                  setEditingMsg(null);
+                  setReplyTo(msg);
+                }}
+                onEdit={(msg) => {
+                  setReplyTo(null);
+                  setEditingMsg(msg);
+                }}
+                onUnsend={handleUnsend}
+                onToggleReaction={handleToggleReaction}
+                onTogglePin={handleTogglePin}
+                onForward={(msg) => setForwardTarget(msg)}
+                onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
+              />
+
+              <MessageComposer
+                replyTo={replyTo}
+                editingMessage={editingMsg}
+                participants={activeConv.participants.map((p) => p.user)}
+                participantNicknames={participantNicknames}
+                currentUserId={currentUser.id}
+                onCancelReplyOrEdit={() => {
+                  setReplyTo(null);
+                  setEditingMsg(null);
+                }}
+                onSend={handleSend}
+                onSaveEdit={handleSaveEdit}
+                onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
+              />
+            </>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+              <span className="bg-surface-sunken text-primary flex size-14 items-center justify-center rounded-full">
+                <MessageCircleMore className="size-7" aria-hidden />
+              </span>
+              <h2 className="mt-4 text-base font-semibold">
+                {t("messages.selectConversationTitle")}
+              </h2>
+              <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+                {t("messages.selectConversationHint")}
+              </p>
+              <Button
+                type="button"
+                variant="primary"
+                className="mt-4"
+                onClick={() => {
+                  setNewChatTab("direct");
+                  setNewChatOpen(true);
+                }}
+              >
+                <SquarePen className="size-4" aria-hidden />
+                {t("messages.newMessage")}
+              </Button>
+            </div>
+          )}
+        </section>
+
+        {/* RIGHT CARD: Conversation Info, Customize Chat, Members & Shared Media */}
+        {activeConv && (infoOpen || mobilePanel === "info") ? (
+          <aside
+            data-workspace-card="info"
+            className={cn(
+              "bg-surface md:border-border/75 flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-xs lg:w-72 xl:w-80",
+              mobilePanel === "info" ? "flex" : "hidden lg:flex",
+            )}
+          >
+            <div className="border-border flex shrink-0 items-center justify-between border-b px-4 py-3 lg:hidden">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-danger hover:bg-danger-bg hover:text-danger mt-3 w-full justify-start"
-                onClick={() =>
-                  setRemoveTarget({
-                    id: currentUser.id,
-                    name: currentUser.full_name || currentUser.username,
-                    isSelf: true,
-                  })
-                }
+                onClick={() => setMobilePanel("chat")}
               >
-                <LogOut className="size-3.5" aria-hidden />
-                {t("messages.leaveGroup")}
+                <ArrowLeft className="size-4" aria-hidden />
+                {t("messages.back")}
               </Button>
-            </div>
-          ) : null}
-
-          {/* Shared Media & Files */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3">
-            <div className="mb-3 flex shrink-0 items-center gap-1">
-              {(["images", "files"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => setMediaTab(kind)}
-                  className={cn(
-                    "focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                    mediaTab === kind
-                      ? "bg-primary-subtle text-primary"
-                      : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
-                  )}
-                >
-                  {kind === "images"
-                    ? t("messages.sharedImages")
-                    : t("messages.sharedFiles")}
-                </button>
-              ))}
+              <span className="text-sm font-semibold">
+                {t("messages.conversationInfo")}
+              </span>
+              <span className="w-12" />
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-              {mediaItems.length === 0 ? (
-                <p className="text-muted-foreground py-4 text-center text-xs">
-                  {mediaTab === "images"
-                    ? t("messages.noSharedImages")
-                    : t("messages.noSharedFiles")}
-                </p>
-              ) : mediaTab === "images" ? (
-                <div className="grid grid-cols-3 gap-1.5">
-                  {mediaItems.map((img, index) => (
-                    <button
-                      key={img.id}
-                      type="button"
-                      onClick={() => setLightboxIndex(index)}
-                      className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <img
-                        src={img.content_url}
-                        alt={img.filename}
-                        className="size-full object-cover"
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {/* Top Profile Header */}
+              <div className="flex flex-col items-center px-4 pt-5 pb-4 text-center">
+                <div className="relative">
+                  <ConversationAvatar
+                    conversation={activeConv}
+                    currentUserId={currentUser.id}
+                    size="xl"
+                  />
+                  {canManageGroup ? (
+                    <>
+                      <input
+                        ref={groupAvatarInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleUploadGroupAvatar(file);
+                          e.target.value = "";
+                        }}
                       />
-                    </button>
-                  ))}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => groupAvatarInputRef.current?.click()}
+                            aria-label={t("messages.changeGroupAvatar")}
+                            className="border-border bg-surface text-foreground hover:bg-surface-hover focus-visible:ring-ring absolute right-0 bottom-0 cursor-pointer rounded-full border p-1.5 shadow-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                          >
+                            <Camera className="size-3.5" aria-hidden />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {t("messages.changeGroupAvatar")}
+                        </TooltipContent>
+                      </Tooltip>
+                    </>
+                  ) : null}
                 </div>
-              ) : (
-                <ul className="space-y-1.5">
-                  {mediaItems.map((file) => (
-                    <li key={file.id}>
-                      <a
-                        href={file.content_url}
-                        download={file.filename}
-                        className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+
+                {editingTitle && activeConv.kind === "group" ? (
+                  <div className="mt-3 flex w-full items-center gap-1.5">
+                    <Input
+                      value={titleDraft}
+                      onChange={(e) => setTitleDraft(e.target.value)}
+                      className="h-8 text-xs"
+                      maxLength={120}
+                      autoFocus
+                    />
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="icon"
+                          className="size-8 shrink-0"
+                          onClick={() => void handleRenameGroup()}
+                          aria-label={t("messages.save")}
+                        >
+                          <Check className="size-3.5" aria-hidden />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t("messages.save")}</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 shrink-0"
+                          onClick={() => setEditingTitle(false)}
+                          aria-label={t("messages.cancel")}
+                        >
+                          <X className="size-3.5" aria-hidden />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t("messages.cancel")}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex items-center gap-1.5">
+                    <h3 className="text-base font-semibold">{activeTitle}</h3>
+                    {canManageGroup ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label={t("messages.renameGroup")}
+                            onClick={() => {
+                              setTitleDraft(activeConv.title ?? "");
+                              setEditingTitle(true);
+                            }}
+                            className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring cursor-pointer rounded p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                          >
+                            <Pencil className="size-3.5" aria-hidden />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {t("messages.renameGroup")}
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : null}
+                  </div>
+                )}
+
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  {activeConv.kind === "direct"
+                    ? formatPresenceLabel(activeOther?.user, locale, t)
+                    : t("messages.memberCount", {
+                        count: activeConv.participants.length,
+                      })}
+                </p>
+
+                {/* Quick circular action buttons */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  {activeConv.kind === "direct" && activeOther ? (
+                    <Button variant="secondary" size="sm" asChild>
+                      <Link
+                        href={`/users/${encodeURIComponent(activeOther.user.username)}`}
                       >
-                        <FileIcon
-                          className="text-primary size-4 shrink-0"
-                          aria-hidden
-                        />
-                        <span className="min-w-0 flex-1 truncate font-medium">
-                          {file.filename}
+                        <ExternalLink className="size-3.5" aria-hidden />
+                        {t("messages.viewProfile")}
+                      </Link>
+                    </Button>
+                  ) : null}
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="secondary" size="sm">
+                        {activeConv.is_muted ? (
+                          <Bell className="size-3.5" aria-hidden />
+                        ) : (
+                          <BellOff className="size-3.5" aria-hidden />
+                        )}
+                        {activeConv.is_muted
+                          ? t("messages.unmute")
+                          : t("messages.mute")}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center">
+                      {activeConv.is_muted ? (
+                        <DropdownMenuItem
+                          onClick={() => applyMuteDuration(null)}
+                        >
+                          {t("messages.unmute")}
+                        </DropdownMenuItem>
+                      ) : (
+                        <>
+                          <DropdownMenuItem
+                            onClick={() => applyMuteDuration(0.25)}
+                          >
+                            {t("messages.mute15m")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => applyMuteDuration(1)}
+                          >
+                            {t("messages.mute1h")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => applyMuteDuration(8)}
+                          >
+                            {t("messages.mute8h")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => applyMuteDuration(24)}
+                          >
+                            {t("messages.mute24h")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => applyMuteDuration(-1)}
+                          >
+                            {t("messages.muteForever")}
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+
+              <div className="space-y-1 px-2.5 pb-4">
+                {/* Section 1: Chat info (Pinned messages) */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenSections((s) => ({ ...s, info: !s.info }))
+                    }
+                    className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <span>{t("messages.chatInfoSection")}</span>
+                    <ChevronDown
+                      className={cn(
+                        "text-muted-foreground size-4 transition-transform duration-150",
+                        !openSections.info && "-rotate-90",
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                  {openSections.info ? (
+                    <div className="space-y-0.5 pl-1">
+                      <button
+                        type="button"
+                        onClick={() => setPinsDialogOpen(true)}
+                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span className="bg-surface-sunken flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <Pin className="size-3.5" aria-hidden />
                         </span>
-                        <Download
-                          className="text-muted-foreground size-3.5 shrink-0"
+                        <span className="flex-1">
+                          {t("messages.pinnedMessagesTitle")}
+                        </span>
+                        {pinnedCount > 0 ? (
+                          <span className="bg-surface-sunken text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-semibold">
+                            {pinnedCount}
+                          </span>
+                        ) : null}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Section 2: Customize chat (Theme & Nicknames) */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenSections((s) => ({
+                        ...s,
+                        customize: !s.customize,
+                      }))
+                    }
+                    className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <span>{t("messages.customizeChatSection")}</span>
+                    <ChevronDown
+                      className={cn(
+                        "text-muted-foreground size-4 transition-transform duration-150",
+                        !openSections.customize && "-rotate-90",
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                  {openSections.customize ? (
+                    <div className="space-y-0.5 pl-1">
+                      <button
+                        type="button"
+                        onClick={() => setThemeDialogOpen(true)}
+                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span className="bg-surface-sunken flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <Palette className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="flex-1">
+                          {t("messages.changeTheme")}
+                        </span>
+                        <span
+                          className="border-border size-4 shrink-0 rounded-full border"
+                          style={{
+                            background: convTheme
+                              ? convTheme.swatchBackground
+                              : "var(--primary)",
+                          }}
                           aria-hidden
                         />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNicknamesDialogOpen(true)}
+                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span className="bg-surface-sunken flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <UserPen className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="flex-1">
+                          {t("messages.nicknamesTitle")}
+                        </span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Section 3: Group members */}
+                {activeConv.kind === "group" ? (
+                  <div>
+                    <div className="flex items-center justify-between pr-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenSections((s) => ({
+                            ...s,
+                            members: !s.members,
+                          }))
+                        }
+                        className="hover:bg-surface-hover focus-visible:ring-ring flex flex-1 cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span>
+                          {t("messages.membersHeading", {
+                            count: activeConv.participants.length,
+                          })}
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "text-muted-foreground size-4 transition-transform duration-150",
+                            !openSections.members && "-rotate-90",
+                          )}
+                          aria-hidden
+                        />
+                      </button>
+                      {canManageGroup ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setAddMembersOpen(true)}
+                        >
+                          <UserPlus className="size-3.5" aria-hidden />
+                          {t("messages.add")}
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    {openSections.members ? (
+                      <div className="px-1.5 pt-1">
+                        <ul className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
+                          {activeConv.participants.map((part) => {
+                            const name = getParticipantDisplayName(part);
+                            const canKick =
+                              part.user.id !== currentUser.id &&
+                              (activeMyParticipant?.role === "owner" ||
+                                (activeMyParticipant?.role === "admin" &&
+                                  part.role === "member"));
+                            return (
+                              <li
+                                key={part.user.id}
+                                className="flex items-center gap-2 rounded-lg px-1 py-1"
+                              >
+                                <ChatUserAvatar user={part.user} size="sm" />
+                                <div className="min-w-0 flex-1">
+                                  <Link
+                                    href={`/users/${encodeURIComponent(part.user.username)}`}
+                                    className="hover:text-primary block truncate text-xs font-medium"
+                                  >
+                                    {name}
+                                  </Link>
+                                  {part.role !== "member" ? (
+                                    <span className="text-muted-foreground block text-[10px]">
+                                      {part.role === "owner"
+                                        ? t("messages.roleOwner")
+                                        : t("messages.roleAdmin")}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {canKick ? (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setRemoveTarget({
+                                            id: part.user.id,
+                                            name,
+                                            isSelf: false,
+                                          })
+                                        }
+                                        aria-label={t("messages.removeMember")}
+                                        className="text-muted-foreground hover:bg-danger-bg hover:text-danger focus-visible:ring-ring cursor-pointer rounded p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                      >
+                                        <Trash2
+                                          className="size-3.5"
+                                          aria-hidden
+                                        />
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      {t("messages.removeMember")}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                ) : null}
+                              </li>
+                            );
+                          })}
+                        </ul>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-danger hover:bg-danger-bg hover:text-danger mt-2 w-full justify-start"
+                          onClick={() =>
+                            setRemoveTarget({
+                              id: currentUser.id,
+                              name:
+                                currentUser.full_name || currentUser.username,
+                              isSelf: true,
+                            })
+                          }
+                        >
+                          <LogOut className="size-3.5" aria-hidden />
+                          {t("messages.leaveGroup")}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {/* Section 4: Shared Media & Files */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenSections((s) => ({ ...s, media: !s.media }))
+                    }
+                    className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <span>{t("messages.sharedMediaSection")}</span>
+                    <ChevronDown
+                      className={cn(
+                        "text-muted-foreground size-4 transition-transform duration-150",
+                        !openSections.media && "-rotate-90",
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+
+                  {openSections.media ? (
+                    <div className="px-1.5 pt-1.5">
+                      <div className="mb-2.5 flex items-center gap-1">
+                        {(["images", "files"] as const).map((kind) => (
+                          <button
+                            key={kind}
+                            type="button"
+                            onClick={() => {
+                              setMediaTab(kind);
+                              void loadMedia(activeConv.id, kind);
+                            }}
+                            className={cn(
+                              "focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                              mediaTab === kind
+                                ? "bg-primary-subtle text-primary"
+                                : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                            )}
+                          >
+                            {kind === "images"
+                              ? t("messages.sharedImages")
+                              : t("messages.sharedFiles")}
+                          </button>
+                        ))}
+                      </div>
+
+                      {activeMediaItems.length === 0 ? (
+                        <p className="text-muted-foreground py-4 text-center text-xs">
+                          {mediaTab === "images"
+                            ? t("messages.noSharedImages")
+                            : t("messages.noSharedFiles")}
+                        </p>
+                      ) : mediaTab === "images" ? (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {activeMediaItems.map((img, index) => (
+                            <button
+                              key={img.id}
+                              type="button"
+                              onClick={() => setLightboxIndex(index)}
+                              className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                            >
+                              <img
+                                src={img.content_url}
+                                alt={img.filename}
+                                className="size-full object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {activeMediaItems.map((file) => (
+                            <li key={file.id}>
+                              <a
+                                href={file.content_url}
+                                download={file.filename}
+                                className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              >
+                                <FileIcon
+                                  className="text-primary size-4 shrink-0"
+                                  aria-hidden
+                                />
+                                <span className="min-w-0 flex-1 truncate font-medium">
+                                  {file.filename}
+                                </span>
+                                <Download
+                                  className="text-muted-foreground size-3.5 shrink-0"
+                                  aria-hidden
+                                />
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
             </div>
-          </div>
-        </aside>
-      ) : null}
+          </aside>
+        ) : null}
 
-      <NewChatDialog
-        open={newChatOpen}
-        onOpenChange={setNewChatOpen}
-        initialTab={newChatTab}
-        onCreated={(conv) => {
-          setSelectedId(conv.id);
-          setMobilePanel("chat");
-          router.replace(`/messages?c=${encodeURIComponent(conv.id)}`);
-        }}
-      />
-
-      {activeConv && activeConv.kind === "group" ? (
-        <GroupMembersDialog
-          conversation={activeConv}
-          open={addMembersOpen}
-          onOpenChange={setAddMembersOpen}
-          onUpdated={upsertConversation}
+        <NewChatDialog
+          open={newChatOpen}
+          onOpenChange={setNewChatOpen}
+          initialTab={newChatTab}
+          onCreated={(conv) => {
+            setSelectedId(conv.id);
+            setMobilePanel("chat");
+            router.replace(`/messages?c=${encodeURIComponent(conv.id)}`);
+          }}
         />
-      ) : null}
 
-      <ConfirmDialog
-        open={Boolean(removeTarget)}
-        onOpenChange={(open) => {
-          if (!open && !removePending) setRemoveTarget(null);
-        }}
-        title={
-          removeTarget?.isSelf
-            ? t("messages.leaveGroupConfirmTitle")
-            : t("messages.removeMemberConfirmTitle")
-        }
-        description={
-          removeTarget?.isSelf
-            ? t("messages.leaveGroupConfirmDescription")
-            : t("messages.removeMemberConfirmDescription", {
-                name: removeTarget?.name ?? "",
-              })
-        }
-        confirmLabel={
-          removeTarget?.isSelf
-            ? t("messages.leaveGroup")
-            : t("messages.removeMember")
-        }
-        cancelLabel={t("messages.cancel")}
-        destructive
-        pending={removePending}
-        onConfirm={() => void handleConfirmRemoveOrLeave()}
-      />
+        {activeConv ? (
+          <>
+            <ChatThemeDialog
+              conversation={activeConv}
+              open={themeDialogOpen}
+              onOpenChange={setThemeDialogOpen}
+            />
+            <ChatNicknamesDialog
+              conversation={activeConv}
+              open={nicknamesDialogOpen}
+              onOpenChange={setNicknamesDialogOpen}
+            />
+            <PinnedMessagesDialog
+              conversation={activeConv}
+              pins={pins}
+              open={pinsDialogOpen}
+              onOpenChange={setPinsDialogOpen}
+              onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
+              onUnpin={(msg) => void handleTogglePin(msg)}
+            />
+          </>
+        ) : null}
 
-      {mediaTab === "images" ? (
-        <MessageImageLightbox
-          images={mediaItems}
-          activeIndex={lightboxIndex}
-          onChangeIndex={setLightboxIndex}
-          onClose={() => setLightboxIndex(null)}
+        <ForwardMessageDialog
+          message={forwardTarget}
+          open={Boolean(forwardTarget)}
+          onOpenChange={(open) => {
+            if (!open) setForwardTarget(null);
+          }}
         />
-      ) : null}
-    </div>
+
+        {activeConv && activeConv.kind === "group" ? (
+          <GroupMembersDialog
+            conversation={activeConv}
+            open={addMembersOpen}
+            onOpenChange={setAddMembersOpen}
+            onUpdated={upsertConversation}
+          />
+        ) : null}
+
+        <ConfirmDialog
+          open={Boolean(removeTarget)}
+          onOpenChange={(open) => {
+            if (!open && !removePending) setRemoveTarget(null);
+          }}
+          title={
+            removeTarget?.isSelf
+              ? t("messages.leaveGroupConfirmTitle")
+              : t("messages.removeMemberConfirmTitle")
+          }
+          description={
+            removeTarget?.isSelf
+              ? t("messages.leaveGroupConfirmDescription")
+              : t("messages.removeMemberConfirmDescription", {
+                  name: removeTarget?.name ?? "",
+                })
+          }
+          confirmLabel={
+            removeTarget?.isSelf
+              ? t("messages.leaveGroup")
+              : t("messages.removeMember")
+          }
+          cancelLabel={t("messages.cancel")}
+          destructive
+          pending={removePending}
+          onConfirm={() => void handleConfirmRemoveOrLeave()}
+        />
+
+        {mediaTab === "images" ? (
+          <MessageImageLightbox
+            images={mediaByTab.images}
+            activeIndex={lightboxIndex}
+            onChangeIndex={setLightboxIndex}
+            onClose={() => setLightboxIndex(null)}
+          />
+        ) : null}
+      </div>
+    </TooltipProvider>
   );
 }

@@ -261,8 +261,10 @@ describe("MessageTimeline & MessageComposer", () => {
     await user.click(screen.getByRole("button", { name: /Replied to Bob Tran/ }));
     expect(onJumpToMessage).toHaveBeenCalledWith("m-1");
 
-    // Toggle existing reaction pill
-    await user.click(screen.getByRole("button", { name: /👍\s*2/ }));
+    // Toggle existing reaction pill inside unified reaction capsule
+    const capsule = document.querySelector('[data-reaction-capsule="true"]') as HTMLElement;
+    expect(capsule).toHaveTextContent("2");
+    await user.click(within(capsule).getByRole("button", { name: "👍" }));
     expect(onToggleReaction).toHaveBeenCalledWith("m-1", "👍");
 
     // Open lightbox from attached image
@@ -445,14 +447,17 @@ describe("MessageTimeline & MessageComposer", () => {
       </LocaleProvider>,
     );
 
-    const heartPill = screen.getByRole("button", { name: "❤️" });
+    const capsule = document.querySelector('[data-reaction-capsule="true"]') as HTMLElement;
+    expect(capsule).toHaveTextContent("3");
+    const heartPill = within(capsule).getByRole("button", { name: "❤️" });
     expect(heartPill).toHaveTextContent("❤️");
     expect(heartPill).not.toHaveTextContent("1");
-    expect(screen.getByRole("button", { name: /👍\s*2/ })).toBeInTheDocument();
+    expect(within(capsule).getByRole("button", { name: "👍" })).toBeInTheDocument();
 
-    expect(
-      document.querySelector('[data-mention="alice"]'),
-    ).toHaveTextContent("@alice");
+    const aliceMention = document.querySelector('[data-mention="alice"]') as HTMLElement;
+    expect(aliceMention).toHaveTextContent("@alice");
+    expect(aliceMention).toHaveClass("font-bold");
+    expect(aliceMention.className).not.toMatch(/\bbg-|\bring-|\brounded|\bpx-/);
     expect(document.querySelector('[data-mention="bob"]')).toHaveTextContent(
       "@bob",
     );

@@ -9,6 +9,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import type { SearchResultPage, SearchResults } from "@/types/api";
@@ -18,11 +23,13 @@ export function WikiPagePicker({
   onOpenChange,
   onSelect,
   trigger,
+  tooltip,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (page: SearchResultPage) => void;
   trigger: React.ReactNode;
+  tooltip?: string;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -56,7 +63,16 @@ export function WikiPagePicker({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      {tooltip ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{tooltip}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      )}
       <PopoverContent align="start" side="top" className="w-72 p-2">
         <div className="mb-2">
           <Input

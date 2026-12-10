@@ -44,9 +44,12 @@ export function formatConversationPreview(
     return `${t("messages.youPrefix")}: ${content}`;
   }
   if (conv.kind === "group" && msg.sender) {
-    const first =
-      (msg.sender.full_name.trim() || msg.sender.username).split(/\s+/)[0] ??
+    const part = conv.participants.find((p) => p.user.id === msg.sender_id);
+    const display =
+      part?.nickname?.trim() ||
+      msg.sender.full_name.trim() ||
       msg.sender.username;
+    const first = display.split(/\s+/)[0] ?? msg.sender.username;
     return `${first}: ${content}`;
   }
   return content;

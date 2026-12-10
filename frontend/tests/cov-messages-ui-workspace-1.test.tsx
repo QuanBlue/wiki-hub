@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -299,12 +300,15 @@ describe("MessagesWorkspace - state, search, SSE, and deep-links", () => {
     );
     expect(screen.getByText("No conversations yet")).toBeInTheDocument();
     expect(screen.getByText("Your conversations")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Message sound off" }),
-    ).toBeInTheDocument();
-
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Message sound off" }));
+    const leftCard = document.querySelector('[data-workspace-card="list"]') as HTMLElement;
+    await user.click(within(leftCard).getByRole("button", { name: "More actions" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Message sound off" }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("menuitem", { name: "Message sound off" }),
+    );
     expect(m.setSoundEnabled).toHaveBeenCalledWith(true);
 
     // Click New message buttons in empty list and empty center pane
@@ -407,7 +411,7 @@ describe("MessagesWorkspace - state, search, SSE, and deep-links", () => {
 
     // Auto-selects first conversation (c-group)
     expect(await screen.findByText("Sprint deploy today")).toBeInTheDocument();
-    expect(screen.getByText("99+")).toBeInTheDocument();
+    expect(screen.getByLabelText("150")).toBeInTheDocument();
     expect(screen.getByLabelText("Muted")).toBeInTheDocument();
 
     // Filter tabs: Unread & Groups

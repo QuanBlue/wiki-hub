@@ -289,14 +289,20 @@ async def test_direct_and_group_chat_full_lifecycle(
     img_att = next(a for a in m2_json["attachments"] if a["is_image"])
     txt_att = next(a for a in m2_json["attachments"] if not a["is_image"])
 
-    # Read attachments + enforce membership
+    # Read attachments + enforce membership + security headers
     att_ok = await client.get(img_att["content_url"], headers=_auth(api_access_token))
     assert att_ok.status_code == 200
     assert "inline" in att_ok.headers["content-disposition"]
+    assert att_ok.headers["x-content-type-options"] == "nosniff"
+    assert att_ok.headers["cache-control"] == "private, no-store"
+    assert att_ok.headers["content-security-policy"] == "default-src 'none'; sandbox"
 
     att_txt = await client.get(txt_att["content_url"], headers=_auth(api_access_token))
     assert att_txt.status_code == 200
     assert "attachment" in att_txt.headers["content-disposition"]
+    assert att_txt.headers["content-type"].startswith("application/octet-stream")
+    assert att_txt.headers["x-content-type-options"] == "nosniff"
+    assert att_txt.headers["content-security-policy"] == "default-src 'none'; sandbox"
 
     att_forbidden = await client.get(img_att["content_url"], headers=_auth(third_token))
     assert att_forbidden.status_code == 403
@@ -313,13 +319,20 @@ async def test_direct_and_group_chat_full_lifecycle(
     )
     assert len(media_files.json()) == 1
 
-    # Reject SVG upload in chat
+    # Reject SVG and active HTML uploads in chat
     svg_res = await client.post(
         f"/api/v1/messages/conversations/{dm_id}/messages",
         files=[("files", ("evil.svg", b"<svg/>", "image/svg+xml"))],
         headers=_auth(api_access_token),
     )
     assert svg_res.status_code == 415
+
+    html_res = await client.post(
+        f"/api/v1/messages/conversations/{dm_id}/messages",
+        files=[("files", ("payload.html", b"<script>alert(1)</script>", "text/html"))],
+        headers=_auth(api_access_token),
+    )
+    assert html_res.status_code == 415
 
     # Summary & Unread count for api_user (msg2 was sent by api_member_user)
     summary = (await client.get("/api/v1/messages/summary", headers=_auth(api_access_token))).json()
@@ -565,6 +578,9 @@ async def test_direct_and_group_chat_full_lifecycle(
         headers=_auth(api_member_access_token),
     )
     assert avatar_read.status_code == 200
+    assert avatar_read.headers["x-content-type-options"] == "nosniff"
+    assert avatar_read.headers["cache-control"] == "private, no-store"
+    assert avatar_read.headers["content-security-policy"] == "default-src 'none'; sandbox"
 
     # List group conversations by title filter
     grp_convs = (
@@ -979,3 +995,356 @@ async def test_chat_mentions_and_mute_bypass_notifications(
             )
         )
         await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_themes_nicknames_pins_forwarding_seen_at_and_5mb_cap(
+    client: AsyncClient,
+    api_user: User,
+    api_access_token: str,
+    api_member_user: User,
+    api_member_access_token: str,
+    third_user: User,
+    fake_storage: FakeChatStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import delete
+
+    monkeypatch.setattr(messages_api.rate_limit, "enforce", AsyncMock())
+    monkeypatch.setattr(
+        "app.modules.messages.link_preview.fetch_link_preview",
+        AsyncMock(return_value=None),
+    )
+
+    third_token = await _token_for(third_user)
+
+    # Create a group with api_member_user & third_user
+    grp_res = await client.post(
+        "/api/v1/messages/conversations/group",
+        json={"title": "Design Ops", "member_ids": [str(api_member_user.id), str(third_user.id)]},
+        headers=_auth(api_access_token),
+    )
+    assert grp_res.status_code == 201
+    conv_id = grp_res.json()["id"]
+
+    # Any participant can set and reset theme; invalid theme -> 422
+    bad_theme = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/theme",
+        json={"theme_key": "not_a_theme"},
+        headers=_auth(api_member_access_token),
+    )
+    assert bad_theme.status_code == 422
+
+    set_theme = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/theme",
+        json={"theme_key": "berry"},
+        headers=_auth(api_member_access_token),
+    )
+    assert set_theme.status_code == 200
+    assert set_theme.json()["theme_key"] == "berry"
+
+    # Setting identical theme again is a clean no-op
+    noop_theme = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/theme",
+        json={"theme_key": "berry"},
+        headers=_auth(api_member_access_token),
+    )
+    assert noop_theme.status_code == 200
+
+    # Blank theme resets to null
+    reset_theme = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/theme",
+        json={"theme_key": "   "},
+        headers=_auth(api_member_access_token),
+    )
+    assert reset_theme.status_code == 200
+    assert reset_theme.json()["theme_key"] is None
+
+    # Nicknames: set, search by nickname, noop, clear, non-member 404
+    set_nick = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/participants/{third_user.id}/nickname",
+        json={"nickname": "  Captain Ops  "},
+        headers=_auth(api_member_access_token),
+    )
+    assert set_nick.status_code == 200
+    nick_map = {p["user"]["id"]: p["nickname"] for p in set_nick.json()["participants"]}
+    assert nick_map[str(third_user.id)] == "Captain Ops"
+
+    search_nick = await client.get(
+        "/api/v1/messages/conversations",
+        params={"q": "captain ops"},
+        headers=_auth(api_access_token),
+    )
+    assert any(c["id"] == conv_id for c in search_nick.json())
+
+    # Noop nickname & clear nickname
+    await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/participants/{third_user.id}/nickname",
+        json={"nickname": "Captain Ops"},
+        headers=_auth(api_member_access_token),
+    )
+    clr_nick = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/participants/{third_user.id}/nickname",
+        json={"nickname": ""},
+        headers=_auth(api_member_access_token),
+    )
+    assert clr_nick.status_code == 200
+    assert all(p["nickname"] is None for p in clr_nick.json()["participants"])
+
+    missing_nick = await client.patch(
+        f"/api/v1/messages/conversations/{conv_id}/participants/{uuid.uuid4()}/nickname",
+        json={"nickname": "Ghost"},
+        headers=_auth(api_access_token),
+    )
+    assert missing_nick.status_code == 404
+
+    # 5 MB attachment cap enforced even when site settings allow 50 MB
+    async with get_session_factory()() as session:
+        await SiteSettingsService(session, actor=api_user).update(
+            SiteSettingsUpdate(max_upload_size_mb=50)
+        )
+        await session.commit()
+
+    oversize_res = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        data={"body": "too big"},
+        files=[("files", ("large.bin", b"x" * (5 * 1024 * 1024 + 1), "application/octet-stream"))],
+        headers=_auth(api_access_token),
+    )
+    assert oversize_res.status_code == 413
+
+    # Create a restricted space & page (not visible to third_user)
+    async with get_session_factory()() as session:
+        space = Space(
+            key=f"PRIV{uuid.uuid4().hex[:6].upper()}",
+            name="Private Space",
+            visibility=SpaceVisibility.restricted,
+            created_by_id=api_user.id,
+        )
+        session.add(space)
+        await session.flush()
+        page = WikiPage(
+            space_id=space.id,
+            title="Secret Roadmap",
+            slug=f"secret-{uuid.uuid4().hex[:6]}",
+            content="<p>Top secret plan</p>",
+            created_by_id=api_user.id,
+            updated_by_id=api_user.id,
+        )
+        session.add(page)
+        await session.commit()
+        page_id = page.id
+        space_id = space.id
+
+    # Send message with attachment + shared private page
+    msg_res = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        data={"body": "Please check this plan", "shared_page_id": str(page_id)},
+        files=[("files", ("brief.txt", b"hello brief", "text/plain"))],
+        headers=_auth(api_access_token),
+    )
+    assert msg_res.status_code == 201
+    msg_data = msg_res.json()
+    msg_id = msg_data["id"]
+    orig_att_id = msg_data["attachments"][0]["id"]
+
+    # mark_read populates seen_at
+    read_res = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/read",
+        json={"message_id": msg_id},
+        headers=_auth(api_member_access_token),
+    )
+    assert read_res.status_code == 204
+    conv_after_read = await client.get(
+        f"/api/v1/messages/conversations/{conv_id}",
+        headers=_auth(api_access_token),
+    )
+    member_part = next(
+        p
+        for p in conv_after_read.json()["participants"]
+        if p["user"]["id"] == str(api_member_user.id)
+    )
+    assert member_part["seen_at"] is not None
+
+    # Pin / idempotent re-pin / list / unpin errors & flow
+    pin_res = await client.post(
+        f"/api/v1/messages/messages/{msg_id}/pin",
+        headers=_auth(api_member_access_token),
+    )
+    assert pin_res.status_code == 201
+    assert pin_res.json()["message"]["is_pinned"] is True
+
+    pin_again = await client.post(
+        f"/api/v1/messages/messages/{msg_id}/pin",
+        headers=_auth(api_access_token),
+    )
+    assert pin_again.status_code == 201
+    assert pin_again.json()["id"] == pin_res.json()["id"]
+
+    pins_list = await client.get(
+        f"/api/v1/messages/conversations/{conv_id}/pins",
+        headers=_auth(api_access_token),
+    )
+    assert pins_list.status_code == 200
+    assert len(pins_list.json()) == 1
+
+    # Forward message to a second group AND directly to third_user (with attachment copy + permission check)
+    grp2_res = await client.post(
+        "/api/v1/messages/conversations/group",
+        json={"title": "Forward Target", "member_ids": [str(third_user.id)]},
+        headers=_auth(api_access_token),
+    )
+    assert grp2_res.status_code == 201
+    conv2_id = grp2_res.json()["id"]
+
+    fwd_res = await client.post(
+        f"/api/v1/messages/messages/{msg_id}/forward",
+        json={"conversation_ids": [conv2_id], "user_ids": [str(third_user.id)]},
+        headers=_auth(api_access_token),
+    )
+    assert fwd_res.status_code == 201
+    fwd_items = fwd_res.json()
+    assert len(fwd_items) == 2
+    assert all(item["is_forwarded"] is True for item in fwd_items)
+    assert fwd_items[0]["attachments"][0]["id"] != orig_att_id
+    assert len(fake_storage.blobs) >= 3  # original + 2 forwarded copies
+
+    # Third user cannot see restricted shared page metadata inside forwarded message
+    third_msgs = await client.get(
+        f"/api/v1/messages/conversations/{conv2_id}/messages",
+        headers=_auth(third_token),
+    )
+    fwd_for_third = next(m for m in third_msgs.json()["items"] if m["id"] == fwd_items[0]["id"])
+    assert fwd_for_third["shared_page"]["accessible"] is False
+    assert fwd_for_third["shared_page"]["title"] is None
+
+    # Member without access forwarding the message does not retain shared_page_id
+    fwd_by_member = await client.post(
+        f"/api/v1/messages/messages/{msg_id}/forward",
+        json={"conversation_ids": [conv_id]},
+        headers=_auth(api_member_access_token),
+    )
+    assert fwd_by_member.status_code == 201
+    assert fwd_by_member.json()[0]["shared_page"] is None
+
+    # Unpin -> 204, then unpin again -> 404
+    unpin_res = await client.delete(
+        f"/api/v1/messages/messages/{msg_id}/pin",
+        headers=_auth(api_access_token),
+    )
+    assert unpin_res.status_code == 204
+    unpin_again = await client.delete(
+        f"/api/v1/messages/messages/{msg_id}/pin",
+        headers=_auth(api_access_token),
+    )
+    assert unpin_again.status_code == 404
+
+    # Re-pin then unsend -> pin automatically removed
+    await client.post(f"/api/v1/messages/messages/{msg_id}/pin", headers=_auth(api_access_token))
+    unsend_res = await client.delete(
+        f"/api/v1/messages/messages/{msg_id}",
+        headers=_auth(api_access_token),
+    )
+    assert unsend_res.status_code == 200
+    assert (
+        await client.get(
+            f"/api/v1/messages/conversations/{conv_id}/pins",
+            headers=_auth(api_access_token),
+        )
+    ).json() == []
+
+    # Clean up private page, space & site settings override
+    async with get_session_factory()() as session:
+        await SiteSettingsService(session, actor=api_user).update(
+            SiteSettingsUpdate(max_upload_size_mb=None)
+        )
+        await session.execute(delete(WikiPage).where(WikiPage.id == page_id))
+        await session.execute(delete(Space).where(Space.id == space_id))
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_link_preview_unfurl_edit_and_unsend(
+    client: AsyncClient,
+    api_user: User,
+    api_access_token: str,
+    api_member_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.messages import link_preview as lp
+
+    lp.clear_link_preview_cache()
+    monkeypatch.setattr(messages_api.rate_limit, "enforce", AsyncMock())
+    monkeypatch.setattr(
+        lp,
+        "fetch_link_preview",
+        AsyncMock(
+            return_value={
+                "url": "https://example.org/post",
+                "title": "Example Post",
+                "description": "Summary",
+                "image_url": "https://example.org/og.png",
+                "site_name": "example.org",
+                "favicon_url": "https://example.org/fav.ico",
+            }
+        ),
+    )
+
+    dm = await client.post(
+        "/api/v1/messages/conversations/direct",
+        json={"user_id": str(api_member_user.id)},
+        headers=_auth(api_access_token),
+    )
+    conv_id = dm.json()["id"]
+
+    # BackgroundTasks runs after response in httpx ASGI transport, populating link_preview
+    sent = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        json={"body": "Read https://example.org/post"},
+        headers=_auth(api_access_token),
+    )
+    assert sent.status_code == 201
+    msg_id = sent.json()["id"]
+
+    page = await client.get(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        headers=_auth(api_access_token),
+    )
+    target = next(m for m in page.json()["items"] if m["id"] == msg_id)
+    assert target["link_preview"]["title"] == "Example Post"
+
+    # Warm-cache hit when sending a second message with same URL
+    lp._store_cache(
+        "https://example.org/cached",
+        {
+            "url": "https://example.org/cached",
+            "title": "Cached Title",
+            "description": None,
+            "image_url": None,
+            "site_name": "example.org",
+            "favicon_url": None,
+        },
+    )
+    sent2 = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        json={"body": "Warm https://example.org/cached"},
+        headers=_auth(api_access_token),
+    )
+    assert sent2.json()["link_preview"]["title"] == "Cached Title"
+
+    # Editing to remove URL clears link_preview; editing to a new URL unfurls new preview
+    edited_clear = await client.patch(
+        f"/api/v1/messages/messages/{msg_id}",
+        json={"body": "Plain text now"},
+        headers=_auth(api_access_token),
+    )
+    assert edited_clear.status_code == 200
+    assert edited_clear.json()["link_preview"] is None
+
+    edited_new = await client.patch(
+        f"/api/v1/messages/messages/{msg_id}",
+        json={"body": "Another https://example.org/post"},
+        headers=_auth(api_access_token),
+    )
+    assert edited_new.status_code == 200
+    lp.clear_link_preview_cache()

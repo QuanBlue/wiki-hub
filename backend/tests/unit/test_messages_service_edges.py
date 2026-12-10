@@ -26,17 +26,37 @@ from app.core.exceptions import (
     UnsupportedMediaTypeError,
     ValidationError,
 )
-from app.models.message import ChatConversation, ChatMessage, ChatParticipant
+from app.models.message import (
+    ChatAttachment,
+    ChatConversation,
+    ChatMessage,
+    ChatParticipant,
+    ChatPinnedMessage,
+)
 from app.modules.messages import service as msg_service_mod
-from app.modules.messages.service import MessageService, UploadedChatFile, _excerpt_of, _utc
+from app.modules.messages.service import (
+    MessageService,
+    UploadedChatFile,
+    _detect_image_mime,
+    _excerpt_of,
+    _normalize_mime,
+    _utc,
+)
 from app.schemas.message import (
     ALLOWED_REACTION_EMOJIS,
     MAX_ATTACHMENTS_PER_MESSAGE,
+    MAX_CHAT_ATTACHMENT_BYTES,
+    MAX_FORWARD_TARGETS,
     MAX_GROUP_MEMBERS,
     MAX_MESSAGE_LENGTH,
+    MAX_PINS_PER_CONVERSATION,
+    ChatMessageRead,
+    ConversationThemeUpdate,
     GroupConversationCreate,
     GroupConversationUpdate,
+    MessageForwardRequest,
     MessageUpdate,
+    ParticipantNicknameUpdate,
     ReactionToggle,
 )
 
@@ -500,3 +520,340 @@ async def test_api_stream_keepalive_and_send_errors(
         await gen.aclose()  # type: ignore[attr-defined]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_new_schema_validators() -> None:
+    assert ConversationThemeUpdate(theme_key=None).theme_key is None
+    assert ConversationThemeUpdate(theme_key="   ").theme_key is None
+    assert ConversationThemeUpdate(theme_key="ocean").theme_key == "ocean"
+    with pytest.raises(PydanticValidationError):
+        ConversationThemeUpdate(theme_key="invalid")
+
+    assert ParticipantNicknameUpdate(nickname=None).nickname is None
+    assert ParticipantNicknameUpdate(nickname="   ").nickname is None
+    assert ParticipantNicknameUpdate(nickname=" Boss ").nickname == "Boss"
+
+    valid_fwd = MessageForwardRequest(conversation_ids=[uuid.uuid4()], user_ids=[])
+    assert len(valid_fwd.conversation_ids) == 1
+    with pytest.raises(PydanticValidationError):
+        MessageForwardRequest(conversation_ids=[], user_ids=[])
+    with pytest.raises(PydanticValidationError):
+        MessageForwardRequest(
+            conversation_ids=[uuid.uuid4() for _ in range(MAX_FORWARD_TARGETS)],
+            user_ids=[uuid.uuid4()],
+        )
+
+
+async def test_pin_forward_and_5mb_cap_service_edges(monkeypatch: pytest.MonkeyPatch) -> None:
+    actor = _user(name="Actor")
+    conv_id = uuid.uuid4()
+    conv = ChatConversation(id=conv_id, kind="direct", created_by_id=actor.id)
+    part = ChatParticipant(conversation_id=conv_id, user_id=actor.id, role="member")
+
+    session = AsyncMock()
+    session.add = Mock()
+    session.flush = AsyncMock()
+    session.delete = AsyncMock()
+    session.get = AsyncMock(return_value=None)
+    session.execute = AsyncMock(
+        return_value=SimpleNamespace(scalar_one_or_none=lambda: None, all=lambda: [])
+    )
+    session.scalars = AsyncMock(return_value=SimpleNamespace(all=lambda: []))
+
+    svc = MessageService(session)
+    monkeypatch.setattr(svc, "require_enabled", AsyncMock())
+
+    # pin / unpin / forward missing message -> NotFoundError
+    with pytest.raises(NotFoundError):
+        await svc.pin_message(actor, uuid.uuid4())
+    with pytest.raises(NotFoundError):
+        await svc.unpin_message(actor, uuid.uuid4())
+    with pytest.raises(NotFoundError):
+        await svc.forward_message(
+            actor, uuid.uuid4(), conversation_ids=[conv_id], user_ids=[], storage=AsyncMock()
+        )
+
+    # pin / forward deleted or system message -> BadRequestError
+    sys_msg = ChatMessage(
+        id=uuid.uuid4(), conversation_id=conv_id, sender_id=actor.id, kind="system", body=""
+    )
+    session.get = AsyncMock(return_value=sys_msg)
+    monkeypatch.setattr(svc, "_get_active_participant", AsyncMock(return_value=(conv, part)))
+    with pytest.raises(BadRequestError):
+        await svc.pin_message(actor, sys_msg.id)
+    with pytest.raises(BadRequestError):
+        await svc.forward_message(
+            actor, sys_msg.id, conversation_ids=[conv_id], user_ids=[], storage=AsyncMock()
+        )
+
+    # _hydrate_pinned_rows empty & pinned_by_id=None edge
+    assert await svc._hydrate_pinned_rows([], viewer=actor) == []
+    text_msg = ChatMessage(
+        id=uuid.uuid4(), conversation_id=conv_id, sender_id=actor.id, kind="text", body="Pin me"
+    )
+    orphan_pin = ChatPinnedMessage(
+        id=uuid.uuid4(),
+        conversation_id=conv_id,
+        message_id=text_msg.id,
+        pinned_by_id=None,
+        created_at=datetime.now(UTC),
+    )
+    monkeypatch.setattr(
+        svc,
+        "_hydrate_messages",
+        AsyncMock(
+            return_value=[
+                ChatMessageRead(
+                    id=text_msg.id,
+                    conversation_id=conv_id,
+                    sender_id=actor.id,
+                    sender=None,
+                    kind="text",
+                    body="Pin me",
+                    system_event=None,
+                    reply_to_id=None,
+                    reply_to=None,
+                    shared_page=None,
+                    link_preview=None,
+                    attachments=[],
+                    reactions=[],
+                    mentions=[],
+                    is_pinned=True,
+                    is_forwarded=False,
+                    edited_at=None,
+                    deleted_at=None,
+                    created_at=datetime.now(UTC),
+                )
+            ]
+        ),
+    )
+    hydrated_pins = await svc._hydrate_pinned_rows([(orphan_pin, text_msg)], viewer=actor)
+    assert hydrated_pins[0].pinned_by is None
+
+    # forward_message edge errors: empty target_pairs, duplicate dedupe, >MAX_FORWARD_TARGETS, storage rollback
+    session.get = AsyncMock(return_value=text_msg)
+    with pytest.raises(BadRequestError):
+        await svc.forward_message(
+            actor, text_msg.id, conversation_ids=[], user_ids=[], storage=AsyncMock()
+        )
+    many_cids = [uuid.uuid4() for _ in range(MAX_FORWARD_TARGETS + 1)]
+    with pytest.raises(BadRequestError):
+        await svc.forward_message(
+            actor, text_msg.id, conversation_ids=many_cids, user_ids=[], storage=AsyncMock()
+        )
+
+    # Duplicate conversation_ids + duplicate via user_ids -> deduplicated, storage failure cleans up
+    conv2_id = uuid.uuid4()
+    conv2 = ChatConversation(id=conv2_id, kind="direct", created_by_id=actor.id)
+    part2 = ChatParticipant(conversation_id=conv2_id, user_id=actor.id, role="member")
+    dm_target_id = uuid.uuid4()
+    monkeypatch.setattr(
+        svc,
+        "_get_active_participant",
+        AsyncMock(side_effect=[(conv, part), (conv, part), (conv2, part2), (conv2, part2)]),
+    )
+    monkeypatch.setattr(
+        svc,
+        "get_or_create_direct",
+        AsyncMock(return_value=SimpleNamespace(id=conv2_id)),
+    )
+    att = ChatAttachment(
+        id=uuid.uuid4(),
+        message_id=text_msg.id,
+        conversation_id=conv_id,
+        filename="a.txt",
+        content_type="text/plain",
+        object_key="orig/key",
+        size_bytes=3,
+        is_image=False,
+    )
+    session.scalars = AsyncMock(return_value=SimpleNamespace(all=lambda: [att]))
+    failing_storage = AsyncMock()
+    failing_storage.get = AsyncMock(return_value=b"abc")
+    failing_storage.put = AsyncMock(side_effect=[None, ServiceUnavailableError("boom")])
+    failing_storage.delete = AsyncMock()
+
+    with pytest.raises(ServiceUnavailableError):
+        await svc.forward_message(
+            actor,
+            text_msg.id,
+            conversation_ids=[conv_id, conv_id, conv2_id],
+            user_ids=[dm_target_id],
+            storage=failing_storage,
+        )
+    failing_storage.delete.assert_awaited_once()
+
+    # Service enforces 5 MB chat cap even if SiteSettings max_upload_size_mb is 50
+    monkeypatch.setattr(
+        "app.modules.messages.service.SiteSettingsService.get_effective",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                chat_enabled=True,
+                allowed_attachment_types=["png"],
+                max_upload_size_bytes=50 * 1024 * 1024,
+                max_upload_size_mb=50,
+            )
+        ),
+    )
+    monkeypatch.setattr(svc, "_get_active_participant", AsyncMock(return_value=(conv, part)))
+    with pytest.raises(PayloadTooLargeError):
+        await svc.send_message(
+            actor,
+            conv_id,
+            files=[
+                UploadedChatFile("big.png", "image/png", b"x" * (MAX_CHAT_ATTACHMENT_BYTES + 1))
+            ],
+        )
+
+
+async def test_security_upload_sniffing_pin_cap_and_stream_revocation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Magic-byte sniffing & MIME normalization
+    assert _normalize_mime(None) == "application/octet-stream"
+    assert _normalize_mime("TEXT/HTML; charset=utf-8") == "text/html"
+    assert _detect_image_mime(b"\xff\xd8\xff\xe0abc") == "image/jpeg"
+    assert _detect_image_mime(b"\x89PNG\r\n\x1a\nabc") == "image/png"
+    assert _detect_image_mime(b"GIF89aabc") == "image/gif"
+    assert _detect_image_mime(b"RIFF\x12\x00\x00\x00WEBPabc") == "image/webp"
+    assert _detect_image_mime(b"<html>nope</html>") is None
+
+    actor = _user(name="SecActor")
+    conv_id = uuid.uuid4()
+    grp = ChatConversation(id=conv_id, kind="group", created_by_id=actor.id)
+    admin_part = ChatParticipant(conversation_id=conv_id, user_id=actor.id, role="admin")
+
+    session = AsyncMock()
+    session.add = Mock()
+    session.flush = AsyncMock()
+    svc = MessageService(session)
+    monkeypatch.setattr(svc, "require_enabled", AsyncMock())
+    monkeypatch.setattr(svc, "_get_active_participant", AsyncMock(return_value=(grp, admin_part)))
+
+    # Group avatar rejects spoofed PNG bytes
+    with pytest.raises(UnsupportedMediaTypeError):
+        await svc.upload_group_avatar(
+            actor, conv_id, content_type="image/png", data=b"<svg/>not-png", storage=AsyncMock()
+        )
+
+    # Active web/executable extensions & MIME types rejected even with wildcard allowlist
+    monkeypatch.setattr(
+        "app.modules.messages.service.SiteSettingsService.get_effective",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                chat_enabled=True,
+                allowed_attachment_types=["*"],
+                max_upload_size_bytes=5 * 1024 * 1024,
+                max_upload_size_mb=5,
+            )
+        ),
+    )
+    for bad_file in (
+        UploadedChatFile("x.html", "text/plain", b"<script>1</script>"),
+        UploadedChatFile("x.js", "application/javascript", b"alert(1)"),
+        UploadedChatFile("x.bin", "text/html; charset=utf-8", b"plain"),
+    ):
+        with pytest.raises(UnsupportedMediaTypeError):
+            await svc.send_message(actor, conv_id, files=[bad_file])
+
+    # Pin cap enforced at MAX_PINS_PER_CONVERSATION
+    pin_target = ChatMessage(
+        id=uuid.uuid4(), conversation_id=conv_id, sender_id=actor.id, kind="text", body="Pin"
+    )
+    session.get = AsyncMock(return_value=pin_target)
+    session.execute = AsyncMock(return_value=SimpleNamespace(scalar_one_or_none=lambda: None))
+    session.scalar = AsyncMock(return_value=MAX_PINS_PER_CONVERSATION)
+    with pytest.raises(BadRequestError):
+        await svc.pin_message(actor, pin_target.id)
+
+    # Stream emits auth_revoked when session fails check on keepalive AND when token expires
+    monkeypatch.setattr(messages_api, "_STREAM_KEEPALIVE_SECONDS", 0.01)
+    monkeypatch.setattr(messages_api.rate_limit, "enforce", AsyncMock())
+    monkeypatch.setattr(messages_api.presence, "mark_online", AsyncMock(return_value=True))
+    monkeypatch.setattr(messages_api.presence, "refresh_online", AsyncMock())
+    monkeypatch.setattr(messages_api.presence, "mark_offline", AsyncMock(return_value=True))
+
+    async def slow_stream(_uid: uuid.UUID):
+        await asyncio.sleep(0.05)
+        yield json.dumps({"type": "message.new"})
+
+    fake_stream_session = AsyncMock()
+    fake_stream_session.__aenter__ = AsyncMock(return_value=fake_stream_session)
+    fake_stream_session.__aexit__ = AsyncMock(return_value=False)
+    monkeypatch.setattr(messages_api, "get_session_factory", lambda: lambda: fake_stream_session)
+    monkeypatch.setattr(messages_api.AuthService, "get_active_user", AsyncMock(return_value=actor))
+    monkeypatch.setattr(MessageService, "list_partner_ids", AsyncMock(return_value=[uuid.uuid4()]))
+    monkeypatch.setattr(messages_api.broker, "subscribe_user", slow_stream)
+    monkeypatch.setattr(messages_api.broker, "publish_to_users", AsyncMock())
+
+    # 1) Keepalive passes first check, then fails second check when session is revoked -> auth_revoked
+    monkeypatch.setattr(
+        messages_api,
+        "decode_token_identity",
+        lambda _t: SimpleNamespace(
+            subject=actor.id,
+            jti="jti",
+            impersonator=None,
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        ),
+    )
+    from app.core.exceptions import AuthenticationError
+
+    monkeypatch.setattr(
+        messages_api.SessionService,
+        "require_active",
+        AsyncMock(side_effect=[None, AuthenticationError("revoked")]),
+    )
+    fake_req = SimpleNamespace(headers={"Authorization": "Bearer tok"}, cookies={})
+    resp = await messages_api.stream_events(fake_req)  # type: ignore[arg-type]
+    frames = [chunk async for chunk in resp.body_iterator]
+    assert any("connected" in f for f in frames)
+    assert any("auth_revoked" in f for f in frames)
+    assert str(actor.id) not in messages_api.broker._active_streams
+
+    # 2) Expired token detected immediately on keepalive AND right before frame yield
+    async def immediate_stream(_uid: uuid.UUID):
+        yield json.dumps({"type": "message.new"})
+
+    monkeypatch.setattr(messages_api.broker, "subscribe_user", immediate_stream)
+    monkeypatch.setattr(messages_api.SessionService, "require_active", AsyncMock())
+    monkeypatch.setattr(
+        messages_api,
+        "decode_token_identity",
+        lambda _t: SimpleNamespace(
+            subject=actor.id,
+            jti="jti",
+            impersonator=None,
+            expires_at=datetime.now(UTC) - timedelta(seconds=1),
+        ),
+    )
+    resp2 = await messages_api.stream_events(fake_req)  # type: ignore[arg-type]
+    frames2 = [chunk async for chunk in resp2.body_iterator]
+    assert any("auth_revoked" in f for f in frames2)
+    assert not any("message.new" in f for f in frames2)
+
+    # Also test keepalive branch with past expiry
+    async def slow_stream2(_uid: uuid.UUID):
+        await asyncio.sleep(0.05)
+        yield json.dumps({"type": "noop"})
+
+    monkeypatch.setattr(messages_api.broker, "subscribe_user", slow_stream2)
+    resp3 = await messages_api.stream_events(fake_req)  # type: ignore[arg-type]
+    frames3 = [chunk async for chunk in resp3.body_iterator]
+    assert any("auth_revoked" in f for f in frames3)
+
+    # Valid keepalive cycle followed by normal event & graceful exit
+    monkeypatch.setattr(
+        messages_api,
+        "decode_token_identity",
+        lambda _t: SimpleNamespace(
+            subject=actor.id,
+            jti="jti",
+            impersonator=None,
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        ),
+    )
+    resp4 = await messages_api.stream_events(fake_req)  # type: ignore[arg-type]
+    frames4 = [chunk async for chunk in resp4.body_iterator]
+    assert any(": keepalive" in f for f in frames4)
+    assert any("noop" in f for f in frames4)

@@ -1,15 +1,40 @@
 "use client";
 
-import { Maximize2, Minus, Search, X } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Camera,
+  ChevronDown,
+  LogOut,
+  Maximize2,
+  Minus,
+  Palette,
+  Pencil,
+  Pin,
+  Search,
+  User as UserIcon,
+  UserPen,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
 } from "@/components/messages/chat-header-theme";
+import { ChatNicknamesDialog } from "@/components/messages/chat-nicknames-dialog";
+import { ChatThemeDialog } from "@/components/messages/chat-theme-dialog";
 import { ConversationAvatar } from "@/components/messages/conversation-avatar";
+import { ForwardMessageDialog } from "@/components/messages/forward-message-dialog";
+import {
+  GroupMembersRosterDialog,
+  GroupRenameDialog,
+} from "@/components/messages/group-manage-dialogs";
+import { GroupMembersDialog } from "@/components/messages/group-members-dialog";
 import { MessageComposer } from "@/components/messages/message-composer";
 import {
   getConversationDisplayName,
@@ -17,21 +42,51 @@ import {
   useMessages,
 } from "@/components/messages/messages-provider";
 import { MessageTimeline } from "@/components/messages/message-timeline";
+import { PinnedMessagesBar } from "@/components/messages/pinned-messages-bar";
+import { PinnedMessagesDialog } from "@/components/messages/pinned-messages-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { describeApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
-import { cn } from "@/lib/utils";
 import {
   editMessage,
   listMessages,
+  listPinnedMessages,
+  pinMessage,
+  removeOrLeaveGroupMember,
   searchMessages,
   sendMessage,
   toggleReaction,
+  unpinMessage,
   unsendMessage,
+  uploadGroupAvatar,
 } from "@/lib/messages/api";
+import { getChatTheme } from "@/lib/messages/chat-themes";
 import { formatPresenceLabel } from "@/lib/messages/format";
-import type { ChatConversation, ChatMessage, ChatSearchHit } from "@/types/api";
+import { cn } from "@/lib/utils";
+import type {
+  ChatConversation,
+  ChatMessage,
+  ChatPinnedMessage,
+  ChatSearchHit,
+} from "@/types/api";
 
 export function FloatingChatWindow({
   conversation,
@@ -48,23 +103,51 @@ export function FloatingChatWindow({
   const {
     typingByConversation,
     markConversationRead,
+    toggleMute,
     sendTyping,
     subscribeEvents,
     upsertConversation,
+    removeConversation,
   } = useMessages();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pins, setPins] = useState<ChatPinnedMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMoreBefore, setHasMoreBefore] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
+  const [forwardTarget, setForwardTarget] = useState<ChatMessage | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchHits, setSearchHits] = useState<ChatSearchHit[]>([]);
 
+  const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
+  const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
+  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
+  const [membersRosterOpen, setMembersRosterOpen] = useState(false);
+  const [addMembersOpen, setAddMembersOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [leavePending, setLeavePending] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [removePending, setRemovePending] = useState(false);
+
   const highlightTimerRef = useRef<number | null>(null);
+  const groupAvatarInputRef = useRef<HTMLInputElement>(null);
+
+  const loadPins = useCallback(async () => {
+    try {
+      const list = await Promise.resolve(listPinnedMessages?.(conversation.id));
+      if (Array.isArray(list)) setPins(list);
+    } catch {
+      // ignore transient error
+    }
+  }, [conversation.id]);
 
   const loadLatest = useCallback(async () => {
     setLoading(true);
@@ -79,12 +162,13 @@ export function FloatingChatWindow({
       if (last && conversation.unread_count > 0 && isFocused) {
         void markConversationRead(conversation.id, last.id);
       }
+      void loadPins();
     } catch {
       // ignore transient error
     } finally {
       setLoading(false);
     }
-  }, [conversation.id, conversation.unread_count, markConversationRead]);
+  }, [conversation.id, conversation.unread_count, loadPins, markConversationRead]);
 
   useEffect(() => {
     let active = true;
@@ -132,15 +216,34 @@ export function FloatingChatWindow({
         setMessages((prev) =>
           prev.map((m) => (m.id === event.message.id ? event.message : m)),
         );
+        if (event.type === "message.deleted") {
+          void loadPins();
+        }
       } else if (event.type === "reaction.updated") {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === event.message_id ? { ...m, reactions: event.reactions } : m,
           ),
         );
+      } else if (event.type === "pin.updated") {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === event.message_id
+              ? { ...m, is_pinned: event.is_pinned }
+              : m,
+          ),
+        );
+        void loadPins();
       }
     });
-  }, [conversation.id, currentUserId, loadLatest, markConversationRead, subscribeEvents]);
+  }, [
+    conversation.id,
+    currentUserId,
+    loadLatest,
+    loadPins,
+    markConversationRead,
+    subscribeEvents,
+  ]);
 
   useEffect(() => {
     if (!searchOpen || !searchQuery.trim()) return;
@@ -250,6 +353,7 @@ export function FloatingChatWindow({
       setMessages((prev) =>
         prev.map((m) => (m.id === deleted.id ? deleted : m)),
       );
+      void loadPins();
     } catch (err) {
       toast.error(describeApiError(err, t("messages.unsendError")));
     }
@@ -266,22 +370,121 @@ export function FloatingChatWindow({
     }
   }
 
+  async function handleTogglePin(msg: ChatMessage) {
+    try {
+      if (msg.is_pinned) {
+        await unpinMessage(msg.id);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? { ...m, is_pinned: false } : m)),
+        );
+      } else {
+        await pinMessage(msg.id);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? { ...m, is_pinned: true } : m)),
+        );
+      }
+      void loadPins();
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.pinError")));
+    }
+  }
+
+  async function applyMuteDuration(hours: number | null) {
+    try {
+      const until =
+        hours === null
+          ? null
+          : hours < 0
+            ? new Date(Date.UTC(9999, 11, 31)).toISOString()
+            : new Date(Date.now() + hours * 3600 * 1000).toISOString();
+      await toggleMute(conversation.id, until);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.muteError")));
+    }
+  }
+
+  async function handleUploadGroupAvatar(file: File) {
+    try {
+      const updated = await uploadGroupAvatar(conversation.id, file);
+      upsertConversation(updated);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.avatarUploadError")));
+    }
+  }
+
+  async function handleLeaveGroup() {
+    setLeavePending(true);
+    try {
+      await removeOrLeaveGroupMember(conversation.id, currentUserId);
+      removeConversation(conversation.id);
+      setLeaveConfirmOpen(false);
+      onClose();
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.leaveError")));
+    } finally {
+      setLeavePending(false);
+    }
+  }
+
+  async function handleRemoveMember() {
+    if (!removeTarget) return;
+    setRemovePending(true);
+    try {
+      await removeOrLeaveGroupMember(conversation.id, removeTarget.id);
+      upsertConversation({
+        ...conversation,
+        participants: conversation.participants.filter(
+          (p) => p.user.id !== removeTarget.id,
+        ),
+      });
+      setRemoveTarget(null);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.removeMemberError")));
+    } finally {
+      setRemovePending(false);
+    }
+  }
+
+  const participantNicknames = useMemo(() => {
+    const map: Record<string, string | null | undefined> = {};
+    for (const p of conversation.participants) {
+      map[p.user.id] = p.nickname;
+    }
+    return map;
+  }, [conversation.participants]);
+
   const title = getConversationDisplayName(conversation, currentUserId);
   const other = getOtherDirectParticipant(conversation, currentUserId);
+  const myPart = conversation.participants.find(
+    (p) => p.user.id === currentUserId,
+  );
+  const canManageGroup =
+    conversation.kind === "group" &&
+    (myPart?.role === "owner" || myPart?.role === "admin");
+
   const subtitle =
     conversation.kind === "direct"
       ? formatPresenceLabel(other?.user, locale, t)
       : t("messages.memberCount", { count: conversation.participants.length });
-  const headerTheme =
-    conversation.kind === "direct"
+
+  const convTheme = getChatTheme(conversation.theme_key);
+  const welcomeTheme =
+    !convTheme && conversation.kind === "direct"
       ? getChatHeaderTheme(other?.user.welcome_effect)
       : null;
-  const HeaderIcon = headerTheme?.Icon;
-  const themedBtnClass = headerTheme
-    ? headerTheme.isLight
-      ? "size-7 text-rose-950/85 hover:bg-black/10 hover:text-rose-950 active:bg-black/15 focus-visible:ring-rose-950/60"
+  const HeaderIcon = welcomeTheme?.Icon;
+  const isLightHeader = Boolean(
+    (convTheme && convTheme.headerTextLight) ||
+      (welcomeTheme && welcomeTheme.isLight),
+  );
+  const hasStyledHeader = Boolean(convTheme || welcomeTheme);
+  const themedBtnClass = hasStyledHeader
+    ? isLightHeader
+      ? "size-7 text-zinc-900/85 hover:bg-black/10 hover:text-zinc-950 active:bg-black/15 focus-visible:ring-zinc-900/60"
       : "size-7 text-white/90 hover:bg-white/18 hover:text-white active:bg-white/28 focus-visible:ring-white/80"
-    : "size-7 text-primary hover:bg-primary-subtle hover:text-primary-hover active:bg-primary/15";
+    : "size-7 wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15";
+
+  const pinnedCount = Math.max(pins.length, conversation.pinned_count ?? 0);
 
   function handleWindowFocusRead() {
     if (conversation.unread_count <= 0) return;
@@ -292,201 +495,461 @@ export function FloatingChatWindow({
   }
 
   return (
-    <section
-      aria-label={title}
-      onFocusCapture={handleWindowFocusRead}
-      onPointerDown={handleWindowFocusRead}
-      className="border-border-strong/80 bg-surface ring-foreground/[0.08] pointer-events-auto flex h-[min(464px,calc(100dvh-var(--wh-topbar-height)-1rem))] w-[344px] flex-col overflow-hidden rounded-t-2xl border border-b-0 ring-1 shadow-[0_14px_38px_-6px_rgba(15,23,42,0.26),0_4px_14px_-2px_rgba(15,23,42,0.14)] dark:ring-white/[0.1] dark:shadow-[0_18px_44px_-4px_rgba(0,0,0,0.72)]"
-    >
-      {/* Mini window header */}
-      <header
-        data-welcome-theme={headerTheme?.effect}
-        className={cn(
-          "relative flex shrink-0 items-center gap-2 overflow-hidden border-b px-3 py-2.5",
-          headerTheme
-            ? cn(
-                "border-black/10 shadow-xs dark:border-white/10",
-                headerTheme.headerBgClass,
-                headerTheme.isLight ? "text-rose-950" : "text-white",
-                headerTheme.mono && "font-mono",
-              )
-            : "border-border/80 bg-surface shadow-[0_2px_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.45)]",
-        )}
+    <TooltipProvider delayDuration={250}>
+      <section
+        aria-label={title}
+        data-chat-theme={convTheme?.key}
+        style={convTheme?.cssVars}
+        onFocusCapture={handleWindowFocusRead}
+        onPointerDown={handleWindowFocusRead}
+        className="border-border-strong/80 bg-surface ring-foreground/[0.08] pointer-events-auto flex h-[min(464px,calc(100dvh-var(--wh-topbar-height)-1rem))] w-[344px] flex-col overflow-hidden rounded-t-2xl border border-b-0 ring-1 shadow-[0_14px_38px_-6px_rgba(15,23,42,0.26),0_4px_14px_-2px_rgba(15,23,42,0.14)] dark:ring-white/[0.1] dark:shadow-[0_18px_44px_-4px_rgba(0,0,0,0.72)]"
       >
-        {headerTheme ? <ChatHeaderWelcomeDecor theme={headerTheme} /> : null}
-
-        <ConversationAvatar
-          conversation={conversation}
-          currentUserId={currentUserId}
-          size="sm"
-          className={cn(
-            "relative z-10 rounded-full",
-            headerTheme &&
-              (headerTheme.isLight
-                ? "ring-2 ring-rose-950/20"
-                : "ring-2 ring-white/40"),
-          )}
+        <input
+          ref={groupAvatarInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleUploadGroupAvatar(file);
+            e.target.value = "";
+          }}
         />
-        <div className="relative z-10 min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <Link
-              href={`/messages?c=${encodeURIComponent(conversation.id)}`}
-              className={cn(
-                "block truncate rounded text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                headerTheme
-                  ? headerTheme.isLight
-                    ? "hover:underline focus-visible:ring-rose-950/60"
-                    : "hover:underline focus-visible:ring-white/80"
-                  : "hover:text-primary focus-visible:ring-ring",
-              )}
-            >
-              {title}
-            </Link>
-            {headerTheme && HeaderIcon ? (
-              <span
-                title={t(headerTheme.effectLabelKey)}
-                className={cn(
-                  "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
-                  headerTheme.isLight
-                    ? "bg-black/10 text-rose-950"
-                    : "bg-white/18 text-white",
-                )}
-              >
-                <HeaderIcon className="size-2.5" aria-hidden />
-              </span>
-            ) : null}
-          </div>
-          <p
-            className={cn(
-              "truncate text-[10px]",
-              headerTheme
-                ? headerTheme.isLight
-                  ? "text-rose-950/75"
-                  : "text-white/80"
-                : "text-muted-foreground",
-            )}
-          >
-            {subtitle}
-          </p>
-        </div>
-        <div className="relative z-10 flex items-center gap-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={themedBtnClass}
-            onClick={() => setSearchOpen((prev) => !prev)}
-            aria-label={t("messages.searchInChat")}
-            title={t("messages.searchInChat")}
-          >
-            <Search className="size-3.5" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={themedBtnClass}
-            asChild
-            aria-label={t("messages.openFull")}
-            title={t("messages.openFull")}
-          >
-            <Link href={`/messages?c=${encodeURIComponent(conversation.id)}`}>
-              <Maximize2 className="size-3.5" aria-hidden />
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={themedBtnClass}
-            onClick={onMinimize}
-            aria-label={t("messages.minimize")}
-            title={t("messages.minimize")}
-          >
-            <Minus className="size-3.5" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={themedBtnClass}
-            onClick={onClose}
-            aria-label={t("messages.close")}
-            title={t("messages.close")}
-          >
-            <X className="size-3.5" aria-hidden />
-          </Button>
-        </div>
-      </header>
 
-      {searchOpen ? (
-        <div className="border-border bg-surface-sunken shrink-0 space-y-1.5 border-b px-2.5 py-2">
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("messages.searchInChatPlaceholder")}
-            className="h-7 text-xs"
-            autoFocus
-          />
-          {activeSearchHits.length > 0 ? (
-            <ul className="max-h-28 space-y-0.5 overflow-y-auto">
-              {activeSearchHits.map((hit) => (
-                <li key={hit.message.id}>
+        {/* Mini window header with interactive badge dropdown */}
+        <header
+          data-welcome-theme={welcomeTheme?.effect}
+          className={cn(
+            "relative flex shrink-0 items-center gap-1.5 overflow-hidden border-b px-2.5 py-2",
+            convTheme
+              ? cn(
+                  "border-black/10 shadow-xs dark:border-white/10",
+                  convTheme.headerBgClass,
+                )
+              : welcomeTheme
+                ? cn(
+                    "border-black/10 shadow-xs dark:border-white/10",
+                    welcomeTheme.headerBgClass,
+                    welcomeTheme.isLight ? "text-rose-950" : "text-white",
+                    welcomeTheme.mono && "font-mono",
+                  )
+                : "border-border/80 bg-surface shadow-[0_2px_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.45)]",
+          )}
+        >
+          {welcomeTheme ? <ChatHeaderWelcomeDecor theme={welcomeTheme} /> : null}
+
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchOpen(false);
-                      void jumpToMessage(hit.message.id);
-                    }}
-                    className="hover:bg-surface-hover focus-visible:ring-ring w-full cursor-pointer truncate rounded px-2 py-1 text-left text-[11px] focus-visible:ring-2 focus-visible:outline-none"
+                    aria-label={t("messages.chatSettingsMenu")}
+                    className={cn(
+                      "relative z-10 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-1.5 py-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                      hasStyledHeader
+                        ? isLightHeader
+                          ? "hover:bg-black/10 focus-visible:ring-zinc-900/60"
+                          : "hover:bg-white/15 focus-visible:ring-white/80"
+                        : "hover:bg-surface-hover focus-visible:ring-ring",
+                    )}
                   >
-                    {hit.message.body}
+                    <ConversationAvatar
+                      conversation={conversation}
+                      currentUserId={currentUserId}
+                      size="sm"
+                      className={cn(
+                        "shrink-0 rounded-full",
+                        hasStyledHeader &&
+                          (isLightHeader
+                            ? "ring-2 ring-black/15"
+                            : "ring-2 ring-white/40"),
+                      )}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1">
+                        <span className="truncate text-xs font-semibold">
+                          {title}
+                        </span>
+                        {welcomeTheme && HeaderIcon ? (
+                          <span
+                            className={cn(
+                              "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
+                              welcomeTheme.isLight
+                                ? "bg-black/10 text-rose-950"
+                                : "bg-white/18 text-white",
+                            )}
+                          >
+                            <HeaderIcon className="size-2.5" aria-hidden />
+                          </span>
+                        ) : null}
+                        <ChevronDown
+                          className="size-3 shrink-0 opacity-80"
+                          aria-hidden
+                        />
+                      </span>
+                      <span
+                        className={cn(
+                          "block truncate text-[10px]",
+                          hasStyledHeader
+                            ? isLightHeader
+                              ? "text-zinc-900/75 dark:text-zinc-100/80"
+                              : "text-white/80"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {subtitle}
+                      </span>
+                    </span>
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.chatSettingsMenu")}</TooltipContent>
+            </Tooltip>
 
-      <MessageTimeline
-        conversation={conversation}
-        messages={messages}
-        currentUserId={currentUserId}
-        typingUsers={typingByConversation[conversation.id] ?? []}
-        loading={loading}
-        loadingOlder={loadingOlder}
-        hasMoreBefore={hasMoreBefore}
-        highlightedMessageId={highlightedId}
-        compact
-        onLoadOlder={handleLoadOlder}
-        onReply={(msg) => {
-          setEditingMsg(null);
-          setReplyTo(msg);
-        }}
-        onEdit={(msg) => {
-          setReplyTo(null);
-          setEditingMsg(msg);
-        }}
-        onUnsend={handleUnsend}
-        onToggleReaction={handleToggleReaction}
-        onJumpToMessage={(id) => void jumpToMessage(id)}
-      />
+            <DropdownMenuContent
+              align="start"
+              side="bottom"
+              className="w-60"
+            >
+              <DropdownMenuItem asChild>
+                <Link
+                  href={`/messages?c=${encodeURIComponent(conversation.id)}`}
+                >
+                  <Maximize2 className="size-4" aria-hidden />
+                  {t("messages.openFull")}
+                </Link>
+              </DropdownMenuItem>
+              {conversation.kind === "direct" && other ? (
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={`/users/${encodeURIComponent(other.user.username)}`}
+                  >
+                    <UserIcon className="size-4" aria-hidden />
+                    {t("messages.viewProfile")}
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
 
-      <MessageComposer
-        replyTo={replyTo}
-        editingMessage={editingMsg}
-        participants={conversation.participants.map((p) => p.user)}
-        currentUserId={currentUserId}
-        onCancelReplyOrEdit={() => {
-          setReplyTo(null);
-          setEditingMsg(null);
-        }}
-        onSend={handleSend}
-        onSaveEdit={handleSaveEdit}
-        onTypingChange={(typing) => sendTyping(conversation.id, typing)}
-        compact
-      />
-    </section>
+              <DropdownMenuItem onSelect={() => setThemeDialogOpen(true)}>
+                <Palette className="size-4" aria-hidden />
+                {t("messages.changeTheme")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setNicknamesDialogOpen(true)}>
+                <UserPen className="size-4" aria-hidden />
+                {t("messages.nicknamesTitle")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setPinsDialogOpen(true)}>
+                <Pin className="size-4" aria-hidden />
+                <span className="flex-1">
+                  {t("messages.pinnedMessagesTitle")}
+                </span>
+                {pinnedCount > 0 ? (
+                  <span className="bg-surface-sunken text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                    {pinnedCount}
+                  </span>
+                ) : null}
+              </DropdownMenuItem>
+
+              {conversation.is_muted ? (
+                <DropdownMenuItem onSelect={() => void applyMuteDuration(null)}>
+                  <Bell className="size-4" aria-hidden />
+                  {t("messages.unmute")}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <BellOff className="size-4" aria-hidden />
+                    {t("messages.mute")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem
+                      onSelect={() => void applyMuteDuration(0.25)}
+                    >
+                      {t("messages.mute15m")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void applyMuteDuration(1)}
+                    >
+                      {t("messages.mute1h")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void applyMuteDuration(8)}
+                    >
+                      {t("messages.mute8h")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void applyMuteDuration(24)}
+                    >
+                      {t("messages.mute24h")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void applyMuteDuration(-1)}
+                    >
+                      {t("messages.muteForever")}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+
+              {conversation.kind === "group" ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setMembersRosterOpen(true)}>
+                    <Users className="size-4" aria-hidden />
+                    {t("messages.viewMembers")}
+                  </DropdownMenuItem>
+                  {canManageGroup ? (
+                    <>
+                      <DropdownMenuItem
+                        onSelect={() => setRenameDialogOpen(true)}
+                      >
+                        <Pencil className="size-4" aria-hidden />
+                        {t("messages.renameGroup")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => groupAvatarInputRef.current?.click()}
+                      >
+                        <Camera className="size-4" aria-hidden />
+                        {t("messages.changeGroupAvatar")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => setAddMembersOpen(true)}
+                      >
+                        <UserPlus className="size-4" aria-hidden />
+                        {t("messages.addMembersTitle")}
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    destructive
+                    onSelect={() => setLeaveConfirmOpen(true)}
+                  >
+                    <LogOut className="size-4" aria-hidden />
+                    {t("messages.leaveGroup")}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <div className="relative z-10 flex shrink-0 items-center gap-0.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={themedBtnClass}
+                  onClick={() => setSearchOpen((prev) => !prev)}
+                  aria-label={t("messages.searchInChat")}
+                >
+                  <Search className="size-3.5" aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.searchInChat")}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={themedBtnClass}
+                  onClick={onMinimize}
+                  aria-label={t("messages.minimize")}
+                >
+                  <Minus className="size-3.5" aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.minimize")}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={themedBtnClass}
+                  onClick={onClose}
+                  aria-label={t("messages.close")}
+                >
+                  <X className="size-3.5" aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("messages.close")}</TooltipContent>
+            </Tooltip>
+          </div>
+        </header>
+
+        <PinnedMessagesBar
+          pins={pins}
+          compact
+          onJumpToMessage={(id) => void jumpToMessage(id)}
+          onOpenAll={() => setPinsDialogOpen(true)}
+          onUnpin={(msg) => void handleTogglePin(msg)}
+        />
+
+        {searchOpen ? (
+          <div className="border-border bg-surface-sunken shrink-0 space-y-1.5 border-b px-2.5 py-2">
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t("messages.searchInChatPlaceholder")}
+              className="h-7 text-xs"
+              autoFocus
+            />
+            {activeSearchHits.length > 0 ? (
+              <ul className="max-h-28 space-y-0.5 overflow-y-auto">
+                {activeSearchHits.map((hit) => (
+                  <li key={hit.message.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchOpen(false);
+                        void jumpToMessage(hit.message.id);
+                      }}
+                      className="hover:bg-surface-hover focus-visible:ring-ring w-full cursor-pointer truncate rounded px-2 py-1 text-left text-[11px] focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      {hit.message.body}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        <MessageTimeline
+          conversation={conversation}
+          messages={messages}
+          currentUserId={currentUserId}
+          typingUsers={typingByConversation[conversation.id] ?? []}
+          loading={loading}
+          loadingOlder={loadingOlder}
+          hasMoreBefore={hasMoreBefore}
+          highlightedMessageId={highlightedId}
+          compact
+          onLoadOlder={handleLoadOlder}
+          onReply={(msg) => {
+            setEditingMsg(null);
+            setReplyTo(msg);
+          }}
+          onEdit={(msg) => {
+            setReplyTo(null);
+            setEditingMsg(msg);
+          }}
+          onUnsend={handleUnsend}
+          onToggleReaction={handleToggleReaction}
+          onTogglePin={handleTogglePin}
+          onForward={(msg) => setForwardTarget(msg)}
+          onJumpToMessage={(id) => void jumpToMessage(id)}
+        />
+
+        <MessageComposer
+          replyTo={replyTo}
+          editingMessage={editingMsg}
+          participants={conversation.participants.map((p) => p.user)}
+          participantNicknames={participantNicknames}
+          currentUserId={currentUserId}
+          onCancelReplyOrEdit={() => {
+            setReplyTo(null);
+            setEditingMsg(null);
+          }}
+          onSend={handleSend}
+          onSaveEdit={handleSaveEdit}
+          onTypingChange={(typing) => sendTyping(conversation.id, typing)}
+          compact
+        />
+
+        <ChatThemeDialog
+          conversation={conversation}
+          open={themeDialogOpen}
+          onOpenChange={setThemeDialogOpen}
+        />
+
+        <ChatNicknamesDialog
+          conversation={conversation}
+          open={nicknamesDialogOpen}
+          onOpenChange={setNicknamesDialogOpen}
+        />
+
+        <PinnedMessagesDialog
+          conversation={conversation}
+          pins={pins}
+          open={pinsDialogOpen}
+          onOpenChange={setPinsDialogOpen}
+          onJumpToMessage={(id) => void jumpToMessage(id)}
+          onUnpin={(msg) => void handleTogglePin(msg)}
+        />
+
+        <ForwardMessageDialog
+          message={forwardTarget}
+          open={Boolean(forwardTarget)}
+          onOpenChange={(open) => {
+            if (!open) setForwardTarget(null);
+          }}
+        />
+
+        {conversation.kind === "group" ? (
+          <>
+            <GroupRenameDialog
+              conversation={conversation}
+              open={renameDialogOpen}
+              onOpenChange={setRenameDialogOpen}
+            />
+            <GroupMembersRosterDialog
+              conversation={conversation}
+              currentUserId={currentUserId}
+              open={membersRosterOpen}
+              onOpenChange={setMembersRosterOpen}
+              onOpenAddMembers={() => setAddMembersOpen(true)}
+              onRemoveMember={(target) => {
+                setMembersRosterOpen(false);
+                setRemoveTarget(target);
+              }}
+            />
+            <GroupMembersDialog
+              conversation={conversation}
+              open={addMembersOpen}
+              onOpenChange={setAddMembersOpen}
+              onUpdated={upsertConversation}
+            />
+            <ConfirmDialog
+              open={leaveConfirmOpen}
+              onOpenChange={(open) => {
+                if (!open && !leavePending) setLeaveConfirmOpen(false);
+              }}
+              title={t("messages.leaveGroupConfirmTitle")}
+              description={t("messages.leaveGroupConfirmDescription")}
+              confirmLabel={t("messages.leaveGroup")}
+              cancelLabel={t("messages.cancel")}
+              destructive
+              pending={leavePending}
+              onConfirm={() => void handleLeaveGroup()}
+            />
+            <ConfirmDialog
+              open={Boolean(removeTarget)}
+              onOpenChange={(open) => {
+                if (!open && !removePending) setRemoveTarget(null);
+              }}
+              title={t("messages.removeMemberConfirmTitle")}
+              description={t("messages.removeMemberConfirmDescription", {
+                name: removeTarget?.name ?? "",
+              })}
+              confirmLabel={t("messages.removeMember")}
+              cancelLabel={t("messages.cancel")}
+              destructive
+              pending={removePending}
+              onConfirm={() => void handleRemoveMember()}
+            />
+          </>
+        ) : null}
+      </section>
+    </TooltipProvider>
   );
 }

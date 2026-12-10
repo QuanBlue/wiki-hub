@@ -9,6 +9,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from sqlalchemy import and_, case, func, or_, select, tuple_
@@ -29,6 +30,7 @@ from app.models.message import (
     ChatConversation,
     ChatMessage,
     ChatParticipant,
+    ChatPinnedMessage,
     ChatReaction,
 )
 from app.models.page import WikiPage
@@ -41,18 +43,25 @@ from app.modules.attachments.store import (
 )
 from app.modules.comments.service import extract_mention_names
 from app.modules.messages.broker import publish_to_users
+from app.modules.messages.link_preview import extract_first_url, get_cached_link_preview
 from app.modules.messages.presence import resolve_presence
 from app.modules.notifications.service import notify
 from app.modules.permissions.service import PermissionService
 from app.schemas.message import (
     MAX_ATTACHMENTS_PER_MESSAGE,
+    MAX_CHAT_ATTACHMENT_BYTES,
+    MAX_CHAT_ATTACHMENT_MB,
+    MAX_FORWARD_TARGETS,
     MAX_GROUP_MEMBERS,
     MAX_MESSAGE_LENGTH,
+    MAX_PINS_PER_CONVERSATION,
     ChatAttachmentRead,
     ChatConversationRead,
+    ChatLinkPreviewRead,
     ChatMessagePage,
     ChatMessageRead,
     ChatParticipantRead,
+    ChatPinnedMessageRead,
     ChatReactionSummary,
     ChatReactorRead,
     ChatReplyPreview,
@@ -74,9 +83,43 @@ GROUP_AVATAR_EXTENSIONS = {
     "image/gif": "gif",
     "image/webp": "webp",
 }
+_BLOCKED_CHAT_EXTENSIONS = frozenset(
+    {".svg", ".svgz", ".html", ".htm", ".xhtml", ".mhtml", ".xml", ".js", ".mjs", ".swf"}
+)
+_BLOCKED_CHAT_MIME_TYPES = frozenset(
+    {
+        "image/svg+xml",
+        "text/html",
+        "application/xhtml+xml",
+        "application/xml",
+        "text/xml",
+        "text/javascript",
+        "application/javascript",
+        "application/x-shockwave-flash",
+    }
+)
 MAX_GROUP_AVATAR_BYTES = 5 * 1024 * 1024
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _normalize_mime(raw: str | None) -> str:
+    return (raw or "application/octet-stream").split(";", 1)[0].strip().lower() or (
+        "application/octet-stream"
+    )
+
+
+def _detect_image_mime(data: bytes) -> str | None:
+    """Inspect magic bytes to identify real raster image formats safely."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 @dataclass(slots=True)
@@ -211,9 +254,12 @@ class MessageService:
 
     async def _active_member_ids(self, conversation_id: uuid.UUID) -> list[uuid.UUID]:
         rows = await self.session.scalars(
-            select(ChatParticipant.user_id).where(
+            select(ChatParticipant.user_id)
+            .join(User, User.id == ChatParticipant.user_id)
+            .where(
                 ChatParticipant.conversation_id == conversation_id,
                 ChatParticipant.left_at.is_(None),
+                User.is_active.is_(True),
             )
         )
         return list(rows.all())
@@ -225,6 +271,7 @@ class MessageService:
             .where(
                 ChatParticipant.conversation_id == conversation_id,
                 ChatParticipant.left_at.is_(None),
+                User.is_active.is_(True),
             )
         )
         return list(rows.all())
@@ -307,7 +354,7 @@ class MessageService:
         return [_build_user_read(u, presence) for u in users]
 
     async def list_partner_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
-        """All distinct users sharing at least one active conversation with ``user_id``."""
+        """All distinct active users sharing at least one active conversation with ``user_id``."""
         conv_ids_subq = (
             select(ChatParticipant.conversation_id)
             .where(
@@ -318,10 +365,12 @@ class MessageService:
         )
         rows = await self.session.scalars(
             select(ChatParticipant.user_id)
+            .join(User, User.id == ChatParticipant.user_id)
             .where(
                 ChatParticipant.conversation_id.in_(conv_ids_subq),
                 ChatParticipant.user_id != user_id,
                 ChatParticipant.left_at.is_(None),
+                User.is_active.is_(True),
             )
             .distinct()
         )
@@ -373,7 +422,9 @@ class MessageService:
                     filtered.append(item)
                     continue
                 if any(
-                    term in p.user.username.lower() or term in p.user.full_name.lower()
+                    term in p.user.username.lower()
+                    or term in p.user.full_name.lower()
+                    or (p.nickname and term in p.nickname.lower())
                     for p in item.participants
                     if p.user.id != user.id
                 ):
@@ -483,6 +534,7 @@ class MessageService:
                 user_id=user.id,
                 role="owner",
                 last_read_at=now,
+                seen_at=now,
             ),
             *[
                 ChatParticipant(conversation_id=conv.id, user_id=other.id, role="member")
@@ -511,6 +563,7 @@ class MessageService:
             if p.user_id == user.id:
                 p.last_read_message_id = sys_msg.id
                 p.last_read_at = sys_msg.created_at
+                p.seen_at = now
         await self.session.flush()
 
         all_ids = [user.id, *(u.id for u in found_users)]
@@ -540,32 +593,14 @@ class MessageService:
             raise BadRequestError("Group name cannot be empty.")
 
         conv.title = clean_title
-        sys_msg = await self._add_system_message(
+        await self._emit_system_event(
             conv,
             actor=user,
+            actor_part=participant,
             event={
                 "action": "title_changed",
                 "actor_name": _display_name(user),
                 "title": clean_title,
-            },
-        )
-        participant.last_read_message_id = sys_msg.id
-        participant.last_read_at = sys_msg.created_at
-        await self.session.flush()
-
-        member_ids = await self._active_member_ids(conv.id)
-        await publish_to_users(
-            member_ids,
-            "conversation.updated",
-            {"conversation_id": str(conv.id)},
-        )
-        msg_read = (await self._hydrate_messages([sys_msg], viewer=user))[0]
-        await publish_to_users(
-            member_ids,
-            "message.new",
-            {
-                "conversation_id": str(conv.id),
-                "message": msg_read.model_dump(mode="json"),
             },
         )
         return (await self._hydrate_conversations([conv], viewer=user))[0]
@@ -586,19 +621,24 @@ class MessageService:
         if participant.role not in ("owner", "admin"):
             raise PermissionDeniedError("Only group admins can update the group avatar.")
 
-        normalized = (content_type or "").lower()
+        normalized = _normalize_mime(content_type)
         if normalized not in GROUP_AVATAR_EXTENSIONS:
             raise UnsupportedMediaTypeError("Group avatar must be a JPEG, PNG, GIF, or WebP image.")
         if not data:
             raise BadRequestError("The image file is empty.")
         if len(data) > MAX_GROUP_AVATAR_BYTES:
             raise PayloadTooLargeError("Group avatar must be 5 MB or smaller.")
+        detected = _detect_image_mime(data)
+        if detected is None:
+            raise UnsupportedMediaTypeError(
+                "Group avatar must be a valid JPEG, PNG, GIF, or WebP image."
+            )
 
-        key = f"chat-avatars/{conv.id}/{uuid.uuid4()}.{GROUP_AVATAR_EXTENSIONS[normalized]}"
-        await storage.put(key, data, content_type=normalized)
+        key = f"chat-avatars/{conv.id}/{uuid.uuid4()}.{GROUP_AVATAR_EXTENSIONS[detected]}"
+        await storage.put(key, data, content_type=detected)
         old_key = conv.avatar_object_key
         conv.avatar_object_key = key
-        conv.avatar_content_type = normalized
+        conv.avatar_content_type = detected
         conv.avatar_updated_at = datetime.now(UTC)
         await self.session.flush()
 
@@ -699,32 +739,14 @@ class MessageService:
         if (active_count or 0) > MAX_GROUP_MEMBERS + 1:
             raise BadRequestError(f"Groups support at most {MAX_GROUP_MEMBERS} members.")
 
-        sys_msg = await self._add_system_message(
+        await self._emit_system_event(
             conv,
             actor=user,
+            actor_part=actor_part,
             event={
                 "action": "member_added",
                 "actor_name": _display_name(user),
                 "target_names": added_names,
-            },
-        )
-        actor_part.last_read_message_id = sys_msg.id
-        actor_part.last_read_at = sys_msg.created_at
-        await self.session.flush()
-
-        member_ids = await self._active_member_ids(conv.id)
-        await publish_to_users(
-            member_ids,
-            "conversation.updated",
-            {"conversation_id": str(conv.id)},
-        )
-        msg_read = (await self._hydrate_messages([sys_msg], viewer=user))[0]
-        await publish_to_users(
-            member_ids,
-            "message.new",
-            {
-                "conversation_id": str(conv.id),
-                "message": msg_read.model_dump(mode="json"),
             },
         )
         return (await self._hydrate_conversations([conv], viewer=user))[0]
@@ -842,6 +864,218 @@ class MessageService:
             {"conversation_id": str(conv.id)},
         )
         return (await self._hydrate_conversations([conv], viewer=user))[0]
+
+    async def update_theme(
+        self,
+        user: User,
+        conversation_id: uuid.UUID,
+        *,
+        theme_key: str | None,
+    ) -> ChatConversationRead:
+        await self.require_enabled()
+        conv, actor_part = await self._get_active_participant(conversation_id, user.id)
+        if conv.theme_key != theme_key:
+            conv.theme_key = theme_key
+            await self._emit_system_event(
+                conv,
+                actor=user,
+                actor_part=actor_part,
+                event={
+                    "action": "theme_changed",
+                    "actor_name": _display_name(user),
+                    "theme_key": theme_key,
+                },
+            )
+        return (await self._hydrate_conversations([conv], viewer=user))[0]
+
+    async def set_nickname(
+        self,
+        user: User,
+        conversation_id: uuid.UUID,
+        target_user_id: uuid.UUID,
+        *,
+        nickname: str | None,
+    ) -> ChatConversationRead:
+        await self.require_enabled()
+        conv, actor_part = await self._get_active_participant(conversation_id, user.id)
+        target_part = (
+            actor_part
+            if target_user_id == user.id
+            else (
+                await self.session.execute(
+                    select(ChatParticipant).where(
+                        ChatParticipant.conversation_id == conv.id,
+                        ChatParticipant.user_id == target_user_id,
+                        ChatParticipant.left_at.is_(None),
+                    )
+                )
+            ).scalar_one_or_none()
+        )
+        if target_part is None:
+            raise NotFoundError("Member not found in this conversation.")
+
+        target_user = await self.session.get(User, target_user_id)
+        target_name = _display_name(target_user) if target_user else "User"
+        if target_part.nickname != nickname:
+            target_part.nickname = nickname
+            event: dict[str, Any] = (
+                {
+                    "action": "nickname_changed",
+                    "actor_name": _display_name(user),
+                    "target_name": target_name,
+                    "nickname": nickname,
+                }
+                if nickname is not None
+                else {
+                    "action": "nickname_cleared",
+                    "actor_name": _display_name(user),
+                    "target_name": target_name,
+                }
+            )
+            await self._emit_system_event(
+                conv,
+                actor=user,
+                actor_part=actor_part,
+                event=event,
+            )
+        return (await self._hydrate_conversations([conv], viewer=user))[0]
+
+    async def list_pinned_messages(
+        self,
+        user: User,
+        conversation_id: uuid.UUID,
+    ) -> list[ChatPinnedMessageRead]:
+        await self.require_enabled()
+        await self._get_active_participant(conversation_id, user.id)
+        rows = list(
+            (
+                await self.session.execute(
+                    select(ChatPinnedMessage, ChatMessage)
+                    .join(ChatMessage, ChatMessage.id == ChatPinnedMessage.message_id)
+                    .where(
+                        ChatPinnedMessage.conversation_id == conversation_id,
+                        ChatMessage.deleted_at.is_(None),
+                    )
+                    .order_by(ChatPinnedMessage.created_at.desc(), ChatPinnedMessage.id.desc())
+                )
+            ).all()
+        )
+        return await self._hydrate_pinned_rows([(p, m) for p, m in rows], viewer=user)
+
+    async def pin_message(
+        self,
+        user: User,
+        message_id: uuid.UUID,
+    ) -> ChatPinnedMessageRead:
+        await self.require_enabled()
+        msg = await self.session.get(ChatMessage, message_id)
+        if msg is None:
+            raise NotFoundError("Message not found.")
+        conv, actor_part = await self._get_active_participant(msg.conversation_id, user.id)
+        if msg.kind != "text" or msg.deleted_at is not None:
+            raise BadRequestError("This message cannot be pinned.")
+
+        existing = (
+            await self.session.execute(
+                select(ChatPinnedMessage).where(
+                    ChatPinnedMessage.conversation_id == conv.id,
+                    ChatPinnedMessage.message_id == msg.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return (await self._hydrate_pinned_rows([(existing, msg)], viewer=user))[0]
+
+        pin_count = int(
+            await self.session.scalar(
+                select(func.count(ChatPinnedMessage.id))
+                .join(ChatMessage, ChatMessage.id == ChatPinnedMessage.message_id)
+                .where(
+                    ChatPinnedMessage.conversation_id == conv.id,
+                    ChatMessage.deleted_at.is_(None),
+                )
+            )
+            or 0
+        )
+        if pin_count >= MAX_PINS_PER_CONVERSATION:
+            raise BadRequestError(
+                f"A conversation can have at most {MAX_PINS_PER_CONVERSATION} pinned messages."
+            )
+
+        pin = ChatPinnedMessage(
+            conversation_id=conv.id,
+            message_id=msg.id,
+            pinned_by_id=user.id,
+        )
+        self.session.add(pin)
+        await self.session.flush()
+
+        await self._emit_system_event(
+            conv,
+            actor=user,
+            actor_part=actor_part,
+            event={
+                "action": "message_pinned",
+                "actor_name": _display_name(user),
+                "message_id": str(msg.id),
+                "excerpt": _excerpt_of(msg.body, 80),
+            },
+        )
+        member_ids = await self._active_member_ids(conv.id)
+        await publish_to_users(
+            member_ids,
+            "pin.updated",
+            {
+                "conversation_id": str(conv.id),
+                "message_id": str(msg.id),
+                "is_pinned": True,
+            },
+        )
+        return (await self._hydrate_pinned_rows([(pin, msg)], viewer=user))[0]
+
+    async def unpin_message(
+        self,
+        user: User,
+        message_id: uuid.UUID,
+    ) -> None:
+        await self.require_enabled()
+        msg = await self.session.get(ChatMessage, message_id)
+        if msg is None:
+            raise NotFoundError("Message not found.")
+        conv, actor_part = await self._get_active_participant(msg.conversation_id, user.id)
+        pin = (
+            await self.session.execute(
+                select(ChatPinnedMessage).where(
+                    ChatPinnedMessage.conversation_id == conv.id,
+                    ChatPinnedMessage.message_id == msg.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if pin is None:
+            raise NotFoundError("Pinned message not found.")
+
+        await self.session.delete(pin)
+        await self.session.flush()
+        await self._emit_system_event(
+            conv,
+            actor=user,
+            actor_part=actor_part,
+            event={
+                "action": "message_unpinned",
+                "actor_name": _display_name(user),
+                "message_id": str(msg.id),
+            },
+        )
+        member_ids = await self._active_member_ids(conv.id)
+        await publish_to_users(
+            member_ids,
+            "pin.updated",
+            {
+                "conversation_id": str(conv.id),
+                "message_id": str(msg.id),
+                "is_pinned": False,
+            },
+        )
 
     # ------------------------------------------------------------------
     # Messages, Reactions, Read Receipts & Typing
@@ -988,22 +1222,34 @@ class MessageService:
                 raise NotFoundError("Shared page not found.")
 
         effective = await SiteSettingsService(self.session).get_effective()
+        max_bytes = min(MAX_CHAT_ATTACHMENT_BYTES, effective.max_upload_size_bytes)
+        max_mb = min(MAX_CHAT_ATTACHMENT_MB, effective.max_upload_size_mb)
         prepared: list[tuple[ChatAttachment, bytes]] = []
         if upload_list:
             for item in upload_list:
                 safe_name = safe_attachment_filename(item.filename)
-                normalized_type = (item.content_type or "application/octet-stream").lower()
+                normalized_type = _normalize_mime(item.content_type)
                 reject_svg(safe_name, normalized_type)
+                if (
+                    Path(safe_name).suffix.lower() in _BLOCKED_CHAT_EXTENSIONS
+                    or normalized_type in _BLOCKED_CHAT_MIME_TYPES
+                ):
+                    raise UnsupportedMediaTypeError(
+                        "Executable or active web files cannot be uploaded in chat."
+                    )
                 if not attachment_extension_allowed(safe_name, effective.allowed_attachment_types):
                     raise UnsupportedMediaTypeError(
                         "This file type is not allowed by workspace settings."
                     )
                 if not item.data:
                     raise BadRequestError("Attached file is empty.")
-                if len(item.data) > effective.max_upload_size_bytes:
-                    raise PayloadTooLargeError(
-                        f"Attachments must be {effective.max_upload_size_mb} MB or smaller."
-                    )
+                if len(item.data) > max_bytes:
+                    raise PayloadTooLargeError(f"Attachments must be {max_mb} MB or smaller.")
+                detected_img = _detect_image_mime(item.data)
+                is_image = detected_img is not None and normalized_type in IMAGE_MIME_TYPES
+                stored_mime = (
+                    detected_img if is_image and detected_img is not None else normalized_type
+                )
                 att_id = uuid.uuid4()
                 key = f"chat-attachments/{conv.id}/{att_id}/{safe_name}"
                 prepared.append(
@@ -1012,14 +1258,20 @@ class MessageService:
                             id=att_id,
                             conversation_id=conv.id,
                             filename=safe_name,
-                            content_type=normalized_type,
+                            content_type=stored_mime,
                             object_key=key,
                             size_bytes=len(item.data),
-                            is_image=normalized_type in IMAGE_MIME_TYPES,
+                            is_image=is_image,
                         ),
                         item.data,
                     )
                 )
+
+        initial_preview: dict[str, Any] | None = None
+        if shared_page_id is None:
+            first_url = extract_first_url(clean_body)
+            if first_url is not None:
+                initial_preview = get_cached_link_preview(first_url)
 
         msg = ChatMessage(
             conversation_id=conv.id,
@@ -1028,6 +1280,7 @@ class MessageService:
             body=clean_body,
             reply_to_id=reply_to_id,
             shared_page_id=shared_page_id,
+            link_preview=initial_preview,
         )
         self.session.add(msg)
         await self.session.flush()
@@ -1053,36 +1306,133 @@ class MessageService:
         conv.last_message_at = msg.created_at
         participant.last_read_message_id = msg.id
         participant.last_read_at = msg.created_at
+        participant.seen_at = datetime.now(UTC)
         members = await self._active_member_users(conv.id)
         await self._notify_mentions(conv, user, clean_body, members)
         await self.session.flush()
 
         sender_view = (await self._hydrate_messages([msg], viewer=user))[0]
-        if shared_page_id is not None:
-            # Evaluate shared-page visibility individually per recipient.
-            for member in members:
-                if member.id == user.id:
-                    member_msg = sender_view
-                else:
-                    member_msg = (await self._hydrate_messages([msg], viewer=member))[0]
-                await publish_to_users(
-                    [member.id],
-                    "message.new",
-                    {
-                        "conversation_id": str(conv.id),
-                        "message": member_msg.model_dump(mode="json"),
-                    },
-                )
-        else:
-            await publish_to_users(
-                [m.id for m in members],
-                "message.new",
-                {
-                    "conversation_id": str(conv.id),
-                    "message": sender_view.model_dump(mode="json"),
-                },
-            )
+        await self._broadcast_message_event("message.new", msg, sender_view, members, actor=user)
         return sender_view
+
+    async def forward_message(
+        self,
+        user: User,
+        message_id: uuid.UUID,
+        *,
+        conversation_ids: list[uuid.UUID],
+        user_ids: list[uuid.UUID],
+        storage: ObjectStorage,
+    ) -> list[ChatMessageRead]:
+        await self.require_enabled()
+        src = await self.session.get(ChatMessage, message_id)
+        if src is None:
+            raise NotFoundError("Message not found.")
+        await self._get_active_participant(src.conversation_id, user.id)
+        if src.kind != "text" or src.deleted_at is not None:
+            raise BadRequestError("This message cannot be forwarded.")
+
+        target_pairs: list[tuple[ChatConversation, ChatParticipant]] = []
+        seen_conv_ids: set[uuid.UUID] = set()
+        for cid in conversation_ids:
+            if cid in seen_conv_ids:
+                continue
+            conv, part = await self._get_active_participant(cid, user.id)
+            seen_conv_ids.add(conv.id)
+            target_pairs.append((conv, part))
+        for uid in dict.fromkeys(user_ids):
+            conv_read = await self.get_or_create_direct(user, uid)
+            if conv_read.id in seen_conv_ids:
+                continue
+            conv, part = await self._get_active_participant(conv_read.id, user.id)
+            seen_conv_ids.add(conv.id)
+            target_pairs.append((conv, part))
+
+        if not target_pairs:
+            raise BadRequestError("Select at least one recipient to forward to.")
+        if len(target_pairs) > MAX_FORWARD_TARGETS:
+            raise BadRequestError(
+                f"You can forward to at most {MAX_FORWARD_TARGETS} recipients at once."
+            )
+
+        forwarded_shared_page_id: uuid.UUID | None = None
+        if src.shared_page_id is not None:
+            page = await self.session.get(WikiPage, src.shared_page_id)
+            if page is not None and await PermissionService(self.session).can_view_page(page, user):
+                forwarded_shared_page_id = src.shared_page_id
+
+        src_attachments = list(
+            (
+                await self.session.scalars(
+                    select(ChatAttachment)
+                    .where(ChatAttachment.message_id == src.id)
+                    .order_by(ChatAttachment.created_at.asc(), ChatAttachment.id.asc())
+                )
+            ).all()
+        )
+        src_blobs: list[tuple[ChatAttachment, bytes]] = []
+        for att in src_attachments:
+            src_blobs.append((att, await storage.get(att.object_key)))
+
+        now = datetime.now(UTC)
+        created_msgs: list[ChatMessage] = []
+        stored_keys: list[str] = []
+        try:
+            for target_conv, actor_part in target_pairs:
+                new_msg = ChatMessage(
+                    conversation_id=target_conv.id,
+                    sender_id=user.id,
+                    kind="text",
+                    body=src.body,
+                    shared_page_id=forwarded_shared_page_id,
+                    link_preview=dict(src.link_preview) if src.link_preview else None,
+                    is_forwarded=True,
+                    forwarded_from_message_id=src.id,
+                )
+                self.session.add(new_msg)
+                await self.session.flush()
+
+                for att, raw_bytes in src_blobs:
+                    att_id = uuid.uuid4()
+                    new_key = f"chat-attachments/{target_conv.id}/{att_id}/{att.filename}"
+                    await storage.put(new_key, raw_bytes, content_type=att.content_type)
+                    stored_keys.append(new_key)
+                    self.session.add(
+                        ChatAttachment(
+                            id=att_id,
+                            message_id=new_msg.id,
+                            conversation_id=target_conv.id,
+                            filename=att.filename,
+                            content_type=att.content_type,
+                            object_key=new_key,
+                            size_bytes=len(raw_bytes),
+                            is_image=att.is_image,
+                        )
+                    )
+
+                target_conv.last_message_id = new_msg.id
+                target_conv.last_message_at = new_msg.created_at
+                actor_part.last_read_message_id = new_msg.id
+                actor_part.last_read_at = new_msg.created_at
+                actor_part.seen_at = now
+                created_msgs.append(new_msg)
+            await self.session.flush()
+        except ServiceUnavailableError:
+            for key in stored_keys:
+                await storage.delete(key)
+            raise
+
+        results: list[ChatMessageRead] = []
+        for new_msg, (target_conv, _part) in zip(created_msgs, target_pairs, strict=True):
+            members = await self._active_member_users(target_conv.id)
+            if new_msg.body:
+                await self._notify_mentions(target_conv, user, new_msg.body, members)
+            sender_view = (await self._hydrate_messages([new_msg], viewer=user))[0]
+            results.append(sender_view)
+            await self._broadcast_message_event(
+                "message.new", new_msg, sender_view, members, actor=user
+            )
+        return results
 
     async def edit_message(
         self,
@@ -1110,6 +1460,13 @@ class MessageService:
         previous_body = msg.body
         msg.body = clean_body
         msg.edited_at = datetime.now(UTC)
+        if msg.shared_page_id is None:
+            first_url = extract_first_url(clean_body)
+            prev_url = msg.link_preview.get("url") if isinstance(msg.link_preview, dict) else None
+            if first_url is None:
+                msg.link_preview = None
+            elif first_url != prev_url:
+                msg.link_preview = get_cached_link_preview(first_url)
         members = await self._active_member_users(msg.conversation_id)
         await self._notify_mentions(
             conv,
@@ -1121,30 +1478,9 @@ class MessageService:
         await self.session.flush()
 
         sender_view = (await self._hydrate_messages([msg], viewer=user))[0]
-        if msg.shared_page_id is not None:
-            for member in members:
-                member_view = (
-                    sender_view
-                    if member.id == user.id
-                    else (await self._hydrate_messages([msg], viewer=member))[0]
-                )
-                await publish_to_users(
-                    [member.id],
-                    "message.updated",
-                    {
-                        "conversation_id": str(msg.conversation_id),
-                        "message": member_view.model_dump(mode="json"),
-                    },
-                )
-        else:
-            await publish_to_users(
-                [m.id for m in members],
-                "message.updated",
-                {
-                    "conversation_id": str(msg.conversation_id),
-                    "message": sender_view.model_dump(mode="json"),
-                },
-            )
+        await self._broadcast_message_event(
+            "message.updated", msg, sender_view, members, actor=user
+        )
         return sender_view
 
     async def unsend_message(
@@ -1178,14 +1514,24 @@ class MessageService:
                 )
             ).all()
         )
+        pins = list(
+            (
+                await self.session.scalars(
+                    select(ChatPinnedMessage).where(ChatPinnedMessage.message_id == msg.id)
+                )
+            ).all()
+        )
         for att in attachments:
             await self.session.delete(att)
         for react in reactions:
             await self.session.delete(react)
+        for pin in pins:
+            await self.session.delete(pin)
 
         msg.deleted_at = datetime.now(UTC)
         msg.body = ""
         msg.shared_page_id = None
+        msg.link_preview = None
         await self.session.flush()
 
         for att in attachments:
@@ -1201,6 +1547,21 @@ class MessageService:
                 "message": msg_read.model_dump(mode="json"),
             },
         )
+        if pins:
+            await publish_to_users(
+                member_ids,
+                "pin.updated",
+                {
+                    "conversation_id": str(msg.conversation_id),
+                    "message_id": str(msg.id),
+                    "is_pinned": False,
+                },
+            )
+            await publish_to_users(
+                member_ids,
+                "conversation.updated",
+                {"conversation_id": str(msg.conversation_id)},
+            )
         return msg_read
 
     async def toggle_reaction(
@@ -1297,8 +1658,10 @@ class MessageService:
         if participant.last_read_message_id == target.id:
             return
 
+        now = datetime.now(UTC)
         participant.last_read_message_id = target.id
         participant.last_read_at = target.created_at
+        participant.seen_at = now
         await self.session.flush()
 
         member_ids = await self._active_member_ids(conv.id)
@@ -1310,6 +1673,7 @@ class MessageService:
                 "user_id": str(user.id),
                 "last_read_message_id": str(target.id),
                 "last_read_at": target.created_at.isoformat(),
+                "seen_at": now.isoformat(),
             },
         )
 
@@ -1487,6 +1851,110 @@ class MessageService:
         conv.last_message_at = msg.created_at
         return msg
 
+    async def _emit_system_event(
+        self,
+        conv: ChatConversation,
+        *,
+        actor: User,
+        actor_part: ChatParticipant,
+        event: dict[str, Any],
+    ) -> None:
+        sys_msg = await self._add_system_message(conv, actor=actor, event=event)
+        now = datetime.now(UTC)
+        actor_part.last_read_message_id = sys_msg.id
+        actor_part.last_read_at = sys_msg.created_at
+        actor_part.seen_at = now
+        await self.session.flush()
+
+        member_ids = await self._active_member_ids(conv.id)
+        await publish_to_users(
+            member_ids,
+            "conversation.updated",
+            {"conversation_id": str(conv.id)},
+        )
+        msg_read = (await self._hydrate_messages([sys_msg], viewer=actor))[0]
+        await publish_to_users(
+            member_ids,
+            "message.new",
+            {
+                "conversation_id": str(conv.id),
+                "message": msg_read.model_dump(mode="json"),
+            },
+        )
+
+    async def _broadcast_message_event(
+        self,
+        event_name: str,
+        msg: ChatMessage,
+        sender_view: ChatMessageRead,
+        members: Sequence[User],
+        *,
+        actor: User,
+    ) -> None:
+        if msg.shared_page_id is not None:
+            for member in members:
+                member_view = (
+                    sender_view
+                    if member.id == actor.id
+                    else (await self._hydrate_messages([msg], viewer=member))[0]
+                )
+                await publish_to_users(
+                    [member.id],
+                    event_name,
+                    {
+                        "conversation_id": str(msg.conversation_id),
+                        "message": member_view.model_dump(mode="json"),
+                    },
+                )
+        else:
+            await publish_to_users(
+                [m.id for m in members],
+                event_name,
+                {
+                    "conversation_id": str(msg.conversation_id),
+                    "message": sender_view.model_dump(mode="json"),
+                },
+            )
+
+    async def _hydrate_pinned_rows(
+        self,
+        pin_rows: list[tuple[ChatPinnedMessage, ChatMessage]],
+        *,
+        viewer: User,
+    ) -> list[ChatPinnedMessageRead]:
+        if not pin_rows:
+            return []
+        hydrated_msgs = {
+            mr.id: mr
+            for mr in await self._hydrate_messages([msg for _pin, msg in pin_rows], viewer=viewer)
+        }
+        pinner_ids = list({pin.pinned_by_id for pin, _msg in pin_rows if pin.pinned_by_id})
+        pinners: dict[uuid.UUID, User] = {}
+        presence_map: dict[uuid.UUID, tuple[bool, datetime | None]] = {}
+        if pinner_ids:
+            pinners = {
+                u.id: u
+                for u in (
+                    await self.session.scalars(select(User).where(User.id.in_(pinner_ids)))
+                ).all()
+            }
+            presence_map = await resolve_presence(self.session, pinner_ids)
+        return [
+            ChatPinnedMessageRead(
+                id=pin.id,
+                conversation_id=pin.conversation_id,
+                message_id=pin.message_id,
+                message=hydrated_msgs[msg.id],
+                pinned_by=(
+                    _build_user_read(pinners[pin.pinned_by_id], presence_map)
+                    if pin.pinned_by_id and pin.pinned_by_id in pinners
+                    else None
+                ),
+                pinned_at=pin.created_at,
+            )
+            for pin, msg in pin_rows
+        ]
+
     def _attachment_read(self, att: ChatAttachment) -> ChatAttachmentRead:
         return ChatAttachmentRead(
             id=att.id,
@@ -1635,6 +2103,16 @@ class MessageService:
         for reaction in reaction_rows:
             reactions_by_msg[reaction.message_id].append(reaction)
 
+        pinned_ids = set(
+            (
+                await self.session.scalars(
+                    select(ChatPinnedMessage.message_id).where(
+                        ChatPinnedMessage.message_id.in_(msg_ids)
+                    )
+                )
+            ).all()
+        )
+
         reply_msgs: dict[uuid.UUID, ChatMessage] = {}
         reply_att_counts: dict[uuid.UUID, int] = {}
         if reply_ids:
@@ -1751,6 +2229,11 @@ class MessageService:
                     reply_to_id=m.reply_to_id,
                     reply_to=reply_preview,
                     shared_page=shared_page,
+                    link_preview=(
+                        None
+                        if is_deleted or not m.link_preview
+                        else ChatLinkPreviewRead.model_validate(m.link_preview)
+                    ),
                     attachments=[] if is_deleted else attachments_by_msg.get(m.id, []),
                     reactions=(
                         []
@@ -1760,6 +2243,8 @@ class MessageService:
                         )
                     ),
                     mentions=msg_mentions,
+                    is_pinned=(not is_deleted and m.id in pinned_ids),
+                    is_forwarded=bool(m.is_forwarded),
                     edited_at=m.edited_at,
                     deleted_at=m.deleted_at,
                     created_at=m.created_at,
@@ -1846,6 +2331,19 @@ class MessageService:
         ).all()
         unread_map = {cid: int(cnt) for cid, cnt in unread_rows}
 
+        pinned_rows = (
+            await self.session.execute(
+                select(ChatPinnedMessage.conversation_id, func.count(ChatPinnedMessage.id))
+                .join(ChatMessage, ChatMessage.id == ChatPinnedMessage.message_id)
+                .where(
+                    ChatPinnedMessage.conversation_id.in_(conv_ids),
+                    ChatMessage.deleted_at.is_(None),
+                )
+                .group_by(ChatPinnedMessage.conversation_id)
+            )
+        ).all()
+        pinned_count_map = {cid: int(cnt) for cid, cnt in pinned_rows}
+
         now = datetime.now(UTC)
         items: list[ChatConversationRead] = []
         for conv in conversations:
@@ -1863,6 +2361,8 @@ class MessageService:
                         joined_at=p.joined_at,
                         last_read_message_id=p.last_read_message_id,
                         last_read_at=p.last_read_at,
+                        seen_at=p.seen_at,
+                        nickname=p.nickname,
                     )
                 )
 
@@ -1875,6 +2375,8 @@ class MessageService:
                     id=conv.id,
                     kind=kind,
                     title=conv.title,
+                    theme_key=conv.theme_key,
+                    pinned_count=pinned_count_map.get(conv.id, 0),
                     avatar_url=_group_avatar_url(conv),
                     avatar_updated_at=conv.avatar_updated_at,
                     participants=part_reads,

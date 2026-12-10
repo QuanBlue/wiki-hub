@@ -353,8 +353,11 @@ describe("MessagesWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "Allow" }));
     expect(m.requestDesktopNotify).toHaveBeenCalledTimes(1);
 
+    const leftCard = document.querySelector('[data-workspace-card="list"]') as HTMLElement;
+    const moreBtn = leftCard.querySelector('button[aria-label="More actions"]') as HTMLElement;
+    await user.click(moreBtn);
     await user.click(
-      screen.getByRole("button", { name: "Enable desktop notifications" }),
+      await screen.findByRole("menuitem", { name: "Enable desktop notifications" }),
     );
     expect(m.toggleDesktopNotify).toHaveBeenCalledTimes(1);
   });
