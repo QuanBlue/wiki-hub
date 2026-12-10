@@ -172,7 +172,12 @@ function normaliseHeadingLevel(value: unknown): 1 | 2 | 3 | 4 {
 }
 
 function blockToFormat(node: PMNode | null | undefined): CopiedBlockFormat {
-  if (!node) return defaultBlockFormat();
+  if (
+    !node ||
+    (node.type.name !== "heading" && node.type.name !== "paragraph")
+  ) {
+    return defaultBlockFormat();
+  }
   if (node.type.name === "heading") {
     return {
       blockType: "heading",
@@ -181,15 +186,12 @@ function blockToFormat(node: PMNode | null | undefined): CopiedBlockFormat {
       indent: Math.max(0, Number(node.attrs.indent) || 0),
     };
   }
-  if (node.type.name === "paragraph") {
-    return {
-      blockType: "paragraph",
-      headingLevel: null,
-      textAlign: normaliseOptionalString(node.attrs.textAlign),
-      indent: Math.max(0, Number(node.attrs.indent) || 0),
-    };
-  }
-  return defaultBlockFormat();
+  return {
+    blockType: "paragraph",
+    headingLevel: null,
+    textAlign: normaliseOptionalString(node.attrs.textAlign),
+    indent: Math.max(0, Number(node.attrs.indent) || 0),
+  };
 }
 
 function sampleMarksFromTextSelection(state: EditorState): readonly Mark[] {
@@ -366,26 +368,15 @@ export function captureFormatFromState(state: EditorState): CopiedFormat {
       const rowCells: CopiedCellFormat[] = [];
       for (let c = left; c < right; c += 1) {
         const offset = map.map[r * map.width + c]!;
-        const cellNode = table.nodeAt(offset);
-        if (!cellNode) {
-          rowCells.push({
-            isHeaderCell: false,
-            cellAttrs: Object.fromEntries(
-              CELL_STYLE_ATTR_KEYS.map((key) => [key, null]),
-            ) as Record<CellStyleAttrKey, string | null>,
-            text: emptyTextFormat(),
-            block: defaultBlockFormat(),
-          });
-        } else {
-          const useCursorText =
-            cursorInText && r === top && c === left && sampledText !== null;
-          rowCells.push(
-            extractCellFormat(
-              cellNode,
-              useCursorText ? sampledText : undefined,
-            ),
-          );
-        }
+        const cellNode = table.nodeAt(offset)!;
+        const useCursorText =
+          cursorInText && r === top && c === left && sampledText !== null;
+        rowCells.push(
+          extractCellFormat(
+            cellNode,
+            useCursorText ? sampledText : undefined,
+          ),
+        );
       }
       cells.push(rowCells);
     }
@@ -500,14 +491,7 @@ function applyBlockFormatToNode(
   if (node.type.name !== "paragraph" && node.type.name !== "heading") return;
 
   const mappedPos = tr.mapping.map(origPos);
-  const currentNode = tr.doc.nodeAt(mappedPos);
-  if (
-    !currentNode ||
-    (currentNode.type.name !== "paragraph" &&
-      currentNode.type.name !== "heading")
-  ) {
-    return;
-  }
+  const currentNode = tr.doc.nodeAt(mappedPos)!;
 
   let targetType: NodeType = currentNode.type;
   if (allowHeadingConversion) {
@@ -1056,9 +1040,9 @@ export const FormatPainter = Extension.create({
             const target =
               event.target instanceof Element
                 ? event.target
-                : event.target instanceof Node
-                  ? event.target.parentElement
-                  : null;
+                : ((
+                    event.target as { parentElement?: Element | null } | null
+                  )?.parentElement ?? null);
             if (
               target?.closest(
                 '[contenteditable="false"], .column-resize-handle, button',

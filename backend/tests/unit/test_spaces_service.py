@@ -136,6 +136,15 @@ async def test_space_create_update_archive_delete_and_favourites() -> None:
     await service.set_favorite(created, actor, False)
 
 
+def test_space_name_validation_allows_digits_and_rejects_symbols() -> None:
+    assert SpaceCreate(key="S3_ICPV", name="3.ICPV").name == "3.ICPV"
+    assert SpaceUpdate(name="2Engineering").name == "2Engineering"
+    with pytest.raises(ValueError, match="Name must start with a letter or digit"):
+        SpaceCreate(key="ENG", name="#Engineering")
+    with pytest.raises(ValueError, match="Name must start with a letter or digit"):
+        SpaceUpdate(name="#Engineering")
+
+
 @pytest.mark.asyncio
 async def test_membership_updates_and_last_admin_guards() -> None:
     service = make_service()

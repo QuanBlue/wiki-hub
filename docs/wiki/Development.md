@@ -79,8 +79,8 @@ python scripts/build_help_knowledge.py --check
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `release-images.yml` | Push to `master`, `v*` tag, manual | Lints Helm chart, builds & pushes `wiki-hub-backend` and `wiki-hub-frontend` to GHCR, triggers `release.yml` & `chart.yml` on `v*` tags |
-| `release.yml` | Called by `release-images.yml` on `v*` tag, manual | Validates `CHANGELOG.md` & `Chart.yaml`, packages & keyless-signs `wiki-hub-<ver>.tgz`, creates GitHub Release |
+| `release-images.yml` | Push to `main`/`master`, `v*.*.*` tag, manual | Lints Helm chart, builds & pushes `wiki-hub-backend` and `wiki-hub-frontend` to GHCR (`:edge` + `:sha-<short>` on `main`/`master`; semver + `:latest` on stable `v*.*.*` tags), triggers `release.yml` & `chart.yml` on tags |
+| `release.yml` | Called by `release-images.yml` on `v*.*.*` tag, manual | Validates `CHANGELOG.md` & `Chart.yaml`, packages & keyless-signs `wiki-hub-<ver>.tgz`, creates GitHub Release |
 | `chart.yml` | Called after `release.yml`, manual | Verifies release chart signature, pushes OCI chart to `ghcr.io/quanblue/charts/wiki-hub`, signs digest with Cosign, pushes `artifacthub-repo.yml` metadata |
 | `wiki.yml` | Push to `docs/wiki/**` on `master`, manual | Mirrors `docs/wiki/` to `<repo>.wiki.git` |
 | `pages.yml` | Push to `site/**` on `master`, manual | Deploys static landing page (`site/`) to GitHub Pages |

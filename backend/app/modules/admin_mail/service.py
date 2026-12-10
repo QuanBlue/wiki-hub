@@ -33,6 +33,7 @@ from app.core.exceptions import (
     ConflictError,
     NotFoundError,
     PermissionDeniedError,
+    ServiceUnavailableError,
 )
 from app.core.logging import get_logger
 from app.models.admin_mail import (
@@ -84,7 +85,17 @@ from app.services.site_settings import SiteSettingsService
 
 #: Top-level names reserved for local or documentation use: no mail server will
 #: ever accept a message for them, so sending only earns a bounce.
-_UNROUTABLE_TLDS = {"local", "localhost", "invalid", "test", "example", "internal", "lan", "home"}
+_UNROUTABLE_TLDS = {
+    "local",
+    "localhost",
+    "invalid",
+    "test",
+    "example",
+    "internal",
+    "lan",
+    "home",
+    "confluence",
+}
 
 
 def is_deliverable_address(address: str | None) -> bool:
@@ -1437,6 +1448,72 @@ class AdminMailService:
             added=added,
             emailed=result.email_sent,
             via_pool=not own,
+        )
+        return result
+
+    async def has_working_mailboxes(self) -> bool:
+        """Whether at least one active administrator SMTP mailbox is available."""
+        return bool(await self.repo.working_mailboxes())
+
+    async def can_send_2fa_email(self, user: User) -> bool:
+        """Whether ``user`` can receive a 2FA login OTP via email."""
+        if not is_deliverable_address(user.email):
+            return False
+        return await self.has_working_mailboxes()
+
+    async def send_2fa_email_otp(
+        self,
+        *,
+        to_user: User,
+        code: str,
+        expires_minutes: int,
+        ip_address: str | None = None,
+    ) -> AccountEmailResult:
+        """Send a one-time 2FA verification code to ``to_user`` using the working mailbox pool."""
+        if not is_deliverable_address(to_user.email):
+            raise BadRequestError(
+                "Your account does not have a valid email address configured.",
+                code="2fa_email_not_configured",
+            )
+        pool = await self.repo.working_mailboxes()
+        if not pool:
+            raise ServiceUnavailableError(
+                "Email delivery is not configured for this workspace.",
+                code="2fa_email_unavailable",
+            )
+
+        effective = await SiteSettingsService(self.session).get_effective()
+        site_name = effective.site_name
+        brand = Brand.from_settings(
+            site_name,
+            getattr(effective, "theme_color", None),
+            custom_logo_url=getattr(effective, "custom_logo_url", None),
+        )
+        text, html = email_templates.two_factor_otp(
+            brand,
+            name=to_user.full_name or to_user.username,
+            username=to_user.username,
+            code=code,
+            expires_minutes=expires_minutes,
+            requested_at=_now(),
+            ip_address=ip_address,
+            app_url=public_link(""),
+        )
+        subject = f"[{site_name}] Your sign-in verification code"
+        result, _used_box = await self._deliver_with_pool_fallback(
+            pool,
+            kind=MailLogKind.two_factor_otp,
+            subject=subject,
+            text=text,
+            html=html,
+            to=to_user.email,
+            actor=to_user,
+            record_log=True,
+        )
+        logger.info(
+            "two_factor_email_otp_delivery",
+            username=to_user.username,
+            emailed=result.email_sent,
         )
         return result
 

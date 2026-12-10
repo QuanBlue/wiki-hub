@@ -10,11 +10,13 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Mail,
+  RefreshCw,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { RecoveryCodesPanel } from "@/components/account/recovery-codes-panel";
@@ -28,10 +30,15 @@ import { useTranslation } from "@/lib/i18n/context";
 import { generateQrSvg } from "@/lib/qr-svg";
 import {
   confirmTwoFactor,
+  sendTwoFactorEmailOtp,
   setupTwoFactor,
   verifyTwoFactor,
 } from "@/lib/two-factor";
-import type { LoginResponse, TwoFactorSetupResponse } from "@/types/api";
+import type {
+  LoginResponse,
+  TwoFactorSetupResponse,
+  TwoFactorVerifyMethod,
+} from "@/types/api";
 
 type LoginStep = "credentials" | "verify" | "forced-setup" | "forced-recovery";
 
@@ -51,12 +58,27 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
   // 2FA challenge / forced-setup state
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [totpCode, setTotpCode] = useState("");
-  const [useRecovery, setUseRecovery] = useState(false);
+  const [verifyMethod, setVerifyMethod] = useState<TwoFactorVerifyMethod>("totp");
+  const [emailOtpAvailable, setEmailOtpAvailable] = useState(false);
+  const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpSending, setEmailOtpSending] = useState(false);
+  const [emailOtpExpiresIn, setEmailOtpExpiresIn] = useState(300);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [setupData, setSetupData] = useState<TwoFactorSetupResponse | null>(null);
   const [setupLoading, setSetupLoading] = useState(false);
   const [secretCopied, setSecretCopied] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [recoveryDownloaded, setRecoveryDownloaded] = useState(false);
+
+  const cooldownActive = resendCooldown > 0;
+  useEffect(() => {
+    if (!cooldownActive) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownActive]);
 
   const accountInactive = errorCode === "account_inactive";
 
@@ -92,7 +114,13 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
     setStep("credentials");
     setChallengeToken(null);
     setTotpCode("");
-    setUseRecovery(false);
+    setVerifyMethod("totp");
+    setEmailOtpAvailable(false);
+    setMaskedEmail(null);
+    setEmailOtpSent(false);
+    setEmailOtpSending(false);
+    setEmailOtpExpiresIn(300);
+    setResendCooldown(0);
     setSetupData(null);
     setRecoveryCodes([]);
     setRecoveryDownloaded(false);
@@ -158,10 +186,18 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
         setPassword("");
         setPending(false);
         if (res.requires_2fa_setup) {
+          setEmailOtpAvailable(false);
+          setMaskedEmail(null);
           await beginForcedSetup(res.challenge_token);
         } else {
           setTotpCode("");
-          setUseRecovery(false);
+          setVerifyMethod("totp");
+          setEmailOtpAvailable(Boolean(res.email_otp_available));
+          setMaskedEmail(res.masked_email ?? null);
+          setEmailOtpSent(false);
+          setEmailOtpSending(false);
+          setEmailOtpExpiresIn(300);
+          setResendCooldown(0);
           setStep("verify");
         }
         return;
@@ -188,14 +224,63 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
     }
   }
 
+  async function requestEmailOtp(tokenOverride?: string) {
+    const token = tokenOverride ?? challengeToken;
+    if (!token || emailOtpSending) return;
+    setEmailOtpSending(true);
+    setError(null);
+    setErrorCode(null);
+    try {
+      const res = await sendTwoFactorEmailOtp(token);
+      setEmailOtpSent(true);
+      setMaskedEmail(res.masked_email);
+      setEmailOtpExpiresIn(res.expires_in_seconds);
+      setResendCooldown(res.resend_after_seconds);
+      setTotpCode("");
+      toast.success(t("twoFactor.emailOtpSentToast", { email: res.masked_email }));
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setErrorCode(err.code);
+        const retryAfter = err.details?.retry_after_seconds;
+        if (
+          err.code === "2fa_email_otp_cooldown" &&
+          typeof retryAfter === "number" &&
+          Number.isFinite(retryAfter)
+        ) {
+          setResendCooldown(Math.max(1, Math.ceil(retryAfter)));
+        }
+      } else {
+        setError(t("twoFactor.emailOtpSendError"));
+      }
+    } finally {
+      setEmailOtpSending(false);
+    }
+  }
+
+  function switchVerifyMethod(nextMethod: TwoFactorVerifyMethod) {
+    setVerifyMethod(nextMethod);
+    setTotpCode("");
+    setError(null);
+    setErrorCode(null);
+    if (nextMethod === "email" && !emailOtpSent && !emailOtpSending && resendCooldown === 0) {
+      void requestEmailOtp();
+    }
+  }
+
   async function submitVerify(codeToVerify: string) {
     const trimmed = codeToVerify.trim();
     if (!challengeToken || !trimmed || pending) return;
+    if (verifyMethod === "email" && (emailOtpSending || !emailOtpSent)) return;
     setPending(true);
     setError(null);
     setErrorCode(null);
     try {
-      await verifyTwoFactor(challengeToken, trimmed);
+      await verifyTwoFactor(
+        challengeToken,
+        trimmed,
+        verifyMethod === "email" ? "email" : undefined,
+      );
       completeSignIn();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -254,6 +339,11 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
   }
 
   if (step === "verify") {
+    const isEmailMethod = verifyMethod === "email";
+    const isRecoveryMethod = verifyMethod === "recovery";
+    const emailDisplay = maskedEmail ?? "";
+    const emailExpiresMinutes = Math.max(1, Math.round(emailOtpExpiresIn / 60));
+
     return (
       <form
         onSubmit={(e) => void handleVerifySubmit(e)}
@@ -261,15 +351,30 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
         noValidate
       >
         <div className="border-border/80 bg-surface-sunken/70 flex items-start gap-2.5 rounded-lg border p-3">
-          <ShieldCheck className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {isEmailMethod ? (
+            <Mail className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <ShieldCheck className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          )}
           <div className="min-w-0">
             <p className="text-foreground text-xs sm:text-sm font-semibold">
-              {t("twoFactor.loginVerifyTitle")}
+              {isEmailMethod
+                ? t("twoFactor.loginVerifyEmailTitle")
+                : t("twoFactor.loginVerifyTitle")}
             </p>
             <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-              {useRecovery
-                ? t("twoFactor.loginVerifyRecoveryDescription")
-                : t("twoFactor.loginVerifyDescription")}
+              {isEmailMethod
+                ? emailOtpSending
+                  ? t("twoFactor.emailOtpSendingDescription", { email: emailDisplay })
+                  : emailOtpSent
+                    ? t("twoFactor.loginVerifyEmailDescription", {
+                        email: emailDisplay,
+                        minutes: emailExpiresMinutes,
+                      })
+                    : t("twoFactor.loginVerifyEmailPrompt", { email: emailDisplay })
+                : isRecoveryMethod
+                  ? t("twoFactor.loginVerifyRecoveryDescription")
+                  : t("twoFactor.loginVerifyDescription")}
             </p>
           </div>
         </div>
@@ -279,9 +384,13 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
             htmlFor="totp-verify-code"
             className="text-foreground text-xs sm:text-sm font-medium"
           >
-            {useRecovery ? t("twoFactor.recoveryCodeLabel") : t("twoFactor.codeLabel")}
+            {isRecoveryMethod
+              ? t("twoFactor.recoveryCodeLabel")
+              : isEmailMethod
+                ? t("twoFactor.emailOtpCodeLabel")
+                : t("twoFactor.codeLabel")}
           </label>
-          {useRecovery ? (
+          {isRecoveryMethod ? (
             <Input
               id="totp-verify-code"
               name="code"
@@ -306,10 +415,41 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
               value={totpCode}
               onChange={setTotpCode}
               onComplete={(code) => void submitVerify(code)}
-              disabled={pending}
+              disabled={pending || (isEmailMethod && (emailOtpSending || !emailOtpSent))}
             />
           )}
         </div>
+
+        {isEmailMethod ? (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={emailOtpSending || resendCooldown > 0 || pending}
+              onClick={() => void requestEmailOtp()}
+              className="text-primary hover:text-primary-hover h-8 gap-1.5 px-2 text-xs"
+            >
+              {emailOtpSending ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  <span>{t("twoFactor.emailOtpSending")}</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <span>
+                    {resendCooldown > 0
+                      ? t("twoFactor.resendEmailOtpCountdown", { seconds: resendCooldown })
+                      : emailOtpSent
+                        ? t("twoFactor.resendEmailOtp")
+                        : t("twoFactor.sendEmailOtpNow")}
+                  </span>
+                </>
+              )}
+            </Button>
+          </div>
+        ) : null}
 
         {error ? (
           <div
@@ -325,7 +465,11 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
           type="submit"
           variant="primary"
           className="h-10 sm:h-10.5 w-full rounded-lg font-medium shadow-sm"
-          disabled={pending || !totpCode.trim()}
+          disabled={
+            pending ||
+            !totpCode.trim() ||
+            (isEmailMethod && (emailOtpSending || !emailOtpSent))
+          }
         >
           {pending ? (
             <>
@@ -341,21 +485,42 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
         </Button>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setUseRecovery((prev) => !prev);
-              setTotpCode("");
-              setError(null);
-            }}
-            className="text-primary hover:text-primary-hover h-8 px-2 text-xs"
-          >
-            {useRecovery
-              ? t("twoFactor.useAuthenticatorCode")
-              : t("twoFactor.useRecoveryCode")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-1">
+            {verifyMethod !== "totp" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => switchVerifyMethod("totp")}
+                className="text-primary hover:text-primary-hover h-8 px-2 text-xs"
+              >
+                {t("twoFactor.useAuthenticatorCode")}
+              </Button>
+            ) : null}
+            {emailOtpAvailable && verifyMethod !== "email" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => switchVerifyMethod("email")}
+                className="text-primary hover:text-primary-hover h-8 gap-1.5 px-2 text-xs"
+              >
+                <Mail className="size-3.5" aria-hidden="true" />
+                {t("twoFactor.sendEmailOtpButton")}
+              </Button>
+            ) : null}
+            {verifyMethod !== "recovery" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => switchVerifyMethod("recovery")}
+                className="text-primary hover:text-primary-hover h-8 px-2 text-xs"
+              >
+                {t("twoFactor.useRecoveryCode")}
+              </Button>
+            ) : null}
+          </div>
 
           <Button
             type="button"

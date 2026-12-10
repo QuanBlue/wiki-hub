@@ -35,6 +35,7 @@ MailLogKindName = Literal[
     "issue_created",
     "issue_assigned",
     "issue_closed",
+    "two_factor_otp",
 ]
 
 

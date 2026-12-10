@@ -32,6 +32,8 @@ describe("page-loading bar during a holiday", () => {
     render(<NavigationProgressProvider>x</NavigationProgressProvider>);
     const bar = screen.getByRole("progressbar", { hidden: true });
     expect(bar).not.toHaveAttribute("data-holiday-progress");
+    expect(bar).toHaveClass("nav-progress-track");
+    expect(bar).toHaveAttribute("data-pending", "false");
     expect(bar.querySelector("[data-greeting-doodle]")).toBeNull();
   });
 
@@ -40,6 +42,8 @@ describe("page-loading bar during a holiday", () => {
     render(<NavigationProgressProvider>x</NavigationProgressProvider>);
     const bar = screen.getByRole("progressbar", { hidden: true });
     expect(bar).toHaveAttribute("data-holiday-progress");
+    expect(bar).toHaveClass("nav-progress-track");
+    expect(bar).toHaveAttribute("data-pending", "false");
     expect(bar.className).toContain("top-0");
     expect(bar.className).toContain("h-(--wh-topbar-height)");
     expect(bar.querySelector("[data-greeting-doodle]")).not.toBeNull();
@@ -50,12 +54,17 @@ describe("page-loading bar during a holiday", () => {
   it("leaves no bar under the header: link clicks use the holiday loader too", async () => {
     seasonal.preset = "lunar_new_year";
     render(<NavigationLoading />, { wrapper: LocaleProvider });
+    expect(screen.getByRole("progressbar", { hidden: true })).toHaveAttribute(
+      "data-pending",
+      "false",
+    );
     const a = document.createElement("a");
     a.href = "/spaces";
     document.body.appendChild(a);
     fireEvent.click(a);
     const bar = await screen.findByRole("progressbar");
     expect(bar).toHaveAttribute("data-holiday-progress");
+    expect(bar).toHaveAttribute("data-pending", "true");
     // The plain strip under the header (fixed top-14) must not be drawn.
     expect(document.querySelector(".top-14")).toBeNull();
     a.remove();

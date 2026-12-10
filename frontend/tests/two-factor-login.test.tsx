@@ -179,4 +179,143 @@ describe("LoginForm 2FA flows", () => {
     expect(replace).toHaveBeenCalledWith("/spaces");
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("hides email OTP button when email_otp_available is false", async () => {
+    const actor = userEvent.setup();
+    mocked.post.mockResolvedValueOnce({
+      access_token: null,
+      token_type: "bearer",
+      expires_at: null,
+      user: null,
+      requires_2fa: true,
+      requires_2fa_setup: false,
+      challenge_token: "chal-no-email",
+      email_otp_available: false,
+      masked_email: null,
+    });
+
+    render(<LoginForm />);
+    await actor.type(screen.getByLabelText(/Username/i), "alice");
+    await actor.type(screen.getByLabelText(/^Password$/i), "Secret123!");
+    await actor.click(screen.getByRole("button", { name: /Sign in/i }));
+
+    expect(await screen.findByText("Two-factor authentication")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Send code via email/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("supports sending and verifying an email OTP when email_otp_available is true", async () => {
+    const actor = userEvent.setup();
+    mocked.post
+      .mockResolvedValueOnce({
+        access_token: null,
+        token_type: "bearer",
+        expires_at: null,
+        user: null,
+        requires_2fa: true,
+        requires_2fa_setup: false,
+        challenge_token: "chal-email",
+        email_otp_available: true,
+        masked_email: "al***e@example.com",
+      })
+      .mockResolvedValueOnce({
+        sent: true,
+        masked_email: "al***e@example.com",
+        expires_in_seconds: 300,
+        resend_after_seconds: 60,
+      })
+      .mockResolvedValueOnce({
+        access_token: "tok",
+        token_type: "bearer",
+        expires_at: "2026-12-10T00:00:00Z",
+        user: { id: "u1", username: "alice" },
+        requires_2fa: false,
+        requires_2fa_setup: false,
+        challenge_token: null,
+      });
+
+    render(<LoginForm />);
+    await actor.type(screen.getByLabelText(/Username/i), "alice");
+    await actor.type(screen.getByLabelText(/^Password$/i), "Secret123!");
+    await actor.click(screen.getByRole("button", { name: /Sign in/i }));
+
+    const sendEmailBtn = await screen.findByRole("button", {
+      name: /Send code via email/i,
+    });
+    await actor.click(sendEmailBtn);
+
+    await waitFor(() =>
+      expect(mocked.post).toHaveBeenCalledWith("/api/v1/auth/2fa/email-otp/send", {
+        challenge_token: "chal-email",
+      }),
+    );
+
+    expect(await screen.findByText("Email verification")).toBeInTheDocument();
+    expect(screen.getByText(/al\*\*\*e@example\.com/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Resend code in 60s/i })).toBeDisabled();
+
+    await actor.type(
+      screen.getByLabelText(/6-digit email verification code/i),
+      "654321",
+    );
+
+    await waitFor(() =>
+      expect(mocked.post).toHaveBeenLastCalledWith("/api/v1/auth/2fa/verify", {
+        challenge_token: "chal-email",
+        code: "654321",
+        method: "email",
+      }),
+    );
+    expect(replace).toHaveBeenCalledWith("/spaces");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("allows retrying email OTP send after failure and switching back to authenticator", async () => {
+    const actor = userEvent.setup();
+    mocked.post
+      .mockResolvedValueOnce({
+        access_token: null,
+        token_type: "bearer",
+        expires_at: null,
+        user: null,
+        requires_2fa: true,
+        requires_2fa_setup: false,
+        challenge_token: "chal-retry",
+        email_otp_available: true,
+        masked_email: "al***e@example.com",
+      })
+      .mockRejectedValueOnce(
+        new ApiError(503, "2fa_email_send_failed", "Could not send verification email."),
+      )
+      .mockResolvedValueOnce({
+        sent: true,
+        masked_email: "al***e@example.com",
+        expires_in_seconds: 300,
+        resend_after_seconds: 60,
+      });
+
+    render(<LoginForm />);
+    await actor.type(screen.getByLabelText(/Username/i), "alice");
+    await actor.type(screen.getByLabelText(/^Password$/i), "Secret123!");
+    await actor.click(screen.getByRole("button", { name: /Sign in/i }));
+
+    await actor.click(await screen.findByRole("button", { name: /Send code via email/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not send verification email.",
+    );
+
+    const retryBtn = screen.getByRole("button", { name: /Send verification code/i });
+    expect(retryBtn).toBeEnabled();
+    await actor.click(retryBtn);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Resend code in 60s/i })).toBeDisabled(),
+    );
+
+    await actor.click(
+      screen.getByRole("button", { name: /Use authenticator app code/i }),
+    );
+    expect(screen.getByText("Two-factor authentication")).toBeInTheDocument();
+  });
 });

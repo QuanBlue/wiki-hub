@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   LayoutTemplate,
   Mail,
+  MessageCircle,
   MoreHorizontal,
   PanelLeft,
   Pin,
@@ -33,6 +34,7 @@ import { useEffect, useState } from "react";
 
 import { useMailSummary } from "@/components/layout/mail-summary-provider";
 import { useSidebar } from "@/components/layout/sidebar-context";
+import { useMessages } from "@/components/messages/messages-provider";
 import { SeasonalSidebarOverlay } from "@/components/seasonal/seasonal-sidebar-overlay";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -69,6 +71,8 @@ interface NavItem {
    * Inbox holds their requests, and means nothing to anyone else. */
   /** Only for accounts that have the shared Requests inbox. */
   requiresInbox?: boolean;
+  /** Only shown when direct & group user messaging is active for the session. */
+  requiresChat?: boolean;
   /** Draws a thin rule above this item, to start a new group in the list. */
   startsGroup?: boolean;
 }
@@ -76,6 +80,13 @@ interface NavItem {
 const OVERVIEW_NAV: NavItem[] = [
   { href: "/", labelKey: "nav.home", icon: Home, permission: "home" },
   { href: "/spaces", labelKey: "nav.spaces", icon: LayoutGrid, permission: "spaces" },
+  {
+    href: "/messages",
+    labelKey: "nav.messages",
+    icon: MessageCircle,
+    permission: "home",
+    requiresChat: true,
+  },
   // Personal, like the rest of Overview: the administrator's own requests, not
   // a system setting. Only accounts with a mailbox have one.
   {
@@ -517,9 +528,11 @@ export function Sidebar({
       ? "admin"
       : "member";
   const { summary: mail } = useMailSummary();
+  const { chatEnabled, summary: messageSummary } = useMessages();
   const overviewItems = OVERVIEW_NAV.filter(
     (item) =>
       (!item.requiresInbox || mail.has_inbox) &&
+      (!item.requiresChat || (chatEnabled && !user.impersonator)) &&
       (permissions[item.permission] ?? ["admin", "member"]).includes(role),
   );
   const adminItems = ADMIN_NAV.filter(
@@ -644,7 +657,10 @@ export function Sidebar({
           collapsed={railCollapsed}
           onNavigate={onNavigate}
           withDivider={false}
-          badges={{ "/admin/inbox": mail.unread_count }}
+          badges={{
+            "/messages": messageSummary.unread_conversations,
+            "/admin/inbox": mail.unread_count,
+          }}
           expanded={expandedSections.overview}
           onToggle={() => toggleSection("overview")}
         />

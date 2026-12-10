@@ -21,6 +21,7 @@ import re
 import secrets
 import struct
 import time
+import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Final
 from urllib.parse import quote, urlencode
@@ -41,6 +42,13 @@ _RECOVERY_ALPHABET: Final = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _RECOVERY_HASH_PREFIX: Final = "hmac-sha256:"
 _RECOVERY_HMAC_DOMAIN: Final = b"wikihub-totp-recovery-v1"
 _CODE_STRIP_RE: Final = re.compile(r"[\s-]+")
+
+EMAIL_OTP_DIGITS: Final = 6
+EMAIL_OTP_TTL_SECONDS: Final = 300
+EMAIL_OTP_RESEND_COOLDOWN_SECONDS: Final = 60
+EMAIL_OTP_MAX_ATTEMPTS: Final = 5
+_EMAIL_OTP_HASH_PREFIX: Final = "hmac-sha256:"
+_EMAIL_OTP_HMAC_DOMAIN: Final = b"wikihub-email-otp-v1"
 
 
 def generate_totp_secret() -> str:
@@ -223,3 +231,52 @@ def is_2fa_enforced_for(
     if require_2fa_mode == "admins":
         return bool(user.is_superuser if is_admin is None else is_admin)
     return False
+
+
+def generate_email_otp(digits: int = EMAIL_OTP_DIGITS) -> str:
+    """Generate a cryptographically random numeric OTP for email 2FA fallback."""
+    return f"{secrets.randbelow(10**digits):0{digits}d}"
+
+
+def _email_otp_key() -> bytes:
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        _EMAIL_OTP_HMAC_DOMAIN,
+        hashlib.sha256,
+    ).digest()
+
+
+def hash_email_otp(user_id: uuid.UUID, code: str) -> str:
+    """Hash an email OTP bound to ``user_id`` using keyed HMAC-SHA256."""
+    cleaned = _CODE_STRIP_RE.sub("", code)
+    digest = hmac.new(
+        _email_otp_key(),
+        f"{user_id}:{cleaned}".encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{_EMAIL_OTP_HASH_PREFIX}{digest}"
+
+
+def verify_email_otp_hash(
+    user_id: uuid.UUID,
+    code: str,
+    stored_hash: str | None,
+) -> bool:
+    """Verify a 6-digit email OTP against ``stored_hash`` in constant time."""
+    if not stored_hash:
+        return False
+    cleaned = _CODE_STRIP_RE.sub("", code)
+    if len(cleaned) != EMAIL_OTP_DIGITS or not cleaned.isdigit():
+        return False
+    candidate = hash_email_otp(user_id, cleaned)
+    return hmac.compare_digest(stored_hash, candidate)
+
+
+def mask_email(email: str) -> str:
+    """Mask the local part of an email address for display during 2FA."""
+    cleaned = email.strip()
+    if "@" not in cleaned:
+        return "***"
+    local, domain = cleaned.split("@", 1)
+    masked = f"{local[:1]}***" if len(local) <= 2 else f"{local[:2]}***{local[-1]}"
+    return f"{masked}@{domain}"

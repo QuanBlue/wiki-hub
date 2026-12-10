@@ -15,6 +15,7 @@ import type { Me } from "@/types/api";
 
 const m = vi.hoisted(() => ({
   getMailSummary: vi.fn(),
+  getChatSummary: vi.fn(),
   getNotificationSummary: vi.fn(),
   getSidebarPermissions: vi.fn(),
   getSystemAnnouncement: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock("@/lib/admin-mail", () => ({
   getMailSummary: m.getMailSummary,
   NO_MAILBOX: { has_inbox: false, unread_count: 0 },
 }));
+vi.mock("@/lib/messages/server", () => ({ getChatSummary: m.getChatSummary }));
 vi.mock("@/lib/notifications", () => ({ getNotificationSummary: m.getNotificationSummary }));
 vi.mock("@/lib/navigation", () => ({
   getSidebarPermissions: m.getSidebarPermissions,
@@ -61,6 +63,36 @@ vi.mock("@/components/brand/logo", () => ({
   Wordmark: ({ siteName }: { siteName: string }) => <span data-testid="wordmark">{siteName}</span>,
 }));
 vi.mock("@/components/layout/notification-bell", () => ({ NotificationBell: () => <i>bell</i> }));
+vi.mock("@/components/messages/messenger-top-bar-button", () => ({
+  MessengerTopBarButton: () => <i>messenger-btn</i>,
+}));
+vi.mock("@/components/messages/floating-chat-dock", () => ({
+  FloatingChatDock: () => <i>chat-dock</i>,
+}));
+vi.mock("@/components/messages/messages-provider", () => ({
+  MessagesProvider: ({
+    children,
+    initial,
+    disabled,
+  }: {
+    children: React.ReactNode;
+    initial: unknown;
+    disabled?: boolean;
+  }) => (
+    <div
+      data-testid="messages-provider"
+      data-disabled={String(Boolean(disabled))}
+      data-initial={JSON.stringify(initial)}
+    >
+      {children}
+    </div>
+  ),
+  useMessages: () => ({
+    chatEnabled: false,
+    summary: { chat_enabled: false, unread_conversations: 0, unread_messages: 0 },
+    openDirectChat: vi.fn(),
+  }),
+}));
 vi.mock("@/components/layout/sidebar-toggle", () => ({ SidebarToggle: () => <i>toggle</i> }));
 vi.mock("@/components/layout/theme-toggle", () => ({ ThemeToggle: () => <i>theme-toggle</i> }));
 vi.mock("@/components/layout/language-toggle", () => ({ LanguageToggle: () => <i>lang</i> }));
@@ -249,6 +281,11 @@ describe("AppShell", () => {
     m.listFavoriteSpaces.mockResolvedValue([{}, {}]);
     m.listOwnPinnedPages.mockResolvedValue([{}]);
     m.getMailSummary.mockResolvedValue({ has_inbox: true, unread_count: 3 });
+    m.getChatSummary.mockResolvedValue({
+      chat_enabled: true,
+      unread_conversations: 0,
+      unread_messages: 0,
+    });
     m.getNotificationSummary.mockResolvedValue({ unread: 1 });
   });
 
@@ -272,6 +309,8 @@ describe("AppShell", () => {
     expect(screen.getByText("mailbox-banner")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByText("heartbeat")).toBeInTheDocument();
+    expect(screen.getByText("chat-dock")).toBeInTheDocument();
+    expect(m.getChatSummary).toHaveBeenCalledTimes(1);
   });
 
   it("loads the mailbox summary for administrators", async () => {
@@ -303,6 +342,9 @@ describe("AppShell", () => {
     expect(screen.getByRole("status")).toHaveTextContent("root");
     // Time spent acting as someone is not that person's activity.
     expect(screen.queryByText("heartbeat")).not.toBeInTheDocument();
+    expect(screen.queryByText("chat-dock")).not.toBeInTheDocument();
+    expect(screen.getByTestId("messages-provider")).toHaveAttribute("data-disabled", "true");
+    expect(m.getChatSummary).not.toHaveBeenCalled();
   });
 });
 

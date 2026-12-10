@@ -54,10 +54,15 @@ describe("NavigationProgressProvider", () => {
     );
     const bar = screen.getByRole("progressbar", { hidden: true });
     expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(bar).toHaveAttribute("data-pending", "false");
 
     await userEvent.click(screen.getByText("go"));
     expect(nav.push).toHaveBeenCalledWith("/spaces/ENG?tab=1#x");
     await waitFor(() => expect(bar).toHaveAttribute("aria-hidden", "false"));
+    expect(bar).toHaveAttribute("data-pending", "true");
+
+    await userEvent.click(screen.getByText("go"));
+    expect(bar).toHaveAttribute("data-pending", "true");
 
     nav.pathname = "/spaces/ENG";
     view.rerender(
@@ -66,6 +71,7 @@ describe("NavigationProgressProvider", () => {
       </NavigationProgressProvider>,
     );
     await waitFor(() => expect(bar).toHaveAttribute("aria-hidden", "true"));
+    expect(bar).toHaveAttribute("data-pending", "false");
   });
 
   it("gives up waiting after a failsafe delay", async () => {
@@ -79,10 +85,12 @@ describe("NavigationProgressProvider", () => {
       const bar = screen.getByRole("progressbar", { hidden: true });
       fireEvent.click(screen.getByText("go"));
       await waitFor(() => expect(bar).toHaveAttribute("aria-hidden", "false"));
+      expect(bar).toHaveAttribute("data-pending", "true");
       await act(async () => {
         await vi.advanceTimersByTimeAsync(15_100);
       });
       expect(bar).toHaveAttribute("aria-hidden", "true");
+      expect(bar).toHaveAttribute("data-pending", "false");
     } finally {
       vi.useRealTimers();
     }

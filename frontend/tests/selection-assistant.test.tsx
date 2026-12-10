@@ -255,10 +255,12 @@ describe("SelectionAssistant edge cases", () => {
     });
 
     // The button follows on the next frame, which a loaded machine can delay.
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Explain or translate with AI" }).style.left,
-      ).not.toBe(before),
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole("button", { name: "Explain or translate with AI" }).style.left,
+        ).not.toBe(before),
+      { timeout: 5000 },
     );
   });
 

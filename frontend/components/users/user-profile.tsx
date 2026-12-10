@@ -15,6 +15,7 @@ import {
   Globe,
   Link2,
   Mail,
+  MessageCircle,
   PanelLeft,
   Palette,
   Pencil,
@@ -54,6 +55,7 @@ import {
 import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
 import { ProfileImageViewer } from "@/components/users/profile-image-viewer";
 import { EFFECT_BADGE } from "@/components/users/welcome-effect-badge";
+import { useMessages } from "@/components/messages/messages-provider";
 import { useThemeSettings } from "@/components/theme-color-provider";
 import {
   getSeasonalEventGreeting,
@@ -832,6 +834,7 @@ export function UserProfile({
   /** The signed-in member's Home page: the festival effect plays here and wins over their own. */
   isHome?: boolean;
 }) {
+  const { chatEnabled, currentUser, openDirectChat } = useMessages();
   const [items, setItems] = useState(initialActivity.items);
   const [nextCursor, setNextCursor] = useState(initialActivity.next_cursor);
   const [activeTab, setActiveTab] = useState<ActivityTab>("all");
@@ -2283,6 +2286,23 @@ export function UserProfile({
               <p className="text-muted-foreground mt-2 text-xs leading-5">
                 {user.bio}
               </p>
+            ) : null}
+            {!isOwner &&
+            chatEnabled &&
+            user.id &&
+            (!currentUser || currentUser.id !== user.id) ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                className="mt-3 w-full gap-1.5"
+                onClick={() => {
+                  void openDirectChat(user.id!);
+                }}
+              >
+                <MessageCircle className="size-3.5" aria-hidden />
+                {t("messages.messageAction")}
+              </Button>
             ) : null}
           </div>
           <dl className="border-border space-y-2.5 border-t px-4 py-3 text-xs">

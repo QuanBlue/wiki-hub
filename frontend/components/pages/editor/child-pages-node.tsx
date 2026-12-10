@@ -282,7 +282,7 @@ function ChildPagesNodeView({
       </div>
 
       <div className="p-3">
-        {rows.length === 0 ? (
+        {!ctx || rows.length === 0 ? (
           <p className="text-muted-foreground py-3 text-center text-xs">
             {isVi
               ? "Chưa có trang con nào phù hợp."
@@ -298,16 +298,12 @@ function ChildPagesNodeView({
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <FileText className="text-muted-foreground size-3.5 shrink-0" />
-                  {ctx ? (
-                    <Link
-                      href={`/spaces/${encodeURIComponent(ctx.spaceKey)}/pages/${encodeURIComponent(page.slug)}`}
-                      className="text-foreground hover:text-primary truncate font-medium no-underline hover:underline"
-                    >
-                      {page.title}
-                    </Link>
-                  ) : (
-                    <span className="truncate font-medium">{page.title}</span>
-                  )}
+                  <Link
+                    href={`/spaces/${encodeURIComponent(ctx.spaceKey)}/pages/${encodeURIComponent(page.slug)}`}
+                    className="text-foreground hover:text-primary truncate font-medium no-underline hover:underline"
+                  >
+                    {page.title}
+                  </Link>
                   {page.properties?.status ? (
                     <PageStatusPill
                       status={page.properties.status}
@@ -382,16 +378,12 @@ function ChildPagesNodeView({
                           style={{ paddingLeft: `${level * 14}px` }}
                         >
                           <FileText className="text-muted-foreground size-3.5 shrink-0" />
-                          {ctx ? (
-                            <Link
-                              href={`/spaces/${encodeURIComponent(ctx.spaceKey)}/pages/${encodeURIComponent(page.slug)}`}
-                              className="text-foreground hover:text-primary no-underline hover:underline"
-                            >
-                              {page.title}
-                            </Link>
-                          ) : (
-                            <span>{page.title}</span>
-                          )}
+                          <Link
+                            href={`/spaces/${encodeURIComponent(ctx.spaceKey)}/pages/${encodeURIComponent(page.slug)}`}
+                            className="text-foreground hover:text-primary no-underline hover:underline"
+                          >
+                            {page.title}
+                          </Link>
                         </div>
                       </td>
                       <td className="px-2 py-2">

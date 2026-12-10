@@ -20,6 +20,8 @@ def test_storage_kind():
     assert storage_kind("attachments/1.txt") == "page_attachment"
     assert storage_kind("avatars/user.png") == "avatar"
     assert storage_kind("issues/abc/def/shot.png") == "issue_attachment"
+    assert storage_kind("chat-attachments/c1/a1/doc.pdf") == "chat_attachment"
+    assert storage_kind("chat-avatars/c1/pic.png") == "chat_avatar"
     assert storage_kind("imports/confluence/a.zip") == "import_archive"
     assert storage_kind("imports/documents/job/item/a.docx") == "document_import"
     assert storage_kind("backups/imports/id/a.zip") == "backup_archive"

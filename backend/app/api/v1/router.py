@@ -24,6 +24,7 @@ from app.api.v1 import (
     graph,
     groups,
     issues,
+    messages,
     meta,
     notifications,
     pages,
@@ -66,6 +67,7 @@ api_router.include_router(storage_admin.router)
 api_router.include_router(admin_mail.router)
 api_router.include_router(admin_mail.public_router)
 api_router.include_router(notifications.router)
+api_router.include_router(messages.router)
 api_router.include_router(issues.router)
 api_router.include_router(ai.router)
 api_router.include_router(admin_stats.router)

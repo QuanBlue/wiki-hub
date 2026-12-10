@@ -469,6 +469,8 @@ class LoginResponse(BaseModel):
     requires_2fa: bool = False
     requires_2fa_setup: bool = False
     challenge_token: str | None = None
+    email_otp_available: bool = False
+    masked_email: str | None = None
 
 
 class TwoFactorStatusRead(BaseModel):
@@ -476,6 +478,9 @@ class TwoFactorStatusRead(BaseModel):
     enabled_at: datetime | None = None
     recovery_codes_remaining: int = 0
     enforced: bool = False
+    email_otp_available: bool = False
+    has_deliverable_email: bool = False
+    masked_email: str | None = None
 
 
 class TwoFactorSetupRequest(BaseModel):
@@ -501,9 +506,24 @@ class TwoFactorConfirmResponse(BaseModel):
     user: UserRead | None = None
 
 
+TwoFactorVerifyMethod = Literal["totp", "email", "recovery"]
+
+
 class TwoFactorVerifyRequest(BaseModel):
     challenge_token: str = Field(min_length=1)
     code: str = Field(min_length=1, max_length=32)
+    method: TwoFactorVerifyMethod | None = None
+
+
+class TwoFactorEmailOtpSendRequest(BaseModel):
+    challenge_token: str = Field(min_length=1)
+
+
+class TwoFactorEmailOtpSendResponse(BaseModel):
+    sent: bool = True
+    masked_email: str
+    expires_in_seconds: int
+    resend_after_seconds: int
 
 
 class TwoFactorDisableRequest(BaseModel):

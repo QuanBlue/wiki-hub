@@ -101,7 +101,7 @@ Run `./scripts/run.sh --help` for all flags (`--fresh`, `--rebuild`, `--no-build
 
 ### Deploy with prebuilt images
 
-Prebuilt `linux/amd64` images are published to GHCR on every push to `master` (`ghcr.io/quanblue/wiki-hub-backend` and `ghcr.io/quanblue/wiki-hub-frontend`). On a server without the source tree, copy [`docker-compose.release.yml`](docker-compose.release.yml) and `.env` (from [`.env.example`](.env.example)), set your secrets, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS`, and `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, then run:
+Prebuilt `linux/amd64` images are published to GHCR (`ghcr.io/quanblue/wiki-hub-backend` and `ghcr.io/quanblue/wiki-hub-frontend`): `vX.Y.Z` release tags publish versioned tags and `latest` (stable releases only), while commits to `master` publish `edge` and `sha-<short>`. On a server without the source tree, copy [`docker-compose.release.yml`](docker-compose.release.yml) and `.env` (from [`.env.example`](.env.example)), set your secrets, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS`, and `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, then run:
 
 ```bash
 docker compose -f docker-compose.release.yml pull

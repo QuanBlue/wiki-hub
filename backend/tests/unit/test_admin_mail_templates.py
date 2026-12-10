@@ -304,3 +304,40 @@ class TestRemainingBranches:
 
         assert "word word..." in text
         assert ("word " * 100) not in text
+
+
+class TestTwoFactorOtpEmail:
+    def test_two_factor_otp_renders_code_without_leaking_in_preheader(self) -> None:
+        text, html = templates.two_factor_otp(
+            Brand.from_settings("Acme Docs", "indigo"),
+            name="Alice <Team>",
+            username="alice",
+            code="739204",
+            expires_minutes=5,
+            requested_at=NOW,
+            ip_address="203.0.113.42",
+            app_url="https://wiki.example.test",
+        )
+
+        assert "739204" in text
+        assert "739204" in html
+        assert "5 minutes" in text
+        assert "203.0.113.42" in text
+        assert "Alice &lt;Team&gt;" in html
+        assert "Your Acme Docs sign-in verification code is valid for 5 minutes." in html
+        # Preheader div must never expose the OTP digits
+        preheader_fragment = html.split('<table role="presentation" width="100%"', 1)[0]
+        assert "739204" not in preheader_fragment
+
+    def test_two_factor_otp_omits_ip_row_when_absent(self) -> None:
+        text, _html = templates.two_factor_otp(
+            Brand(),
+            name="Alice",
+            username="alice",
+            code="123456",
+            expires_minutes=5,
+            requested_at=NOW,
+            ip_address=None,
+        )
+
+        assert "IP address:" not in text

@@ -66,6 +66,10 @@ def storage_kind(key: str) -> str:
         return "avatar"
     if key.startswith("issues/"):
         return "issue_attachment"
+    if key.startswith("chat-attachments/"):
+        return "chat_attachment"
+    if key.startswith("chat-avatars/"):
+        return "chat_avatar"
     if key.startswith("imports/confluence/"):
         return "import_archive"
     if key.startswith("imports/documents/"):

@@ -40,6 +40,7 @@ async def _admin(session: AsyncSession) -> User:
             full_name="Ops",
             password="ops-password-1",
             is_superuser=True,
+            receive_admin_emails=True,
         )
     )
 

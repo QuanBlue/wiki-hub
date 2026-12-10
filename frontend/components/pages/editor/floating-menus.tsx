@@ -189,13 +189,6 @@ export function TableSelectionHandles({ editor }: { editor: Editor | null }) {
       }
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (
-        colHandleRef.current?.contains(target) ||
-        rowHandleRef.current?.contains(target)
-      ) {
-        cancelHide();
-        return;
-      }
 
       const cell = target.closest("td, th") as HTMLTableCellElement | null;
       const table = cell?.closest("table") as HTMLTableElement | null;
@@ -507,9 +500,8 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
     const targetElement = (target: EventTarget | null): Element | null =>
       target instanceof Element
         ? target
-        : target instanceof Node
-          ? target.parentElement
-          : null;
+        : ((target as { parentElement?: Element | null } | null)
+            ?.parentElement ?? null);
 
     const handleSelectionUpdate = () => {
       if (keepContextMenuOnNextSelectionRef.current) {
@@ -1138,9 +1130,8 @@ export function SelectionFormatMenu({ editor }: { editor: Editor | null }) {
     const targetElement = (target: EventTarget | null): Element | null =>
       target instanceof Element
         ? target
-        : target instanceof Node
-          ? target.parentElement
-          : null;
+        : ((target as { parentElement?: Element | null } | null)
+            ?.parentElement ?? null);
 
     const hasTextSelection = () => {
       const sel = editor.state.selection;

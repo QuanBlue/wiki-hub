@@ -29,9 +29,9 @@ import { useTranslation } from "@/lib/i18n/context";
 import type { Space, User } from "@/types/api";
 
 //: Mirrors the backend's rule (see `_check_name_start` in
-//: `app/schemas/space.py`): a space name may not start with a digit or a
-//: symbol, though any Unicode letter (including accented ones) is fine.
-const NAME_START_PATTERN = /^\p{L}/u;
+//: `app/schemas/space.py`): a space name must start with a Unicode letter
+//: (including accented ones) or digit, not a symbol.
+const NAME_START_PATTERN = /^[\p{L}\p{N}]/u;
 
 function deriveKey(name: string): string {
   const base = name

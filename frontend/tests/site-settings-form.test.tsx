@@ -112,8 +112,20 @@ afterEach(() => {
 });
 
 describe("SiteSettingsForm theme tab", () => {
-  it("starts on the theme tab with nothing to save", () => {
-    renderForm();
+  it("starts on general with sections in logical order, and opens theme with nothing to save", async () => {
+    const actor = renderForm();
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "General & Sessions",
+      "Sidebar access",
+      "System Announcement",
+      "Theme & Branding",
+      "Sign-in page",
+      "Seasonal Effects",
+    ]);
+    expect(screen.getByRole("tab", { name: /General & Sessions/ })).toHaveAttribute("aria-selected", "true");
+
+    await openTab(actor, /Theme & Branding/);
 
     expect(screen.getByRole("tab", { name: /Theme & Branding/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: /Save Theme/ })).toBeDisabled();
@@ -123,6 +135,7 @@ describe("SiteSettingsForm theme tab", () => {
 
   it("saves a preset colour, an icon and a font, and refreshes the live theme", async () => {
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
 
     await actor.click(screen.getByRole("button", { name: /Emerald Green/ }));
     await actor.click(screen.getByRole("button", { name: /Knowledge Book/ }));
@@ -140,6 +153,7 @@ describe("SiteSettingsForm theme tab", () => {
 
   it("uses a valid custom hex colour, and ignores a partial one", async () => {
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
     const hex = screen.getByLabelText("Custom Hex Color:");
 
     await actor.clear(hex);
@@ -159,6 +173,7 @@ describe("SiteSettingsForm theme tab", () => {
 
   it("loads an uploaded logo, refuses one over 2 MB, and removes it", async () => {
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const click = vi.spyOn(input, "click");
 
@@ -180,6 +195,7 @@ describe("SiteSettingsForm theme tab", () => {
     const actor = renderForm(
       makeSettings({ theme_color: "#123456", logo_icon: "cpu", default_font: "roboto", custom_logo_url: "data:x" }),
     );
+    await openTab(actor, /Theme & Branding/);
 
     expect(screen.getAllByText("Customized").length).toBeGreaterThan(0);
     await actor.click(screen.getByRole("button", { name: /Reset Theme/ }));
@@ -195,6 +211,7 @@ describe("SiteSettingsForm theme tab", () => {
 
   it("shows the server's reason when saving fails, or a generic one", async () => {
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
     await actor.click(screen.getByRole("button", { name: /Emerald Green/ }));
 
     mocked.patch.mockRejectedValueOnce(new ApiError(400, "bad", "Invalid colour."));
@@ -209,6 +226,7 @@ describe("SiteSettingsForm theme tab", () => {
   it("does not touch the live theme when the server returns no settings", async () => {
     mocked.patch.mockResolvedValueOnce(undefined as never);
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
     await actor.click(screen.getByRole("button", { name: /Emerald Green/ }));
     await actor.click(screen.getByRole("button", { name: /Save Theme/ }));
 
@@ -221,6 +239,7 @@ describe("SiteSettingsForm theme tab", () => {
       makeSettings({}, { site_name: "", theme_color: "", default_font: "", logo_icon: "" }),
     );
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
     await actor.click(screen.getByRole("button", { name: /Emerald Green/ }));
     await actor.click(screen.getByRole("button", { name: /Save Theme/ }));
 
@@ -253,10 +272,31 @@ describe("SiteSettingsForm general tab", () => {
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(within(section).queryByText(/Disabled/)).not.toBeInTheDocument();
   });
+
+  it("shows disabled messaging and saves updated chat_enabled toggle", async () => {
+    const actor = renderForm(makeSettings({}, { chat_enabled: false }));
+    await openTab(actor, /General/);
+    const section = document.getElementById("chat-feature-settings") as HTMLElement;
+    expect(within(section).getAllByText(/Disabled/).length).toBeGreaterThan(0);
+    const toggle = within(section).getByRole("switch");
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    await actor.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(within(section).queryByText(/Disabled/)).not.toBeInTheDocument();
+
+    const general = panel("general-settings");
+    await actor.click(within(general).getByRole("button", { name: /Save General/ }));
+    await waitFor(() =>
+      expect(mocked.patch).toHaveBeenCalledWith(
+        "/api/v1/settings",
+        expect.objectContaining({ chat_enabled: true }),
+      ),
+    );
+  });
   it("opens on the tab named in the URL", () => {
-    window.history.replaceState(null, "", "/admin/settings?tab=general");
+    window.history.replaceState(null, "", "/admin/settings?tab=appearance");
     renderForm();
-    expect(screen.getByRole("tab", { name: /General & Sessions/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /Theme & Branding/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("opens on the tab named in the hash, and ignores an unknown one", () => {
@@ -267,7 +307,7 @@ describe("SiteSettingsForm general tab", () => {
 
     window.history.replaceState(null, "", "/admin/settings#nope");
     renderForm();
-    expect(screen.getByRole("tab", { name: /Theme & Branding/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /General & Sessions/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("renames the workspace with a live preview, and saves it", async () => {
@@ -533,6 +573,7 @@ describe("SiteSettingsForm sidebar tab", () => {
 describe("SiteSettingsForm preview", () => {
   async function openPreview(settings: SiteSettings = makeSettings()) {
     const actor = renderForm(settings);
+    await openTab(actor, /Theme & Branding/);
     await actor.click(screen.getByRole("button", { name: /Preview Theme/ }));
     return { actor, dialog: await screen.findByRole("dialog", { name: /Live Preview/ }) };
   }
@@ -622,6 +663,7 @@ describe("SiteSettingsForm preview", () => {
 describe("SiteSettingsForm font specimen", () => {
   it("inspects a font, tries it out, and selects it", async () => {
     const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
 
     await actor.click(screen.getByRole("button", { name: "Inspect Roboto font specimen" }));
     const dialog = await screen.findByRole("dialog");

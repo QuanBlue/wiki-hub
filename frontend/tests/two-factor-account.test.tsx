@@ -223,4 +223,56 @@ describe("TwoFactorPanel (Account → Security)", () => {
       expect.stringContaining("required by workspace policy"),
     );
   });
+
+  it("displays email OTP fallback readiness and missing-email/SMTP guidance", async () => {
+    mocked.get.mockResolvedValueOnce({
+      enabled: true,
+      enabled_at: "2026-11-25T10:00:00Z",
+      recovery_codes_remaining: 10,
+      enforced: false,
+      email_otp_available: true,
+      has_deliverable_email: true,
+      masked_email: "al***e@company.com",
+    });
+
+    const first = render(<TwoFactorPanel />);
+    expect(
+      await screen.findByText(/Email OTP sign-in fallback is ready for al\*\*\*e@company\.com/i),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    mocked.get.mockResolvedValueOnce({
+      enabled: true,
+      enabled_at: "2026-11-25T10:00:00Z",
+      recovery_codes_remaining: 10,
+      enforced: false,
+      email_otp_available: false,
+      has_deliverable_email: false,
+      masked_email: null,
+    });
+
+    const second = render(<TwoFactorPanel />);
+    expect(
+      await screen.findByText(/Add a valid email in Profile to allow email OTP sign-in fallback/i),
+    ).toBeInTheDocument();
+    second.unmount();
+
+    mocked.get.mockResolvedValueOnce({
+      enabled: true,
+      enabled_at: "2026-11-25T10:00:00Z",
+      recovery_codes_remaining: 10,
+      enforced: false,
+      email_otp_available: false,
+      has_deliverable_email: true,
+      masked_email: "al***e@company.com",
+    });
+
+    const third = render(<TwoFactorPanel />);
+    expect(
+      await screen.findByText(
+        /Email OTP sign-in fallback requires an active administrator SMTP mailbox/i,
+      ),
+    ).toBeInTheDocument();
+    third.unmount();
+  });
 });

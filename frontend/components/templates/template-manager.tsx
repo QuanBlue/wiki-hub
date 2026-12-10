@@ -69,10 +69,7 @@ function matchesScopeFilter(
   if (filter === "builtin") {
     return template.is_builtin || template.scope === "builtin";
   }
-  if (filter === "custom") {
-    return !template.is_builtin && template.scope !== "builtin";
-  }
-  return template.scope === filter;
+  return !template.is_builtin && template.scope !== "builtin";
 }
 
 function TemplateColGroup() {

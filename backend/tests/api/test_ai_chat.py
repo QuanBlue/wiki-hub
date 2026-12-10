@@ -266,7 +266,7 @@ async def test_explaining_words_of_a_chat_answer_needs_a_signed_in_user(
         {},
         {"text": "", "action": "explain"},
         {"text": "x", "action": "delete"},
-        {"text": "y" * 2001, "action": "explain"},
+        {"text": "y" * 4001, "action": "explain"},
     ],
 )
 async def test_explaining_words_of_a_chat_answer_takes_a_short_text_and_a_known_action(

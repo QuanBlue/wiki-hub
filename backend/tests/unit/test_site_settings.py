@@ -115,6 +115,7 @@ def test_site_settings_effective_defaults_and_overrides() -> None:
     assert defaults.theme_color == "blue"
     assert defaults.logo_icon == "default"
     assert defaults.custom_logo_url is None
+    assert defaults.chat_enabled is True
     # Nobody has chosen a Trash period: a deleted page is kept for 30 days.
     assert defaults.trash_retention_days == DEFAULT_TRASH_RETENTION_DAYS == 30
     overridden = type(
@@ -131,6 +132,7 @@ def test_site_settings_effective_defaults_and_overrides() -> None:
             "sidebar_permissions": None,
             "session_ttl_hours": 4,
             "trash_retention_days": 90,
+            "chat_enabled": False,
         },
     )()
     effective = SiteSettingsService._effective(overridden)
@@ -143,6 +145,7 @@ def test_site_settings_effective_defaults_and_overrides() -> None:
     assert effective.allowed_attachment_types == ["md"]
     assert effective.session_ttl_hours == 4
     assert effective.trash_retention_days == 90
+    assert effective.chat_enabled is False
 
 
 @pytest.mark.asyncio

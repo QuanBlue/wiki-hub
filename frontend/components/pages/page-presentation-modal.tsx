@@ -117,6 +117,12 @@ const PEN_COLORS: { key: PenColorKey; hex: string; labelKey: string }[] = [
   { key: "danger", hex: "#f43f5e", labelKey: "present.penRed" },
 ];
 
+const PEN_COLOR_HEX: Record<PenColorKey, string> = {
+  primary: "#38bdf8",
+  warning: "#facc15",
+  danger: "#f43f5e",
+};
+
 function buildPenCursorUrl(hex: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M18.2 2.8a2.1 2.1 0 0 1 3 3L8.4 18.6 3 21l2.4-5.4L18.2 2.8Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.4 15.6 8.4 18.6 3 21Z" fill="${hex}" stroke="#1e293b" stroke-width="1.3" stroke-linejoin="round"/><path d="M15.6 5.4 18.6 8.4" stroke="#1e293b" stroke-width="1.5" stroke-linecap="round"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 3 21, crosshair`;
@@ -371,14 +377,18 @@ const MOTION_OPTIONS: readonly {
 
 function getSavedMotionStyle(): SlideMotionStyle {
   if (typeof window === "undefined") return "auto";
-  const raw = window.localStorage.getItem(MOTION_STORAGE_KEY);
-  if (
-    raw === "auto" ||
-    raw === "cinematic" ||
-    raw === "glide" ||
-    raw === "minimal"
-  ) {
-    return raw;
+  try {
+    const raw = window.localStorage.getItem(MOTION_STORAGE_KEY);
+    if (
+      raw === "auto" ||
+      raw === "cinematic" ||
+      raw === "glide" ||
+      raw === "minimal"
+    ) {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
   }
   return "auto";
 }
@@ -1121,7 +1131,6 @@ export function PagePresentationModal({
         setInlineEditMode(false);
         setThemeGalleryOpen(false);
         setPreviewThemeId(null);
-        setMotionMenuOpen(false);
       }, 650);
     }, 0);
   }, [deckStorageKey, granularity, themeId, motionStyle]);
@@ -1182,7 +1191,6 @@ export function PagePresentationModal({
     setInlineEditMode(false);
     setThemeGalleryOpen(false);
     setPreviewThemeId(null);
-    setMotionMenuOpen(false);
   }, []);
 
   const handleDiscardEdits = useCallback(() => {
@@ -1240,7 +1248,6 @@ export function PagePresentationModal({
 
   // Animation trigger key & motion preset so every slide switch replays rich transitions
   const [revealTick, setRevealTick] = useState(0);
-  const [motionMenuOpen, setMotionMenuOpen] = useState(false);
   const [stageContextMenu, setStageContextMenu] = useState<{
     x: number;
     y: number;
@@ -1374,7 +1381,6 @@ export function PagePresentationModal({
     themeGalleryOpen ||
     overviewOpen ||
     notesOpen ||
-    motionMenuOpen ||
     inlineEditMode ||
     penActive;
 
@@ -1842,10 +1848,6 @@ export function PagePresentationModal({
           setStageContextMenu(null);
           return;
         }
-        if (motionMenuOpen) {
-          setMotionMenuOpen(false);
-          return;
-        }
         if (overviewOpen) {
           setOverviewOpen(false);
           return;
@@ -2012,7 +2014,6 @@ export function PagePresentationModal({
     previewThemeId,
     themeGalleryOpen,
     stageContextMenu,
-    motionMenuOpen,
     overviewOpen,
     inlineEditMode,
     onOpenChange,
@@ -3727,10 +3728,7 @@ export function PagePresentationModal({
                   cursor: penActive
                     ? eraserActive
                       ? buildEraserCursorUrl()
-                      : buildPenCursorUrl(
-                          PEN_COLORS.find((c) => c.key === penColor)?.hex ??
-                            "#38bdf8",
-                        )
+                      : buildPenCursorUrl(PEN_COLOR_HEX[penColor])
                     : undefined,
                 } as CSSProperties
               }
@@ -4269,14 +4267,12 @@ export function PagePresentationModal({
                       strokeLinejoin="round"
                       strokeOpacity="0.75"
                     />
-                    {laserTrail[laserTrail.length - 1] ? (
-                      <circle
-                        cx={laserTrail[laserTrail.length - 1]!.x}
-                        cy={laserTrail[laserTrail.length - 1]!.y}
-                        r="11"
-                        fill="#f43f5e"
-                      />
-                    ) : null}
+                    <circle
+                      cx={laserTrail[laserTrail.length - 1]!.x}
+                      cy={laserTrail[laserTrail.length - 1]!.y}
+                      r="11"
+                      fill="#f43f5e"
+                    />
                   </>
                 ) : null}
               </svg>
@@ -4986,10 +4982,7 @@ export function PagePresentationModal({
                 cursor: penActive
                   ? eraserActive
                     ? buildEraserCursorUrl()
-                    : buildPenCursorUrl(
-                        PEN_COLORS.find((c) => c.key === penColor)?.hex ??
-                          "#38bdf8",
-                      )
+                    : buildPenCursorUrl(PEN_COLOR_HEX[penColor])
                   : undefined,
               }}
               className={cn(
@@ -5086,18 +5079,16 @@ export function PagePresentationModal({
                       strokeLinejoin="round"
                       strokeOpacity="0.8"
                     />
-                    {spotlightLaserTrail[spotlightLaserTrail.length - 1] ? (
-                      <circle
-                        cx={
-                          spotlightLaserTrail[spotlightLaserTrail.length - 1]!.x
-                        }
-                        cy={
-                          spotlightLaserTrail[spotlightLaserTrail.length - 1]!.y
-                        }
-                        r="7"
-                        fill="#f43f5e"
-                      />
-                    ) : null}
+                    <circle
+                      cx={
+                        spotlightLaserTrail[spotlightLaserTrail.length - 1]!.x
+                      }
+                      cy={
+                        spotlightLaserTrail[spotlightLaserTrail.length - 1]!.y
+                      }
+                      r="7"
+                      fill="#f43f5e"
+                    />
                   </>
                 ) : null}
               </svg>

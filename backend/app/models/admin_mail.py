@@ -81,6 +81,7 @@ class MailLogKind(StrEnum):
     issue_created = "issue_created"
     issue_assigned = "issue_assigned"
     issue_closed = "issue_closed"
+    two_factor_otp = "two_factor_otp"
 
 
 class AdminMailbox(UUIDPrimaryKeyMixin, TimestampMixin, Base):

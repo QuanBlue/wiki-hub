@@ -1,12 +1,13 @@
 "use client";
 
-import { Building2, Clock3, Loader2, UserRound, UsersRound } from "lucide-react";
+import { Building2, Clock3, Loader2, MessageCircle, UserRound, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   isUserStatusActive,
 } from "@/components/account/status-dialog";
+import { useMessages } from "@/components/messages/messages-provider";
 import {
   WelcomePopoverBadge,
   WelcomePopoverEffect,
@@ -68,6 +69,7 @@ export function UserProfileTrigger({
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const { t, locale } = useTranslation();
+  const { chatEnabled, currentUser, openDirectChat } = useMessages();
   const label = fullName || username;
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -405,11 +407,43 @@ export function UserProfileTrigger({
                 </span>
               </div>
             ) : null}
-                <Button className="mt-3 w-full" size="sm" asChild>
-                  <Link href={`/users/${encodeURIComponent(username)}`}>
-                    {t("userProfile.viewProfile")}
-                  </Link>
-                </Button>
+                <div className="mt-3 flex items-center gap-2">
+                  <Button
+                    className="flex-1"
+                    size="sm"
+                    variant={
+                      chatEnabled &&
+                      profile?.id &&
+                      currentUser &&
+                      profile.id !== currentUser.id
+                        ? "secondary"
+                        : "primary"
+                    }
+                    asChild
+                  >
+                    <Link href={`/users/${encodeURIComponent(username)}`}>
+                      {t("userProfile.viewProfile")}
+                    </Link>
+                  </Button>
+                  {chatEnabled &&
+                  profile?.id &&
+                  currentUser &&
+                  profile.id !== currentUser.id ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      className="flex-1 gap-1.5"
+                      onClick={() => {
+                        setOpen(false);
+                        void openDirectChat(profile.id!);
+                      }}
+                    >
+                      <MessageCircle className="size-3.5" aria-hidden />
+                      {t("messages.messageAction")}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>

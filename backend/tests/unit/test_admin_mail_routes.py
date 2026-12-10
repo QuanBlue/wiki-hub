@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 
@@ -151,7 +151,11 @@ async def test_account_notices_need_manage_users(guards) -> None:
         user, to_user=guards.target, login_url=None
     )
     assert guards.permissions.require_global.await_count == 3
-    guards.permissions.require_global.assert_awaited_with(user, GlobalPermission.manage_users)
+    assert guards.permissions.require_global.await_args_list == [
+        call(user, GlobalPermission.manage_users),
+        call(user, GlobalPermission.manage_users),
+        call(user, GlobalPermission.system_admin),
+    ]
 
 
 async def test_space_access_notice_needs_the_space_admin(guards) -> None:

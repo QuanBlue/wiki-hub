@@ -25,7 +25,7 @@ Initial tagged release of WikiHub:
 ## What a Release Publishes
 
 Pushing a `vX.Y.Z` tag runs the release pipeline automatically:
-- **Container images**: `ghcr.io/quanblue/wiki-hub-backend:<version>` and `ghcr.io/quanblue/wiki-hub-frontend:<version>` (`linux/amd64`)
+- **Container images**: `ghcr.io/quanblue/wiki-hub-backend` and `ghcr.io/quanblue/wiki-hub-frontend` (`linux/amd64`), tagged `<version>`, `<major>.<minor>`, `<major>` (from `v1.0.0`), `latest` (stable releases only), and `sha-<short>`
 - **GitHub Release**: Release notes extracted from `CHANGELOG.md`, `docker-compose.release.yml`, `.env.example`, `wiki-hub-<version>.tgz`, and `wiki-hub-<version>.tgz.sigstore.json`
 - **Helm Chart (OCI & Artifact Hub)**: `oci://ghcr.io/quanblue/charts/wiki-hub` (`--version <version>`), signed by digest with Cosign, plus `artifacthub-repo.yml` metadata for Artifact Hub
 

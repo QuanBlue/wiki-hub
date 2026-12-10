@@ -128,7 +128,7 @@ export async function apiFetch<T>(
 
 /**
  * Pulls the first field-level validation message out of an API error, e.g.
- * `"name: Name must start with a letter, not a digit or special character."`,
+ * `"name: Name must start with a letter or digit, not a special character."`,
  * falling back to the error's top-level message and finally to `fallback`.
  */
 export function describeApiError(err: unknown, fallback: string): string {

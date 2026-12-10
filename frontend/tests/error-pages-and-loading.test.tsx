@@ -112,11 +112,20 @@ describe("NavigationLoading", () => {
       </>,
     );
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { hidden: true })).toHaveAttribute(
+      "data-pending",
+      "false",
+    );
 
     const a = link("/spaces/ENG");
     fireEvent.click(a);
-    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    const bar = await screen.findByRole("progressbar");
+    expect(bar).toHaveAttribute("data-pending", "true");
     expect(screen.getByTestId("pending")).toHaveTextContent("true");
+
+    // A second click while already loading keeps the active run without restarting mid-sweep.
+    fireEvent.click(link("/spaces/OPS"));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("data-pending", "true");
 
     m.pathname = "/spaces/ENG";
     view.rerender(
@@ -126,6 +135,10 @@ describe("NavigationLoading", () => {
       </>,
     );
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { hidden: true })).toHaveAttribute(
+      "data-pending",
+      "false",
+    );
     expect(screen.getByTestId("pending")).toHaveTextContent("false");
   });
 

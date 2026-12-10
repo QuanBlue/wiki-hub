@@ -14,14 +14,14 @@ from app.models.space import SpaceRole, SpaceStatus, SpaceVisibility
 #: conservative character set and normalised to upper case.
 KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]{1,31}$")
 
-_NAME_ERROR = "Name must start with a letter, not a digit or special character."
+_NAME_ERROR = "Name must start with a letter or digit, not a special character."
 
 
 def _check_name_start(value: str) -> str:
     trimmed = value.strip()
     if not trimmed:
         raise ValueError("Name cannot be empty.")
-    if not trimmed[0].isalpha():
+    if not trimmed[0].isalnum():
         raise ValueError(_NAME_ERROR)
     return value
 

@@ -59,10 +59,17 @@ describe("CreateSpaceForm", () => {
     expect(submitButton()).toBeEnabled();
 
     await actor.clear(name);
-    await actor.type(name, "2fast");
-    expect(screen.getByText(/must start with a letter/)).toBeInTheDocument();
+    await actor.type(name, "3.ICPV");
+    expect(screen.getByText("Space key: S3_ICPV")).toBeInTheDocument();
+    expect(screen.queryByText(/must start with a letter/)).not.toBeInTheDocument();
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+    expect(submitButton()).toBeEnabled();
+
+    await actor.clear(name);
+    await actor.type(name, "#bad");
+    expect(screen.getByText(/must start with a letter or digit/)).toBeInTheDocument();
     expect(name).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText("Space key: S2FAST")).toBeInTheDocument();
+    expect(screen.getByText("Space key: BAD")).toBeInTheDocument();
     expect(submitButton()).toBeDisabled();
 
     await actor.clear(name);
@@ -219,11 +226,31 @@ describe("CreateSpaceForm", () => {
     expect(screen.getByLabelText("Name")).toBeEnabled();
   });
 
+  it("submits a space whose name starts with a digit", async () => {
+    mocked.post.mockResolvedValueOnce({ key: "S3_ICPV", name: "3.ICPV" });
+    const actor = userEvent.setup();
+    render(<CreateSpaceForm />);
+    await openDialog(actor);
+
+    await actor.type(screen.getByLabelText("Name"), "3.ICPV");
+    await actor.click(submitButton());
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(mocked.post).toHaveBeenCalledWith("/api/v1/spaces", {
+      key: "S3_ICPV",
+      name: "3.ICPV",
+      description: "",
+      icon: "",
+      visibility: "open",
+    });
+    expect(toastSuccess).toHaveBeenCalledWith('Space "3.ICPV" created.');
+  });
+
   it("does not submit an invalid name from the keyboard", async () => {
     const actor = userEvent.setup();
     render(<CreateSpaceForm />);
     await openDialog(actor);
-    await actor.type(screen.getByLabelText("Name"), "9lives{Enter}");
+    await actor.type(screen.getByLabelText("Name"), "#bad{Enter}");
     expect(mocked.post).not.toHaveBeenCalled();
   });
 

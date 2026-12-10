@@ -347,17 +347,7 @@ function extractVisualFromElement(el: Element, idx: number): SlideVisualBlock | 
     };
   }
 
-  // 2. Table
-  if (tag === "TABLE" || el.classList.contains("tableWrapper")) {
-    const tableEl = tag === "TABLE" ? el : el.querySelector("table") ?? el;
-    return {
-      id: `vis-table-${idx}`,
-      kind: "table",
-      html: tableEl.outerHTML,
-    };
-  }
-
-  // 3. Direct image or paragraph containing only an image
+  // 2. Direct image or paragraph containing only an image
   if (tag === "IMG") {
     const src = el.getAttribute("src") || "";
     if (src) {

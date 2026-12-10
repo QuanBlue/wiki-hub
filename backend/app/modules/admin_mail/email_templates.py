@@ -739,3 +739,57 @@ def issue_assigned(
             footer=f"This message was sent by a {brand.site_name} administrator.",
         ),
     )
+
+
+def two_factor_otp(
+    brand: Brand,
+    *,
+    name: str,
+    username: str,
+    code: str,
+    expires_minutes: int,
+    requested_at: datetime,
+    ip_address: str | None = None,
+    app_url: str | None = None,
+) -> tuple[str, str]:
+    """One-time verification code sent as a 2FA fallback during sign-in."""
+    greeting = f"Hello {' '.join(name.split()) or username},"
+    rows = [
+        Row("Account", username),
+        Row("Requested", requested_at.strftime("%d %b %Y, %H:%M UTC")),
+    ]
+    if ip_address:
+        rows.append(Row("IP address", ip_address))
+    return render(
+        brand,
+        EmailContent(
+            preheader=(
+                f"Your {brand.site_name} sign-in verification code is valid for "
+                f"{expires_minutes} minutes."
+            ),
+            title="Your sign-in verification code",
+            paragraphs=[
+                f"{greeting} use the one-time verification code below to finish signing in "
+                f"to {brand.site_name}."
+            ],
+            credentials=[
+                Row("Verification code", code),
+                Row("Valid for", f"{expires_minutes} minutes"),
+            ],
+            rows=rows,
+            notice=(
+                "Enter this code on the sign-in screen. It can only be used once. If you did "
+                "not try to sign in, someone may know your password — change it immediately "
+                "in Account settings."
+            ),
+            signature=Signature(
+                name=f"{brand.site_name} security",
+                title="Automated sign-in verification",
+                url=app_url,
+            ),
+            footer=(
+                f"This verification code was sent because two-factor authentication is "
+                f"enabled on your {brand.site_name} account."
+            ),
+        ),
+    )

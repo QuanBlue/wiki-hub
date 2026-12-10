@@ -1,8 +1,10 @@
 # =============================================================================
 # WikiHub - run prebuilt images (no source checkout, no build)
 #
-# The images are published by .github/workflows/release-images.yml on every
-# push to master. On the server, this file and a .env are all that is needed:
+# The images are published by .github/workflows/release-images.yml: release
+# tags (`vX.Y.Z`) publish versioned tags and `latest` (stable releases only),
+# while commits to master publish `edge` and `sha-<short>`. On the server,
+# this file and a .env are all that is needed:
 #
 #   cp .env.example .env          # then edit - see the notes below
 #   docker compose -f docker-compose.release.yml pull
@@ -24,8 +26,9 @@
 #
 # Choosing images (both optional, set in .env):
 #   WIKIHUB_IMAGE_PREFIX   registry path shared by both images
-#   WIKIHUB_IMAGE_TAG      `latest` follows master; `sha-<commit>` or a
-#                          release such as `1.2.0` pins a version
+#   WIKIHUB_IMAGE_TAG      `latest` follows the latest stable release;
+#                          `edge` follows master; `sha-<commit>` or a
+#                          release such as `0.1.0` pins a version
 # Private packages need `docker login ghcr.io` first (a token with
 # read:packages), or make the packages public in GitHub.
 # =============================================================================

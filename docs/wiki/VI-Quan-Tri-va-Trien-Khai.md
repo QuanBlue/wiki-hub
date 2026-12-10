@@ -54,6 +54,7 @@ Tải [`docker-compose.release.yml`](https://github.com/QuanBlue/wiki-hub/blob/m
 cp .env.example .env
 # Chỉnh .env: WIKIHUB_ENV=production, WIKIHUB_SECRET_KEY (>= 32 ký tự),
 # WIKIHUB_ADMIN_PASSWORD (khác admin123), WIKIHUB_CORS_ORIGINS, WIKIHUB_PUBLIC_URL
+# WIKIHUB_IMAGE_TAG=0.1.0   # `latest` theo release ổn định mới nhất; `edge` theo master
 docker compose -f docker-compose.release.yml pull
 docker compose -f docker-compose.release.yml up -d
 ```

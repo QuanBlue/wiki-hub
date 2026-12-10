@@ -6,6 +6,7 @@ import {
   Copy,
   KeyRound,
   Loader2,
+  Mail,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -348,6 +349,20 @@ export function TwoFactorPanel() {
                   {status.enforced ? (
                     <p className="text-muted-foreground">
                       {t("twoFactor.enforcedDisableHint")}
+                    </p>
+                  ) : null}
+                  {typeof status.email_otp_available === "boolean" ? (
+                    <p className="text-muted-foreground flex items-center gap-1.5">
+                      <Mail className="size-3.5 shrink-0" aria-hidden />
+                      <span>
+                        {status.email_otp_available
+                          ? t("twoFactor.emailOtpBackupReady", {
+                              email: status.masked_email ?? "",
+                            })
+                          : status.has_deliverable_email === false
+                            ? t("twoFactor.emailOtpBackupNoEmail")
+                            : t("twoFactor.emailOtpBackupNoSmtp")}
+                      </span>
                     </p>
                   ) : null}
                 </div>

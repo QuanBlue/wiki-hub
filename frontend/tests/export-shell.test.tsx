@@ -91,7 +91,7 @@ describe("ExportShell", () => {
     await screen.findByText("Runbook");
     const wrapper = container.querySelector("[data-export-root]") as HTMLElement;
     expect(wrapper.className).not.toContain("max-w-4xl");
-    expect(wrapper.className).toContain("max-w-none");
+    expect(wrapper.className).toContain("max-w-[1040px]");
   });
 
   it("reports a timeout when the content never settles", () => {

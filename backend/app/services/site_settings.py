@@ -69,6 +69,7 @@ AUDITED_FIELDS = (
     "session_ttl_hours",
     "trash_retention_days",
     "public_shares_enabled",
+    "chat_enabled",
     "require_2fa_mode",
 )
 
@@ -212,6 +213,11 @@ class SiteSettingsService:
                 getattr(row, "public_shares_enabled", None)
                 if getattr(row, "public_shares_enabled", None) is not None
                 else getattr(settings, "public_shares_enabled", True)
+            ),
+            chat_enabled=(
+                getattr(row, "chat_enabled", None)
+                if getattr(row, "chat_enabled", None) is not None
+                else getattr(settings, "chat_enabled", True)
             ),
             require_2fa_mode=(
                 raw_2fa

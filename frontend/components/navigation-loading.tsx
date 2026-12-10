@@ -32,7 +32,8 @@ export function useNavigationPending(): boolean {
 
 export function NavigationLoading() {
   const pathname = usePathname();
-  const [loading, setLoading] = useState(false);
+  const [nav, setNav] = useState({ loading: false, runId: 0 });
+  const { loading, runId } = nav;
   const { t } = useTranslation();
   const holiday = useHolidayPreset();
   const { refreshSeasonalTheme } = useThemeSettings();
@@ -48,7 +49,7 @@ export function NavigationLoading() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- route completion clears the navigation indicator
-    setLoading(false);
+    setNav((prev) => (prev.loading ? { ...prev, loading: false } : prev));
   }, [pathname]);
 
   useEffect(() => {
@@ -85,7 +86,10 @@ export function NavigationLoading() {
       ) {
         return;
       }
-      setLoading(true);
+      setNav((prev) => ({
+        loading: true,
+        runId: prev.loading ? prev.runId : prev.runId + 1,
+      }));
     };
 
     document.addEventListener("click", handleClick);
@@ -99,27 +103,33 @@ export function NavigationLoading() {
     // transition). Without this, the bar would then never clear, since its
     // only other clear path is `pathname` changing.
     if (!loading) return;
-    const timer = window.setTimeout(() => setLoading(false), 8000);
+    const timer = window.setTimeout(
+      () => setNav((prev) => (prev.loading ? { ...prev, loading: false } : prev)),
+      8000,
+    );
     return () => window.clearTimeout(timer);
   }, [loading]);
 
-  if (!loading) return null;
-
   // During a holiday the strip under the header is not used for loading: the
   // holiday loader runs across the header itself instead.
-  if (holiday) return <HolidayLoader preset={holiday} pending />;
+  if (holiday) return <HolidayLoader preset={holiday} pending={loading} runId={runId} />;
 
   return (
     <div
-      className="fixed top-14 right-0 left-0 z-50 h-1 overflow-hidden"
+      className="nav-progress-track pointer-events-none fixed top-14 right-0 left-0 z-50 h-[3px] overflow-hidden"
       role="progressbar"
       aria-label={t("navigation.loadingPage")}
+      aria-hidden={!loading}
+      data-pending={loading ? "true" : "false"}
     >
       {/* A sweeping fill reads as "still moving" far more reliably than an
           opacity pulse would at this thickness - see the same
           track+progress-indeterminate pairing in the backup panel's job
           progress bars. */}
-      <div className="bg-primary progress-indeterminate absolute inset-y-0 w-2/5 rounded-full" />
+      <div
+        key={runId}
+        className="nav-progress-bar absolute inset-y-0 w-1/2 rounded-full bg-gradient-to-r from-transparent via-[var(--primary)] to-transparent"
+      />
     </div>
   );
 }

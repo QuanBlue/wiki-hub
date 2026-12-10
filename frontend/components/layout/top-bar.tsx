@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Wordmark } from "@/components/brand/logo";
 import { ChatTopBarButton } from "@/components/chat/chat-top-bar-button";
 import { NotificationBell } from "@/components/layout/notification-bell";
+import { MessengerTopBarButton } from "@/components/messages/messenger-top-bar-button";
 import { QuickShortcutsModal } from "@/components/layout/quick-shortcuts-modal";
 import { SearchModal } from "@/components/layout/search-modal";
 import { SidebarToggle } from "@/components/layout/sidebar-toggle";
@@ -123,6 +124,7 @@ export function TopBar({
             </Link>
           </Button>
           <ChatTopBarButton />
+          <MessengerTopBarButton />
           <NotificationBell />
           <ThemeToggle />
           <LanguageToggle />

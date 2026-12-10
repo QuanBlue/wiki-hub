@@ -10,9 +10,12 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { SidebarProvider } from "@/components/layout/sidebar-context";
 import { SystemAnnouncementBanner } from "@/components/layout/system-announcement-banner";
 import { SystemAnnouncementProvider } from "@/components/layout/system-announcement-provider";
+import { FloatingChatDock } from "@/components/messages/floating-chat-dock";
+import { MessagesProvider } from "@/components/messages/messages-provider";
 import { TopBar } from "@/components/layout/top-bar";
 import { SeasonalAmbientLayer } from "@/components/seasonal/seasonal-ambient-layer";
 import { getMailSummary, NO_MAILBOX } from "@/lib/admin-mail";
+import { getChatSummary } from "@/lib/messages/server";
 import { getNotificationSummary } from "@/lib/notifications";
 import { getSidebarPermissions, getSystemAnnouncement } from "@/lib/navigation";
 import { getSidebarPreferences } from "@/lib/sidebar-preferences";
@@ -53,6 +56,7 @@ export async function AppShell({
     favoriteSpaces,
     pinnedPages,
     mailSummary,
+    chatSummary,
     notificationSummary,
     systemAnnouncement,
   ] = await Promise.all([
@@ -63,6 +67,13 @@ export async function AppShell({
     // a rolling deployment before its migration has reached the database.
     hideSidebar ? Promise.resolve([]) : listOwnPinnedPages().catch(() => []),
     isSystemAdmin ? getMailSummary() : Promise.resolve(NO_MAILBOX),
+    user.impersonator
+      ? Promise.resolve({
+          chat_enabled: false,
+          unread_conversations: 0,
+          unread_messages: 0,
+        })
+      : getChatSummary(),
     getNotificationSummary(),
     getSystemAnnouncement(),
   ]);
@@ -72,6 +83,11 @@ export async function AppShell({
       initialSidebarWidth={sidebarPreferences.appWidth}
     >
       <NotificationsProvider initial={notificationSummary}>
+      <MessagesProvider
+        user={user}
+        initial={chatSummary}
+        disabled={Boolean(user.impersonator)}
+      >
       <MailSummaryProvider initial={mailSummary} poll={isSystemAdmin}>
       <SystemAnnouncementProvider
         announcement={systemAnnouncement}
@@ -109,6 +125,7 @@ export async function AppShell({
           {children}
         </AppMain>
         <ChatWidget userId={user.id} persist={!user.impersonator} />
+        {user.impersonator ? null : <FloatingChatDock />}
         {/* An administrator acting as someone is not that person using the app. */}
         {user.impersonator ? null : <ActivityHeartbeat />}
         {user.impersonator ? (
@@ -121,6 +138,7 @@ export async function AppShell({
       </NavigationProgressProvider>
       </SystemAnnouncementProvider>
       </MailSummaryProvider>
+      </MessagesProvider>
       </NotificationsProvider>
     </SidebarProvider>
   );

@@ -6,10 +6,15 @@
 
 ## Prebuilt Docker Images (GHCR)
 
-Every push to `master` and every `vX.Y.Z` tag builds and publishes `linux/amd64` images:
+`linux/amd64` images are published to GHCR for both services:
 
 - `ghcr.io/quanblue/wiki-hub-backend` (API server + `arq` worker + Alembic migrations)
 - `ghcr.io/quanblue/wiki-hub-frontend` (Next.js standalone server)
+
+| Tag | Meaning |
+|---|---|
+| `0.1.0` / `latest` | Published on `vX.Y.Z` release tags (`latest` updates on stable releases only) |
+| `edge` / `sha-<short>` | Follows `master` commits (`edge` moves with the branch tip) |
 
 On a server without a source checkout, download [`docker-compose.release.yml`](https://github.com/QuanBlue/wiki-hub/blob/master/docker-compose.release.yml) and [`.env.example`](https://github.com/QuanBlue/wiki-hub/blob/master/.env.example) (also attached to every [GitHub Release](https://github.com/QuanBlue/wiki-hub/releases)):
 
@@ -21,7 +26,7 @@ cp .env.example .env
 #   WIKIHUB_ADMIN_PASSWORD=<strong password>
 #   WIKIHUB_CORS_ORIGINS=https://wiki.example.com
 #   WIKIHUB_PUBLIC_URL=https://wiki.example.com
-#   WIKIHUB_IMAGE_TAG=0.1.0   # or `latest` to follow master
+#   WIKIHUB_IMAGE_TAG=0.1.0   # `latest` follows the latest stable release; `edge` follows master
 
 docker compose -f docker-compose.release.yml pull
 docker compose -f docker-compose.release.yml up -d

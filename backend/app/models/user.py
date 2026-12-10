@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Index, String, Text, text
+from sqlalchemy import JSON, Boolean, DateTime, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -133,6 +133,16 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     totp_recovery_codes: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list, server_default="[]"
+    )
+    totp_email_otp_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    totp_email_otp_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    totp_email_otp_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    totp_email_otp_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
     )
 
     @property

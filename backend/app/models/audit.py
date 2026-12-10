@@ -79,6 +79,7 @@ class AuditAction(StrEnum):
     two_factor_disabled = "two_factor_disabled"
     two_factor_reset = "two_factor_reset"
     two_factor_recovery_used = "two_factor_recovery_used"
+    two_factor_email_otp_used = "two_factor_email_otp_used"
 
     template_created = "template_created"
     template_updated = "template_updated"

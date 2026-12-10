@@ -7,6 +7,7 @@ to the seed script and future admin tooling.
 
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -18,6 +19,8 @@ from app.core.exceptions import (
     ConflictError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
+    ServiceUnavailableError,
 )
 from app.core.logging import get_logger
 from app.core.security import hash_password, needs_rehash, verify_password
@@ -25,14 +28,22 @@ from app.models.audit import AuditAction
 from app.models.permission import GlobalPermission
 from app.models.user import User
 from app.modules.admin_mail.crypto import CredentialUnreadableError
+from app.modules.admin_mail.service import AdminMailService, is_deliverable_address
 from app.modules.auth.totp import (
+    EMAIL_OTP_MAX_ATTEMPTS,
+    EMAIL_OTP_RESEND_COOLDOWN_SECONDS,
+    EMAIL_OTP_TTL_SECONDS,
     build_otpauth_uri,
     decrypt_totp_secret,
     encrypt_totp_secret,
+    generate_email_otp,
     generate_recovery_codes,
     generate_totp_secret,
+    hash_email_otp,
     hash_recovery_codes,
+    mask_email,
     verify_and_consume_recovery_code,
+    verify_email_otp_hash,
     verify_totp_code,
 )
 from app.modules.notifications.service import IMPERSONATION_NOTICE_KIND, notify
@@ -465,6 +476,8 @@ class AuthService:
             existing = await self.users.get_by_email(email)
             if existing and existing.id != user.id:
                 raise ConflictError(f"E-mail '{email}' is already registered.", code="email_taken")
+            if user.email != email:
+                self._clear_email_otp(user, clear_sent_at=True)
             user.email = email
         if data.get("full_name") is not None:
             user.full_name = str(data["full_name"]).strip()
@@ -567,6 +580,8 @@ class AuthService:
             existing = await self.users.get_by_email(email)
             if existing and existing.id != user.id:
                 raise ConflictError(f"E-mail '{email}' is already registered.", code="email_taken")
+            if user.email != email:
+                self._clear_email_otp(user, clear_sent_at=True)
             user.email = email
         if "full_name" in data and data["full_name"] is not None:
             user.full_name = str(data["full_name"]).strip()
@@ -804,13 +819,152 @@ class AuthService:
         )
         return recovery_codes
 
-    async def verify_2fa_login(self, user: User, code: str) -> None:
-        """Verify a TOTP code or consume a one-time recovery code during login."""
+    @staticmethod
+    def _clear_email_otp(user: User, *, clear_sent_at: bool = True) -> None:
+        user.totp_email_otp_hash = None
+        user.totp_email_otp_expires_at = None
+        user.totp_email_otp_attempts = 0
+        if clear_sent_at:
+            user.totp_email_otp_sent_at = None
+
+    @staticmethod
+    def _normalize_utc(dt: datetime) -> datetime:
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+    async def request_2fa_email_otp(
+        self,
+        user: User,
+        *,
+        mail_service: AdminMailService,
+        client_ip: str | None = None,
+    ) -> tuple[str, int, int]:
+        """Generate, email, and persist a one-time 2FA verification code."""
         if not user.totp_enabled or not user.totp_secret_encrypted:
             raise AuthenticationError(
                 "Two-factor authentication is not enabled for this account.",
                 code="2fa_not_enabled",
             )
+        if not is_deliverable_address(user.email):
+            raise BadRequestError(
+                "Your account does not have a valid email address configured.",
+                code="2fa_email_not_configured",
+            )
+
+        now = datetime.now(UTC)
+        sent_at = getattr(user, "totp_email_otp_sent_at", None)
+        if sent_at is not None:
+            elapsed = (now - self._normalize_utc(sent_at)).total_seconds()
+            if elapsed < EMAIL_OTP_RESEND_COOLDOWN_SECONDS:
+                remaining = max(1, math.ceil(EMAIL_OTP_RESEND_COOLDOWN_SECONDS - elapsed))
+                raise RateLimitedError(
+                    f"Please wait {remaining} seconds before requesting another email code.",
+                    code="2fa_email_otp_cooldown",
+                    details={"retry_after_seconds": remaining},
+                )
+
+        if not await mail_service.has_working_mailboxes():
+            raise ServiceUnavailableError(
+                "Email delivery is not configured for this workspace.",
+                code="2fa_email_unavailable",
+            )
+
+        code = generate_email_otp()
+        otp_hash = hash_email_otp(user.id, code)
+        result = await mail_service.send_2fa_email_otp(
+            to_user=user,
+            code=code,
+            expires_minutes=EMAIL_OTP_TTL_SECONDS // 60,
+            ip_address=client_ip,
+        )
+        if not result.email_sent:
+            # Persist the failed AdminMailLog and mailbox health update before
+            # the request dependency rolls back on the raised exception.
+            await self.session.flush()
+            await self.session.commit()
+            raise ServiceUnavailableError(
+                "Could not send the verification email. Please try again or use your "
+                "authenticator app or a recovery code.",
+                code="2fa_email_send_failed",
+            )
+
+        user.totp_email_otp_hash = otp_hash
+        user.totp_email_otp_expires_at = now + timedelta(seconds=EMAIL_OTP_TTL_SECONDS)
+        user.totp_email_otp_sent_at = now
+        user.totp_email_otp_attempts = 0
+        await self.session.flush()
+        return (
+            mask_email(user.email),
+            EMAIL_OTP_TTL_SECONDS,
+            EMAIL_OTP_RESEND_COOLDOWN_SECONDS,
+        )
+
+    async def verify_2fa_login(
+        self,
+        user: User,
+        code: str,
+        *,
+        method: str | None = None,
+    ) -> None:
+        """Verify a TOTP, email OTP, or recovery code during login."""
+        if not user.totp_enabled or not user.totp_secret_encrypted:
+            raise AuthenticationError(
+                "Two-factor authentication is not enabled for this account.",
+                code="2fa_not_enabled",
+            )
+
+        if method == "email":
+            otp_hash = getattr(user, "totp_email_otp_hash", None)
+            expires_at = getattr(user, "totp_email_otp_expires_at", None)
+            attempts = int(getattr(user, "totp_email_otp_attempts", 0) or 0)
+            if not otp_hash or not expires_at:
+                raise AuthenticationError(
+                    "No email verification code is active. Request a new code.",
+                    code="2fa_email_otp_missing",
+                )
+            if self._normalize_utc(expires_at) <= datetime.now(UTC):
+                self._clear_email_otp(user, clear_sent_at=False)
+                await self.session.flush()
+                await self.session.commit()
+                raise AuthenticationError(
+                    "Your email verification code has expired. Request a new code.",
+                    code="2fa_email_otp_expired",
+                )
+            if attempts >= EMAIL_OTP_MAX_ATTEMPTS:
+                self._clear_email_otp(user, clear_sent_at=False)
+                await self.session.flush()
+                await self.session.commit()
+                raise AuthenticationError(
+                    "Too many incorrect email verification codes. Request a new code.",
+                    code="2fa_email_otp_attempts_exceeded",
+                )
+            if verify_email_otp_hash(user.id, code, otp_hash):
+                self._clear_email_otp(user, clear_sent_at=True)
+                await self.session.flush()
+                logger.info("two_factor_email_otp_used", username=user.username)
+                await self.audit.record(
+                    AuditAction.two_factor_email_otp_used,
+                    entity_type="user",
+                    entity_id=user.id,
+                    entity_label=user.username,
+                    details={"masked_email": mask_email(user.email)},
+                )
+                return
+
+            attempts += 1
+            user.totp_email_otp_attempts = attempts
+            if attempts >= EMAIL_OTP_MAX_ATTEMPTS:
+                user.totp_email_otp_hash = None
+                user.totp_email_otp_expires_at = None
+                await self.session.flush()
+                await self.session.commit()
+                raise AuthenticationError(
+                    "Too many incorrect email verification codes. Request a new code.",
+                    code="2fa_email_otp_attempts_exceeded",
+                )
+            await self.session.flush()
+            await self.session.commit()
+            raise AuthenticationError("Invalid verification code.", code="2fa_invalid_code")
+
         try:
             secret = decrypt_totp_secret(user.totp_secret_encrypted)
         except CredentialUnreadableError as exc:
@@ -819,28 +973,36 @@ class AuthService:
                 code="2fa_secret_unreadable",
             ) from exc
 
-        if verify_totp_code(secret, code):
+        if method != "recovery" and verify_totp_code(secret, code):
+            if (
+                getattr(user, "totp_email_otp_hash", None) is not None
+                or getattr(user, "totp_email_otp_sent_at", None) is not None
+            ):
+                self._clear_email_otp(user, clear_sent_at=True)
+                await self.session.flush()
             return
 
-        matched, remaining = verify_and_consume_recovery_code(
-            code, list(user.totp_recovery_codes or [])
-        )
-        if matched:
-            user.totp_recovery_codes = remaining
-            await self.session.flush()
-            logger.info(
-                "two_factor_recovery_used",
-                username=user.username,
-                remaining_codes=len(remaining),
+        if method != "totp":
+            matched, remaining = verify_and_consume_recovery_code(
+                code, list(user.totp_recovery_codes or [])
             )
-            await self.audit.record(
-                AuditAction.two_factor_recovery_used,
-                entity_type="user",
-                entity_id=user.id,
-                entity_label=user.username,
-                details={"remaining_codes": len(remaining)},
-            )
-            return
+            if matched:
+                user.totp_recovery_codes = remaining
+                self._clear_email_otp(user, clear_sent_at=True)
+                await self.session.flush()
+                logger.info(
+                    "two_factor_recovery_used",
+                    username=user.username,
+                    remaining_codes=len(remaining),
+                )
+                await self.audit.record(
+                    AuditAction.two_factor_recovery_used,
+                    entity_type="user",
+                    entity_id=user.id,
+                    entity_label=user.username,
+                    details={"remaining_codes": len(remaining)},
+                )
+                return
 
         raise AuthenticationError("Invalid verification code.", code="2fa_invalid_code")
 
@@ -884,6 +1046,7 @@ class AuthService:
         user.totp_enabled = False
         user.totp_enabled_at = None
         user.totp_recovery_codes = []
+        self._clear_email_otp(user, clear_sent_at=True)
         await self.session.flush()
         logger.info("two_factor_disabled", username=user.username)
         await self.audit.record(
@@ -937,6 +1100,7 @@ class AuthService:
         user.totp_enabled = False
         user.totp_enabled_at = None
         user.totp_recovery_codes = []
+        self._clear_email_otp(user, clear_sent_at=True)
         await self.session.flush()
         logger.info("two_factor_reset", username=user.username)
         await self.audit.record(

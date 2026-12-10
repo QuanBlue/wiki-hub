@@ -59,6 +59,8 @@ class InstanceInfo(BaseModel):
     trash_retention_days: int = 30
     #: Whether external/public read-only page share links are enabled system-wide.
     public_shares_enabled: bool = True
+    #: Whether real-time user-to-user messaging is enabled system-wide.
+    chat_enabled: bool = True
     #: Active announcement shown on public pages (/login, /contact-admin) when enabled.
     announcement: SystemAnnouncement | None = None
     #: Resolved global seasonal / holiday theme effect currently active.
@@ -102,6 +104,7 @@ async def instance_info(settings_service: SiteSettingsServiceDep) -> InstanceInf
         allowed_attachment_types=effective.allowed_attachment_types,
         trash_retention_days=effective.trash_retention_days,
         public_shares_enabled=effective.public_shares_enabled,
+        chat_enabled=effective.chat_enabled,
         login_panel=effective.login_panel,
         login_image_url=effective.login_image_url,
         announcement=(

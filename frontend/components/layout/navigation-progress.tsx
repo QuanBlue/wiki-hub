@@ -31,22 +31,34 @@ export function NavigationProgressProvider({ children }: { children: React.React
   const [transitioning, startTransition] = useTransition();
   // The transition can settle before the URL actually changes, so keep the bar
   // up until the destination path is current (with a failsafe timeout).
-  const [target, setTarget] = useState<string | null>(null);
+  const [nav, setNav] = useState<{ target: string | null; runId: number }>({
+    target: null,
+    runId: 0,
+  });
+  const { target, runId } = nav;
   const pending = transitioning || (target !== null && target !== pathname);
 
   useEffect(() => {
     if (target === null) return;
     if (target === pathname) {
-      setTarget(null);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- route completion clears the pending target
+      setNav((prev) => ({ ...prev, target: null }));
       return;
     }
-    const timer = setTimeout(() => setTarget(null), 15000);
+    const timer = setTimeout(
+      () => setNav((prev) => ({ ...prev, target: null })),
+      15000,
+    );
     return () => clearTimeout(timer);
   }, [target, pathname]);
 
   const navigate = useCallback(
     (href: string) => {
-      setTarget(href.split(/[?#]/)[0]);
+      const nextTarget = href.split(/[?#]/)[0];
+      setNav((prev) => ({
+        target: nextTarget,
+        runId: prev.target === null ? prev.runId + 1 : prev.runId,
+      }));
       startTransition(() => {
         router.push(href);
       });
@@ -60,27 +72,26 @@ export function NavigationProgressProvider({ children }: { children: React.React
   return (
     <NavigationProgressContext.Provider value={value}>
       {holiday ? (
-        <HolidayLoader preset={holiday} pending={pending} />
+        <HolidayLoader preset={holiday} pending={pending} runId={runId} />
       ) : (
         <div
           role="progressbar"
           aria-label="Loading page"
           aria-hidden={!pending}
-          className={
-            "pointer-events-none fixed inset-x-0 top-[calc(var(--wh-topbar-height)-4px)] z-[70] h-1 overflow-hidden bg-[color-mix(in_oklab,var(--wh-neutral-0)_25%,transparent)] transition-opacity duration-200 " +
-            (pending ? "opacity-100" : "opacity-0")
-          }
+          data-pending={pending ? "true" : "false"}
+          className="nav-progress-track pointer-events-none fixed inset-x-0 top-[calc(var(--wh-topbar-height)-3px)] z-[70] h-[3px] overflow-hidden bg-[color-mix(in_oklab,var(--wh-neutral-0)_16%,transparent)]"
         >
-          <div className="nav-progress-bar absolute inset-y-0 w-1/2 rounded-full bg-[var(--wh-neutral-0)] shadow-[0_0_12px_2px_var(--wh-neutral-0)]" />
+          <div
+            key={runId}
+            className="nav-progress-bar absolute inset-y-0 w-1/2 rounded-full bg-gradient-to-r from-transparent via-[var(--wh-neutral-0)] to-transparent"
+          />
         </div>
       )}
       {/* Soften the outgoing page so the switch reads as a page transition. */}
       <div
         aria-hidden
-        className={
-          "bg-background/50 pointer-events-none fixed inset-x-0 top-(--wh-topbar-height) bottom-0 z-[25] transition-opacity duration-300 " +
-          (pending ? "opacity-100" : "opacity-0")
-        }
+        data-pending={pending ? "true" : "false"}
+        className="nav-progress-track bg-background/50 pointer-events-none fixed inset-x-0 top-(--wh-topbar-height) bottom-0 z-[25]"
       />
       {children}
     </NavigationProgressContext.Provider>

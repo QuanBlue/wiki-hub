@@ -31,6 +31,7 @@ from app.models.revision import PageRevision
 from app.models.share import PageShare
 from app.models.space import Space, SpaceFavorite, SpaceMember, SpaceOwner, SpaceStatus, SpaceVisibility
 from app.models.page import PageLike, UserPagePin, WikiPage
+from app.models.page_template import PageTemplate
 from app.models.user import User
 from app.models.user_page_label import UserPageLabel
 from app.models.user_tag import UserTag
@@ -94,6 +95,7 @@ def _make_user(**overrides):
         is_active=True, is_superuser=False, is_protected=False,
         bio="", pronouns="", profile_url="", social_links=[], company="",
         avatar_object_key=None, avatar_content_type=None,
+        totp_enabled=False, totp_recovery_codes=[],
     )
     return User(**{**defaults, **overrides})
 
@@ -120,7 +122,7 @@ _EMPTY_SMALL_TABLES = (
     GroupOwner, UserGlobalPermissionOverride,
     SpaceUserPermission, SpaceGroupPermission, PageUserRestriction,
     PageGroupRestriction, Issue, IssueNote, IssueAttachment, PageComment, CommentLike,
-    PageShare,
+    PageShare, PageTemplate,
 )
 
 def make_export_full_package_router(
@@ -510,7 +512,9 @@ async def test_export_document(service: BackupService):
         pronouns="",
         profile_url="",
         social_links=[],
-        company=""
+        company="",
+        totp_enabled=False,
+        totp_recovery_codes=[],
     )
     from app.models.space import SpaceStatus, SpaceVisibility
     space = Space(

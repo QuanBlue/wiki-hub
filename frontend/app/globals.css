@@ -825,28 +825,68 @@
 
   /* Indeterminate progress bar: used where a background job is known to be
      running but reports no numeric percentage (e.g. the native backup
-     export). The inner fill sweeps back and forth across the track. */
+     export). The inner fill sweeps smoothly across the track. */
   .progress-indeterminate {
-    animation: wh-progress-indeterminate 1.3s ease-in-out infinite;
+    left: 0;
+    will-change: transform;
+    animation: wh-progress-indeterminate 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   @keyframes wh-progress-indeterminate {
     0% {
-      left: -40%;
+      transform: translate3d(-105%, 0, 0);
     }
     100% {
-      left: 100%;
+      transform: translate3d(255%, 0, 0);
     }
   }
 
-  /* Top-of-viewport page transition bar (see navigation-progress.tsx). */
+  /* Top-of-viewport page transition bar (see navigation-progress.tsx,
+     navigation-loading.tsx, holiday-loader.tsx). Delayed fade-in prevents fast
+     navigations from flashing on the header, while GPU-composited motion starts
+     strictly off-screen so nothing pops in mid-track. */
+  .nav-progress-track {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 200ms ease-out 0ms,
+      visibility 0s linear 200ms;
+  }
+
+  .nav-progress-track[data-pending="true"] {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 220ms ease-out 150ms,
+      visibility 0s linear 150ms;
+  }
+
   .nav-progress-bar {
-    animation: wh-progress-indeterminate 1s ease-in-out infinite;
+    left: 0;
+    will-change: transform;
+    animation: wh-nav-progress 1.8s cubic-bezier(0.4, 0, 0.2, 1) 150ms infinite both;
+  }
+
+  @keyframes wh-nav-progress {
+    0% {
+      transform: translate3d(-105%, 0, 0);
+    }
+    100% {
+      transform: translate3d(205%, 0, 0);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .nav-progress-track,
+    .nav-progress-track[data-pending="true"] {
+      transition-duration: 0ms;
+      transition-delay: 0ms;
+    }
+
     .nav-progress-bar {
       animation: none;
+      transform: none;
+      left: 0;
       width: 100%;
     }
 
@@ -856,7 +896,9 @@
 
     .progress-indeterminate {
       animation: none;
+      transform: none;
       left: 0;
+      width: 100%;
     }
   }
 
@@ -1772,7 +1814,8 @@
  */
 html[data-export="true"] .ProseMirror .column-resize-handle,
 html[data-export="true"] .ProseMirror-gapcursor,
-html[data-export="true"] .wh-toaster {
+html[data-export="true"] .wh-toaster,
+html[data-export="true"] .wh-messenger-dock {
   display: none !important;
 }
 html[data-export="true"] .mermaid-render-output {
@@ -2244,7 +2287,8 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   }
 }
 @media print {
-  .wh-toaster {
+  .wh-toaster,
+  .wh-messenger-dock {
     display: none;
   }
 }

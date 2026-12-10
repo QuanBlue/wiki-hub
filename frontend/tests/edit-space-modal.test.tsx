@@ -147,15 +147,20 @@ describe("EditSpaceModal general tab", () => {
     expect(save()).toBeDisabled();
   });
 
-  it("validates a new name: letters first, and not one already taken", async () => {
+  it("validates a new name: letters or digits first, and not one already taken", async () => {
     const { actor } = renderModal();
     await settle();
     const name = screen.getByLabelText("Space Name");
 
     await actor.clear(name);
-    await actor.type(name, "1st space");
-    expect(screen.getByText(/Name must start with a letter/)).toBeInTheDocument();
+    await actor.type(name, "#bad");
+    expect(screen.getByText(/Name must start with a letter or digit/)).toBeInTheDocument();
     expect(save()).toBeDisabled();
+
+    await actor.clear(name);
+    await actor.type(name, "1st space");
+    expect(screen.queryByText(/Name must start with/)).toBeNull();
+    expect(save()).toBeEnabled();
 
     await actor.clear(name);
     await actor.type(name, "operations");

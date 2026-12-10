@@ -27,7 +27,7 @@ vi.mock("@/components/users/welcome-effect-dialog", () => ({
 }));
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
-  api: { patch: vi.fn(), post: vi.fn(), delete: vi.fn() },
+  api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
 
 const user: Me = {
@@ -61,6 +61,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   URL.createObjectURL = vi.fn(() => "blob:avatar-preview");
   URL.revokeObjectURL = vi.fn();
+  vi.mocked(api.get).mockResolvedValue({
+    enabled: false,
+    enabled_at: null,
+    recovery_codes_remaining: 0,
+    enforced: false,
+    email_otp_available: false,
+    has_deliverable_email: true,
+    masked_email: "a***@example.com",
+  });
   vi.mocked(api.patch).mockResolvedValue(user);
   vi.mocked(api.post).mockResolvedValue({
     ...user,

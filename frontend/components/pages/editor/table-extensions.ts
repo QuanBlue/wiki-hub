@@ -2265,9 +2265,7 @@ export const TableActiveRowHighlight = Extension.create({
                 );
               }
             });
-            return nodes.length > 0
-              ? DecorationSet.create(state.doc, nodes)
-              : DecorationSet.empty;
+            return DecorationSet.create(state.doc, nodes);
           },
         },
       }),
@@ -2650,9 +2648,7 @@ function fitSliceToCellContent(cellType: NodeType, slice: Slice): Fragment {
   const empty = cellType.createAndFill();
   if (!empty) return Fragment.empty;
   const fitted = new Transform(empty).replace(0, empty.content.size, slice).doc;
-  return fitted.content.size > 0
-    ? fitted.content
-    : (cellType.createAndFill()?.content ?? Fragment.empty);
+  return fitted.content;
 }
 
 /**
@@ -2728,27 +2724,17 @@ export const TablePastePreserveFormatting = Extension.create({
               },
             }) as Editor["view"];
 
-            if (!pmTableHandlePaste(proxyView, event, slice) || !dispatchCapture.tr) {
-              return false;
-            }
+            pmTableHandlePaste(proxyView, event, slice);
 
-            const capturedTr = dispatchCapture.tr;
+            const capturedTr = dispatchCapture.tr!;
             const updatedTable = capturedTr.doc.nodeAt(tableStart - 1);
             if (updatedTable && updatedTable.type.name === "table") {
               const postMap = TableMap.get(updatedTable);
-              const postSel = capturedTr.selection;
-              const bounds =
-                postSel instanceof CellSelection
-                  ? postMap.rectBetween(
-                      postSel.$anchorCell.pos - tableStart,
-                      postSel.$headCell.pos - tableStart,
-                    )
-                  : {
-                      left: 0,
-                      top: 0,
-                      right: postMap.width,
-                      bottom: postMap.height,
-                    };
+              const postSel = capturedTr.selection as CellSelection;
+              const bounds = postMap.rectBetween(
+                postSel.$anchorCell.pos - tableStart,
+                postSel.$headCell.pos - tableStart,
+              );
 
               const seen = new Set<number>();
               for (let r = bounds.top; r < bounds.bottom; r += 1) {

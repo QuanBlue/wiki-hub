@@ -82,6 +82,7 @@ function me(overrides: Partial<Me> = {}): Me {
     full_name: "Ann",
     avatar_url: "/a.png",
     is_superuser: false,
+    global_permissions: [],
     ...overrides,
   } as unknown as Me;
 }

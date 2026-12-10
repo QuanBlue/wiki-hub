@@ -570,6 +570,75 @@ export const sectionsVi: HelpSection[] = [
     ),
   },
   {
+    id: "user-messages",
+    title: "Nhắn tin trực tiếp & Nhóm chat",
+    category: "Workspace",
+    description:
+      "Trò chuyện thời gian thực 1-1 và theo nhóm từ thanh đầu trang, khung chat nổi góc phải hoặc không gian /messages.",
+    keywords: [
+      "messages",
+      "tin nhắn",
+      "chat",
+      "messenger",
+      "nhóm chat",
+      "cảm xúc",
+      "đính kèm",
+      "chia sẻ trang",
+      "đã xem",
+      "đang nhập",
+    ],
+    body: (
+      <>
+        <p>
+          Thành viên đã đăng nhập có thể nhắn tin trực tiếp cho nhau theo thời gian thực ở bất kỳ
+          đâu trong WikiHub mà không cần rời trang đang đọc:
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <strong>Nút Tin nhắn &amp; khung chat nổi</strong>: bấm biểu tượng tin nhắn cạnh chuông
+            thông báo trên thanh đầu trang để xem các cuộc trò chuyện gần đây, lọc theo{" "}
+            <Code>Tất cả</Code>, <Code>Chưa đọc</Code> hoặc <Code>Nhóm</Code>, tìm đồng nghiệp,
+            bật/tắt âm thanh chuông báo hoặc tạo hội thoại mới. Mở một cuộc trò chuyện sẽ bật khung
+            chat nổi ở góc dưới bên phải (có thể thu gọn thành bong bóng ảnh đại diện).
+          </li>
+          <li>
+            <strong>Không gian /messages đầy đủ</strong>: mở mục <strong>Tin nhắn</strong> ở thanh
+            bên trái, bấm <strong>Mở toàn bộ Messenger</strong>, hoặc gõ <Kbd>:messages</Kbd> trong
+            Tìm kiếm nhanh để dùng giao diện 3 cột kèm tìm kiếm toàn văn, kho ảnh/tệp đã chia sẻ và
+            quản lý nhóm.
+          </li>
+          <li>
+            <strong>Hồ sơ người dùng</strong>: bấm nút <strong>Nhắn tin</strong> ngay trên thẻ xem
+            nhanh hoặc trang cá nhân của đồng nghiệp để mở đoạn chat 1-1 lập tức.
+          </li>
+          <li>
+            <strong>Nhóm chat</strong>: tạo cuộc trò chuyện nhóm, đổi tên và tải ảnh đại diện nhóm,
+            thêm hoặc xóa thành viên, và rời nhóm an toàn (quyền trưởng nhóm tự động chuyển giao nếu
+            trưởng nhóm rời đi).
+          </li>
+          <li>
+            <strong>Ảnh, tệp đính kèm &amp; trang Wiki</strong>: đính kèm nhiều ảnh/tệp bằng nút
+            kẹp giấy, kéo-thả hoặc dán <Kbd>Ctrl+V</Kbd>, xem ảnh phóng to, và chia sẻ thẻ trang
+            Wiki (quyền xem trang luôn được kiểm tra theo từng người nhận để bảo mật nội dung riêng
+            tư).
+          </li>
+          <li>
+            <strong>Cảm xúc, trả lời, sửa &amp; thu hồi</strong>: thả cảm xúc{" "}
+            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, trích dẫn trả lời và nhảy tới tin gốc, chỉnh sửa tin đã
+            gửi hoặc thu hồi tin nhắn (xóa luôn tệp đã tải lên). Trạng thái trực tuyến, đang nhập và
+            ảnh đại diện đã xem cập nhật theo thời gian thực.
+          </li>
+          <li>
+            <strong>Tắt thông báo &amp; quyền bật/tắt</strong>: tắt tiếng thông báo theo 15 phút, 1
+            giờ, 8 giờ, 24 giờ hoặc cho tới khi bật lại. Quản trị viên có thể bật/tắt tính năng
+            nhắn tin trong <em>Quản trị &rarr; Cài đặt</em>, và nhắn tin bị chặn khi đang giả lập tài
+            khoản khác.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "my-work",
     title: "Tìm các trang bạn đã ghé thăm, chỉnh sửa hoặc lưu",
     category: "Workspace",
@@ -2825,6 +2894,7 @@ export const sectionsVi: HelpSection[] = [
       "authenticator",
       "mã qr",
       "mã dự phòng",
+      "otp qua email",
       "bảo mật",
       "đặt lại 2fa",
     ],
@@ -2849,6 +2919,14 @@ export const sectionsVi: HelpSection[] = [
             <strong>Tạo mã QR mới</strong> để chuyển sang điện thoại mới bất cứ lúc
             nào trong <strong>Tài khoản → Bảo mật</strong> (mã 2FA cũ vẫn hoạt động cho
             tới khi bạn xác nhận mã mới).
+          </li>
+          <li>
+            <strong>Nhận mã OTP dự phòng qua email khi đăng nhập</strong>: nếu không mang
+            theo điện thoại, bạn có thể bấm <strong>Gửi mã OTP qua email</strong> tại màn
+            hình xác thực 2FA khi đăng nhập để nhận mã 6 chữ số dùng một lần có hiệu lực
+            trong 5 phút. Tùy chọn này tự động hiển thị khi tài khoản đã thiết lập email
+            hợp lệ trong <strong>Tài khoản → Hồ sơ</strong> và workspace có hộp thư SMTP
+            đang hoạt động.
           </li>
           <li>
             <strong>Chính sách &amp; đặt lại bởi quản trị viên</strong>: Quản trị hệ

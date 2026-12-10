@@ -28,9 +28,10 @@ from app.core.security import (
     decode_token_identity,
 )
 from app.models.user import User
+from app.modules.admin_mail.service import AdminMailService, is_deliverable_address
 from app.modules.auth.service import AuthService
 from app.modules.auth.sessions import SessionService
-from app.modules.auth.totp import is_2fa_enforced_for
+from app.modules.auth.totp import is_2fa_enforced_for, mask_email
 from app.modules.permissions.service import PermissionService
 from app.schemas.user import (
     ImpersonateRequest,
@@ -41,6 +42,8 @@ from app.schemas.user import (
     TwoFactorConfirmRequest,
     TwoFactorConfirmResponse,
     TwoFactorDisableRequest,
+    TwoFactorEmailOtpSendRequest,
+    TwoFactorEmailOtpSendResponse,
     TwoFactorRecoveryCodesResponse,
     TwoFactorRegenerateCodesRequest,
     TwoFactorSetupRequest,
@@ -54,7 +57,7 @@ from app.services.site_settings import SiteSettingsService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-_TWO_FACTOR_CHALLENGE_TTL_SECONDS = 300
+_TWO_FACTOR_CHALLENGE_TTL_SECONDS = 600
 _TWO_FACTOR_SETUP_TTL_SECONDS = 600
 
 
@@ -144,10 +147,13 @@ async def login(
             token_type=TOKEN_TYPE_2FA_CHALLENGE,
             expires_in=_TWO_FACTOR_CHALLENGE_TTL_SECONDS,
         )
+        email_otp_available = await AdminMailService(session).can_send_2fa_email(user)
         return LoginResponse(
             requires_2fa=True,
             requires_2fa_setup=False,
             challenge_token=challenge_token,
+            email_otp_available=email_otp_available,
+            masked_email=mask_email(user.email) if email_otp_available else None,
         )
 
     effective_settings = await SiteSettingsService(session).get_effective()
@@ -368,6 +374,10 @@ async def stop_impersonation(
 async def get_2fa_status(user: CurrentUser, session: DbSession) -> TwoFactorStatusRead:
     effective_settings = await SiteSettingsService(session).get_effective()
     is_admin = await PermissionService(session).is_system_admin(user)
+    has_deliverable_email = is_deliverable_address(user.email)
+    email_otp_available = (
+        has_deliverable_email and await AdminMailService(session).has_working_mailboxes()
+    )
     return TwoFactorStatusRead(
         enabled=bool(user.totp_enabled),
         enabled_at=user.totp_enabled_at,
@@ -375,6 +385,9 @@ async def get_2fa_status(user: CurrentUser, session: DbSession) -> TwoFactorStat
         enforced=is_2fa_enforced_for(
             user, effective_settings.require_2fa_mode, is_admin=is_admin
         ),
+        email_otp_available=email_otp_available,
+        has_deliverable_email=has_deliverable_email,
+        masked_email=mask_email(user.email) if has_deliverable_email else None,
     )
 
 
@@ -472,9 +485,42 @@ async def confirm_2fa(
 
 
 @router.post(
+    "/2fa/email-otp/send",
+    response_model=TwoFactorEmailOtpSendResponse,
+    summary="Send a one-time 2FA verification code to the user's configured email",
+)
+async def send_2fa_email_otp(
+    payload: TwoFactorEmailOtpSendRequest,
+    request: Request,
+    service: AuthServiceDep,
+    session: DbSession,
+    client: ClientInfoDep,
+) -> TwoFactorEmailOtpSendResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    await rate_limit.enforce(f"2fa:email_send:ip:{client_ip}", "10/hour")
+    user_id = decode_2fa_token(payload.challenge_token, expected_type=TOKEN_TYPE_2FA_CHALLENGE)
+    await rate_limit.enforce(f"2fa:email_send:user:{user_id}", "5/hour")
+
+    user = await service.get_active_user(user_id)
+    acting_service = AuthService(session, actor=user, client=client)
+    mail_service = AdminMailService(session, actor=user, client=client)
+    masked, expires_in, resend_after = await acting_service.request_2fa_email_otp(
+        user,
+        mail_service=mail_service,
+        client_ip=client.ip,
+    )
+    return TwoFactorEmailOtpSendResponse(
+        sent=True,
+        masked_email=masked,
+        expires_in_seconds=expires_in,
+        resend_after_seconds=resend_after,
+    )
+
+
+@router.post(
     "/2fa/verify",
     response_model=LoginResponse,
-    summary="Complete login with a TOTP or recovery code",
+    summary="Complete login with a TOTP, email OTP, or recovery code",
 )
 async def verify_2fa(
     payload: TwoFactorVerifyRequest,
@@ -491,7 +537,7 @@ async def verify_2fa(
 
     user = await service.get_active_user(user_id)
     acting_service = AuthService(session, actor=user, client=client)
-    await acting_service.verify_2fa_login(user, payload.code)
+    await acting_service.verify_2fa_login(user, payload.code, method=payload.method)
     token, expires_at, user_read = await _issue_login_session(
         user=user, response=response, session=session, client=client
     )

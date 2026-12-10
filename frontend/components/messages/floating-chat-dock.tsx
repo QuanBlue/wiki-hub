@@ -1,0 +1,153 @@
+"use client";
+
+import { X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { ConversationAvatar } from "@/components/messages/conversation-avatar";
+import { FloatingChatWindow } from "@/components/messages/floating-chat-window";
+import {
+  getConversationDisplayName,
+  useMessages,
+} from "@/components/messages/messages-provider";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useTranslation } from "@/lib/i18n/context";
+import { formatConversationPreview } from "@/lib/messages/format";
+
+function maxWindowsForWidth(width: number): number {
+  if (width >= 1440) return 3;
+  if (width >= 1024) return 2;
+  return 1;
+}
+
+export function FloatingChatDock() {
+  const pathname = usePathname();
+  const { t } = useTranslation();
+  const {
+    chatEnabled,
+    currentUser,
+    conversations,
+    openWindowIds,
+    minimizedIds,
+    openConversation,
+    minimizeWindow,
+    closeWindow,
+  } = useMessages();
+
+  const [maxOpen, setMaxOpen] = useState(2);
+
+  useEffect(() => {
+    const update = () => setMaxOpen(maxWindowsForWidth(window.innerWidth));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  const isMessagesRoute = pathname?.startsWith("/messages") ?? false;
+  const visible = chatEnabled && Boolean(currentUser) && !isMessagesRoute;
+
+  const convMap = new Map(conversations.map((c) => [c.id, c]));
+  const openConvs = openWindowIds
+    .map((id) => convMap.get(id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+  const visibleWindows = openConvs.slice(-maxOpen);
+  const overflowMinimized = openConvs.slice(0, Math.max(0, openConvs.length - maxOpen));
+  const bubbleConvs = [
+    ...overflowMinimized,
+    ...minimizedIds
+      .map((id) => convMap.get(id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c)),
+  ].slice(0, 6);
+
+  // Publish dock offset so ScrollToTop shifts neatly above the floating dock.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!visible || (visibleWindows.length === 0 && bubbleConvs.length === 0)) {
+      root.style.removeProperty("--wh-messenger-dock-offset");
+      return;
+    }
+    root.style.setProperty(
+      "--wh-messenger-dock-offset",
+      visibleWindows.length > 0 ? "472px" : "68px",
+    );
+    return () => {
+      root.style.removeProperty("--wh-messenger-dock-offset");
+    };
+  }, [bubbleConvs.length, visible, visibleWindows.length]);
+
+  if (!visible || !currentUser) return null;
+  if (visibleWindows.length === 0 && bubbleConvs.length === 0) return null;
+
+  return (
+    <TooltipProvider delayDuration={250}>
+      <div className="wh-messenger-dock pointer-events-none fixed right-4 bottom-0 z-[38] hidden flex-row-reverse items-end gap-3 sm:flex">
+        {/* Minimized avatar bubbles stack on the right */}
+        {bubbleConvs.length > 0 ? (
+          <div className="pointer-events-auto mb-3 flex flex-col items-center gap-2">
+            {bubbleConvs.map((conv) => {
+              const title = getConversationDisplayName(conv, currentUser.id);
+              const preview = formatConversationPreview(conv, currentUser.id, t);
+              return (
+                <div key={conv.id} className="group relative">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => openConversation(conv.id)}
+                        aria-label={title}
+                        className="border-border bg-surface hover:border-primary focus-visible:ring-ring relative flex size-11 cursor-pointer items-center justify-center rounded-full border shadow-lg transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <ConversationAvatar
+                          conversation={conv}
+                          currentUserId={currentUser.id}
+                          size="md"
+                        />
+                        {conv.unread_count > 0 ? (
+                          <span className="bg-danger text-danger-foreground ring-surface absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold ring-2">
+                            {conv.unread_count > 99 ? "99+" : conv.unread_count}
+                          </span>
+                        ) : null}
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      <p className="font-semibold">{title}</p>
+                      <p className="text-muted-foreground max-w-48 truncate text-[11px]">
+                        {preview}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <button
+                    type="button"
+                    aria-label={t("messages.close")}
+                    onClick={() => closeWindow(conv.id)}
+                    className="border-border bg-surface text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring absolute -top-1 -left-1 hidden size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs group-focus-within:flex group-hover:flex focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <X className="size-2.5" aria-hidden />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {/* Expanded mini windows extend leftward */}
+        {visibleWindows.map((conv) => (
+          <FloatingChatWindow
+            key={conv.id}
+            conversation={conv}
+            currentUserId={currentUser.id}
+            onMinimize={() => minimizeWindow(conv.id)}
+            onClose={() => closeWindow(conv.id)}
+          />
+        ))}
+      </div>
+    </TooltipProvider>
+  );
+}

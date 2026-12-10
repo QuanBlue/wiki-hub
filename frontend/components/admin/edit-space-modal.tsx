@@ -292,10 +292,10 @@ type TabKey = "general" | "access" | "danger";
 const DEFAULT_ADMIN_GROUP_NAMES = new Set(["confluence-administrators"]);
 
 //: Mirrors the backend's rule (see `_check_name_start` in
-//: `app/schemas/space.py`): a space name may not start with a digit or a
-//: symbol, though any Unicode letter (including accented ones) is fine.
-const NAME_START_PATTERN = /^\p{L}/u;
-const NAME_ERROR = "Name must start with a letter, not a digit or special character.";
+//: `app/schemas/space.py`): a space name must start with a Unicode letter
+//: (including accented ones) or digit, not a symbol.
+const NAME_START_PATTERN = /^[\p{L}\p{N}]/u;
+const NAME_ERROR = "Name must start with a letter or digit, not a special character.";
 
 function isDefaultGroup(g: Group) {
   return (
@@ -520,9 +520,9 @@ function EditSpaceModalContent({
   const isDuplicateName =
     !!trimmedName && existingNames.has(trimmedName.toLowerCase());
   // Only validate a name the user is actively changing - some existing
-  // spaces predate this rule (e.g. imported names starting with a digit),
-  // and re-litigating them on every unrelated save (visibility, upload
-  // limit, ...) would lock those spaces out of edits entirely.
+  // spaces predate this rule (e.g. imported names starting with a special
+  // character), and re-litigating them on every unrelated save (visibility,
+  // upload limit, ...) would lock those spaces out of edits entirely.
   const nameError = !trimmedName
     ? "Space name cannot be empty."
     : !nameChanged
@@ -604,7 +604,7 @@ function EditSpaceModalContent({
       if (isSpaceFieldsChanged) {
         await api.patch(`/api/v1/spaces/${encodeURIComponent(space.key)}`, {
           // Only send a name when it actually changed - some existing
-          // spaces predate the "must start with a letter" rule, and
+          // spaces predate the "must start with a letter or digit" rule, and
           // resending their untouched name would fail that validation on
           // an otherwise-unrelated save (visibility, upload limit, ...).
           ...(nameChanged ? { name: trimmedName } : {}),

@@ -71,12 +71,19 @@ class TestCreateSpace:
         with pytest.raises(ValueError, match="Key must start with a letter"):
             SpaceCreate(key="1bad!", name="Nope")
 
-    async def test_name_starting_with_a_digit_is_rejected(self) -> None:
-        with pytest.raises(ValueError, match="Name must start with a letter"):
-            SpaceCreate(key="ENG", name="123")
+    async def test_name_starting_with_a_digit_is_accepted(
+        self, session: AsyncSession
+    ) -> None:
+        service = SpaceService(session)
+        creator = await _make_user(session)
+
+        space = await service.create(
+            SpaceCreate(key="S3_ICPV", name="3.ICPV"), creator
+        )
+        assert space.name == "3.ICPV"
 
     async def test_name_starting_with_special_character_is_rejected(self) -> None:
-        with pytest.raises(ValueError, match="Name must start with a letter"):
+        with pytest.raises(ValueError, match="Name must start with a letter or digit"):
             SpaceCreate(key="ENG", name="#Engineering")
 
     async def test_name_starting_with_accented_letter_is_accepted(
@@ -119,9 +126,12 @@ class TestSpacePermissions:
         updated = await service.update(space, SpaceUpdate(name="Engineering Docs"), owner)
         assert updated.name == "Engineering Docs"
 
-    async def test_rename_starting_with_a_digit_is_rejected(self) -> None:
-        with pytest.raises(ValueError, match="Name must start with a letter"):
-            SpaceUpdate(name="2Engineering")
+    async def test_rename_starting_with_a_digit_is_accepted(self) -> None:
+        assert SpaceUpdate(name="2Engineering").name == "2Engineering"
+
+    async def test_rename_starting_with_special_character_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="Name must start with a letter or digit"):
+            SpaceUpdate(name="#Engineering")
 
     async def test_whitespace_only_name_is_rejected(self) -> None:
         with pytest.raises(ValueError, match="Name cannot be empty"):

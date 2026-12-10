@@ -574,6 +574,76 @@ export const sectionsEn: HelpSection[] = [
     ),
   },
   {
+    id: "user-messages",
+    title: "Direct and group messaging",
+    category: "Workspace",
+    description:
+      "Real-time 1-on-1 and group chat in the top bar popover, floating mini dock, or full /messages workspace.",
+    keywords: [
+      "messages",
+      "chat",
+      "messenger",
+      "dm",
+      "direct message",
+      "group chat",
+      "reactions",
+      "attachments",
+      "share page",
+      "seen",
+      "typing",
+    ],
+    body: (
+      <>
+        <p>
+          Signed-in members can message one another in real time from anywhere in WikiHub without
+          leaving the page they are reading:
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <strong>Top bar Messenger &amp; floating dock</strong>: click the chat bubble icon next
+            to notifications in the top bar to browse recent conversations, filter by{" "}
+            <Code>All</Code>, <Code>Unread</Code>, or <Code>Groups</Code>, search people, toggle
+            chime sounds, or start a new conversation. Opening a chat launches a floating mini
+            window at the bottom right (minimizable to avatar bubbles so you can keep browsing).
+          </li>
+          <li>
+            <strong>Full /messages workspace</strong>: open <strong>Messages</strong> in the left
+            sidebar, click <strong>Open full Messenger</strong> in the popover, or run{" "}
+            <Kbd>:messages</Kbd> in Quick Search for a three-pane view with global message search,
+            shared media/files, and group management.
+          </li>
+          <li>
+            <strong>Profile cards</strong>: click <strong>Message</strong> on any teammate&apos;s
+            hover card or profile page to open a direct conversation straight away.
+          </li>
+          <li>
+            <strong>Groups</strong>: create group conversations, set or upload a custom group photo,
+            rename the group, add or remove participants, and leave safely (group ownership promotes
+            automatically if the owner leaves).
+          </li>
+          <li>
+            <strong>Files, images &amp; Wiki pages</strong>: attach multiple images or files via the
+            paperclip, drag-and-drop, or <Kbd>Ctrl+V</Kbd> clipboard paste, view photos in a
+            full-screen lightbox, and share rich WikiHub page cards (access checks are enforced per
+            viewer so private pages stay protected).
+          </li>
+          <li>
+            <strong>Reactions, replies, edit &amp; unsend</strong>: react with{" "}
+            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, quote any message to reply and jump to it later, edit your
+            own messages, or unsend a message (deleting uploaded attachments as well). Live online
+            presence, typing indicators, and seen avatars update over a shared real-time stream.
+          </li>
+          <li>
+            <strong>Muting &amp; availability</strong>: mute noisy threads for 15 minutes, 1 hour, 8
+            hours, 24 hours, or until unmuted. Administrators can enable or disable user messaging
+            under <em>Administration &rarr; Settings</em>, and messaging is disabled while
+            impersonating another user.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "my-work",
     title: "Finding pages you've visited, edited, or saved",
     category: "Workspace",
@@ -2776,6 +2846,7 @@ export const sectionsEn: HelpSection[] = [
       "authenticator",
       "qr",
       "recovery codes",
+      "email otp",
       "security",
       "reset 2fa",
     ],
@@ -2800,6 +2871,14 @@ export const sectionsEn: HelpSection[] = [
             or switch devices with <strong>New QR code</strong> anytime from{" "}
             <strong>Account → Security</strong> (your current authenticator stays
             active until you confirm the new one).
+          </li>
+          <li>
+            <strong>Email OTP fallback at sign-in</strong>: if you do not have your phone
+            with you, you can click <strong>Send code via email</strong> on the
+            two-factor sign-in prompt to receive a one-time 6-digit code valid for 5
+            minutes. This option appears automatically when your account has a valid
+            email address in <strong>Account → Profile</strong> and the workspace has an
+            active SMTP mailbox configured.
           </li>
           <li>
             <strong>Administrator policy &amp; resets</strong>: System Administrators

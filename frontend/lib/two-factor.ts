@@ -2,9 +2,11 @@ import { api } from "@/lib/api-client";
 import type {
   LoginResponse,
   TwoFactorConfirmResponse,
+  TwoFactorEmailOtpSendResponse,
   TwoFactorRecoveryCodesResponse,
   TwoFactorSetupResponse,
   TwoFactorStatus,
+  TwoFactorVerifyMethod,
   User,
 } from "@/types/api";
 
@@ -31,13 +33,23 @@ export function confirmTwoFactor(
   );
 }
 
+export function sendTwoFactorEmailOtp(
+  challengeToken: string,
+): Promise<TwoFactorEmailOtpSendResponse> {
+  return api.post<TwoFactorEmailOtpSendResponse>("/api/v1/auth/2fa/email-otp/send", {
+    challenge_token: challengeToken,
+  });
+}
+
 export function verifyTwoFactor(
   challengeToken: string,
   code: string,
+  method?: TwoFactorVerifyMethod,
 ): Promise<LoginResponse> {
   return api.post<LoginResponse>("/api/v1/auth/2fa/verify", {
     challenge_token: challengeToken,
     code,
+    ...(method ? { method } : {}),
   });
 }
 

@@ -22,6 +22,13 @@ from app.models.document_import import DocumentImportItem, DocumentImportJob
 from app.models.draft import PageDraft
 from app.models.import_job import ImportArchive, ImportJob, ImportLog
 from app.models.issue import Issue, IssueAttachment, IssueNote, IssueStatus
+from app.models.message import (
+    ChatAttachment,
+    ChatConversation,
+    ChatMessage,
+    ChatParticipant,
+    ChatReaction,
+)
 from app.models.notification import Notification
 from app.models.page import PageLike, PageWatch, UserPagePin, WikiPage
 from app.models.page_graph import PageGraphState, PageLink
@@ -63,8 +70,8 @@ from app.models.user_tag import UserTag
 
 __all__ = [
     "SINGLETON_ID",
-    "AdminMailbox",
     "AdminMailLog",
+    "AdminMailbox",
     "AdminRequest",
     "AdminRequestRecipient",
     "AiConnection",
@@ -80,6 +87,11 @@ __all__ = [
     "BackupArchive",
     "BackupJob",
     "Base",
+    "ChatAttachment",
+    "ChatConversation",
+    "ChatMessage",
+    "ChatParticipant",
+    "ChatReaction",
     "CommentLike",
     "ContentViewDaily",
     "DocumentImportItem",

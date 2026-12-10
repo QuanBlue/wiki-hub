@@ -434,8 +434,11 @@ class TestEmails:
         smtp_server: _Server,  # noqa: F811
     ) -> None:
         manager = await _superuser(session)
+        manager.receive_admin_emails = True
         await _mailbox(session, manager, smtp_server)
         other = await _manager(session)
+        other.receive_admin_emails = True
+        await session.flush()
         reporter = await _user(session)
 
         await _report(session, reporter, "Login page crashes")
@@ -480,13 +483,14 @@ class TestEmails:
         smtp_server: _Server,  # noqa: F811
     ) -> None:
         admin = await _superuser(session)
+        admin.receive_admin_emails = True
         await _mailbox(session, admin, smtp_server)
         issue = await _report(session, admin, "Self-reported bug")
         smtp_server.envelopes.clear()
         done = await IssueService(session, admin).set_status(issue.id, "done")
 
-        assert await _email_reporter(session, admin, done, None) == "sent"
-        assert smtp_server.envelopes[0].rcpt_tos == [admin.email]
+        assert await _email_reporter(session, admin, done, None) == "skipped"
+        assert smtp_server.envelopes == []
 
     async def test_assigning_issue_emails_assignee(
         self,
@@ -592,7 +596,7 @@ class TestBulk:
         await IssueService(session, me).claim(mine.id)
         await IssueService(session, other).claim(theirs.id)
 
-        updated, failed, closed = await IssueService(session, me).bulk(
+        updated, failed, closed, assigned = await IssueService(session, me).bulk(
             [mine.id, theirs.id, untaken.id], action="status", status="done", note="done!"
         )
 
@@ -600,6 +604,7 @@ class TestBulk:
         assert [i.id for i in updated] == [mine.id]
         assert {issue_id for issue_id, _ in failed} == {theirs.id, untaken.id}
         assert [i.id for i in closed] == [mine.id]
+        assert assigned == []
 
     async def test_a_superuser_can_close_everything_and_assign_in_bulk(
         self, session: AsyncSession
@@ -609,17 +614,17 @@ class TestBulk:
         boss, worker = await _superuser(session), await _manager(session)
         service = IssueService(session, boss)
 
-        updated, failed, _ = await service.bulk(
+        updated, failed, _, assigned = await service.bulk(
             [first.id, second.id], action="assign", assignee_id=worker.id
         )
-        assert len(updated) == 2 and failed == []
+        assert len(updated) == 2 and failed == [] and len(assigned) == 2
 
-        _, failed, closed = await service.bulk(
+        _, failed, closed, _ = await service.bulk(
             [first.id, second.id], action="status", status="done"
         )
         assert failed == [] and len(closed) == 2
         # Already done: closing again is not "newly closed".
-        _, _, closed_again = await service.bulk([first.id], action="status", status="done")
+        _, _, closed_again, _ = await service.bulk([first.id], action="status", status="done")
         assert closed_again == []
 
     async def test_duplicates_and_unknown_ids_are_handled(self, session: AsyncSession) -> None:
@@ -627,7 +632,7 @@ class TestBulk:
         boss = await _superuser(session)
         ghost = uuid.uuid4()
 
-        updated, failed, _ = await IssueService(session, boss).bulk(
+        updated, failed, _, _ = await IssueService(session, boss).bulk(
             [issue.id, issue.id, ghost], action="status", status="in_progress"
         )
 

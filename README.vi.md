@@ -101,7 +101,7 @@ Chạy `./scripts/run.sh --help` để xem toàn bộ cờ hỗ trợ (`--fresh`
 
 ### Triển khai bằng image dựng sẵn
 
-Image `linux/amd64` được build tự động và phát hành lên GHCR sau mỗi lần push lên `master` (`ghcr.io/quanblue/wiki-hub-backend` và `ghcr.io/quanblue/wiki-hub-frontend`). Trên máy chủ không cần mã nguồn, chỉ cần sao chép [`docker-compose.release.yml`](docker-compose.release.yml) và `.env` (từ [`.env.example`](.env.example)), cấu hình các khóa bí mật, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS` và `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, rồi chạy:
+Image `linux/amd64` được phát hành lên GHCR (`ghcr.io/quanblue/wiki-hub-backend` và `ghcr.io/quanblue/wiki-hub-frontend`): các tag release `vX.Y.Z` xuất bản các tag phiên bản cùng `latest` (chỉ bản ổn định), còn các commit lên `master` xuất bản `edge` và `sha-<short>`. Trên máy chủ không cần mã nguồn, chỉ cần sao chép [`docker-compose.release.yml`](docker-compose.release.yml) và `.env` (từ [`.env.example`](.env.example)), cấu hình các khóa bí mật, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS` và `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, rồi chạy:
 
 ```bash
 docker compose -f docker-compose.release.yml pull

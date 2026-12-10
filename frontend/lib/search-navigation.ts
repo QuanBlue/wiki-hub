@@ -53,6 +53,7 @@ const COMMANDS: Record<string, string> = {
   home: "home",
   spaces: "spaces",
   recent: "recent",
+  messages: "messages",
   favorites: "favorites",
   saved: "saved",
   issues: "issues",
@@ -86,6 +87,7 @@ export const ACTION_ENTRIES: NavigationEntry[] = [
 export const NAVIGATION_ENTRIES: NavigationEntry[] = [
   { id: "home", href: "/", icon: Home, access: "everyone", keywords: "home dashboard trang chu" },
   { id: "spaces", href: "/spaces", icon: LayoutGrid, access: "everyone", keywords: "spaces directory browse khong gian danh sach" },
+  { id: "messages", href: "/messages", icon: MessageCircle, access: "everyone", keywords: "messages chat dm direct group conversations tin nhan tro chuyen nhom" },
   { id: "recent", href: "/recent", icon: Clock, access: "everyone", keywords: "recent history visited worked on gan day lich su da xem" },
   { id: "favorites", href: "/favorites", icon: Star, access: "everyone", keywords: "favorites favourites starred yeu thich" },
   { id: "saved", href: "/saved", icon: Bookmark, access: "everyone", keywords: "saved bookmarks read later da luu" },

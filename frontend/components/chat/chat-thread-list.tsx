@@ -479,11 +479,10 @@ export function ChatThreadList({
   }, []);
 
   /** Up and down walk the threads, as in a menu. */
-  const onListKey = (event: React.KeyboardEvent) => {
+  const onListKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const items = Array.from(
-      listRef.current?.querySelectorAll<HTMLElement>("[data-thread-item]") ??
-        [],
+      event.currentTarget.querySelectorAll<HTMLElement>("[data-thread-item]"),
     );
     if (!items.length) return;
     event.preventDefault();

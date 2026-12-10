@@ -38,6 +38,7 @@ TAGS_METADATA = [
         "description": "Administrator mailboxes, the request inbox and the public contact form.",
     },
     {"name": "notifications", "description": "A person's own in-app notifications."},
+    {"name": "messages", "description": "Real-time direct and group messaging between users."},
     {"name": "roles", "description": "Roles and permission assignments."},
     {"name": "spaces", "description": "Top-level documentation areas."},
     {"name": "pages", "description": "Hierarchical documentation pages."},

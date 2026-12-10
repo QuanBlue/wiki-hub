@@ -38,6 +38,7 @@ import {
   Loader2,
   Lock,
   Megaphone,
+  MessageCircle,
   Moon,
   MoreHorizontal,
   Network,
@@ -253,18 +254,26 @@ const ROLE_OPTIONS: Array<{
   },
 ];
 
+type SettingsTabId =
+  | "general"
+  | "sidebar"
+  | "announcement"
+  | "appearance"
+  | "login"
+  | "seasonal";
+
 const SETTINGS_TABS: Array<{
-  id: "appearance" | "seasonal" | "general" | "sidebar" | "announcement" | "login";
+  id: SettingsTabId;
   labelEn: string;
   labelVi: string;
   icon: LucideIcon;
 }> = [
-  { id: "appearance", labelEn: "Theme & Branding", labelVi: "Giao diện & Thương hiệu", icon: Palette },
-  { id: "seasonal", labelEn: "Seasonal Effects", labelVi: "Hiệu ứng lễ hội", icon: PartyPopper },
   { id: "general", labelEn: "General & Sessions", labelVi: "Cấu hình chung & Phiên", icon: SlidersHorizontal },
   { id: "sidebar", labelEn: "Sidebar access", labelVi: "Phân quyền thanh bên", icon: ShieldCheck },
   { id: "announcement", labelEn: "System Announcement", labelVi: "Thông báo hệ thống", icon: Volume2 },
+  { id: "appearance", labelEn: "Theme & Branding", labelVi: "Giao diện & Thương hiệu", icon: Palette },
   { id: "login", labelEn: "Sign-in page", labelVi: "Trang đăng nhập", icon: LogIn },
+  { id: "seasonal", labelEn: "Seasonal Effects", labelVi: "Hiệu ứng lễ hội", icon: PartyPopper },
 ];
 
 const ANNOUNCEMENT_LEVEL_OPTIONS: Array<{
@@ -428,6 +437,9 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
   const [publicSharesEnabled, setPublicSharesEnabled] = useState<boolean>(
     settings.overrides.public_shares_enabled ?? settings.effective.public_shares_enabled ?? true,
   );
+  const [chatEnabled, setChatEnabled] = useState<boolean>(
+    settings.overrides.chat_enabled ?? settings.effective.chat_enabled ?? true,
+  );
   const [require2faMode, setRequire2faMode] = useState<RequireTwoFactorMode>(
     settings.overrides.require_2fa_mode ?? settings.effective.require_2fa_mode ?? "off",
   );
@@ -513,9 +525,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
     setSeasonalTheme(initialSeasonalTheme);
   }, [initialSeasonalTheme]);
 
-  const [activeTab, setActiveTab] = useState<
-    "appearance" | "seasonal" | "general" | "sidebar" | "announcement" | "login"
-  >("appearance");
+  const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -523,11 +533,11 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
       const tabParam = params.get("tab") || window.location.hash.replace("#", "");
       if (
         tabParam === "general" ||
-        tabParam === "seasonal" ||
         tabParam === "sidebar" ||
-        tabParam === "appearance" ||
         tabParam === "announcement" ||
-        tabParam === "login"
+        tabParam === "appearance" ||
+        tabParam === "login" ||
+        tabParam === "seasonal"
       ) {
         setActiveTab(tabParam);
       }
@@ -680,6 +690,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
         : null,
       trash_retention_days: trashDays.trim() ? Number(trashDays) : null,
       public_shares_enabled: publicSharesEnabled,
+      chat_enabled: chatEnabled,
       require_2fa_mode: require2faMode,
     });
   }
@@ -743,6 +754,8 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
   const initialTrashDays = settings.overrides.trash_retention_days?.toString() ?? "";
   const initialPublicShares =
     settings.overrides.public_shares_enabled ?? settings.effective.public_shares_enabled ?? true;
+  const initialChatEnabled =
+    settings.overrides.chat_enabled ?? settings.effective.chat_enabled ?? true;
   const initialRequire2faMode: RequireTwoFactorMode =
     settings.overrides.require_2fa_mode ?? settings.effective.require_2fa_mode ?? "off";
   const effectiveTrashDays =
@@ -757,6 +770,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
     sessionTtlHours.trim() !== initialSessionTtl.trim() ||
     trashDays.trim() !== initialTrashDays.trim() ||
     publicSharesEnabled !== initialPublicShares ||
+    chatEnabled !== initialChatEnabled ||
     require2faMode !== initialRequire2faMode;
 
   const normalizeSidebar = (perms?: SidebarPermissions | null) => ({
@@ -1193,6 +1207,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
                       setSessionTtlHours("");
                       setTrashDays("");
                       setPublicSharesEnabled(settings.effective.public_shares_enabled ?? true);
+                      setChatEnabled(settings.effective.chat_enabled ?? true);
                       setRequire2faMode(settings.effective.require_2fa_mode ?? "off");
                     }}
                   >
@@ -1655,6 +1670,79 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
                         {publicSharesEnabled
                           ? t("adminSettings.publicSharesEnabledBadge")
                           : t("adminSettings.publicSharesDisabledBadge")}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Section 5: User-to-user messaging */}
+                <div
+                  id="chat-feature-settings"
+                  className="border-border bg-surface-sunken/40 rounded-xl border p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="border-primary/20 bg-primary-subtle text-primary flex size-9 items-center justify-center rounded-lg border shrink-0">
+                        <MessageCircle className="size-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-foreground text-sm sm:text-base font-semibold">
+                          {t("adminSettings.chatTitle")}
+                        </h4>
+                        <p className="text-muted-foreground mt-0.5 text-xs max-w-xl">
+                          {t("adminSettings.chatDescription")}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge
+                      variant={chatEnabled ? "success" : "neutral"}
+                      className="text-[11px] font-medium shadow-2xs"
+                    >
+                      {chatEnabled
+                        ? t("adminSettings.chatEnabledBadge")
+                        : t("adminSettings.chatDisabledBadge")}
+                    </Badge>
+                  </div>
+
+                  <div className="border-border bg-surface rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <span className="text-foreground text-xs font-semibold">
+                        {t("adminSettings.chatEnableLabel")}
+                      </span>
+                      <p className="text-muted-foreground text-[11px]">
+                        {t("adminSettings.chatHelp")}
+                      </p>
+                    </div>
+
+                    <label
+                      className={cn(
+                        "border-border bg-surface has-disabled:opacity-60 flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 select-none self-start sm:self-center shrink-0",
+                        "has-disabled:cursor-not-allowed",
+                        "has-not-disabled:hover:bg-surface-hover has-not-disabled:hover:border-border-strong",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-checked={chatEnabled}
+                        aria-label={t("adminSettings.chatEnableLabel")}
+                        checked={chatEnabled}
+                        disabled={pending}
+                        onChange={(event) =>
+                          setChatEnabled(event.target.checked)
+                        }
+                        className="peer sr-only"
+                      />
+                      <span
+                        aria-hidden
+                        className="bg-border-strong peer-checked:bg-success relative h-4 w-7 shrink-0 rounded-full transition-colors duration-150"
+                      >
+                        <span className="bg-surface absolute top-0.5 left-0.5 size-3 rounded-full shadow-sm transition-transform duration-150 peer-checked:translate-x-3" />
+                      </span>
+                      <span>
+                        {chatEnabled
+                          ? t("adminSettings.chatEnabledBadge")
+                          : t("adminSettings.chatDisabledBadge")}
                       </span>
                     </label>
                   </div>

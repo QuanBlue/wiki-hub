@@ -1,0 +1,252 @@
+"""Pydantic v2 schemas for real-time user-to-user messaging."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+ALLOWED_REACTION_EMOJIS: tuple[str, ...] = ("👍", "❤️", "😂", "😮", "😢", "😡")
+MAX_MESSAGE_LENGTH = 4000
+MAX_ATTACHMENTS_PER_MESSAGE = 10
+MAX_GROUP_MEMBERS = 100
+MAX_GROUP_TITLE_LENGTH = 120
+
+ConversationKind = Literal["direct", "group"]
+ConversationFilter = Literal["all", "unread", "groups"]
+ParticipantRole = Literal["owner", "admin", "member"]
+MessageKind = Literal["text", "system"]
+MediaKind = Literal["images", "files"]
+
+
+class ChatUserRead(BaseModel):
+    """Minimal user identity + live presence for messaging views."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    username: str
+    full_name: str = ""
+    avatar_url: str | None = None
+    avatar_content_type: str | None = None
+    avatar_crop: dict[str, float] | None = None
+    avatar_updated_at: datetime | None = None
+    is_online: bool = False
+    last_active_at: datetime | None = None
+    status_emoji: str = ""
+    status_text: str = ""
+    status_expires_at: datetime | None = None
+
+
+class ChatParticipantRead(BaseModel):
+    """Participant inside a conversation, including their read cursor."""
+
+    user: ChatUserRead
+    role: ParticipantRole
+    joined_at: datetime
+    last_read_message_id: uuid.UUID | None = None
+    last_read_at: datetime | None = None
+
+
+class ChatAttachmentRead(BaseModel):
+    """File or image attached to a chat message."""
+
+    id: uuid.UUID
+    message_id: uuid.UUID
+    filename: str
+    content_type: str
+    size_bytes: int
+    is_image: bool
+    content_url: str
+    created_at: datetime
+
+
+class ChatReactorRead(BaseModel):
+    """A person who reacted to a message."""
+
+    user_id: uuid.UUID
+    username: str
+    full_name: str = ""
+
+
+class ChatReactionSummary(BaseModel):
+    """Aggregated emoji reaction pill on a message."""
+
+    emoji: str
+    count: int
+    reacted_by_me: bool
+    users: list[ChatReactorRead] = Field(default_factory=list)
+
+
+class ChatReplyPreview(BaseModel):
+    """Compact quoted message attached to a reply."""
+
+    id: uuid.UUID
+    sender_id: uuid.UUID | None = None
+    sender_name: str
+    body: str = ""
+    is_deleted: bool = False
+    attachment_count: int = 0
+
+
+class ChatSharedPageRead(BaseModel):
+    """Rich preview card for a WikiHub page shared inside a chat message.
+
+    ``accessible=False`` never exposes ``title``, ``slug``, ``space_key`` or
+    ``excerpt`` so private spaces/restricted pages do not leak across chat.
+    """
+
+    id: uuid.UUID
+    accessible: bool
+    title: str | None = None
+    slug: str | None = None
+    space_key: str | None = None
+    space_name: str | None = None
+    excerpt: str | None = None
+
+
+class ChatMessageRead(BaseModel):
+    """Single message returned by the API and over the real-time SSE stream."""
+
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    sender_id: uuid.UUID | None = None
+    sender: ChatUserRead | None = None
+    kind: MessageKind
+    body: str
+    system_event: dict[str, Any] | None = None
+    reply_to_id: uuid.UUID | None = None
+    reply_to: ChatReplyPreview | None = None
+    shared_page: ChatSharedPageRead | None = None
+    attachments: list[ChatAttachmentRead] = Field(default_factory=list)
+    reactions: list[ChatReactionSummary] = Field(default_factory=list)
+    edited_at: datetime | None = None
+    deleted_at: datetime | None = None
+    created_at: datetime
+
+
+class ChatConversationRead(BaseModel):
+    """Conversation row with participant roster, latest message preview & mute state."""
+
+    id: uuid.UUID
+    kind: ConversationKind
+    title: str | None = None
+    avatar_url: str | None = None
+    avatar_updated_at: datetime | None = None
+    participants: list[ChatParticipantRead] = Field(default_factory=list)
+    last_message: ChatMessageRead | None = None
+    last_message_at: datetime | None = None
+    unread_count: int = 0
+    muted_until: datetime | None = None
+    is_muted: bool = False
+    created_at: datetime
+
+
+class ChatSummaryRead(BaseModel):
+    """Global top-bar badge summary."""
+
+    chat_enabled: bool = True
+    unread_conversations: int = 0
+    unread_messages: int = 0
+
+
+class ChatMessagePage(BaseModel):
+    """Chronological slice of messages with bidirectional cursor flags."""
+
+    items: list[ChatMessageRead]
+    has_more_before: bool = False
+    has_more_after: bool = False
+
+
+class ChatSearchHitRead(BaseModel):
+    """Search match returned by ``GET /api/v1/messages/search``."""
+
+    message: ChatMessageRead
+    conversation_title: str
+
+
+class DirectConversationCreate(BaseModel):
+    user_id: uuid.UUID
+
+
+class GroupConversationCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=MAX_GROUP_TITLE_LENGTH)
+    member_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_GROUP_MEMBERS)
+
+    @field_validator("title")
+    @classmethod
+    def _clean_title(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Group name cannot be empty.")
+        return stripped
+
+
+class GroupConversationUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=MAX_GROUP_TITLE_LENGTH)
+
+    @field_validator("title")
+    @classmethod
+    def _clean_title(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Group name cannot be empty.")
+        return stripped
+
+
+class GroupMembersAdd(BaseModel):
+    user_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_GROUP_MEMBERS)
+
+
+class ConversationMuteUpdate(BaseModel):
+    #: ``None`` unmutes; a future timestamp mutes until that time (year 9999 = indefinite).
+    muted_until: datetime | None = None
+
+
+class MessageCreate(BaseModel):
+    body: str = Field(default="", max_length=MAX_MESSAGE_LENGTH)
+    reply_to_id: uuid.UUID | None = None
+    shared_page_id: uuid.UUID | None = None
+
+
+class MessageUpdate(BaseModel):
+    body: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+
+    @field_validator("body")
+    @classmethod
+    def _clean_body(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Message cannot be empty.")
+        return stripped
+
+
+class ReactionToggle(BaseModel):
+    emoji: str = Field(min_length=1, max_length=16)
+
+    @field_validator("emoji")
+    @classmethod
+    def _check_allowed_emoji(cls, value: str) -> str:
+        if value not in ALLOWED_REACTION_EMOJIS:
+            raise ValueError("Unsupported reaction emoji.")
+        return value
+
+
+class ReadReceiptUpdate(BaseModel):
+    message_id: uuid.UUID | None = None
+
+
+class TypingUpdate(BaseModel):
+    is_typing: bool
+
+
+class PresenceHeartbeatRequest(BaseModel):
+    active: bool = True
+
+
+class PresenceStatusRead(BaseModel):
+    user_id: uuid.UUID
+    is_online: bool
+    last_active_at: datetime | None = None

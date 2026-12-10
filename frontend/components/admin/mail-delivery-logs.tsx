@@ -58,6 +58,7 @@ const KIND_KEYS: Record<MailLogKind, string> = {
   issue_created: "adminMail.logsKindIssueCreated",
   issue_assigned: "adminMail.logsKindIssueAssigned",
   issue_closed: "adminMail.logsKindIssueClosed",
+  two_factor_otp: "adminMail.logsKindTwoFactorOtp",
 };
 
 const ALL_KINDS = Object.keys(KIND_KEYS) as MailLogKind[];

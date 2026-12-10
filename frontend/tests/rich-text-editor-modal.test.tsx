@@ -427,6 +427,9 @@ describe("audio preview", () => {
 
   async function audioElement() {
     await screen.findByRole("img", { name: "Animated audio waveform" });
+    // Clear mount-time rAFs scheduled by editor extensions (e.g., table sticky headers)
+    // so tests measure only the waveform frames requested after playback begins.
+    frames.length = 0;
     return document.querySelector("audio") as HTMLAudioElement;
   }
 

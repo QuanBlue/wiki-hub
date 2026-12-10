@@ -21,6 +21,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
+from app.core.redis import close_redis
 from app.db.session import dispose_engine
 
 
@@ -48,3 +49,4 @@ async def client(app) -> AsyncIterator[AsyncClient]:
 async def cleanup_engine():
     yield
     await dispose_engine()
+    await close_redis()

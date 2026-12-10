@@ -60,8 +60,8 @@ export function ScrollToTop() {
       size="icon"
       className={cn(
         // Lifted above anything docked to the bottom of the screen (the
-        // pinned comment box publishes its height as --wh-bottom-dock).
-        "fixed right-8 bottom-[calc(2rem+var(--wh-bottom-dock,0px))] z-50 rounded-full shadow-md transition-all duration-300",
+        // pinned comment box or the messenger dock).
+        "fixed right-8 bottom-[calc(2rem+max(var(--wh-bottom-dock,0px),var(--wh-messenger-dock-offset,0px)))] z-50 rounded-full shadow-md transition-all duration-300",
         isVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-4 pointer-events-none",

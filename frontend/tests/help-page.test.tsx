@@ -270,7 +270,7 @@ describe("A Help topic", () => {
       "href",
       "/help/attachments#importing-documents",
     );
-    expect(within(pager).getByRole("link", { name: /Next/ })).toHaveAttribute("href", "#notifications");
+    expect(within(pager).getByRole("link", { name: /Next/ })).toHaveAttribute("href", "#two-factor-auth");
   });
 
   it("has no previous guide at the very first, and no next at the very last", async () => {

@@ -159,6 +159,7 @@ export interface InstanceInfo {
   /** How long a deleted page can still be restored from its space's Trash. */
   trash_retention_days?: number;
   public_shares_enabled?: boolean;
+  chat_enabled?: boolean;
   announcement?: SystemAnnouncement | null;
   seasonal_theme?: ActiveSeasonalTheme;
   login_panel?: LoginPanel;
@@ -410,15 +411,29 @@ export interface LoginResponse {
   requires_2fa?: boolean;
   requires_2fa_setup?: boolean;
   challenge_token?: string | null;
+  email_otp_available?: boolean;
+  masked_email?: string | null;
 }
 
 export type RequireTwoFactorMode = "off" | "admins" | "all";
+
+export type TwoFactorVerifyMethod = "totp" | "email" | "recovery";
 
 export interface TwoFactorStatus {
   enabled: boolean;
   enabled_at: string | null;
   recovery_codes_remaining: number;
   enforced: boolean;
+  email_otp_available?: boolean;
+  has_deliverable_email?: boolean;
+  masked_email?: string | null;
+}
+
+export interface TwoFactorEmailOtpSendResponse {
+  sent: boolean;
+  masked_email: string;
+  expires_in_seconds: number;
+  resend_after_seconds: number;
 }
 
 export interface TwoFactorSetupResponse {
@@ -562,7 +577,8 @@ export type MailLogKind =
   | "space_access"
   | "issue_created"
   | "issue_assigned"
-  | "issue_closed";
+  | "issue_closed"
+  | "two_factor_otp";
 
 export interface MailLogRecipient {
   to_email: string;
@@ -1096,6 +1112,7 @@ export interface SiteSettingsOverrides {
   session_ttl_hours: number | null;
   trash_retention_days: number | null;
   public_shares_enabled?: boolean | null;
+  chat_enabled?: boolean | null;
   require_2fa_mode?: RequireTwoFactorMode | null;
 }
 
@@ -1118,6 +1135,7 @@ export interface EffectiveSettings {
   session_ttl_hours: number;
   trash_retention_days: number;
   public_shares_enabled?: boolean;
+  chat_enabled?: boolean;
   require_2fa_mode?: RequireTwoFactorMode;
 }
 
@@ -1289,6 +1307,8 @@ export interface StorageObject {
     | "page_attachment"
     | "avatar"
     | "issue_attachment"
+    | "chat_attachment"
+    | "chat_avatar"
     | "import_archive"
     | "document_import"
     | "backup_archive"
@@ -2010,3 +2030,163 @@ export interface SavePageAsTemplatePayload {
   icon?: string;
   scope: "space" | "global";
 }
+
+// ---------------------------------------------------------------------------
+// User-to-User Messaging
+// ---------------------------------------------------------------------------
+
+export interface ChatUser {
+  id: string;
+  username: string;
+  full_name: string;
+  avatar_url: string | null;
+  avatar_content_type?: string | null;
+  avatar_crop?: { zoom: number; x: number; y: number } | null;
+  avatar_updated_at?: string | null;
+  is_online: boolean;
+  last_active_at: string | null;
+  status_emoji?: string;
+  status_text?: string;
+  status_expires_at?: string | null;
+}
+
+export type ChatParticipantRole = "owner" | "admin" | "member";
+
+export interface ChatParticipant {
+  user: ChatUser;
+  role: ChatParticipantRole;
+  joined_at: string;
+  last_read_message_id: string | null;
+  last_read_at: string | null;
+}
+
+export interface ChatAttachment {
+  id: string;
+  message_id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  is_image: boolean;
+  content_url: string;
+  created_at: string;
+}
+
+export interface ChatReactor {
+  user_id: string;
+  username: string;
+  full_name: string;
+}
+
+export interface ChatReactionSummary {
+  emoji: string;
+  count: number;
+  reacted_by_me: boolean;
+  users: ChatReactor[];
+}
+
+export interface ChatReplyPreview {
+  id: string;
+  sender_id: string | null;
+  sender_name: string;
+  body: string;
+  is_deleted: boolean;
+  attachment_count: number;
+}
+
+export interface ChatSharedPage {
+  id: string;
+  accessible: boolean;
+  title: string | null;
+  slug: string | null;
+  space_key: string | null;
+  space_name: string | null;
+  excerpt: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string | null;
+  sender: ChatUser | null;
+  kind: "text" | "system";
+  body: string;
+  system_event: Record<string, unknown> | null;
+  reply_to_id: string | null;
+  reply_to: ChatReplyPreview | null;
+  shared_page: ChatSharedPage | null;
+  attachments: ChatAttachment[];
+  reactions: ChatReactionSummary[];
+  edited_at: string | null;
+  deleted_at: string | null;
+  created_at: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  kind: "direct" | "group";
+  title: string | null;
+  avatar_url: string | null;
+  avatar_updated_at: string | null;
+  participants: ChatParticipant[];
+  last_message: ChatMessage | null;
+  last_message_at: string | null;
+  unread_count: number;
+  muted_until: string | null;
+  is_muted: boolean;
+  created_at: string;
+}
+
+export interface ChatSummary {
+  chat_enabled: boolean;
+  unread_conversations: number;
+  unread_messages: number;
+}
+
+export interface ChatMessagePage {
+  items: ChatMessage[];
+  has_more_before: boolean;
+  has_more_after: boolean;
+}
+
+export interface ChatSearchHit {
+  message: ChatMessage;
+  conversation_title: string;
+}
+
+export type ChatStreamEvent =
+  | { type: "connected" }
+  | { type: "message.new"; conversation_id: string; message: ChatMessage }
+  | { type: "message.updated"; conversation_id: string; message: ChatMessage }
+  | { type: "message.deleted"; conversation_id: string; message: ChatMessage }
+  | {
+      type: "reaction.updated";
+      conversation_id: string;
+      message_id: string;
+      reactions: ChatReactionSummary[];
+    }
+  | {
+      type: "typing";
+      conversation_id: string;
+      user_id: string;
+      username: string;
+      full_name: string;
+      is_typing: boolean;
+    }
+  | {
+      type: "read_receipt";
+      conversation_id: string;
+      user_id: string;
+      last_read_message_id: string;
+      last_read_at: string;
+    }
+  | {
+      type: "conversation.updated";
+      conversation_id: string;
+      removed?: boolean;
+    }
+  | {
+      type: "presence";
+      user_id: string;
+      is_online: boolean;
+      last_active_at: string | null;
+    };

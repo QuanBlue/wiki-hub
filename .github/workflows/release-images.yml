@@ -1,12 +1,12 @@
 # =============================================================================
 # Build and publish the WikiHub container images to GitHub Container Registry.
 #
-# Every push to master publishes:
-#   ghcr.io/<owner>/<repo>-backend   (API + arq worker + migrations, one image)
-#   ghcr.io/<owner>/<repo>-frontend  (Next.js standalone server)
-# tagged `latest` and `sha-<short commit>`. Pushing a `vX.Y.Z` tag also
-# publishes `X.Y.Z` and `X.Y`, creates the GitHub Release (release.yml), and
-# pushes the Helm chart + Artifact Hub metadata to GHCR OCI (chart.yml).
+#   push to main/master -> ghcr.io/<owner>/<repo>-{backend,frontend}:edge, :sha-<short>
+#   tag vX.Y.Z          -> :X.Y.Z, :X.Y, :X (v1+), :latest (stable tags only),
+#                          :sha-<short>, then creates the GitHub Release
+#                          (release.yml) and pushes the Helm chart + Artifact Hub
+#                          metadata to GHCR OCI (chart.yml)
+#   workflow_dispatch   -> publishes only from main/master or a v*.*.* tag
 #
 # A server then runs `docker-compose.release.yml` (pull, no build) or the
 # Helm chart `oci://ghcr.io/<owner>/charts/wiki-hub`.
@@ -18,14 +18,15 @@ name: Release images
 
 on:
   push:
-    branches: [master]
-    tags: ["v*"]
+    branches: [main, master]
+    tags: ["v*.*.*"]
   workflow_dispatch:
 
-# A newer push to the same ref makes an in-flight build of it pointless.
+# A newer push to the same branch makes an in-flight build of it pointless,
+# while release tag runs must never cancel each other.
 concurrency:
-  group: release-images-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-images-${{ startsWith(github.ref, 'refs/tags/v') && format('{0}-{1}', github.ref, github.sha) || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: read
@@ -58,6 +59,10 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     needs: chart-check
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/master' ||
+      startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -87,18 +92,40 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Runs for older commits can finish after newer ones: only the branch tip may move edge.
+      - name: Is this still the branch tip?
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          edge=false
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)"
+            if [[ "$tip" == "$GITHUB_SHA" ]]; then
+              edge=true
+            else
+              echo "::notice::$GITHUB_REF_NAME moved on to $tip: edge is left to that commit"
+            fi
+          fi
+          echo "edge=$edge" >> "$GITHUB_OUTPUT"
+
       # Lower-cases the repository name, which registry paths require.
+      # Default flavor (latest=auto) emits `latest` only for stable semver tags,
+      # never for `edge`, `sha`, or prerelease tags (e.g. v0.2.0-rc.1).
       - id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}-${{ matrix.name }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha
+            type=edge,branch=main,enable=${{ steps.tip.outputs.edge }}
+            type=edge,branch=master,enable=${{ steps.tip.outputs.edge }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            type=sha
 
-      - uses: docker/build-push-action@v6
+      - id: push
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -116,6 +143,21 @@ jobs:
           # Attestation manifests show up as extra "unknown/unknown" entries
           # in the GHCR package page.
           provenance: false
+
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Pushed ${{ matrix.name }}"
+            echo
+            echo "Digest: \`${DIGEST}\`"
+            echo
+            echo '```'
+            echo "${TAGS}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   release:
     needs: build
