@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.2.0 (2026-12-10)
+
+Feature release adding real-time user-to-user messaging, two-factor email OTP fallback, separated release/edge image tagging, and 100% unit test coverage:
+- **Real-time User-to-User Messaging**: Direct 1-on-1 and group chat from the top-bar Messenger popover, floating mini dock, profile cards, `:messages`, and full `/messages` workspace, with multi-file/image uploads, permission-checked WikiHub page sharing, reactions, quoted replies, edit/unsend, live presence, typing indicators, seen receipts, thread muting, group management, and admin `chat_enabled` controls.
+- **Two-Factor Email OTP Fallback**: Optional email OTP delivery during 2FA sign-in when an admin SMTP mailbox is active, with masked email display, rate limiting, audit events, delivery logs, and an extended 10-minute challenge window.
+- **Validation, Polish & Release Tagging**: Space names may now begin with Unicode letters or digits; navigation progress, holiday loaders, and container tagging (`:latest` on releases, `:edge` on `master`) were refined; and backend + frontend test suites reached 100% line coverage.
 
 ## v0.1.0 (2026-12-08)
 
