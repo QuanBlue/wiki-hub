@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.0 (2026-12-11)
+
+Feature release introducing real-time multi-user collaborative page editing, a full categorized chat emoji picker with in-chat wiki page quick view, and improved Ctrl+K search ranking:
+- **Real-Time Collaborative Page Editing**: Built on Yjs CRDT (`yjs`, `pycrdt`) directly inside FastAPI WebSockets with Redis Pub/Sub cross-worker sync (`20261211_0001`), following a shared live draft → **Publish** lifecycle that credits co-authors cleanly in revision history (`RevisionCoAuthorsBadge`), syncs title + WYSIWYG body with semantic-token carets, supports Jump-to-cursor presence avatars, locks raw Markdown/HTML source mode whenever multiple editors join, includes a zero-dependency Node WS proxy (`ws-proxy-server.mjs`) and Helm Ingress routing, and provides an admin `collab_enabled` control plus EN/VI Help documentation.
+- **Full Messaging Emoji Picker & Wiki Quick View**: Added a searchable mobile-style `ChatEmojiPicker` (`emojibase-data` with categories and recents), in-chat `WikiPageQuickViewDialog`, and messaging desktop-notification, poll, and timeline polish.
+- **Improved Ctrl+K Search Ranking**: Prioritized title matches (`title_match`) ahead of body hits and simplified the search dialog UX.
 
 ## v0.2.3 (2026-12-10)
 

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- **Real-Time Collaborative Page Editing**: Integrated Yjs (`yjs`, `y-protocols`, `lib0`) and `pycrdt` directly into FastAPI WebSockets (`/api/v1/spaces/{key}/pages/{slug}/collab/ws`) with Redis Pub/Sub cross-worker synchronization, persisted live drafts (`page_collab_states`, Alembic migration `20261211_0001`), and a shared live draft → **Publish** lifecycle (`WikiPage` + clean `PageRevision` attribution via `RevisionCoAuthorsBadge`). Synchronizes page title (`Y.Text`) and Tiptap 3 WYSIWYG body (`Y.XmlFragment`) with semantic-token colored carets and auto-fading name pills (`--wh-collab-1..8`), **Jump to cursor** actions in `PagePresence`, solo Markdown/HTML source mode switching with automatic lock (`workspace.collabSourceModeLocked`) when two or more editors join, offline reconnect buffering with Publish safety guard, an administrator `collab_enabled` toggle (`WIKIHUB_COLLAB_ENABLED`), a zero-dependency Node HTTP/WebSocket proxy (`frontend/scripts/ws-proxy-server.mjs`), Helm Ingress `/api/v1` WebSocket routing, bilingual EN/VI Help documentation & AI Help knowledge JSON, and 100% unit/integration coverage across all collaboration modules.
+- **Full Searchable Messaging Emoji Picker & Wiki Quick View (`ChatEmojiPicker`, `WikiPageQuickViewDialog`)**: Replaced the compact reaction list with a full categorized, searchable emoji picker backed by `emojibase-data` and per-browser recent history, plus added an in-chat quick-view dialog so users can inspect shared wiki pages directly without leaving `/messages` or the floating chat dock.
+
+### Changed
+- **Ctrl+K Search Ranking & Simplified Search UX**: Prioritized page title matches (`title_match`) in search ranking and streamlined the `Ctrl`/`⌘`+`K` search dialog by removing legacy filter-syntax complexity while updating documentation and screenshots.
+- **Messaging Desktop Alerts, Polls & Timeline Polish**: Refined native desktop message notification handling, poll interactions, floating dock behavior, and composer/timeline styling.
+
+### Fixed
+- Guarded `PageReaderPane` contributor rendering against non-array payloads and eliminated nested button markup inside `RevisionCoAuthorsBadge` rows in revision history.
+
+### Security
+- Enforced WebSocket handshake and 30-second keepalive revalidation across JWTs, `SessionService.require_active`, `AuthService.get_active_user`, `collab_enabled`, `can_edit_page`, and active space checks; blocked Admin Impersonation in live collaboration (`4403`); and capped collaborative connections (8 per user, 30 per page) and WebSocket frame payloads (2 MB).
+
 ## [0.2.3] - 2026-12-10
 
 ### Added
@@ -80,7 +96,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.0...v0.2.1
