@@ -55,8 +55,9 @@ describe("PagePresence", () => {
     expect(editingGroup).toHaveTextContent("Editing(1)");
     expect(viewingGroup).toHaveTextContent("Viewing(1)");
 
-    // Bob has editing pencil indicator
+    // Bob has editing pencil indicator with unclipped container
     expect(screen.getByTitle("Editing")).toBeInTheDocument();
+    expect(editingGroup?.querySelector("button")?.className).toContain("overflow-visible");
   });
 
   it("can show avatars without the summary label", () => {

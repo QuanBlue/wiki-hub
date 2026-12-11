@@ -628,3 +628,46 @@ async def test_ensure_loaded_recovers_empty_corrupt_seed_and_broadcasts_seed_sna
         assert any(isinstance(c, dict) and c.get("type") == "seeded" for c in ctrl_frames)
 
     hub.clear()
+
+
+@pytest.mark.asyncio
+async def test_ensure_loaded_recovers_empty_paragraph_even_when_marked_dirty() -> None:
+    from app.modules.collab.room import _doc_has_prosemirror_content, _xml_node_has_content
+
+    assert _xml_node_has_content("plain-non-yjs") is False
+
+    empty_para_doc = pycrdt.Doc()
+    empty_para_doc["title"] = pycrdt.Text("SSH Dev")
+    empty_frag = empty_para_doc.get("prosemirror", type=pycrdt.XmlFragment)
+    empty_para = pycrdt.XmlElement("paragraph")
+    empty_frag.children.append(empty_para)
+    empty_para.children.append(pycrdt.XmlText("   "))
+    assert _doc_has_prosemirror_content(empty_para_doc) is False
+
+    table_doc = pycrdt.Doc()
+    table_frag = table_doc.get("prosemirror", type=pycrdt.XmlFragment)
+    table_frag.children.append(pycrdt.XmlElement("table"))
+    assert _doc_has_prosemirror_content(table_doc) is True
+
+    hub = CollabHub()
+    page_id = uuid.uuid4()
+    t1 = datetime.now(UTC)
+    dirty_empty_row = MagicMock(
+        seeded=True,
+        has_unpublished_changes=True,
+        base_updated_at=t1,
+        yjs_state=empty_para_doc.get_update(),
+        contributor_ids=["u1"],
+        last_editor_id=None,
+        updated_at=t1,
+    )
+    room = hub.get_room(page_id)
+    await hub.ensure_loaded(
+        room,
+        page_updated_at=t1,
+        has_initial_content=True,
+        session=MagicMock(scalar=AsyncMock(return_value=dirty_empty_row)),
+    )
+    assert room.seeded is False
+    assert room.has_unpublished_changes is False
+    hub.clear()

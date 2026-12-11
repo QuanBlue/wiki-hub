@@ -1411,14 +1411,15 @@ describe("SpaceWorkspace editing", () => {
     expect(screen.getByRole("alertdialog", { name: "Overwrite recent changes?" })).toBeInTheDocument();
   });
 
-  it("shows another active editor while editing", async () => {
+  it("shows another active editor in PagePresence while editing without a duplicate banner", async () => {
     presence.users = [{
       user_id: "other", username: "bob", full_name: "Bob", state: "editing",
       last_seen: "2026-03-04T06:00:00Z",
     }];
     const { actor } = renderWorkspace({ currentPage: GUIDES });
     await startEditing(actor);
-    expect(screen.getByText(/Bob.*editing/)).toBeInTheDocument();
+    expect(screen.queryByTestId("concurrent-editing-banner")).toBeNull();
+    expect(screen.getByText("(1)")).toBeInTheDocument();
   });
 
   it("copies the page link with the keyboard shortcut", async () => {

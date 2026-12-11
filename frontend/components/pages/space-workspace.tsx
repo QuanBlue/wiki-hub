@@ -914,7 +914,6 @@ export function SpaceWorkspace({
                 setPreviewLayout={editor.setPreviewLayout}
                 conflictNotice={editor.conflictNotice}
                 activeUsers={activeUsers}
-                otherEditors={otherEditors}
                 onSubmit={editor.savePage}
                 onUpdateTitleDraft={editor.updateTitleDraft}
                 onUpdateDraftContent={editor.updateDraftContent}

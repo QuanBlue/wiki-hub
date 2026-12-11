@@ -8,6 +8,7 @@ import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import {
+  absolutePositionToRelativePosition,
   relativePositionToAbsolutePosition,
   setMeta,
   ySyncPluginKey,
@@ -128,9 +129,26 @@ interface AwarenessLastSelectionEntry {
   head?: ReturnType<typeof Y.relativePositionToJSON> | Y.RelativePosition;
 }
 
+interface CachedPeerCursor {
+  clientId: number;
+  user: Record<string, unknown>;
+  anchor: ReturnType<typeof Y.relativePositionToJSON>;
+  head: ReturnType<typeof Y.relativePositionToJSON>;
+}
+
+function normalizeRelPos(
+  pos: ReturnType<typeof Y.relativePositionToJSON> | Y.RelativePosition,
+): ReturnType<typeof Y.relativePositionToJSON> {
+  return pos instanceof Y.RelativePosition
+    ? Y.relativePositionToJSON(pos)
+    : pos;
+}
+
 function buildIdleCollabDecorations(
   state: import("@tiptap/pm/state").EditorState,
   awareness: Awareness,
+  cachedPeerCursors: Map<string, CachedPeerCursor>,
+  syncCachedCursors: (localClientId: number) => void,
 ): DecorationSet {
   const ystate = ySyncPluginKey.getState(state);
   if (
@@ -146,34 +164,39 @@ function buildIdleCollabDecorations(
   }
 
   const y = ystate.doc;
-  const decorations: Decoration[] = [];
-  const maxSize = Math.max(state.doc.content.size - 1, 0);
+  syncCachedCursors(y.clientID);
 
+  const activeUserIds = new Set<string>();
   awareness.getStates().forEach((rawState, clientId) => {
     if (clientId === y.clientID || !rawState) return;
     const aw = rawState as {
       cursor?: unknown;
       user?: Record<string, unknown> | null;
-      lastSelection?: Record<string, AwarenessLastSelectionEntry> | null;
     };
-    // Active focused cursors are already rendered live by yCursorPlugin.
-    if (aw.cursor != null) return;
-    const lastSel = aw.lastSelection?.prosemirror;
-    if (!lastSel?.anchor || !lastSel.head) return;
+    if (aw.cursor != null) {
+      const uid =
+        typeof aw.user?.id === "string" && aw.user.id
+          ? aw.user.id
+          : String(clientId);
+      activeUserIds.add(uid);
+    }
+  });
 
-    const user: Record<string, unknown> = { ...(aw.user ?? {}) };
+  const decorations: Decoration[] = [];
+  const maxSize = Math.max(state.doc.content.size - 1, 0);
+  const fallbackPos = Math.min(1, maxSize);
+
+  cachedPeerCursors.forEach((entry, userId) => {
+    // Active focused cursors are already rendered live by yCursorPlugin.
+    if (activeUserIds.has(userId)) return;
+
+    const user: Record<string, unknown> = { ...entry.user };
     if (typeof user.name !== "string" || !user.name) {
-      user.name = `User: ${clientId}`;
+      user.name = `User: ${entry.clientId}`;
     }
 
-    const relAnchor =
-      lastSel.anchor instanceof Y.RelativePosition
-        ? lastSel.anchor
-        : Y.createRelativePositionFromJSON(lastSel.anchor);
-    const relHead =
-      lastSel.head instanceof Y.RelativePosition
-        ? lastSel.head
-        : Y.createRelativePositionFromJSON(lastSel.head);
+    const relAnchor = Y.createRelativePositionFromJSON(entry.anchor);
+    const relHead = Y.createRelativePositionFromJSON(entry.head);
 
     const resolvedAnchor = relativePositionToAbsolutePosition(
       y,
@@ -187,10 +210,15 @@ function buildIdleCollabDecorations(
       relHead,
       ystate.binding.mapping,
     );
-    if (resolvedAnchor === null || resolvedHead === null) return;
 
-    const clampedAnchor = Math.min(Math.max(resolvedAnchor, 0), maxSize);
-    const clampedHead = Math.min(Math.max(resolvedHead, 0), maxSize);
+    const clampedHead =
+      resolvedHead !== null
+        ? Math.min(Math.max(resolvedHead, 0), maxSize)
+        : fallbackPos;
+    const clampedAnchor =
+      resolvedAnchor !== null
+        ? Math.min(Math.max(resolvedAnchor, 0), maxSize)
+        : clampedHead;
 
     decorations.push(
       Decoration.widget(
@@ -200,7 +228,7 @@ function buildIdleCollabDecorations(
           el.setAttribute("data-collab-idle", "true");
           return el;
         },
-        { key: `idle-${clientId}`, side: 10 },
+        { key: `idle-${userId}`, side: 10 },
       ),
     );
 
@@ -220,6 +248,51 @@ function buildIdleCollabDecorations(
 }
 
 function createIdleCollabCaretExtension(awareness: Awareness) {
+  const cachedPeerCursors = new Map<string, CachedPeerCursor>();
+  const clientToUserId = new Map<number, string>();
+
+  const syncCachedCursors = (
+    localClientId: number,
+    removedClients?: number[],
+    origin?: unknown,
+  ) => {
+    awareness.getStates().forEach((rawState, clientId) => {
+      if (clientId === localClientId || !rawState) return;
+      const aw = rawState as {
+        cursor?: AwarenessLastSelectionEntry | null;
+        user?: Record<string, unknown> | null;
+        lastSelection?: Record<string, AwarenessLastSelectionEntry> | null;
+        lastCursor?: AwarenessLastSelectionEntry | null;
+      };
+      const user: Record<string, unknown> = { ...(aw.user ?? {}) };
+      const userId =
+        typeof user.id === "string" && user.id ? user.id : String(clientId);
+      clientToUserId.set(clientId, userId);
+
+      const pos = aw.cursor ?? aw.lastSelection?.prosemirror ?? aw.lastCursor;
+      if (pos?.anchor && pos?.head) {
+        cachedPeerCursors.set(userId, {
+          clientId,
+          user,
+          anchor: normalizeRelPos(pos.anchor),
+          head: normalizeRelPos(pos.head),
+        });
+      }
+    });
+
+    // Keep cached last-known carets when a background browser tab hits Yjs
+    // awareness timeout; remove only when the peer explicitly disconnects.
+    if (removedClients && removedClients.length > 0 && origin !== "timeout") {
+      for (const cid of removedClients) {
+        const uid = clientToUserId.get(cid);
+        clientToUserId.delete(cid);
+        if (uid && cachedPeerCursors.get(uid)?.clientId === cid) {
+          cachedPeerCursors.delete(uid);
+        }
+      }
+    }
+  };
+
   return Extension.create({
     name: "wikihubIdleCollabCaret",
     priority: 998,
@@ -228,14 +301,25 @@ function createIdleCollabCaretExtension(awareness: Awareness) {
         new Plugin<DecorationSet>({
           key: idleCollabCaretPluginKey,
           state: {
-            init: (_, state) => buildIdleCollabDecorations(state, awareness),
+            init: (_, state) =>
+              buildIdleCollabDecorations(
+                state,
+                awareness,
+                cachedPeerCursors,
+                syncCachedCursors,
+              ),
             apply: (tr, prevState, _oldState, newState) => {
               const ystate = ySyncPluginKey.getState(newState);
               const meta = tr.getMeta(idleCollabCaretPluginKey) as
                 | { awarenessUpdated?: boolean }
                 | undefined;
               if (ystate?.isChangeOrigin || meta?.awarenessUpdated) {
-                return buildIdleCollabDecorations(newState, awareness);
+                return buildIdleCollabDecorations(
+                  newState,
+                  awareness,
+                  cachedPeerCursors,
+                  syncCachedCursors,
+                );
               }
               if (tr.docChanged) {
                 return prevState.map(tr.mapping, tr.doc);
@@ -248,15 +332,70 @@ function createIdleCollabCaretExtension(awareness: Awareness) {
               idleCollabCaretPluginKey.getState(state) ?? DecorationSet.empty,
           },
           view: (view) => {
-            const onAwarenessChange = () => {
+            let lastPublishedKey = "";
+            const publishLastCursor = (
+              editorView: import("@tiptap/pm/view").EditorView,
+            ) => {
+              if (editorView.isDestroyed) return;
+              const ystate = ySyncPluginKey.getState(editorView.state);
+              if (
+                !ystate ||
+                !ystate.binding ||
+                ystate.binding.invalidContentError !== null ||
+                ystate.snapshot != null ||
+                ystate.prevSnapshot != null ||
+                ystate.binding.mapping.size === 0
+              ) {
+                return;
+              }
+              if (awareness.getLocalState() === null) return;
+              const { anchor: selAnchor, head: selHead } =
+                editorView.state.selection;
+              const anchor = Y.relativePositionToJSON(
+                absolutePositionToRelativePosition(
+                  selAnchor,
+                  ystate.type,
+                  ystate.binding.mapping,
+                ),
+              );
+              const head = Y.relativePositionToJSON(
+                absolutePositionToRelativePosition(
+                  selHead,
+                  ystate.type,
+                  ystate.binding.mapping,
+                ),
+              );
+              const key = JSON.stringify([anchor, head]);
+              if (key !== lastPublishedKey) {
+                lastPublishedKey = key;
+                awareness.setLocalStateField("lastCursor", { anchor, head });
+              }
+            };
+
+            const onAwarenessChange = (
+              { removed }: { removed: number[] },
+              origin: unknown,
+            ) => {
+              if (view.isDestroyed) return;
+              const ystate = ySyncPluginKey.getState(view.state);
+              if (ystate?.doc) {
+                syncCachedCursors(ystate.doc.clientID, removed, origin);
+              }
+              setMeta(view, idleCollabCaretPluginKey, {
+                awarenessUpdated: true,
+              });
+            };
+            awareness.on("change", onAwarenessChange);
+            queueMicrotask(() => {
               if (!view.isDestroyed) {
+                publishLastCursor(view);
                 setMeta(view, idleCollabCaretPluginKey, {
                   awarenessUpdated: true,
                 });
               }
-            };
-            awareness.on("change", onAwarenessChange);
+            });
             return {
+              update: publishLastCursor,
               destroy: () => {
                 awareness.off("change", onAwarenessChange);
               },

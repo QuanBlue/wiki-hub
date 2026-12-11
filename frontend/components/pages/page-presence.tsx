@@ -201,14 +201,14 @@ export function PagePresence({
         {isEditing ? (
           <span
             className={cn(
-              "absolute -bottom-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full ring-1 ring-background shadow-xs",
+              "absolute -bottom-0.5 -right-0.5 z-10 flex size-3.5 items-center justify-center rounded-full ring-1 ring-background shadow-xs",
               slot
                 ? "bg-[var(--wh-collab-color)] text-white dark:text-slate-950"
                 : "bg-warning text-white",
             )}
             title={t("workspace.presenceEditing")}
           >
-            <Pencil className="size-1.5" />
+            <Pencil className="size-2" aria-hidden />
           </span>
         ) : null}
       </div>
@@ -225,7 +225,7 @@ export function PagePresence({
                 data-collab-slot={slot ? String(slot) : undefined}
                 onClick={() => onJumpToUser(user.user_id, displayName)}
                 aria-label={jumpLabel}
-                className="relative cursor-pointer rounded-full ring-2 ring-background transition-transform duration-150 hover:z-30 hover:scale-110 active:scale-95 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="relative cursor-pointer overflow-visible rounded-full ring-2 ring-background transition-transform duration-150 hover:z-30 hover:scale-110 active:scale-95 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {avatarContent}
               </button>
@@ -245,7 +245,7 @@ export function PagePresence({
         openOnHover
         popoverAlign="end"
         statusBadge={statusBadge}
-        className="relative rounded-full ring-2 ring-background transition-transform duration-150 hover:z-30 hover:scale-110 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative overflow-visible rounded-full ring-2 ring-background transition-transform duration-150 hover:z-30 hover:scale-110 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-ring"
       >
         {avatarContent}
       </UserProfileTrigger>

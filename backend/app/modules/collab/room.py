@@ -56,9 +56,19 @@ def collab_channel(page_id: uuid.UUID) -> str:
     return f"{_CHANNEL_PREFIX}{page_id}"
 
 
+def _xml_node_has_content(node: Any) -> bool:
+    if isinstance(node, pycrdt.XmlText):
+        return bool(str(node).strip())
+    if isinstance(node, pycrdt.XmlElement):
+        if node.tag != "paragraph":
+            return True
+        return any(_xml_node_has_content(child) for child in node.children)
+    return False
+
+
 def _doc_has_prosemirror_content(doc: pycrdt.Doc) -> bool:
     fragment = doc.get("prosemirror", type=pycrdt.XmlFragment)
-    return len(list(fragment.children)) > 0
+    return any(_xml_node_has_content(child) for child in fragment.children)
 
 
 @dataclass
@@ -187,8 +197,7 @@ class CollabHub:
                     if row.yjs_state:
                         candidate_doc.apply_update(row.yjs_state)
                     empty_corrupt_seed = (
-                        not row.has_unpublished_changes
-                        and has_initial_content
+                        has_initial_content
                         and not _doc_has_prosemirror_content(candidate_doc)
                     )
                     if not empty_corrupt_seed:

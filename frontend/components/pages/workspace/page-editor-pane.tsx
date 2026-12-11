@@ -5,15 +5,12 @@ import {
   Clock3,
   Columns2,
   Copy,
-  Crosshair,
   Eye,
-  Pencil,
   RectangleHorizontal,
 } from "lucide-react";
 import type { CSSProperties, FormEvent } from "react";
 import { toast } from "sonner";
 import { PagePresence } from "@/components/pages/page-presence";
-import { Avatar } from "@/components/ui/avatar";
 import {
   RichTextContent,
   RichTextEditor,
@@ -50,7 +47,6 @@ export type PageEditorPaneProps = {
   setPreviewLayout: (layout: "split" | "full") => void;
   conflictNotice: PageSavedEvent | null;
   activeUsers: PresenceUser[];
-  otherEditors: PresenceUser[];
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   onUpdateTitleDraft: (title: string) => void;
   onUpdateDraftContent: (content: string) => void;
@@ -82,7 +78,6 @@ export function PageEditorPane({
   setPreviewLayout,
   conflictNotice,
   activeUsers,
-  otherEditors,
   onSubmit,
   onUpdateTitleDraft,
   onUpdateDraftContent,
@@ -183,77 +178,6 @@ export function PageEditorPane({
               {t("workspace.overwriteAndSave")}
             </Button>
           </div>
-        </div>
-      ) : otherEditors.length > 0 ? (
-        <div
-          data-testid="concurrent-editing-banner"
-          className="border-info/25 border-l-info bg-info-bg/70 dark:bg-info-bg/45 text-foreground flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-l-[3px] px-3.5 py-2 text-xs shadow-2xs"
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="bg-info/15 text-info relative flex size-6 shrink-0 items-center justify-center rounded-full">
-              <Pencil className="size-3" aria-hidden />
-              <span
-                aria-hidden
-                className="bg-info absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-background motion-safe:animate-pulse"
-              />
-            </span>
-            <div className="flex shrink-0 items-center -space-x-1.5">
-              {otherEditors.slice(0, 3).map((editorUser) => {
-                const slot = collabUserSlots?.[editorUser.user_id];
-                return (
-                  <div
-                    key={editorUser.user_id}
-                    data-collab-slot={slot ? String(slot) : undefined}
-                    className="rounded-full"
-                  >
-                    <Avatar
-                      name={editorUser.full_name}
-                      username={editorUser.username}
-                      src={editorUser.avatar_url}
-                      className={cn(
-                        "size-5 text-[9px] ring-2 ring-background select-none",
-                        slot && "outline-1 outline-[var(--wh-collab-color)]",
-                      )}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <span className="min-w-0 font-medium text-foreground">
-              {t("workspace.concurrentEditingNotice", {
-                name: otherEditors
-                  .map((u) => u.full_name || u.username)
-                  .join(", "),
-              })}
-            </span>
-          </div>
-          {collabSession && onJumpToUser ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              {otherEditors.slice(0, 2).map((editorUser) => {
-                const displayName = editorUser.full_name || editorUser.username;
-                const jumpLabel = t("workspace.jumpToCursor", {
-                  name: displayName,
-                });
-                const shortLabel =
-                  otherEditors.length === 1
-                    ? t("workspace.jumpToCursorShort")
-                    : displayName;
-                return (
-                  <button
-                    key={editorUser.user_id}
-                    type="button"
-                    onClick={() => onJumpToUser(editorUser.user_id, displayName)}
-                    aria-label={shortLabel}
-                    title={jumpLabel}
-                    className="border-border/80 bg-surface/90 text-foreground hover:border-info/45 hover:bg-surface-raised hover:text-info focus-visible:ring-ring inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <Crosshair className="text-info size-3 shrink-0" aria-hidden />
-                    <span>{shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
         </div>
       ) : null}
       <div className="flex items-start justify-between gap-4">

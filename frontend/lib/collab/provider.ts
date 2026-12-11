@@ -95,6 +95,9 @@ export class WikiHubCollabProvider {
 
     this.doc.on("update", this.handleDocUpdate);
     this.awareness.on("update", this.handleAwarenessUpdate);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    }
     this.connect();
   }
 
@@ -142,17 +145,36 @@ export class WikiHubCollabProvider {
     }: { added: number[]; updated: number[]; removed: number[] },
     origin: unknown,
   ): void => {
-    if (origin === this) return;
-    const changed = added.concat(updated).concat(removed);
-    if (changed.length === 0) return;
+    if (origin === this || origin === "timeout") return;
+    // Broadcast only this client's awareness state so local timeout evictions or
+    // echoed remote updates never overwrite our server-cached awareness payload.
+    const localChanged = added
+      .concat(updated)
+      .concat(removed)
+      .filter((id) => id === this.doc.clientID);
+    if (localChanged.length === 0) return;
     const payload = awarenessProtocol.encodeAwarenessUpdate(
       this.awareness,
-      changed,
+      localChanged,
     );
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, COLLAB_MSG_AWARENESS);
     encoding.writeVarUint8Array(encoder, payload);
     this.sendRaw(encoding.toUint8Array(encoder));
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible" &&
+      this.ws &&
+      this.ws.readyState === WebSocket.OPEN
+    ) {
+      const local = this.awareness.getLocalState();
+      if (local !== null) {
+        this.awareness.setLocalState(local);
+      }
+    }
   };
 
   public connect(): void {
@@ -339,6 +361,9 @@ export class WikiHubCollabProvider {
     }
     this.doc.off("update", this.handleDocUpdate);
     this.awareness.off("update", this.handleAwarenessUpdate);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       awarenessProtocol.removeAwarenessStates(
         this.awareness,

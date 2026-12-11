@@ -283,7 +283,7 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
       editor?: import("@tiptap/core").Editor;
     };
     await waitFor(() => {
-      expect(pmB.textContent).toContain("Hello collab");
+      expect(pmB.editor?.getText() ?? pmB.textContent).toContain("Hello collab");
     });
 
     // Live edit on Editor A propagates to Editor B in real time
@@ -295,12 +295,13 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
       pmA.editor?.commands.insertContent(" world");
     });
     await waitFor(() => {
-      expect(pmB.textContent).toContain("Hello world collab");
+      expect(pmB.editor?.getText() ?? pmB.textContent).toContain("Hello world collab");
     });
 
     // Publish remote cursor when Alice is focused vs blurred (cursor: null, lastSelection retained)
     const fragA = docA.getXmlFragment("prosemirror");
-    const relPos = Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(fragA.get(0), 2));
+    const firstText = (fragA.get(0) as Y.XmlElement).get(0);
+    const relPos = Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(firstText, 2));
     act(() => {
       awarenessA.setLocalState({
         user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
@@ -317,12 +318,15 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
       expect(caretEl?.textContent).toContain("Alice");
     });
 
+    const relHead = Y.relativePositionToJSON(
+      Y.createRelativePositionFromTypeIndex(firstText, 6),
+    );
     act(() => {
       awarenessA.setLocalState({
         user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
         cursor: null,
         lastSelection: {
-          prosemirror: { anchor: relPos, head: relPos, time: Date.now(), focused: false },
+          prosemirror: { anchor: relPos, head: relHead, time: Date.now(), focused: false },
         },
       });
     });
@@ -331,14 +335,199 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
       const idleCaretEl = pmB.querySelector('[data-collab-user-id="u-a"]');
       expect(idleCaretEl).not.toBeNull();
       expect(idleCaretEl?.getAttribute("data-collab-idle")).toBe("true");
+      expect(pmB.querySelector(".collaboration-carets__selection")).not.toBeNull();
     });
 
-    // Remove peer awareness completely -> caret disappears
+    // Remove peer awareness explicitly -> caret disappears
     act(() => {
       awarenessProtocol.removeAwarenessStates(awarenessA, [docA.clientID], "disconnect");
     });
     await waitFor(() => {
       expect(pmB.querySelector('[data-collab-user-id="u-a"]')).toBeNull();
+    });
+
+    viewA.unmount();
+    viewB.unmount();
+    awarenessA.destroy();
+    awarenessB.destroy();
+    docA.destroy();
+    docB.destroy();
+  });
+
+  it("seeds merged tables over empty paragraph fragments, publishes initial lastCursor, preserves carets across timeout, and falls back when target node is removed", async () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    const awarenessA = new awarenessProtocol.Awareness(docA);
+    const awarenessB = new awarenessProtocol.Awareness(docB);
+
+    docA.on("update", (update, origin) => {
+      if (origin !== "remote") {
+        Y.applyUpdate(docB, update, "remote");
+      }
+    });
+    docB.on("update", (update, origin) => {
+      if (origin !== "remote") {
+        Y.applyUpdate(docA, update, "remote");
+      }
+    });
+    awarenessA.on(
+      "update",
+      (
+        {
+          added,
+          updated,
+          removed,
+        }: { added: number[]; updated: number[]; removed: number[] },
+        origin: unknown,
+      ) => {
+        if (origin === "remote" || origin === "timeout") return;
+        const local = added.concat(updated).concat(removed).filter((id) => id === docA.clientID);
+        if (local.length === 0) return;
+        awarenessProtocol.applyAwarenessUpdate(
+          awarenessB,
+          awarenessProtocol.encodeAwarenessUpdate(awarenessA, local),
+          "remote",
+        );
+      },
+    );
+
+    // Pre-populate docA with an empty paragraph so editor.isEmpty === true even though fragment.length === 1
+    docA.transact(() => {
+      const frag = docA.getXmlFragment("prosemirror");
+      frag.insert(0, [new Y.XmlElement("paragraph")]);
+    });
+
+    const tableHtml =
+      '<p>Intro</p><table><tbody><tr><th rowspan="2">Loai</th><th>Ten Server</th></tr><tr><td>master84</td></tr></tbody></table><p>Tail</p>';
+    const onSeedApplied = vi.fn();
+    let jumpOnB: ((uid: string) => boolean) | null = null;
+
+    const viewA = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content=""
+          onChange={vi.fn()}
+          collaboration={{
+            config: {
+              document: docA,
+              provider: { awareness: awarenessA } as unknown as WikiHubCollabProvider,
+              user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+            },
+            pendingSeed: { html: tableHtml, token: 7 },
+            pendingApplyHtml: null,
+            onSeedApplied,
+            onHtmlApplied: vi.fn(),
+            editable: true,
+          }}
+        />
+      </LocaleProvider>,
+    );
+
+    const viewB = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content=""
+          onChange={vi.fn()}
+          collaboration={{
+            config: {
+              document: docB,
+              provider: { awareness: awarenessB } as unknown as WikiHubCollabProvider,
+              user: { id: "u-b", name: "Bob", slot: 2, color: "#c2410c" },
+            },
+            pendingSeed: null,
+            pendingApplyHtml: null,
+            onSeedApplied: vi.fn(),
+            onHtmlApplied: vi.fn(),
+            editable: true,
+            onJumpToUserReady: (fn) => {
+              jumpOnB = fn;
+            },
+          }}
+        />
+      </LocaleProvider>,
+    );
+
+    await waitFor(() => {
+      expect(onSeedApplied).toHaveBeenCalledWith(7);
+    });
+
+    const pmB = viewB.container.querySelector(".ProseMirror") as HTMLElement & {
+      editor?: import("@tiptap/core").Editor;
+    };
+    expect(pmB.textContent).toContain("master84");
+
+    // Alice publishes relative position inside tail paragraph's XmlText without focusing body
+    const fragA = docA.getXmlFragment("prosemirror");
+    const tailPara = fragA.get(2) as Y.XmlElement;
+    const tailText = tailPara.get(0);
+    const tailRelJson = Y.relativePositionToJSON(
+      Y.createRelativePositionFromTypeIndex(tailText, 1),
+    );
+    act(() => {
+      awarenessA.setLocalState({
+        user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+        lastCursor: { anchor: tailRelJson, head: tailRelJson },
+      });
+    });
+
+    await waitFor(() => {
+      expect(pmB.querySelector('[data-collab-user-id="u-a"]')).not.toBeNull();
+    });
+    expect(jumpOnB!("u-a")).toBe(true);
+
+    // Timeout removal keeps cached caret and jump target alive
+    act(() => {
+      awarenessProtocol.removeAwarenessStates(awarenessB, [docA.clientID], "timeout");
+    });
+    await waitFor(() => {
+      expect(pmB.querySelector('[data-collab-user-id="u-a"]')).not.toBeNull();
+    });
+    expect(jumpOnB!("u-a")).toBe(true);
+
+    // Delete the node Alice's cached XmlText cursor referenced -> graceful fallback still renders & jumps
+    act(() => {
+      docA.transact(() => {
+        if (fragA.length > 2) fragA.delete(2, 1);
+      });
+    });
+    await waitFor(() => {
+      expect(pmB.querySelector('[data-collab-user-id="u-a"]')).not.toBeNull();
+    });
+    expect(jumpOnB!("u-a")).toBe(true);
+
+    // Unresolvable relative positions fall back to clamped safe doc position
+    const staleRel = { item: { client: 999999, clock: 42 }, assoc: 0 };
+    act(() => {
+      awarenessA.setLocalState({
+        user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+        lastCursor: { anchor: staleRel, head: staleRel },
+      });
+    });
+    await waitFor(() => {
+      expect(pmB.querySelector('[data-collab-user-id="u-a"]')).not.toBeNull();
+    });
+    expect(jumpOnB!("u-a")).toBe(true);
+
+    // Also cover nameless peers & raw Y.RelativePosition entries in awareness states
+    const introText = (fragA.get(0) as Y.XmlElement).get(0);
+    const rawRelPos = Y.createRelativePositionFromTypeIndex(introText, 1);
+    const introRelJson = Y.relativePositionToJSON(rawRelPos);
+    act(() => {
+      awarenessB.states.set(888, {
+        user: {},
+        lastCursor: { anchor: rawRelPos, head: rawRelPos },
+      });
+      awarenessB.states.set(889, {
+        user: {},
+        cursor: { anchor: introRelJson, head: introRelJson },
+      });
+      awarenessB.emit("change", [
+        { added: [888, 889], updated: [], removed: [] },
+        "remote",
+      ]);
+    });
+    await waitFor(() => {
+      expect(pmB.textContent).toContain("User: 888");
     });
 
     viewA.unmount();
@@ -738,7 +927,7 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
     expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
   });
 
-  it("renders polished concurrent-editing banner with avatars and quick-jump action in PageEditorPane", async () => {
+  it("omits redundant concurrent-editing banner in PageEditorPane while preserving PagePresence Jump-to-cursor", async () => {
     const actor = userEvent.setup();
     const onJump = vi.fn();
     const yDoc = new Y.Doc();
@@ -773,7 +962,6 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
           setPreviewLayout={() => {}}
           conflictNotice={null}
           activeUsers={otherEditors}
-          otherEditors={otherEditors}
           onSubmit={async () => {}}
           onUpdateTitleDraft={() => {}}
           onUpdateDraftContent={() => {}}
@@ -805,78 +993,9 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
       </LocaleProvider>,
     );
 
-    const banner = screen.getByTestId("concurrent-editing-banner");
-    expect(banner).toBeInTheDocument();
-    expect(banner).toHaveTextContent("Bob Editor is also editing this page.");
-    expect(banner).toHaveTextContent("BE");
-
-    await actor.click(banner.querySelector('button[aria-label="Jump to cursor"]')!);
+    expect(screen.queryByTestId("concurrent-editing-banner")).toBeNull();
+    await actor.click(screen.getByRole("button", { name: "Jump to Bob Editor's cursor" }));
     expect(onJump).toHaveBeenCalledWith("u-2", "Bob Editor");
-
-    // Also verify multiple concurrent editors render stacked avatars and named jump buttons
-    render(
-      <LocaleProvider initialLocale="en">
-        <PageEditorPane
-          space={space}
-          currentPage={page}
-          editMode="normal"
-          titleDraft={page.title}
-          draftContent={page.content}
-          markdownDraft=""
-          previewing={false}
-          previewSplit={50}
-          setPreviewSplit={() => {}}
-          previewLayout="split"
-          setPreviewLayout={() => {}}
-          conflictNotice={null}
-          activeUsers={otherEditors}
-          otherEditors={[
-            ...otherEditors,
-            {
-              user_id: "u-3",
-              username: "dan",
-              full_name: "",
-              avatar_url: null,
-              state: "editing",
-              last_seen: new Date().toISOString(),
-            },
-          ]}
-          onSubmit={async () => {}}
-          onUpdateTitleDraft={() => {}}
-          onUpdateDraftContent={() => {}}
-          onUpdateMarkdownDraft={() => {}}
-          onUploadFile={async () => ({
-            id: "a-1",
-            filename: "x.png",
-            content_type: "image/png",
-            content_url: "/x.png",
-          })}
-          onSubpageCreated={() => {}}
-          onOpenHistoryModal={() => {}}
-          onOpenOverwriteConfirm={() => {}}
-          collabSession={{
-            config: {
-              document: yDoc,
-              provider,
-              user: { id: "u-1", name: "Alice", slot: 1, color: "#216fc0" },
-            },
-            pendingSeed: null,
-            pendingApplyHtml: null,
-            onSeedApplied: () => {},
-            onHtmlApplied: () => {},
-            editable: true,
-          }}
-          collabUserSlots={{ "u-2": 2 }}
-          onJumpToUser={onJump}
-        />
-      </LocaleProvider>,
-    );
-
-    const banners = screen.getAllByTestId("concurrent-editing-banner");
-    const multiBanner = banners[banners.length - 1]!;
-    expect(multiBanner).toHaveTextContent("Bob Editor, dan is also editing this page.");
-    await actor.click(multiBanner.querySelector('button[aria-label="dan"]')!);
-    expect(onJump).toHaveBeenLastCalledWith("u-3", "dan");
 
     provider.awareness.destroy();
     yDoc.destroy();

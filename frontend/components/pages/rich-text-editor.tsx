@@ -334,16 +334,18 @@ export function RichTextEditor({
     }
   }, [editor, collabEditable]);
 
-  const appliedSeedTokenRef = useRef<number | null>(null);
+  const appliedSeedTokenRef = useRef<string | null>(null);
   const pendingSeed = collaboration?.pendingSeed ?? null;
   const onSeedApplied = collaboration?.onSeedApplied;
   useEffect(() => {
     if (!editor || editor.isDestroyed || !collabConfig || !pendingSeed) return;
-    if (appliedSeedTokenRef.current === pendingSeed.token) return;
-    appliedSeedTokenRef.current = pendingSeed.token;
+    const seedKey = `${collabConfig.document.clientID}:${pendingSeed.token}`;
+    if (appliedSeedTokenRef.current === seedKey) return;
+    appliedSeedTokenRef.current = seedKey;
 
     const fragment = collabConfig.document.getXmlFragment("prosemirror");
-    if (fragment.length === 0) {
+    const hasSeedHtml = pendingSeed.html.trim().length > 0;
+    if (fragment.length === 0 || (editor.isEmpty && hasSeedHtml)) {
       const seedHtml = normalizeConfluenceCodeMacros(pendingSeed.html);
       editor.commands.setContent(seedHtml, { emitUpdate: false });
       const undoState = yUndoPluginKey.getState(editor.state);

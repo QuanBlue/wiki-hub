@@ -314,9 +314,25 @@ describe("WikiHubCollabProvider", () => {
     });
     remoteAw.destroy();
 
-    // Local awareness change & no-op change
+    // Local awareness change, remote awareness isolation, timeout suppression & visibility wake-up
+    const sentBeforeLocal = ws.sent.length;
     provider.awareness.setLocalStateField("cursor", { anchor: 1 });
+    expect(ws.sent.length).toBeGreaterThan(sentBeforeLocal);
     provider.awareness.setLocalStateField("cursor", { anchor: 1 });
+
+    // Local timeout eviction of a peer must NOT broadcast null awareness over WS
+    const sentBeforeTimeout = ws.sent.length;
+    awarenessProtocol.removeAwarenessStates(provider.awareness, [remoteDoc.clientID], "timeout");
+    expect(ws.sent.length).toBe(sentBeforeTimeout);
+
+    // Tab returning to visible renews local awareness clock over open WS
+    const sentBeforeVisible = ws.sent.length;
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(ws.sent.length).toBeGreaterThan(sentBeforeVisible);
 
     // Local doc update when connected sets unpublished flag
     provider.hasUnpublishedChanges = false;
