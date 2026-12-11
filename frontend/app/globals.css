@@ -2824,14 +2824,22 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   }
 }
 
-/* User-to-user messaging polish: flat solid outgoing bubbles, theme watermarks & typing wave */
+/* User-to-user messaging polish: outgoing bubbles, seamless theme canvases & translucent composer */
+.wh-chat-header {
+  background: var(--wh-chat-header-bg, transparent);
+}
+
+.dark .wh-chat-header {
+  background: var(--wh-chat-header-bg-dark, var(--wh-chat-header-bg, transparent));
+}
+
 .wh-chat-bubble-mine {
-  background-color: var(--wh-chat-bubble-bg, var(--primary));
+  background: var(--wh-chat-bubble-bg, var(--primary));
   color: var(--wh-chat-bubble-fg, var(--primary-foreground));
 }
 
 .dark .wh-chat-bubble-mine {
-  background-color: var(
+  background: var(
     --wh-chat-bubble-bg-dark,
     var(--wh-chat-bubble-bg, var(--primary))
   );
@@ -2842,11 +2850,81 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .wh-chat-canvas {
-  background-color: var(--wh-chat-canvas-light, transparent);
+  background: var(--wh-chat-canvas-light, transparent);
 }
 
 .dark .wh-chat-canvas {
-  background-color: var(--wh-chat-canvas-dark, transparent);
+  background: var(--wh-chat-canvas-dark, transparent);
+}
+
+.wh-chat-composer {
+  background: var(
+    --wh-chat-composer-bg,
+    color-mix(in srgb, var(--wh-chat-accent, var(--surface)) 7%, rgba(255, 255, 255, 0.56))
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--border)) 18%,
+    transparent
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .wh-chat-composer {
+  background: var(
+    --wh-chat-composer-bg-dark,
+    color-mix(in srgb, var(--wh-chat-accent-dark, var(--surface)) 11%, rgba(13, 16, 23, 0.54))
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--border)) 24%,
+    transparent
+  );
+}
+
+.wh-chat-composer-input {
+  background-color: var(
+    --wh-chat-composer-input-bg,
+    color-mix(in srgb, var(--wh-chat-accent, transparent) 5%, rgba(255, 255, 255, 0.72))
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--border)) 18%,
+    transparent
+  );
+}
+
+.wh-chat-composer-input:hover,
+.wh-chat-composer-input:focus-within {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 42%,
+    transparent
+  );
+}
+
+.dark .wh-chat-composer-input {
+  background-color: var(
+    --wh-chat-composer-input-bg-dark,
+    color-mix(in srgb, var(--wh-chat-accent-dark, transparent) 10%, rgba(15, 23, 42, 0.56))
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--border)) 24%,
+    transparent
+  );
+}
+
+.dark .wh-chat-composer-input:hover,
+.dark .wh-chat-composer-input:focus-within {
+  background-color: rgba(15, 23, 42, 0.78);
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--primary)) 48%,
+    transparent
+  );
 }
 
 .wh-chat-backdrop-ink {
@@ -2956,7 +3034,7 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .wh-chat-accent-bg {
-  background-color: var(
+  background: var(
     --wh-chat-bubble-bg,
     var(--wh-chat-accent, var(--primary))
   );
@@ -2964,7 +3042,7 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .dark .wh-chat-accent-bg {
-  background-color: var(
+  background: var(
     --wh-chat-bubble-bg-dark,
     var(--wh-chat-bubble-bg, var(--wh-chat-accent-dark, var(--primary)))
   );

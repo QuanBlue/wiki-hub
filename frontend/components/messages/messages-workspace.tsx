@@ -40,7 +40,10 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-import { ChatThemeHeaderDecor } from "@/components/messages/chat-canvas-backdrop";
+import {
+  ChatCanvasBackdrop,
+  ChatThemeHeaderDecor,
+} from "@/components/messages/chat-canvas-backdrop";
 import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
@@ -250,6 +253,9 @@ export function MessagesWorkspace({
   const [newChatTab, setNewChatTab] = useState<"direct" | "group">("direct");
   const [addMembersOpen, setAddMembersOpen] = useState(false);
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [previewThemeKey, setPreviewThemeKey] = useState<
+    string | null | undefined
+  >(undefined);
   const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
   const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
 
@@ -821,7 +827,9 @@ export function MessagesWorkspace({
   const activeOther = activeConv
     ? getOtherDirectParticipant(activeConv, currentUser.id)
     : null;
-  const convTheme = getChatTheme(activeConv?.theme_key);
+  const effectiveThemeKey =
+    previewThemeKey !== undefined ? previewThemeKey : activeConv?.theme_key;
+  const convTheme = getChatTheme(effectiveThemeKey);
   const welcomeTheme =
     !convTheme && activeConv?.kind === "direct"
       ? getChatHeaderTheme(activeOther?.user.welcome_effect)
@@ -893,7 +901,7 @@ export function MessagesWorkspace({
   const pinnedCount = Math.max(pins.length, activeConv?.pinned_count ?? 0);
 
   return (
-    <TooltipProvider delayDuration={250}>
+    <TooltipProvider delayDuration={200} skipDelayDuration={300} disableHoverableContent>
       <div className="bg-background flex h-full min-h-0 w-full flex-1 overflow-hidden md:gap-3 md:p-3">
         {/* LEFT CARD: Conversations & Global Search */}
         <aside
@@ -1600,54 +1608,73 @@ export function MessagesWorkspace({
                 </div>
               ) : null}
 
-              <MessageTimeline
-                conversation={activeConv}
-                messages={messages}
-                currentUserId={currentUser.id}
-                typingUsers={typingByConversation[activeConv.id] ?? []}
-                loading={loadingMessages}
-                loadingOlder={loadingOlder}
-                hasMoreBefore={hasMoreBefore}
-                highlightedMessageId={highlightedId}
-                welcomeMotif={welcomeTheme?.motifVariant ?? null}
-                themeCssVars={convTheme?.cssVars}
-                onLoadOlder={handleLoadOlder}
-                onReply={(msg) => {
-                  setEditingMsg(null);
-                  setReplyTo(msg);
-                }}
-                onEdit={(msg) => {
-                  setReplyTo(null);
-                  setEditingMsg(msg);
-                }}
-                onUnsend={handleUnsend}
-                onToggleReaction={handleToggleReaction}
-                onTogglePin={handleTogglePin}
-                onForward={(msg) => setForwardTarget(msg)}
-                onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
-                onVotePoll={handleVotePoll}
-                onAddPollOption={handleAddPollOption}
-                onClosePoll={handleClosePoll}
-              />
+              <div
+                className={cn(
+                  "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+                  (convTheme || welcomeTheme) && "wh-chat-canvas",
+                )}
+              >
+                <ChatCanvasBackdrop
+                  themeKey={effectiveThemeKey}
+                  welcomeMotif={
+                    !effectiveThemeKey
+                      ? (welcomeTheme?.motifVariant ?? null)
+                      : null
+                  }
+                />
+                <MessageTimeline
+                  conversation={activeConv}
+                  messages={messages}
+                  currentUserId={currentUser.id}
+                  typingUsers={typingByConversation[activeConv.id] ?? []}
+                  loading={loadingMessages}
+                  loadingOlder={loadingOlder}
+                  hasMoreBefore={hasMoreBefore}
+                  highlightedMessageId={highlightedId}
+                  welcomeMotif={welcomeTheme?.motifVariant ?? null}
+                  hideBackdrop
+                  themeCssVars={convTheme?.cssVars}
+                  onLoadOlder={handleLoadOlder}
+                  onReply={(msg) => {
+                    setEditingMsg(null);
+                    setReplyTo(msg);
+                  }}
+                  onEdit={(msg) => {
+                    setReplyTo(null);
+                    setEditingMsg(msg);
+                  }}
+                  onUnsend={handleUnsend}
+                  onToggleReaction={handleToggleReaction}
+                  onTogglePin={handleTogglePin}
+                  onForward={(msg) => setForwardTarget(msg)}
+                  onJumpToMessage={(id) => void jumpToMessage(activeConv.id, id)}
+                  onVotePoll={handleVotePoll}
+                  onAddPollOption={handleAddPollOption}
+                  onClosePoll={handleClosePoll}
+                />
 
-              <MessageComposer
-                ref={composerRef}
-                disableDropZone
-                themeCssVars={convTheme?.cssVars}
-                replyTo={replyTo}
-                editingMessage={editingMsg}
-                participants={activeConv.participants.map((p) => p.user)}
-                participantNicknames={participantNicknames}
-                currentUserId={currentUser.id}
-                onCancelReplyOrEdit={() => {
-                  setReplyTo(null);
-                  setEditingMsg(null);
-                }}
-                onSend={handleSend}
-                onSaveEdit={handleSaveEdit}
-                onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
-                onCreatePoll={() => setPollDialogOpen(true)}
-              />
+                <MessageComposer
+                  ref={composerRef}
+                  disableDropZone
+                  conversationKind={activeConv.kind}
+                  themed={Boolean(convTheme)}
+                  quickEmoji={convTheme?.quickEmoji}
+                  themeCssVars={convTheme?.cssVars}
+                  replyTo={replyTo}
+                  editingMessage={editingMsg}
+                  participants={activeConv.participants.map((p) => p.user)}
+                  participantNicknames={participantNicknames}
+                  currentUserId={currentUser.id}
+                  onCancelReplyOrEdit={() => {
+                    setReplyTo(null);
+                    setEditingMsg(null);
+                  }}
+                  onSend={handleSend}
+                  onSaveEdit={handleSaveEdit}
+                  onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
+                  onCreatePoll={() => setPollDialogOpen(true)}
+                />
+              </div>
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
@@ -2470,7 +2497,11 @@ export function MessagesWorkspace({
             <ChatThemeDialog
               conversation={activeConv}
               open={themeDialogOpen}
-              onOpenChange={setThemeDialogOpen}
+              onOpenChange={(nextOpen) => {
+                setThemeDialogOpen(nextOpen);
+                if (!nextOpen) setPreviewThemeKey(undefined);
+              }}
+              onPreviewChange={setPreviewThemeKey}
               onUpdated={(updated) => {
                 setSelectedConversation(updated);
                 upsertConversation(updated);

@@ -163,38 +163,56 @@ function renderMentionsSegment(
     if (tokenStart > lastIndex) {
       parts.push(segment.slice(lastIndex, tokenStart));
     }
-    const isMe = Boolean(currentUsername && lower === currentUsername);
-    const matchedUser = participantsByUsername?.get(lower);
-    parts.push(
-      <UserProfileTrigger
-        key={`${keyPrefix}-m-${idx}`}
-        variant="name"
-        openOnHover={false}
-        username={matchedUser?.username ?? trimmedName}
-        fullName={matchedUser?.full_name}
-        avatarUrl={matchedUser?.avatar_url}
-        avatarCrop={matchedUser?.avatar_crop}
-        avatarContentType={matchedUser?.avatar_content_type}
-        popoverAlign={isMine ? "end" : "start"}
-        className={cn(
-          "inline cursor-pointer rounded-none text-inherit underline-offset-2 hover:text-inherit hover:underline focus-visible:rounded-sm",
-          isMine ? "focus-visible:ring-white/80" : "focus-visible:ring-ring",
-        )}
-      >
+    const isAllMention = lower === "all" || lower === "everyone";
+    if (isAllMention) {
+      parts.push(
         <span
+          key={`${keyPrefix}-m-${idx}`}
           data-mention={lower}
           className={cn(
+            "inline-block rounded px-1 font-bold",
             isMine
-              ? "font-bold text-inherit"
-              : isMe
-                ? "wh-chat-accent-text font-bold"
-                : "wh-chat-accent-text font-semibold",
+              ? "bg-white/20 text-inherit"
+              : "wh-chat-accent-tint wh-chat-accent-text",
           )}
         >
           @{trimmedName}
-        </span>
-      </UserProfileTrigger>,
-    );
+        </span>,
+      );
+    } else {
+      const isMe = Boolean(currentUsername && lower === currentUsername);
+      const matchedUser = participantsByUsername?.get(lower);
+      parts.push(
+        <UserProfileTrigger
+          key={`${keyPrefix}-m-${idx}`}
+          variant="name"
+          openOnHover={false}
+          username={matchedUser?.username ?? trimmedName}
+          fullName={matchedUser?.full_name}
+          avatarUrl={matchedUser?.avatar_url}
+          avatarCrop={matchedUser?.avatar_crop}
+          avatarContentType={matchedUser?.avatar_content_type}
+          popoverAlign={isMine ? "end" : "start"}
+          className={cn(
+            "inline cursor-pointer rounded-none text-inherit underline-offset-2 hover:text-inherit hover:underline focus-visible:rounded-sm",
+            isMine ? "focus-visible:ring-white/80" : "focus-visible:ring-ring",
+          )}
+        >
+          <span
+            data-mention={lower}
+            className={cn(
+              isMine
+                ? "font-bold text-inherit"
+                : isMe
+                  ? "wh-chat-accent-text font-bold"
+                  : "wh-chat-accent-text font-semibold",
+            )}
+          >
+            @{trimmedName}
+          </span>
+        </UserProfileTrigger>,
+      );
+    }
     idx += 1;
     lastIndex = tokenStart + 1 + trimmedName.length;
     if (trailingPunct) {
@@ -429,6 +447,7 @@ export function MessageTimeline({
   highlightedMessageId = null,
   compact = false,
   welcomeMotif = null,
+  hideBackdrop = false,
   themeCssVars,
   onLoadOlder,
   onReply,
@@ -452,6 +471,7 @@ export function MessageTimeline({
   highlightedMessageId?: string | null;
   compact?: boolean;
   welcomeMotif?: HeaderMotifVariant | null;
+  hideBackdrop?: boolean;
   themeCssVars?: CSSProperties;
   onLoadOlder?: () => Promise<void> | void;
   onReply: (message: ChatMessage) => void;
@@ -657,11 +677,18 @@ export function MessageTimeline({
 
   if (loading && messages.length === 0) {
     return (
-      <div className="wh-chat-canvas relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-6">
-        <ChatCanvasBackdrop
-          themeKey={conversation.theme_key}
-          welcomeMotif={!conversation.theme_key ? welcomeMotif : null}
-        />
+      <div
+        className={cn(
+          "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-6",
+          hideBackdrop ? "z-10 bg-transparent" : "wh-chat-canvas",
+        )}
+      >
+        {!hideBackdrop ? (
+          <ChatCanvasBackdrop
+            themeKey={conversation.theme_key}
+            welcomeMotif={!conversation.theme_key ? welcomeMotif : null}
+          />
+        ) : null}
         <Loader2
           className="text-muted-foreground relative z-10 size-5 animate-spin"
           aria-hidden
@@ -671,12 +698,19 @@ export function MessageTimeline({
   }
 
   return (
-    <TooltipProvider delayDuration={250}>
-      <div className="wh-chat-canvas relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <ChatCanvasBackdrop
-          themeKey={conversation.theme_key}
-          welcomeMotif={!conversation.theme_key ? welcomeMotif : null}
-        />
+    <TooltipProvider delayDuration={200} skipDelayDuration={300} disableHoverableContent>
+      <div
+        className={cn(
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+          hideBackdrop ? "z-10 bg-transparent" : "wh-chat-canvas",
+        )}
+      >
+        {!hideBackdrop ? (
+          <ChatCanvasBackdrop
+            themeKey={conversation.theme_key}
+            welcomeMotif={!conversation.theme_key ? welcomeMotif : null}
+          />
+        ) : null}
         <div
           ref={scrollRef}
           onScroll={handleScroll}
@@ -1400,7 +1434,7 @@ export function MessageTimeline({
                             <span
                               tabIndex={0}
                               aria-label={seenText}
-                              className="focus-visible:ring-ring inline-flex rounded-full focus-visible:ring-2 focus-visible:outline-none"
+                              className="focus-visible:ring-ring inline-flex cursor-default rounded-full transition-transform duration-150 hover:scale-125 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <Avatar
                                 name={viewer.user.full_name}
@@ -1415,7 +1449,9 @@ export function MessageTimeline({
                               />
                             </span>
                           </TooltipTrigger>
-                          <TooltipContent>{seenText}</TooltipContent>
+                          <TooltipContent className="pointer-events-none">
+                            {seenText}
+                          </TooltipContent>
                         </Tooltip>
                       );
                     })}

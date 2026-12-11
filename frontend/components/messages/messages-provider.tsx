@@ -996,12 +996,20 @@ export function MessagesProvider({
           const activelyViewing =
             windowFocused && (viewingInWorkspace || viewingInOpenDock);
 
-          const mentionedMe =
+          const mentionList = msg.mentions ?? [];
+          const myUsernameLower = user.username.toLowerCase();
+          const directlyMentionedMe =
             isFromOther &&
             msg.kind === "text" &&
-            (msg.mentions ?? []).some(
-              (name) => name.toLowerCase() === user.username.toLowerCase(),
-            );
+            mentionList.some((name) => name.toLowerCase() === myUsernameLower);
+          const allMentionedInMsg =
+            isFromOther &&
+            msg.kind === "text" &&
+            mentionList.some((name) => {
+              const lower = name.toLowerCase();
+              return lower === "all" || lower === "everyone";
+            });
+          const mentionedMe = directlyMentionedMe || allMentionedInMsg;
 
           const notifyAndAutoOpen = (conv: ChatConversation | undefined) => {
             if (!isFromOther || msg.kind !== "text") return;
@@ -1043,10 +1051,15 @@ export function MessagesProvider({
                   : "WikiHub");
               const title = mentionedMe
                 ? conv?.kind === "group" && conv.title
-                  ? tRef.current("messages.mentionedYouInGroup", {
-                      sender: senderName,
-                      group: conv.title,
-                    })
+                  ? tRef.current(
+                      allMentionedInMsg && !directlyMentionedMe
+                        ? "messages.mentionedAllInGroup"
+                        : "messages.mentionedYouInGroup",
+                      {
+                        sender: senderName,
+                        group: conv.title,
+                      },
+                    )
                   : tRef.current("messages.mentionedYouTitle", {
                       sender: senderName,
                     })
@@ -1112,9 +1125,14 @@ export function MessagesProvider({
           if (
             event.type === "message.updated" &&
             event.message.sender_id !== user.id &&
-            (event.message.mentions ?? []).some(
-              (name) => name.toLowerCase() === user.username.toLowerCase(),
-            )
+            (event.message.mentions ?? []).some((name) => {
+              const lower = name.toLowerCase();
+              return (
+                lower === user.username.toLowerCase() ||
+                lower === "all" ||
+                lower === "everyone"
+              );
+            })
           ) {
             refreshNotificationsRef.current();
           }

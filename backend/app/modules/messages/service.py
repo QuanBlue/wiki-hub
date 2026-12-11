@@ -151,21 +151,30 @@ def _display_name(user: User) -> str:
     return (user.full_name or "").strip() or user.username
 
 
+ALL_MENTION_TOKENS: frozenset[str] = frozenset({"all", "everyone"})
+
+
 def _resolve_mentioned_members(
     body: str,
     members: Sequence[User],
     *,
     exclude_user_id: uuid.UUID | None = None,
+    is_group: bool = False,
 ) -> list[User]:
-    """Match distinct ``@username`` tokens in ``body`` against active members."""
+    """Match distinct ``@username`` (or ``@all``/``@everyone`` in groups) against active members."""
     tokens = extract_mention_names(body)
     if not tokens:
         return []
-    by_username = {m.username.lower(): m for m in members if getattr(m, "is_active", True)}
+    active_members = [m for m in members if getattr(m, "is_active", True)]
+    if is_group and any(tok in ALL_MENTION_TOKENS for tok in tokens):
+        return [m for m in active_members if m.id != exclude_user_id]
+    by_username = {m.username.lower(): m for m in active_members}
     found: list[User] = []
+    seen_ids: set[uuid.UUID] = set()
     for token in tokens:
         target = by_username.get(token)
-        if target is not None and target.id != exclude_user_id:
+        if target is not None and target.id != exclude_user_id and target.id not in seen_ids:
+            seen_ids.add(target.id)
             found.append(target)
     return found
 
@@ -2255,13 +2264,29 @@ class MessageService:
         *,
         previous_body: str = "",
     ) -> None:
-        targets = _resolve_mentioned_members(body, members, exclude_user_id=actor.id)
+        is_group = conv.kind == "group"
+        targets = _resolve_mentioned_members(
+            body,
+            members,
+            exclude_user_id=actor.id,
+            is_group=is_group,
+        )
         if not targets:
             return
-        already_mentioned = set(extract_mention_names(previous_body)) if previous_body else set()
-        new_targets = [
-            target for target in targets if target.username.lower() not in already_mentioned
-        ]
+        already_ids = (
+            {
+                t.id
+                for t in _resolve_mentioned_members(
+                    previous_body,
+                    members,
+                    exclude_user_id=actor.id,
+                    is_group=is_group,
+                )
+            }
+            if previous_body
+            else set()
+        )
+        new_targets = [target for target in targets if target.id not in already_ids]
         if not new_targets:
             return
         preview = _excerpt_of(body, 120)
@@ -2341,10 +2366,16 @@ class MessageService:
                     mention_conv_ids.add(m.conversation_id)
 
         member_usernames_by_conv: dict[uuid.UUID, dict[str, str]] = defaultdict(dict)
+        conv_kinds_by_id: dict[uuid.UUID, str] = {}
         if mention_conv_ids:
             mention_rows = (
                 await self.session.execute(
-                    select(ChatParticipant.conversation_id, User.username)
+                    select(
+                        ChatParticipant.conversation_id,
+                        User.username,
+                        ChatConversation.kind,
+                    )
+                    .join(ChatConversation, ChatConversation.id == ChatParticipant.conversation_id)
                     .join(User, User.id == ChatParticipant.user_id)
                     .where(
                         ChatParticipant.conversation_id.in_(mention_conv_ids),
@@ -2353,8 +2384,9 @@ class MessageService:
                     )
                 )
             ).all()
-            for cid, uname in mention_rows:
+            for cid, uname, ckind in mention_rows:
                 member_usernames_by_conv[cid][uname.lower()] = uname
+                conv_kinds_by_id[cid] = ckind
 
         attachments_by_msg: dict[uuid.UUID, list[ChatAttachmentRead]] = defaultdict(list)
         att_rows = list(
@@ -2525,9 +2557,12 @@ class MessageService:
             msg_mentions: list[str] = []
             if m.id in mention_tokens_by_msg:
                 conv_members = member_usernames_by_conv.get(m.conversation_id, {})
-                msg_mentions = [
-                    conv_members[tok] for tok in mention_tokens_by_msg[m.id] if tok in conv_members
-                ]
+                is_group_conv = conv_kinds_by_id.get(m.conversation_id) == "group"
+                for tok in mention_tokens_by_msg[m.id]:
+                    if is_group_conv and tok in ALL_MENTION_TOKENS:
+                        msg_mentions.append(tok)
+                    elif tok in conv_members:
+                        msg_mentions.append(conv_members[tok])
 
             poll_read: ChatPollRead | None = None
             if not is_deleted and m.id in polls_by_msg:

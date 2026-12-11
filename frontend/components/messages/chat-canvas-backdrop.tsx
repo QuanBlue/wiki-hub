@@ -254,6 +254,196 @@ function renderPatternTile(pattern: ChatThemePattern) {
           <circle cx="24" cy="88" r="2.2" fill="currentColor" stroke="none" />
         </g>
       );
+    case "pride":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 46a20 20 0 0 1 40 0" />
+          <path d="M18 46a14 14 0 0 1 28 0" />
+          <path d="M24 46a8 8 0 0 1 16 0" />
+          <path d="M88 94C79 87 74 82 74 76a6.5 6.5 0 0 1 12-3a6.5 6.5 0 0 1 12 3c0 6-5 11-10 18Z" />
+          <path d="M90 20L92.2 25.5L98 27.5L92.2 29.5L90 35L87.8 29.5L82 27.5L87.8 25.5Z" />
+          <circle cx="26" cy="88" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "tet":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <line x1="34" y1="12" x2="34" y2="18" />
+          <rect x="24" y="18" width="20" height="22" rx="8" />
+          <line x1="34" y1="40" x2="34" y2="48" />
+          <circle cx="88" cy="82" r="2.2" fill="currentColor" stroke="none" />
+          <path d="M88 79C85 72 91 72 88 79M91 82C98 79 98 85 91 82M88 85C91 92 85 92 88 85M85 82C78 85 78 79 85 82" />
+          <circle cx="92" cy="24" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "christmas":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M32 14L44 30H37L46 42H18L27 30H20Z" />
+          <line x1="32" y1="42" x2="32" y2="48" />
+          <path d="M88 68V92M77.6 74L98.4 86M98.4 74L77.6 86" />
+          <circle cx="92" cy="24" r="2.2" fill="currentColor" stroke="none" />
+          <circle cx="24" cy="88" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "halloween":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="34" cy="34" r="12" />
+          <path d="M34 22c0-4 2.5-6.5 5-7" />
+          <ellipse cx="34" cy="34" rx="5.5" ry="12" />
+          <path d="M86 64A12 12 0 1 0 96 82A9.5 9.5 0 1 1 86 64Z" />
+          <path d="M78 24Q86 18 94 24Q99 18 106 24" />
+        </g>
+      );
+    case "midautumn":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="34" cy="30" r="12" />
+          <path d="M16 42Q28 36 40 42T56 42" />
+          <polygon points="88,68 92,77 101,78 94,84 96,93 88,88 80,93 82,84 75,78 84,77" />
+          <circle cx="92" cy="24" r="2.2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "cosmos":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="34" cy="32" r="9" />
+          <ellipse cx="34" cy="32" rx="18" ry="5.5" transform="rotate(-22 34 32)" />
+          <path d="M88 70L90.5 76.5L97 79L90.5 81.5L88 88L85.5 81.5L79 79L85.5 76.5Z" />
+          <circle cx="94" cy="22" r="2.2" fill="currentColor" stroke="none" />
+          <circle cx="24" cy="88" r="1.8" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "sakura":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="34" cy="30" r="2.4" fill="currentColor" stroke="none" />
+          <path d="M34 27C28 16 40 16 34 27M37 30C48 24 48 36 37 30M34 33C40 44 28 44 34 33M31 30C20 36 20 24 31 30" />
+          <path d="M16 14Q46 28 74 16" />
+          <ellipse cx="88" cy="82" rx="7" ry="3.5" transform="rotate(-28 88 82)" />
+          <circle cx="96" cy="26" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "coral":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M32 48V24M32 34L22 24M32 30L42 20" />
+          <path d="M14 90Q34 78 54 90T94 90" />
+          <circle cx="88" cy="30" r="5" />
+          <circle cx="78" cy="40" r="2.5" />
+          <circle cx="96" cy="42" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "matcha":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M20 28H46V36a13 13 0 0 1-26 0V28Z" />
+          <path d="M46 31h4a3.5 3.5 0 0 1 0 7h-4" />
+          <path d="M28 21Q30 16 28 13M38 21Q40 16 38 13" />
+          <path d="M84 96C72 86 72 72 84 62C96 72 96 86 84 96Z" />
+        </g>
+      );
+    case "coffee":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <ellipse cx="32" cy="32" rx="9" ry="12" transform="rotate(-20 32 32)" />
+          <path d="M29 22Q34 32 35 42" />
+          <path d="M76 74H98V84a11 11 0 0 1-22 0V74Z" />
+          <path d="M98 76h3.5a3 3 0 0 1 0 6H98" />
+          <circle cx="92" cy="24" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "gold":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polygon points="34,14 48,28 34,46 20,28" />
+          <line x1="20" y1="28" x2="48" y2="28" />
+          <path d="M88 68L91 76L99 79L91 82L88 90L85 82L77 79L85 76Z" />
+          <circle cx="94" cy="22" r="2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "cyberpunk":
+      return (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <polygon points="32,14 46,22 46,38 32,46 18,38 18,22" />
+          <path d="M90 66L82 80H92L84 94" />
+          <path d="M18 86H42L50 78" />
+          <circle cx="94" cy="24" r="2.2" fill="currentColor" stroke="none" />
+        </g>
+      );
     case "monochrome":
     default:
       return (
@@ -286,6 +476,7 @@ function renderCornerWatermark(pattern: ChatThemePattern) {
         </g>
       );
     case "cherry":
+    case "sakura":
       return (
         <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
           <path d="M18 190Q95 140 185 88" />
@@ -327,6 +518,59 @@ function renderCornerWatermark(pattern: ChatThemePattern) {
           <path d="M56 54L60 64L70 68L60 72L56 82L52 72L42 68L52 64Z" />
         </g>
       );
+    case "pride":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M40 185a82 82 0 0 1 156 0" />
+          <path d="M62 185a60 60 0 0 1 112 0" />
+          <path d="M84 185a38 38 0 0 1 68 0" />
+          <path d="M138 78C118 65 110 54 110 43a13 13 0 0 1 25-6a13 13 0 0 1 25 6c0 11-8 22-22 35Z" />
+        </g>
+      );
+    case "tet":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="136" y1="24" x2="136" y2="52" />
+          <rect x="94" y="52" width="84" height="96" rx="36" />
+          <line x1="136" y1="148" x2="136" y2="188" />
+        </g>
+      );
+    case "christmas":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M136 34L178 96H150L188 152H84L122 96H94Z" />
+          <line x1="136" y1="152" x2="136" y2="184" />
+        </g>
+      );
+    case "halloween":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="136" cy="136" r="52" />
+          <ellipse cx="136" cy="136" rx="22" ry="52" />
+          <path d="M136 84c0-14 10-24 20-26" />
+        </g>
+      );
+    case "midautumn":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="136" cy="110" r="54" />
+          <polygon points="136,74 146,98 172,100 152,118 158,144 136,130 114,144 120,118 100,100 126,98" />
+        </g>
+      );
+    case "cosmos":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="136" cy="126" r="38" />
+          <ellipse cx="136" cy="126" rx="76" ry="22" transform="rotate(-22 136 126)" />
+        </g>
+      );
+    case "cyberpunk":
+      return (
+        <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="136,52 192,84 192,148 136,180 80,148 80,84" />
+          <path d="M146 78L120 122H148L124 166" />
+        </g>
+      );
     default:
       return (
         <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -339,8 +583,8 @@ function renderCornerWatermark(pattern: ChatThemePattern) {
 }
 
 /**
- * Hand-drawn flat SVG vector watermark layer rendered behind chat messages.
- * Strictly zero gradients (`linear-gradient` / `radial-gradient` never used).
+ * Hand-drawn flat SVG vector watermark layer rendered behind chat messages
+ * and seamlessly behind the translucent bottom composer.
  */
 export function ChatCanvasBackdrop({
   themeKey,

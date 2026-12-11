@@ -952,7 +952,7 @@ async def test_chat_mentions_and_mute_bypass_notifications(
         third_user.username,
     }
 
-    # Direct message mention -> kind="chat_mention_direct"
+    # Direct message mention -> kind="chat_mention_direct"; @all in DM does NOT notify
     dm = await client.post(
         "/api/v1/messages/conversations/direct",
         json={"user_id": str(api_member_user.id)},
@@ -960,6 +960,14 @@ async def test_chat_mentions_and_mute_bypass_notifications(
     )
     assert dm.status_code in (200, 201)
     dm_id = dm.json()["id"]
+    dm_all = await client.post(
+        f"/api/v1/messages/conversations/{dm_id}/messages",
+        json={"body": "Ping @all should not notify in DM"},
+        headers=_auth(api_access_token),
+    )
+    assert dm_all.status_code == 201
+    assert dm_all.json()["mentions"] == []
+
     dm_sent = await client.post(
         f"/api/v1/messages/conversations/{dm_id}/messages",
         json={"body": f"Ping @{api_member_user.username} in DM"},
@@ -967,6 +975,15 @@ async def test_chat_mentions_and_mute_bypass_notifications(
     )
     assert dm_sent.status_code == 201
     assert dm_sent.json()["mentions"] == [api_member_user.username]
+
+    # Group @all mentions notify all other members (even when muted) and skip sender
+    all_sent = await client.post(
+        f"/api/v1/messages/conversations/{conv_id}/messages",
+        json={"body": "Heads up @all check this out"},
+        headers=_auth(api_access_token),
+    )
+    assert all_sent.status_code == 201
+    assert all_sent.json()["mentions"] == ["all"]
 
     # Check Bell API returns the mention notification for third_user
     bell_res = await client.get("/api/v1/notifications", headers=_auth(third_token))
@@ -985,7 +1002,7 @@ async def test_chat_mentions_and_mute_bypass_notifications(
                 )
             ).all()
         )
-        assert [n.kind for n in member_notes].count("chat_mention") == 1
+        assert [n.kind for n in member_notes].count("chat_mention") == 2
         assert [n.kind for n in member_notes].count("chat_mention_direct") == 1
         grp_note = next(n for n in member_notes if n.kind == "chat_mention")
         assert grp_note.link == f"/messages?c={conv_id}"
@@ -1001,7 +1018,19 @@ async def test_chat_mentions_and_mute_bypass_notifications(
                 )
             ).all()
         )
-        assert len(third_notes) == 1
+        assert len(third_notes) == 2
+
+        actor_notes = list(
+            (
+                await session.scalars(
+                    select(Notification).where(
+                        Notification.user_id == api_user.id,
+                        Notification.kind == "chat_mention",
+                    )
+                )
+            ).all()
+        )
+        assert len(actor_notes) == 0
 
         await session.execute(
             delete(Notification).where(
@@ -1052,16 +1081,16 @@ async def test_themes_nicknames_pins_forwarding_seen_at_and_5mb_cap(
 
     set_theme = await client.patch(
         f"/api/v1/messages/conversations/{conv_id}/theme",
-        json={"theme_key": "berry"},
+        json={"theme_key": "pride"},
         headers=_auth(api_member_access_token),
     )
     assert set_theme.status_code == 200
-    assert set_theme.json()["theme_key"] == "berry"
+    assert set_theme.json()["theme_key"] == "pride"
 
     # Setting identical theme again is a clean no-op
     noop_theme = await client.patch(
         f"/api/v1/messages/conversations/{conv_id}/theme",
-        json={"theme_key": "berry"},
+        json={"theme_key": "pride"},
         headers=_auth(api_member_access_token),
     )
     assert noop_theme.status_code == 200

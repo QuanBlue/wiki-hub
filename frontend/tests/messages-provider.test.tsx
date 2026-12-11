@@ -436,6 +436,47 @@ describe("MessagesProvider", () => {
       }),
     );
 
+    // Muted chat WITH @all mention notifies with group-all title + refreshes on edit
+    act(() => {
+      m.streamCallback?.({
+        kind: "event",
+        event: {
+          type: "message.new",
+          conversation_id: "c-muted",
+          message: makeMsg("m-tag-all", {
+            conversation_id: "c-muted",
+            body: "Attention @all",
+            mentions: ["all"],
+          }),
+        },
+      });
+    });
+    expect(m.showMessageDesktopNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: "m-tag-all",
+        title: "Bob Tran mentioned everyone in Core Team",
+        body: "Attention @all",
+      }),
+    );
+    const refreshCallsBeforeEdit = m.refreshNotifications.mock.calls.length;
+    act(() => {
+      m.streamCallback?.({
+        kind: "event",
+        event: {
+          type: "message.updated",
+          conversation_id: "c-muted",
+          message: makeMsg("m-tag-edited", {
+            conversation_id: "c-muted",
+            body: "Edited @everyone",
+            mentions: ["everyone"],
+          }),
+        },
+      });
+    });
+    expect(m.refreshNotifications.mock.calls.length).toBeGreaterThan(
+      refreshCallsBeforeEdit,
+    );
+
     // Welcome effect change updates participant state in memory
     act(() => {
       window.dispatchEvent(

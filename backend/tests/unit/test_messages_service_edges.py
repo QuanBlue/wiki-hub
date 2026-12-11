@@ -38,14 +38,17 @@ from app.models.message import (
 )
 from app.modules.messages import service as msg_service_mod
 from app.modules.messages.service import (
+    ALL_MENTION_TOKENS,
     MessageService,
     UploadedChatFile,
     _detect_image_mime,
     _excerpt_of,
     _normalize_mime,
+    _resolve_mentioned_members,
     _utc,
 )
 from app.schemas.message import (
+    ALLOWED_CHAT_THEMES,
     ALLOWED_REACTION_EMOJIS,
     MAX_ATTACHMENTS_PER_MESSAGE,
     MAX_CHAT_ATTACHMENT_BYTES,
@@ -532,9 +535,12 @@ async def test_api_stream_keepalive_and_send_errors(
 
 
 def test_new_schema_validators() -> None:
+    assert len(ALLOWED_CHAT_THEMES) == 26
     assert ConversationThemeUpdate(theme_key=None).theme_key is None
     assert ConversationThemeUpdate(theme_key="   ").theme_key is None
     assert ConversationThemeUpdate(theme_key="ocean").theme_key == "ocean"
+    for extra in ("pride", "tet", "christmas", "halloween", "cyberpunk"):
+        assert ConversationThemeUpdate(theme_key=extra).theme_key == extra
     with pytest.raises(PydanticValidationError):
         ConversationThemeUpdate(theme_key="invalid")
 
@@ -1144,3 +1150,128 @@ async def test_theme_commit_before_publish_and_polls_service_and_routes(
         assert r4.status_code == 200
     finally:
         app.dependency_overrides.clear()
+
+
+async def test_group_all_mentions_resolution_hydration_and_notifications(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor = _user(name="Alice")
+    bob = _user(name="Bob")
+    carol = _user(name="Carol")
+    inactive = SimpleNamespace(
+        id=uuid.uuid4(),
+        username="inactive",
+        full_name="Inactive",
+        is_active=False,
+    )
+    members = [actor, bob, carol, inactive]
+
+    # Direct messages do not expand @all / @everyone
+    assert ALL_MENTION_TOKENS == frozenset({"all", "everyone"})
+    assert _resolve_mentioned_members(
+        "Ping @all and @everyone and @bob",
+        members,
+        exclude_user_id=actor.id,
+        is_group=False,
+    ) == [bob]
+
+    # Group messages expand @all and @everyone to every other active member
+    assert _resolve_mentioned_members(
+        "Hello @all!",
+        members,
+        exclude_user_id=actor.id,
+        is_group=True,
+    ) == [bob, carol]
+    assert _resolve_mentioned_members(
+        "Hello @everyone!",
+        members,
+        exclude_user_id=actor.id,
+        is_group=True,
+    ) == [bob, carol]
+
+    # _notify_mentions deduplicates across edits (@bob -> @all notifies only carol)
+    notify_calls: list[uuid.UUID] = []
+
+    async def _fake_notify(
+        _session: object,
+        user_id: uuid.UUID,
+        _kind: str,
+        **_kwargs: object,
+    ) -> None:
+        notify_calls.append(user_id)
+
+    monkeypatch.setattr(msg_service_mod, "notify", _fake_notify)
+
+    session = AsyncMock()
+    svc = MessageService(session)
+    grp_conv = ChatConversation(
+        id=uuid.uuid4(),
+        kind="group",
+        title="DevOps",
+        created_by_id=actor.id,
+    )
+    await svc._notify_mentions(grp_conv, actor, "Hey @all team!", members)
+    assert notify_calls == [bob.id, carol.id]
+
+    notify_calls.clear()
+    await svc._notify_mentions(
+        grp_conv,
+        actor,
+        "Hey @all team!",
+        members,
+        previous_body="Hey @bob!",
+    )
+    assert notify_calls == [carol.id]
+
+    notify_calls.clear()
+    await svc._notify_mentions(
+        grp_conv,
+        actor,
+        "Hey @all updated!",
+        members,
+        previous_body="Hey @all!",
+    )
+    assert notify_calls == []
+
+    # _hydrate_messages keeps @all/@everyone for group chats and drops for DMs
+    dm_conv_id = uuid.uuid4()
+    grp_msg = ChatMessage(
+        id=uuid.uuid4(),
+        conversation_id=grp_conv.id,
+        sender_id=actor.id,
+        kind="text",
+        body="Hi @all and @bob",
+        created_at=datetime.now(UTC),
+    )
+    dm_msg = ChatMessage(
+        id=uuid.uuid4(),
+        conversation_id=dm_conv_id,
+        sender_id=actor.id,
+        kind="text",
+        body="Hi @all and @bob",
+        created_at=datetime.now(UTC),
+    )
+    monkeypatch.setattr(svc, "require_enabled", AsyncMock())
+    monkeypatch.setattr(msg_service_mod, "resolve_presence", AsyncMock(return_value={}))
+    session.execute = AsyncMock(
+        return_value=SimpleNamespace(
+            all=lambda: [
+                (grp_conv.id, "alice", "group"),
+                (grp_conv.id, "bob", "group"),
+                (dm_conv_id, "alice", "direct"),
+                (dm_conv_id, "bob", "direct"),
+            ]
+        )
+    )
+    session.scalars = AsyncMock(
+        side_effect=[
+            SimpleNamespace(all=lambda: []),  # attachments
+            SimpleNamespace(all=lambda: []),  # reactions
+            SimpleNamespace(all=lambda: []),  # pinned
+            SimpleNamespace(all=lambda: []),  # polls
+            SimpleNamespace(all=lambda: [actor, bob]),  # users
+        ]
+    )
+    hydrated = await svc._hydrate_messages([grp_msg, dm_msg], viewer=actor)  # type: ignore[arg-type]
+    assert hydrated[0].mentions == ["all", "bob"]
+    assert hydrated[1].mentions == ["bob"]

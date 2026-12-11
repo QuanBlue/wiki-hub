@@ -502,28 +502,76 @@ describe("Chat v2 new features & Messenger UI", () => {
     const themedConv = makeGroupConversation({ theme_key: "ocean" });
     m.updateConversationTheme.mockResolvedValue(themedConv);
 
+    const onPreviewChange = vi.fn();
+    const onOpenChange = vi.fn();
     const { rerender } = render(
       <LocaleProvider initialLocale="en">
         <ChatThemeDialog
           conversation={conv}
           open
-          onOpenChange={vi.fn()}
+          onOpenChange={onOpenChange}
+          onPreviewChange={onPreviewChange}
         />
       </LocaleProvider>,
     );
 
-    // 14 theme buttons + 1 Default button = 15 choices inside grid
-    expect(CHAT_THEMES).toHaveLength(14);
+    // 26 theme buttons + 1 Default button = 27 choices across filter tabs
+    expect(CHAT_THEMES).toHaveLength(26);
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "berry",
+    );
+
+    // Filter to Pride & Festive, preview Pride, then revert on Cancel
+    await user.click(screen.getByRole("tab", { name: "Pride & Festive" }));
+    await user.click(screen.getByRole("button", { name: "Pride" }));
+    expect(onPreviewChange).toHaveBeenCalledWith("pride");
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "pride",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onPreviewChange).toHaveBeenCalledWith(undefined);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    // Switch to Tech & Minimal -> preview light-header Monochrome theme + test error toast
+    await user.click(screen.getByRole("tab", { name: "Tech & Minimal" }));
+    await user.click(screen.getByRole("button", { name: "Monochrome" }));
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "monochrome",
+    );
+    m.updateConversationTheme.mockRejectedValueOnce(new Error("save failed"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(m.updateConversationTheme).toHaveBeenCalledTimes(1));
+
+    // Switch back to All, pick Ocean, and Save
+    m.updateConversationTheme.mockResolvedValue(themedConv);
+    await user.click(screen.getByRole("tab", { name: "All" }));
     await user.click(screen.getByRole("button", { name: "Ocean" }));
+    expect(onPreviewChange).toHaveBeenCalledWith("ocean");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", "ocean"),
     );
 
     await user.click(screen.getByRole("button", { name: "Default" }));
+    expect(onPreviewChange).toHaveBeenCalledWith(null);
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", null),
+    );
+
+    // Closing dialog clears prevOpen cleanly
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <ChatThemeDialog
+          conversation={conv}
+          open={false}
+          onOpenChange={onOpenChange}
+          onPreviewChange={onPreviewChange}
+        />
+      </LocaleProvider>,
     );
 
     // Nicknames dialog: list -> click Edit -> pill input + save + clear
@@ -733,11 +781,20 @@ describe("Chat v2 new features & Messenger UI", () => {
       screen.getByRole("menuitem", { name: "View members" }),
     ).toBeInTheDocument();
 
-    // All 14 chat themes & header presets avoid gradients
+    // Opening Change theme from FloatingChatWindow previews live and reverts on Cancel
+    await user.click(screen.getByRole("menuitem", { name: "Change theme" }));
+    await user.click(screen.getByRole("button", { name: "Pride" }));
+    expect(
+      container.querySelector('[data-chat-theme="pride"]'),
+    ).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      container.querySelector('[data-chat-theme="berry"]'),
+    ).not.toBeNull();
+
+    // All 26 chat themes keep solid utility fallback classes on headers
     for (const theme of CHAT_THEMES) {
-      expect(theme.swatchBackground).not.toMatch(/gradient/i);
       expect(theme.headerBgClass).not.toMatch(/gradient/i);
-      expect(String(theme.cssVars["--wh-chat-bubble-bg" as keyof typeof theme.cssVars])).not.toMatch(/gradient/i);
     }
     for (const preset of ["phoenix", "hacker", "sakura", "ocean", "cyberpunk", "kawaii"]) {
       const hdr = getChatHeaderTheme(preset);
@@ -832,6 +889,21 @@ describe("Chat v2 new features & Messenger UI", () => {
 
     // App-matched bg-background workspace wrapper
     expect(container.firstElementChild?.className).toContain("bg-background");
+
+    // Live theme preview in MessagesWorkspace updates center card and reverts on Cancel
+    await user.click(screen.getByRole("button", { name: "Change theme" }));
+    await user.click(screen.getByRole("button", { name: "Pride" }));
+    expect(
+      container
+        .querySelector('[data-workspace-card="chat"]')
+        ?.getAttribute("data-chat-theme"),
+    ).toBe("pride");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      container
+        .querySelector('[data-workspace-card="chat"]')
+        ?.getAttribute("data-chat-theme"),
+    ).toBeNull();
   });
 
   it("renders direct chat clickable profile header, 3 right-panel circular actions, and no desktop info toggle", async () => {

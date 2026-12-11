@@ -117,6 +117,18 @@ ALLOWED_CHAT_THEMES: tuple[str, ...] = (
     "mint",
     "peach",
     "monochrome",
+    "pride",
+    "tet",
+    "christmas",
+    "halloween",
+    "midautumn",
+    "cosmos",
+    "sakura",
+    "coral",
+    "matcha",
+    "coffee",
+    "gold",
+    "cyberpunk",
 )
 MAX_MESSAGE_LENGTH = 4000
 MAX_ATTACHMENTS_PER_MESSAGE = 10

@@ -8,12 +8,14 @@ import {
   SendHorizontal,
   Smile,
   ThumbsUp,
+  Users,
   X,
 } from "lucide-react";
 import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -67,6 +69,9 @@ export interface MessageComposerProps {
   participants?: ChatUser[];
   participantNicknames?: Record<string, string | null | undefined>;
   currentUserId?: string;
+  conversationKind?: "direct" | "group";
+  themed?: boolean;
+  quickEmoji?: string;
   onCancelReplyOrEdit: () => void;
   onSend: (payload: {
     body: string;
@@ -90,6 +95,10 @@ function hasDraggedFiles(dt: DataTransfer | null | undefined): boolean {
   return types.includes("Files") || types.includes("application/x-moz-file");
 }
 
+type MentionOption =
+  | { kind: "all"; username: "all"; memberCount: number }
+  | { kind: "user"; user: ChatUser };
+
 export const MessageComposer = forwardRef<
   MessageComposerHandle,
   MessageComposerProps
@@ -100,6 +109,9 @@ export const MessageComposer = forwardRef<
     participants,
     participantNicknames,
     currentUserId,
+    conversationKind,
+    themed = false,
+    quickEmoji,
     onCancelReplyOrEdit,
     onSend,
     onSaveEdit,
@@ -135,25 +147,50 @@ export const MessageComposer = forwardRef<
   const lastCaretRef = useRef<{ start: number; end: number } | null>(null);
   const emojiPickedRef = useRef(false);
   const pendingCaretRef = useRef<number | null>(null);
+  const pendingMentionCaretRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const pos = pendingMentionCaretRef.current;
+    if (pos === null) return;
+    pendingMentionCaretRef.current = null;
+    const box = textareaRef.current;
+    if (box) {
+      box.focus();
+      box.setSelectionRange(pos, pos);
+    }
+  }, [body]);
 
   const mentionableMembers = useMemo(
     () => (participants ?? []).filter((u) => u.id !== currentUserId),
     [participants, currentUserId],
   );
 
-  const mentionCandidates = useMemo(() => {
+  const mentionCandidates = useMemo<MentionOption[]>(() => {
     if (!mention || mentionableMembers.length === 0) return [];
     const q = mention.query.trim().toLowerCase();
-    return mentionableMembers
-      .filter(
-        (u) =>
-          !q ||
-          u.username.toLowerCase().includes(q) ||
-          u.full_name.toLowerCase().includes(q),
-      )
-      .slice(0, 8);
-  }, [mention, mentionableMembers]);
+    const options: MentionOption[] = [];
+    if (
+      conversationKind === "group" &&
+      (!q || "all".includes(q) || "everyone".includes(q))
+    ) {
+      options.push({
+        kind: "all",
+        username: "all",
+        memberCount: mentionableMembers.length,
+      });
+    }
+    for (const u of mentionableMembers) {
+      if (
+        !q ||
+        u.username.toLowerCase().includes(q) ||
+        u.full_name.toLowerCase().includes(q)
+      ) {
+        options.push({ kind: "user", user: u });
+      }
+    }
+    return options.slice(0, 8);
+  }, [conversationKind, mention, mentionableMembers]);
 
   const activeMentionIndex =
     mentionCandidates.length > 0
@@ -402,21 +439,19 @@ export const MessageComposer = forwardRef<
     setMentionIndex(0);
   }
 
-  function pickMention(candidate: ChatUser) {
+  function pickMention(candidate: MentionOption) {
     const el = textareaRef.current;
     if (!el || !mention) return;
+    const username =
+      candidate.kind === "all" ? candidate.username : candidate.user.username;
     const caret = el.selectionStart ?? body.length;
-    const next = `${body.slice(0, mention.start)}@${candidate.username} ${body.slice(caret)}`;
-    const nextPos = mention.start + candidate.username.length + 2;
+    const next = `${body.slice(0, mention.start)}@${username} ${body.slice(caret)}`;
+    const nextPos = mention.start + username.length + 2;
+    pendingMentionCaretRef.current = nextPos;
+    lastCaretRef.current = { start: nextPos, end: nextPos };
     setBody(next);
     setMention(null);
     setMentionIndex(0);
-    window.requestAnimationFrame(() => {
-      const box = textareaRef.current;
-      if (!box) return;
-      box.focus();
-      box.setSelectionRange(nextPos, nextPos);
-    });
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -503,14 +538,15 @@ export const MessageComposer = forwardRef<
   }
 
   return (
-    <TooltipProvider delayDuration={250}>
+    <TooltipProvider delayDuration={200} skipDelayDuration={300} disableHoverableContent>
       <div
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "border-border bg-surface relative shrink-0 border-t",
+          "relative z-10 shrink-0 border-t transition-colors duration-200",
+          themed ? "wh-chat-composer" : "border-border bg-surface",
           compact ? "p-2" : "px-4 py-3",
         )}
       >
@@ -535,13 +571,45 @@ export const MessageComposer = forwardRef<
               </li>
             ) : (
               mentionCandidates.map((candidate, index) => {
+                if (candidate.kind === "all") {
+                  return (
+                    <li
+                      key="__all__"
+                      role="option"
+                      aria-selected={index === activeMentionIndex}
+                    >
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => pickMention(candidate)}
+                        className={cn(
+                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                          index === activeMentionIndex
+                            ? "bg-surface-selected text-foreground"
+                            : "hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]",
+                        )}
+                      >
+                        <span className="wh-chat-accent-bg flex size-6 shrink-0 items-center justify-center rounded-full">
+                          <Users className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {t("messages.mentionAllLabel")}
+                        </span>
+                        <span className="text-muted-foreground shrink-0 text-[11px]">
+                          @all · {candidate.memberCount}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                }
+                const memberUser = candidate.user;
                 const displayName =
-                  participantNicknames?.[candidate.id]?.trim() ||
-                  candidate.full_name.trim() ||
-                  candidate.username;
+                  participantNicknames?.[memberUser.id]?.trim() ||
+                  memberUser.full_name.trim() ||
+                  memberUser.username;
                 return (
                   <li
-                    key={candidate.id}
+                    key={memberUser.id}
                     role="option"
                     aria-selected={index === activeMentionIndex}
                   >
@@ -557,21 +625,21 @@ export const MessageComposer = forwardRef<
                       )}
                     >
                       <Avatar
-                        name={candidate.full_name}
-                        username={candidate.username}
+                        name={memberUser.full_name}
+                        username={memberUser.username}
                         src={versionedAvatarUrl(
-                          candidate.avatar_url,
-                          candidate.avatar_updated_at,
+                          memberUser.avatar_url,
+                          memberUser.avatar_updated_at,
                         )}
-                        crop={candidate.avatar_crop}
-                        contentType={candidate.avatar_content_type}
+                        crop={memberUser.avatar_crop}
+                        contentType={memberUser.avatar_content_type}
                         className="size-6 shrink-0 text-[10px]"
                       />
                       <span className="min-w-0 flex-1 truncate font-medium">
                         {displayName}
                       </span>
                       <span className="text-muted-foreground shrink-0 truncate text-[11px]">
-                        @{candidate.username}
+                        @{memberUser.username}
                       </span>
                     </button>
                   </li>
@@ -764,7 +832,15 @@ export const MessageComposer = forwardRef<
           </>
         ) : null}
 
-        <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex min-w-0 flex-1 items-end rounded-lg border border-transparent px-3 py-1 transition-colors duration-150">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 items-end border px-3.5 py-1 transition-colors duration-150",
+            body.includes("\n") ? "rounded-2xl" : "rounded-full",
+            themed
+              ? "wh-chat-composer-input"
+              : "bg-surface-hover/85 focus-within:bg-surface-hover border-transparent",
+          )}
+        >
           <textarea
             ref={textareaRef}
             rows={1}
@@ -889,14 +965,28 @@ export const MessageComposer = forwardRef<
               <button
                 type="button"
                 disabled={sending}
-                onClick={() => void submitMessage("👍")}
-                aria-label={t("messages.sendThumbsUp")}
-                className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                onClick={() => void submitMessage(quickEmoji ?? "👍")}
+                aria-label={
+                  quickEmoji
+                    ? t("messages.sendQuickEmoji", { emoji: quickEmoji })
+                    : t("messages.sendThumbsUp")
+                }
+                className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 active:scale-95 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
               >
-                <ThumbsUp className="size-4" aria-hidden />
+                {quickEmoji ? (
+                  <span aria-hidden className="text-[18px] leading-none">
+                    {quickEmoji}
+                  </span>
+                ) : (
+                  <ThumbsUp className="size-4" aria-hidden />
+                )}
               </button>
             </TooltipTrigger>
-            <TooltipContent>{t("messages.sendThumbsUp")}</TooltipContent>
+            <TooltipContent>
+              {quickEmoji
+                ? t("messages.sendQuickEmoji", { emoji: quickEmoji })
+                : t("messages.sendThumbsUp")}
+            </TooltipContent>
           </Tooltip>
         )}
       </div>

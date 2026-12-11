@@ -12,7 +12,7 @@ import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import { api } from "@/lib/api-client";
 import { LocaleProvider } from "@/lib/i18n/context";
-import type { ChatConversation, ChatMessage } from "@/types/api";
+import type { ChatConversation, ChatMessage, ChatUser } from "@/types/api";
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
@@ -661,5 +661,172 @@ describe("MessageTimeline & MessageComposer", () => {
         files: [],
       }),
     );
+  });
+
+  it("supports @all mentions in group chats, continuous themed composer, quick emoji, hideBackdrop, and non-blocking seen tooltips", async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    const carol: ChatUser = {
+      id: "u-carol",
+      username: "carol",
+      full_name: "Carol Le",
+      avatar_url: null,
+      is_online: true,
+      last_active_at: null,
+    };
+
+    const groupConv: ChatConversation = {
+      ...CONV,
+      kind: "group",
+      title: "SysDevOps",
+      theme_key: "pride",
+      participants: [
+        {
+          user: ALICE,
+          role: "owner",
+          joined_at: "2026-01-01T00:00:00Z",
+          nickname: null,
+          last_read_message_id: null,
+          last_read_at: null,
+          seen_at: null,
+        },
+        {
+          user: BOB,
+          role: "member",
+          joined_at: "2026-01-01T00:00:00Z",
+          nickname: null,
+          last_read_message_id: "m-all-in",
+          last_read_at: "2026-02-01T10:05:00Z",
+          seen_at: "2026-02-01T10:05:00Z",
+        },
+        {
+          user: carol,
+          role: "member",
+          joined_at: "2026-01-01T00:00:00Z",
+          nickname: null,
+          last_read_message_id: "m-all-in",
+          last_read_at: "2026-02-01T10:06:00Z",
+          seen_at: "2026-02-01T10:06:00Z",
+        },
+      ],
+    };
+
+    const allOutMsg: ChatMessage = {
+      ...MESSAGES[2]!,
+      id: "m-all-out",
+      sender_id: ALICE.id,
+      reply_to_id: null,
+      reply_to: null,
+      shared_page: null,
+      attachments: [],
+      reactions: [],
+      body: "Notice @all today",
+      mentions: ["all"],
+    };
+    const allInMsg: ChatMessage = {
+      ...MESSAGES[1]!,
+      id: "m-all-in",
+      sender_id: BOB.id,
+      shared_page: null,
+      attachments: [],
+      reactions: [],
+      body: "Ping @everyone too",
+      mentions: ["everyone"],
+    };
+
+    const { container, rerender } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={groupConv}
+          messages={[]}
+          currentUserId={ALICE.id}
+          loading
+          hideBackdrop
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+        />
+        <MessageComposer
+          conversationKind="group"
+          themed
+          quickEmoji="🏳️‍🌈"
+          participants={[ALICE, BOB, carol]}
+          currentUserId={ALICE.id}
+          onSend={onSend}
+          onSaveEdit={vi.fn()}
+          onCancelReplyOrEdit={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(container.querySelector('[data-chat-backdrop]')).toBeNull();
+    expect(container.querySelector(".wh-chat-composer")).not.toBeNull();
+    expect(container.querySelector(".wh-chat-composer-input")).not.toBeNull();
+
+    // Quick-send button uses theme quickEmoji
+    const quickBtn = screen.getByRole("button", { name: "Send 🏳️‍🌈" });
+    await user.click(quickBtn);
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith({
+        body: "🏳️‍🌈",
+        replyToId: null,
+        sharedPageId: null,
+        files: [],
+      }),
+    );
+
+    // Group composer autocompletes @all first and inserts @all cleanly
+    const input = screen.getByLabelText("Aa");
+    await user.type(input, "Hi @al");
+    const listbox = screen.getByRole("listbox", { name: "Mention a member" });
+    expect(within(listbox).getByText("All members")).toBeInTheDocument();
+    expect(within(listbox).getByText("@all · 2")).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(input).toHaveValue("Hi @all ");
+
+    await user.type(input, "{Shift>}{Enter}{/Shift}check this");
+    expect(
+      input.closest(".wh-chat-composer-input")?.className,
+    ).toContain("rounded-2xl");
+
+    // Re-render loaded timeline with hideBackdrop + @all/@everyone + seen avatars
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={groupConv}
+          messages={[allOutMsg, allInMsg]}
+          currentUserId={ALICE.id}
+          hideBackdrop
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+        />
+        <MessageComposer
+          conversationKind="direct"
+          participants={[ALICE, BOB]}
+          currentUserId={ALICE.id}
+          onSend={onSend}
+          onSaveEdit={vi.fn()}
+          onCancelReplyOrEdit={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const allBadge = document.querySelector('[data-mention="all"]') as HTMLElement;
+    expect(allBadge).toHaveTextContent("@all");
+    expect(allBadge.closest("button")).toBeNull();
+    const everyoneBadge = document.querySelector('[data-mention="everyone"]') as HTMLElement;
+    expect(everyoneBadge).toHaveTextContent("@everyone");
+    expect(everyoneBadge.className).toContain("wh-chat-accent-tint");
+
+    // Direct message must not suggest @all
+    const dmInput = screen.getByLabelText("Aa");
+    await user.type(dmInput, "Hi @al");
+    const dmListbox = screen.getByRole("listbox", { name: "Mention a member" });
+    expect(within(dmListbox).queryByText("All members")).toBeNull();
+    expect(within(dmListbox).getByText("No matching member")).toBeInTheDocument();
   });
 });

@@ -8,6 +8,11 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ChatCanvasBackdrop,
+  ChatThemeHeaderDecor,
+  ChatThemeSwatchArtwork,
+} from "@/components/messages/chat-canvas-backdrop";
+import {
   CHAT_EMOJI_CATALOG,
   ChatEmojiPicker,
 } from "@/components/messages/chat-emoji-picker";
@@ -21,7 +26,7 @@ import { MessagesWorkspace } from "@/components/messages/messages-workspace";
 import { WikiPageCard } from "@/components/messages/wiki-page-card";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { MAX_CHAT_ATTACHMENT_BYTES } from "@/lib/messages/api";
-import { CHAT_THEMES } from "@/lib/messages/chat-themes";
+import { getChatTheme, CHAT_THEMES } from "@/lib/messages/chat-themes";
 import type {
   ChatConversation,
   ChatMessage,
@@ -318,14 +323,55 @@ describe("Chatbox UI polish & interactive features", () => {
     expect(recents[0]).toBe("🚀");
   });
 
-  it("supports dark mode headers across all themes without gradients and uses kawaii dark bg", () => {
-    expect(CHAT_THEMES).toHaveLength(14);
+  it("supports dark mode headers, swatches, and SVG backdrops across all 26 themes including Pride", () => {
+    expect(CHAT_THEMES).toHaveLength(26);
     for (const theme of CHAT_THEMES) {
       expect(theme.headerBgClass).toMatch(/dark:bg-/);
+      expect(theme.quickEmoji).toBeTruthy();
+      expect(theme.category).toBeTruthy();
       const vars = theme.cssVars as Record<string, string>;
       expect(vars["--wh-chat-bubble-bg-dark"]).toBeTruthy();
       expect(theme.headerBgClass).not.toMatch(/gradient/i);
-      expect(theme.swatchBackground).not.toMatch(/gradient/i);
+
+      const { unmount } = render(
+        <div style={theme.cssVars}>
+          <ChatCanvasBackdrop themeKey={theme.key} />
+          <ChatThemeHeaderDecor
+            themeKey={theme.key}
+            isLightHeader={theme.headerTextLight}
+          />
+          <ChatThemeSwatchArtwork pattern={theme.pattern} />
+        </div>,
+      );
+      expect(
+        document.querySelector(`[data-chat-backdrop="${theme.pattern}"]`),
+      ).not.toBeNull();
+      unmount();
+    }
+
+    const pride = CHAT_THEMES.find((t) => t.key === "pride");
+    expect(pride?.category).toBe("pride_festive");
+    expect(pride?.quickEmoji).toBe("🏳️‍🌈");
+    expect(pride?.swatchBackground).toContain("linear-gradient");
+    expect(getChatTheme(null)).toBeNull();
+    expect(getChatTheme("nonexistent-theme")).toBeNull();
+
+    for (const motif of [
+      "petals",
+      "hearts",
+      "waves",
+      "snow",
+      "stars",
+      "leaves",
+      "embers",
+      "lanterns",
+      "rays",
+      "matrix",
+      "grid",
+      null,
+    ] as const) {
+      const { unmount } = render(<ChatCanvasBackdrop welcomeMotif={motif} />);
+      unmount();
     }
 
     const kawaii = getChatHeaderTheme("kawaii");

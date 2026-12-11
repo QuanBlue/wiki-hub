@@ -30,7 +30,10 @@ import {
 } from "react";
 import { toast } from "sonner";
 
-import { ChatThemeHeaderDecor } from "@/components/messages/chat-canvas-backdrop";
+import {
+  ChatCanvasBackdrop,
+  ChatThemeHeaderDecor,
+} from "@/components/messages/chat-canvas-backdrop";
 import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
@@ -152,6 +155,9 @@ export function FloatingChatWindow({
   const [searchHits, setSearchHits] = useState<ChatSearchHit[]>([]);
 
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [previewThemeKey, setPreviewThemeKey] = useState<
+    string | null | undefined
+  >(undefined);
   const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
   const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
@@ -532,7 +538,9 @@ export function FloatingChatWindow({
       ? formatPresenceLabel(other?.user, locale, t)
       : t("messages.memberCount", { count: conversation.participants.length });
 
-  const convTheme = getChatTheme(conversation.theme_key);
+  const effectiveThemeKey =
+    previewThemeKey !== undefined ? previewThemeKey : conversation.theme_key;
+  const convTheme = getChatTheme(effectiveThemeKey);
   const welcomeTheme =
     !convTheme && conversation.kind === "direct"
       ? getChatHeaderTheme(other?.user.welcome_effect)
@@ -603,7 +611,7 @@ export function FloatingChatWindow({
   }
 
   return (
-    <TooltipProvider delayDuration={250}>
+    <TooltipProvider delayDuration={200} skipDelayDuration={300} disableHoverableContent>
       <section
         aria-label={title}
         data-chat-window-id={conversation.id}
@@ -965,61 +973,82 @@ export function FloatingChatWindow({
           </div>
         ) : null}
 
-        <MessageTimeline
-          conversation={conversation}
-          messages={messages}
-          currentUserId={currentUserId}
-          typingUsers={typingByConversation[conversation.id] ?? []}
-          loading={loading}
-          loadingOlder={loadingOlder}
-          hasMoreBefore={hasMoreBefore}
-          highlightedMessageId={highlightedId}
-          compact
-          welcomeMotif={welcomeTheme?.motifVariant ?? null}
-          themeCssVars={convTheme?.cssVars}
-          onLoadOlder={handleLoadOlder}
-          onReply={(msg) => {
-            setEditingMsg(null);
-            setReplyTo(msg);
-          }}
-          onEdit={(msg) => {
-            setReplyTo(null);
-            setEditingMsg(msg);
-          }}
-          onUnsend={handleUnsend}
-          onToggleReaction={handleToggleReaction}
-          onTogglePin={handleTogglePin}
-          onForward={(msg) => setForwardTarget(msg)}
-          onJumpToMessage={(id) => void jumpToMessage(id)}
-          onVotePoll={handleVotePoll}
-          onAddPollOption={handleAddPollOption}
-          onClosePoll={handleClosePoll}
-        />
+        <div
+          className={cn(
+            "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+            (convTheme || welcomeTheme) && "wh-chat-canvas",
+          )}
+        >
+          <ChatCanvasBackdrop
+            themeKey={effectiveThemeKey}
+            welcomeMotif={
+              !effectiveThemeKey ? (welcomeTheme?.motifVariant ?? null) : null
+            }
+          />
+          <MessageTimeline
+            conversation={conversation}
+            messages={messages}
+            currentUserId={currentUserId}
+            typingUsers={typingByConversation[conversation.id] ?? []}
+            loading={loading}
+            loadingOlder={loadingOlder}
+            hasMoreBefore={hasMoreBefore}
+            highlightedMessageId={highlightedId}
+            compact
+            welcomeMotif={welcomeTheme?.motifVariant ?? null}
+            hideBackdrop
+            themeCssVars={convTheme?.cssVars}
+            onLoadOlder={handleLoadOlder}
+            onReply={(msg) => {
+              setEditingMsg(null);
+              setReplyTo(msg);
+            }}
+            onEdit={(msg) => {
+              setReplyTo(null);
+              setEditingMsg(msg);
+            }}
+            onUnsend={handleUnsend}
+            onToggleReaction={handleToggleReaction}
+            onTogglePin={handleTogglePin}
+            onForward={(msg) => setForwardTarget(msg)}
+            onJumpToMessage={(id) => void jumpToMessage(id)}
+            onVotePoll={handleVotePoll}
+            onAddPollOption={handleAddPollOption}
+            onClosePoll={handleClosePoll}
+          />
 
-        <MessageComposer
-          ref={composerRef}
-          disableDropZone
-          themeCssVars={convTheme?.cssVars}
-          replyTo={replyTo}
-          editingMessage={editingMsg}
-          participants={conversation.participants.map((p) => p.user)}
-          participantNicknames={participantNicknames}
-          currentUserId={currentUserId}
-          onCancelReplyOrEdit={() => {
-            setReplyTo(null);
-            setEditingMsg(null);
-          }}
-          onSend={handleSend}
-          onSaveEdit={handleSaveEdit}
-          onTypingChange={(typing) => sendTyping(conversation.id, typing)}
-          onCreatePoll={() => setPollDialogOpen(true)}
-          compact
-        />
+          <MessageComposer
+            ref={composerRef}
+            disableDropZone
+            conversationKind={conversation.kind}
+            themed={Boolean(convTheme)}
+            quickEmoji={convTheme?.quickEmoji}
+            themeCssVars={convTheme?.cssVars}
+            replyTo={replyTo}
+            editingMessage={editingMsg}
+            participants={conversation.participants.map((p) => p.user)}
+            participantNicknames={participantNicknames}
+            currentUserId={currentUserId}
+            onCancelReplyOrEdit={() => {
+              setReplyTo(null);
+              setEditingMsg(null);
+            }}
+            onSend={handleSend}
+            onSaveEdit={handleSaveEdit}
+            onTypingChange={(typing) => sendTyping(conversation.id, typing)}
+            onCreatePoll={() => setPollDialogOpen(true)}
+            compact
+          />
+        </div>
 
         <ChatThemeDialog
           conversation={conversation}
           open={themeDialogOpen}
-          onOpenChange={setThemeDialogOpen}
+          onOpenChange={(nextOpen) => {
+            setThemeDialogOpen(nextOpen);
+            if (!nextOpen) setPreviewThemeKey(undefined);
+          }}
+          onPreviewChange={setPreviewThemeKey}
           onUpdated={upsertConversation}
         />
 
