@@ -13,7 +13,9 @@ permissions, Help centre, backup and theme screenshots. The other images
 GIF and the like/pin GIF) are from 18 October 2026 and show the interface as
 it was then. The seasonal-effects, festival, welcome-effect, status, sign-in
 settings and announcement captures were taken on **21 November 2026** on a local test instance,
-with the Valentine's Day pack live.
+with the Valentine's Day pack live. On **11 December 2026**, the real-time
+collaborative editing and team messaging screenshots were captured from a standalone
+production build with an isolated 3-member workspace (`ENG`).
 
 Nothing is edited except what is hidden at capture time: the Next.js
 development badge (not part of the product) and, on the test instance, a
@@ -24,6 +26,8 @@ come back.
 - [Signing in](#signing-in)
 - [Editing a page](#editing-a-page)
 - [A page, rendered](#a-page-rendered)
+- [Real-time collaborative editing](#real-time-collaborative-editing)
+- [Real-time team messaging](#real-time-team-messaging)
 - [Code blocks](#code-blocks)
 - [Global search, shortcuts & commands](#global-search-shortcuts--commands)
 - [Likes, pins & saved-for-later](#likes-pins--saved-for-later)
@@ -94,6 +98,30 @@ The top bar is the same on every screen: the sidebar toggle, the logo,
 count), **Theme** (light/dark), **Language** (`EN`/`VI`) and the account menu.
 When an administrator has set up the AI assistant, a chat button also appears
 there.
+
+## Real-time collaborative editing
+
+<img src="assets/screenshot-collab.png" alt="Real-time collaborative editing on Q4 Release Runbook with live colour-coded cursors for Minh Tran and Linh Pham, Editing (2) presence avatars, green Synced status, and Publish button" width="720">
+
+Joining a page in **Edit ▾ → Normal editor** connects via WebSockets to a shared
+Yjs CRDT session (`pycrdt`). Multiple teammates edit the title and rich-text body
+concurrently while readers continue seeing the latest published revision. Each
+active editor gets a persistent colour-coded cursor and name pill, and clicking any
+avatar in **Editing (2)** jumps directly to that teammate's cursor. Clicking
+**Publish** creates one immutable snapshot crediting all contributors since the
+last publish as co-authors without removing active editors.
+
+## Real-time team messaging
+
+<img src="assets/screenshot-messages.png" alt="Full 3-card /messages workspace with the flat SVG Ocean theme applied across both the chat canvas and right info panel, showing online teammates, @mentions, a shared Q4 Release Runbook Wiki page card, emoji reactions, and a live poll" width="720">
+
+WikiHub's built-in real-time chat runs in the top-bar Messenger popover,
+floating mini dock, and the 3-card `/messages` workspace. Teammates can create
+1-on-1 or group conversations, inspect live presence dots, `@mention` members
+to highlight messages and share permission-checked Wiki page cards (with an
+in-chat **Quick View** modal), react using a searchable categorized emoji picker,
+vote in live single- or multi-choice polls, and customize conversations with 14
+flat SVG themes synced across both the chat pane and right info panel.
 
 ## Code blocks
 

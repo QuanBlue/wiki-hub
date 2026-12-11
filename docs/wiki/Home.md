@@ -85,6 +85,16 @@ Instant EN/VI switching, custom colour palettes &amp; logos, editable sign-in pa
 </tr>
 <tr>
 <td width="50%" align="center" valign="top">
+<img src="images/screenshot-collab.png" alt="Real-time collaborative editing with live cursors"><br>
+<em>Real-time Yjs co-editing with colour-coded cursors &amp; presence</em>
+</td>
+<td width="50%" align="center" valign="top">
+<img src="images/screenshot-messages.png" alt="Real-time team messaging workspace"><br>
+<em>Team messaging with polls, Wiki cards &amp; flat SVG themes</em>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
 <img src="images/screenshot-permissions.png" alt="Page permissions"><br>
 <em>Granular space and page permissions</em>
 </td>

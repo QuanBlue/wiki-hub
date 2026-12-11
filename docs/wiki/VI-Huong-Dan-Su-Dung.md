@@ -27,6 +27,12 @@ Tài liệu tương tự luôn sẵn có ngay bên trong ứng dụng tại mụ
   - **Con trỏ trực tuyến & Nhảy tới con trỏ**: mỗi thành viên đang sửa có màu con trỏ và vùng chọn riêng kèm nhãn tên tự ẩn; bấm ảnh đại diện trên thanh hiện diện để **Nhảy tới con trỏ** đồng nghiệp.
   - **Bản nháp dùng chung → Xuất bản**: đóng trình soạn thảo giữ nguyên các thay đổi chưa xuất bản trong một bản nháp dùng chung (kèm biểu ngữ *Tiếp tục sửa* / *Hủy bản nháp*); bấm **Xuất bản** để lưu một phiên bản sạch vào Lịch sử phiên bản và tự động ghi nhận đồng tác giả (`RevisionCoAuthorsBadge`) mà không đẩy người khác ra khỏi trình soạn thảo.
   - **Chế độ nguồn Markdown/HTML & Đệm khi mất mạng**: vẫn chuyển sang nguồn Markdown/HTML khi sửa một mình và tự khóa khi có từ 2 người cùng sửa; mất mạng tạm thời vẫn cho gõ cục bộ và tự khóa nút Xuất bản cho tới khi đồng bộ lại.
+
+<p align="center">
+<img src="images/screenshot-collab.png" alt="Đồng chỉnh sửa thời gian thực với con trỏ phân màu và ảnh đại diện hiện diện" width="720"><br>
+<em>Đồng chỉnh sửa thời gian thực nhiều người dùng với con trỏ phân màu, thanh hiện diện và bản nháp dùng chung.</em>
+</p>
+
 - **Cây trang & Soạn thảo**: Tạo trang con lồng nhiều cấp, kéo thả di chuyển, soạn bằng trình soạn thảo trực quan (Tiptap, hỗ trợ gõ `/` mở menu chèn bảng, mã nguồn, callout, toggle, danh sách việc cần làm; bảng hỗ trợ chổi sao chép định dạng, tùy chỉnh viền, cố định hàng tiêu đề và menu chuột phải trên bảng/ảnh; thuộc tính trang và báo cáo trang con) hoặc chuyển sang **Markdown / HTML** khi sửa một mình. Nhấn `:present` trên trang bất kỳ để mở **Trình chiếu toàn màn hình**.
 - **Mẫu trang (Templates)**: Chọn **Trang trống** hoặc một trong **18 mẫu trang song ngữ EN/VI dựng sẵn** (Biên bản họp, Runbook vận hành, ADR, Post-mortem sự cố, RFC, PRD, Checklist triển khai...), mẫu của Space/hệ thống, hoặc chọn **Lưu thành mẫu** từ menu `⋯` của trang bất kỳ.
 - **Bản nháp & Lịch sử phiên bản**: Khi sửa một mình, bản nháp cá nhân tự lưu trên máy chủ với banner khôi phục; khi đồng chỉnh sửa, bản nháp dùng chung được giữ tới khi **Xuất bản**. Mỗi lần lưu/xuất bản tạo một phiên bản bất biến cho phép so sánh diff, ghi nhận đồng tác giả và khôi phục không mất lịch sử mới hơn.
@@ -45,6 +51,11 @@ Thành viên đã đăng nhập có thể trao đổi thời gian thực ở b�
 - **Bình chọn (Polls), ảnh/tệp, preview liên kết & Xem nhanh trang Wiki**: Mở menu `+` (*Thêm thao tác*) để **Tạo cuộc thăm dò ý kiến** (chọn 1 hoặc nhiều đáp án, cho phép thành viên thêm lựa chọn, xem avatar người đã bình chọn, đóng bình chọn); đính kèm nhiều ảnh/tệp tối đa **5 MB/tệp** (kẹp giấy, kéo-thả trên toàn cửa sổ chat hoặc dán `Ctrl+V`, xem ảnh phóng to, chuyển mượt giữa *Ảnh/video* và *Tệp đã chia sẻ*); tự động tạo thẻ xem trước gọn cho đường dẫn web; và nhấn vào thẻ trang Wiki đã chia sẻ để mở **Xem nhanh trang** (`WikiPageQuickViewDialog`) ngay trong chat (luôn kiểm tra quyền xem cho từng người nhận).
 - **Bộ chọn emoji đầy đủ, `@mention`, thông báo desktop & tương tác**: Chọn emoji để soạn tin hoặc thả cảm xúc từ **bộ chọn emoji đầy đủ theo danh mục có tìm kiếm và lịch sử dùng gần đây** (`emojibase-data`); gõ `@` để nhắc tên thành viên (`@mention` xuyên chế độ tắt tiếng để phát chuông, tự mở khung chat và bật thông báo desktop; nhấn vào `@tên` để mở thẻ hồ sơ cá nhân); bật thông báo desktop trình duyệt/OS ngay tại **Chuông thông báo** trên thanh đầu trang hoặc trong khung chat; gửi 1–3 emoji cỡ lớn không khung nền; trích dẫn trả lời và nhảy tới tin gốc; ghim tối đa 50 tin nhắn; chuyển tiếp tối đa 10 đích nhận; sửa/thu hồi tin nhắn; xem trạng thái trực tuyến, đang nhập và thời điểm `đã xem`.
 - **14 chủ đề SVG phẳng & Biệt danh**: Tùy chỉnh **14 chủ đề màu phẳng** kết hợp nền họa tiết vẽ SVG đồng bộ cho cả giao diện sáng và tối (không dùng gradient; mặc định chat 1-1 thừa hưởng theme từ hiệu ứng chào mừng của đối phương), chỉnh biệt danh từng thành viên theo hàng gọn gàng và tắt tiếng linh hoạt theo khoảng thời gian.
+
+<p align="center">
+<img src="images/screenshot-messages.png" alt="Không gian nhắn tin 3 cột thời gian thực với bình chọn, thẻ trang Wiki và chủ đề SVG phẳng" width="720"><br>
+<em>Không gian nhắn tin 3 cột /messages với chủ đề SVG phẳng, thẻ trang Wiki, @mention, cảm xúc và bình chọn trực tiếp.</em>
+</p>
 
 ## Trợ lý AI
 

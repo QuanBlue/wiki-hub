@@ -44,7 +44,7 @@ No per-seat pricing. No vendor lock-in.
 **Knowledge & editing**
 
 - [Spaces & pages](docs/demo#a-page-rendered): nested page trees, drag-and-drop moves, favorites, and Trash with configurable retention
-- **Real-time collaborative editing**: Yjs CRDT sync over WebSockets (`pycrdt`) for page titles and rich-text content, colour-coded live cursors with auto-fading name pills, **Jump to cursor** presence avatars, offline buffering with Publish safety guard, and automatic Markdown/HTML lock while multiple editors are active
+- [Real-time collaborative editing](docs/demo#real-time-collaborative-editing): Yjs CRDT sync over WebSockets (`pycrdt`) for page titles and rich-text content, colour-coded live cursors with auto-fading name pills, **Jump to cursor** presence avatars, offline buffering with Publish safety guard, and automatic Markdown/HTML lock while multiple editors are active
 - [Rich-text editor](docs/demo#editing-a-page): Tiptap WYSIWYG with `/` slash commands, tables (format painter, sticky headers, borders, right-click menu), right-click image menus, code blocks, Mermaid diagrams, callouts, toggles, page properties, Child pages reports, and solo Markdown/HTML source mode
 - **Presentation mode**: `:present` turns any page into a full-screen slide deck straight from the wiki
 - **Page templates**: 18 built-in EN/VI templates, global & per-space templates, and one-click *Save as template*
@@ -54,14 +54,14 @@ No per-seat pricing. No vendor lock-in.
 
 **Team messaging (real-time)**
 
-- **Direct & group chat**: 1-on-1 and group conversations via the top-bar Messenger popover (`MessageCircleMore`), floating mini dock (minimizable bubbles, active-window highlight, and outside-left settings menu), teammate profile cards, `:messages`, and the 3-card `/messages` workspace (custom group photos, rename, member management, safe owner promotion on leave)
+- [Direct & group chat](docs/demo#real-time-team-messaging): 1-on-1 and group conversations via the top-bar Messenger popover (`MessageCircleMore`), floating mini dock (minimizable bubbles, active-window highlight, and outside-left settings menu), teammate profile cards, `:messages`, and the 3-card `/messages` workspace (custom group photos, rename, member management, safe owner promotion on leave)
 - **Polls, files, links & Wiki quick view**: single- or multi-choice conversation polls with live voting (`Create a poll` in `+`), up to 5 MB multi-file/image uploads (picker, whole-window drag-and-drop, clipboard paste, lightbox, `Shared media`/`Shared files` tabs), SSRF-safe OpenGraph link previews, and permission-checked Wiki page cards with an **in-chat quick-view dialog** (`WikiPageQuickViewDialog`)
 - **Emoji picker, `@mentions` & interactions**: full categorised, searchable emoji picker with recent history (`ChatEmojiPicker` backed by `emojibase-data`) for messages and reactions; `@mentions` with autocomplete, mute-bypass alerts, and clickable profile popovers; OS/desktop browser notifications across both the Notification Bell and chat; jumbo 1–3 emoji messages; quoted replies with jump-to-message; pinning (up to 50); forwarding (up to 10); edit/unsend; live presence, typing, and `seen_at` read receipts
 - **Flat SVG themes, nicknames & admin control**: 14 synced flat-colour themes with hand-drawn SVG vector backdrops/watermarks across light and dark mode (zero gradients), partner welcome-effect headers, synced per-conversation nicknames, flexible muting, `chat_enabled` toggle, and hardened SSE/upload security
 
 **Search, import & export**
 
-- - [Search & commands](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` accent-insensitive search ranking people, **Go to** shortcuts, Help guides, Spaces, and matching page titles ahead of *Found in page content* hits, plus `:commands` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
+- [Search & commands](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` accent-insensitive search ranking people, **Go to** shortcuts, Help guides, Spaces, and matching page titles ahead of *Found in page content* hits, plus `:commands` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
 - **Document import**: batch-import Word, PDF, Excel, CSV, HTML, Markdown, EPUB, ODT, RTF, or shared Google Docs/Sheets links, with optional AI review & translation
 - [Confluence import & export](docs/demo#backup--migration): XML and HTML space imports with unsupported-macro reports; Confluence Data Center XML export
 - **Offline export**: export a page, subtree, Space, or entire instance to Markdown/HTML ZIP, PDF, or Word (`.docx`)
@@ -76,13 +76,17 @@ No per-seat pricing. No vendor lock-in.
 **Administration & workspace**
 
 - [Permissions & auth](docs/demo#permissions--access-control): RBAC, Effective Permissions, TOTP & email OTP 2FA, audited account impersonation, and audit logs
-- - [Backups & operations](docs/demo#backup--migration): scheduled resumable backups, read-only server/container monitor, usage statistics, SMTP mail, storage tracking (`chat_attachment`, `chat_avatar`), global `collab_enabled` and `chat_enabled` toggles, and an issue tracker with Word export
+- [Backups & operations](docs/demo#backup--migration): scheduled resumable backups, read-only server/container monitor, usage statistics, SMTP mail, storage tracking (`chat_attachment`, `chat_avatar`), global `collab_enabled` and `chat_enabled` toggles, and an issue tracker with Word export
 - [Branding & polish](docs/demo#theme--branding): custom themes & logos, editable EN/VI sign-in page, system announcements, personal status, welcome & [seasonal effects](docs/demo#seasonal-effects--festivals)
 
 <table>
   <tr>
     <td><img src="docs/demo/assets/screenshot-page.png" alt="Rendered wiki page with table of contents and sidebar"></td>
     <td><img src="docs/demo/assets/screenshot-search.png" alt="Ctrl+K global search and commands"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/demo/assets/screenshot-collab.png" alt="Real-time collaborative editing with live colour-coded cursors and presence avatars"></td>
+    <td><img src="docs/demo/assets/screenshot-messages.png" alt="Real-time 3-card team messaging workspace with polls, shared Wiki cards, and flat SVG themes"></td>
   </tr>
   <tr>
     <td><img src="docs/demo/assets/screenshot-permissions.png" alt="Space and page permissions with Effective Permissions"></td>

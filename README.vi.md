@@ -44,7 +44,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 **Tri thức & soạn thảo**
 
 - [Spaces & trang phân cấp](docs/demo#a-page-rendered): cây trang đa cấp, kéo thả di chuyển, đánh dấu yêu thích và Thùng rác có thể khôi phục
-- **Đồng chỉnh sửa thời gian thực**: đồng bộ Yjs CRDT trên WebSockets (`pycrdt`) cho cả tiêu đề và nội dung trực quan, con trỏ phân màu theo thành viên kèm nhãn tên tự ẩn, ảnh đại diện thanh hiện diện bấm **Nhảy tới con trỏ**, đệm chỉnh sửa khi mất mạng kèm khóa an toàn trước khi đồng bộ xong, và tự khóa chế độ nguồn Markdown/HTML khi có nhiều người cùng sửa
+- [Đồng chỉnh sửa thời gian thực](docs/demo#real-time-collaborative-editing): đồng bộ Yjs CRDT trên WebSockets (`pycrdt`) cho cả tiêu đề và nội dung trực quan, con trỏ phân màu theo thành viên kèm nhãn tên tự ẩn, ảnh đại diện thanh hiện diện bấm **Nhảy tới con trỏ**, đệm chỉnh sửa khi mất mạng kèm khóa an toàn trước khi đồng bộ xong, và tự khóa chế độ nguồn Markdown/HTML khi có nhiều người cùng sửa
 - [Trình soạn thảo phong phú](docs/demo#editing-a-page): Tiptap WYSIWYG với lệnh `/`, bảng (chổi sao chép định dạng, viền bảng, cố định tiêu đề bảng, menu chuột phải), menu chuột phải trên ảnh, khối mã nguồn, callout, toggle, thuộc tính trang, báo cáo trang con và chế độ mã nguồn Markdown/HTML khi sửa một mình
 - **Chế độ trình chiếu (Presentation)**: gõ `:present` để biến trang bất kỳ thành bộ slide toàn màn hình ngay trên wiki
 - **Mẫu trang (Templates)**: 18 mẫu EN/VI dựng sẵn, mẫu toàn hệ thống & theo Space, lưu bất kỳ trang nào thành mẫu chỉ với một cú nhấp
@@ -54,14 +54,14 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 
 **Nhắn tin nội bộ (thời gian thực)**
 
-- **Trò chuyện 1-1 & nhóm**: mở nhanh từ biểu tượng Messenger trên thanh đầu trang (`MessageCircleMore`), khung chat nổi góc phải (thu gọn thành bong bóng ảnh đại diện, tô sáng khung đang hoạt động, menu cài đặt mở ra bên trái), thẻ hồ sơ thành viên, lệnh `:messages` hoặc giao diện 3 cột `/messages` (tạo nhóm, ảnh đại diện nhóm, đổi tên, quản lý thành viên và chuyển trưởng nhóm an toàn khi rời nhóm)
+- [Trò chuyện 1-1 & nhóm](docs/demo#real-time-team-messaging): mở nhanh từ biểu tượng Messenger trên thanh đầu trang (`MessageCircleMore`), khung chat nổi góc phải (thu gọn thành bong bóng ảnh đại diện, tô sáng khung đang hoạt động, menu cài đặt mở ra bên trái), thẻ hồ sơ thành viên, lệnh `:messages` hoặc giao diện 3 cột `/messages` (tạo nhóm, ảnh đại diện nhóm, đổi tên, quản lý thành viên và chuyển trưởng nhóm an toàn khi rời nhóm)
 - **Bình chọn (Polls), tệp, liên kết & xem nhanh trang Wiki**: tạo bình chọn một hoặc nhiều lựa chọn với cập nhật tức thì (menu `+` → *Tạo cuộc thăm dò ý kiến*), đính kèm nhiều ảnh/tệp tối đa 5 MB (chọn tệp, kéo-thả trên toàn khung chat, dán `Ctrl+V`, xem ảnh phóng to, tab *Ảnh/video* & *Tệp đã chia sẻ*), thẻ xem trước liên kết an toàn chống SSRF và thẻ trang Wiki kiểm tra quyền kèm **hộp thoại xem nhanh ngay trong chat** (`WikiPageQuickViewDialog`)
 - **Bộ chọn emoji đầy đủ, `@mention` & tương tác**: chọn emoji phân loại có ô tìm kiếm và mục dùng gần đây (`ChatEmojiPicker` dùng `emojibase-data`) cho cả soạn tin lẫn thả cảm xúc; `@mention` gợi ý thành viên kèm thông báo xuyên chế độ tắt tiếng và nhấn mở nhanh hồ sơ; thông báo desktop OS trên cả chuông thông báo hệ thống lẫn chat; emoji lớn 1–3 ký tự; trả lời trích dẫn và nhảy tới tin gốc; ghim nhiều tin (tối đa 50); chuyển tiếp nhiều đích (tối đa 10); sửa/thu hồi; trạng thái trực tuyến, đang gõ và thời điểm `đã xem`
 - **Chủ đề SVG phẳng, biệt danh & kiểm soát quản trị**: 14 chủ đề màu phẳng đồng bộ có nền họa tiết SVG vẽ vector cho cả chế độ sáng/tối (không dùng gradient), tiêu đề chat theo hiệu ứng chào mừng của đối phương, biệt danh riêng từng cuộc trò chuyện, tắt thông báo linh hoạt, công tắc `chat_enabled` và tăng cường bảo mật SSE/tải lên
 
 **Tìm kiếm, nhập & xuất dữ liệu**
 
-- - [Tìm kiếm & lệnh nhanh](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` tìm không phân biệt dấu, ưu tiên xếp người dùng, màn hình **Đi tới**, bài Trợ giúp, Space và trang khớp tiêu đề lên trước nhóm *Tìm thấy trong nội dung trang*, cùng các `:lệnh` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
+- [Tìm kiếm & lệnh nhanh](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` tìm không phân biệt dấu, ưu tiên xếp người dùng, màn hình **Đi tới**, bài Trợ giúp, Space và trang khớp tiêu đề lên trước nhóm *Tìm thấy trong nội dung trang*, cùng các `:lệnh` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
 - **Nhập tài liệu hàng loạt**: nhập Word, PDF, Excel, CSV, HTML, Markdown, EPUB, ODT, RTF hoặc liên kết Google Docs/Sheets chia sẻ, tùy chọn rà soát & dịch bằng AI
 - [Nhập & xuất Confluence](docs/demo#backup--migration): nhập Space XML/HTML kèm báo cáo macro chưa hỗ trợ; xuất định dạng XML Confluence Data Center
 - **Xuất ngoại tuyến**: xuất một trang, nhánh trang, cả Space hoặc toàn bộ hệ thống ra gói ZIP Markdown/HTML, PDF hoặc Word (`.docx`)
@@ -76,13 +76,17 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 **Quản trị & không gian làm việc**
 
 - [Phân quyền & xác thực](docs/demo#permissions--access-control): RBAC, Quyền hiệu lực, TOTP & email OTP 2FA, xem thay tài khoản có kiểm toán và nhật ký hệ thống
-- - [Sao lưu & vận hành](docs/demo#backup--migration): sao lưu định kỳ hỗ trợ tiếp tục khi gián đoạn, giám sát máy chủ/container chỉ đọc, thống kê sử dụng, gửi mail SMTP, theo dõi dung lượng file chat (`chat_attachment`, `chat_avatar`), bật/tắt đồng chỉnh sửa (`collab_enabled`) và nhắn tin (`chat_enabled`) toàn hệ thống, và trình theo dõi sự cố (hỗ trợ xuất Word)
+- [Sao lưu & vận hành](docs/demo#backup--migration): sao lưu định kỳ hỗ trợ tiếp tục khi gián đoạn, giám sát máy chủ/container chỉ đọc, thống kê sử dụng, gửi mail SMTP, theo dõi dung lượng file chat (`chat_attachment`, `chat_avatar`), bật/tắt đồng chỉnh sửa (`collab_enabled`) và nhắn tin (`chat_enabled`) toàn hệ thống, và trình theo dõi sự cố (hỗ trợ xuất Word)
 - [Giao diện & cá nhân hóa](docs/demo#theme--branding): tùy biến bảng màu & logo, chỉnh sửa trang đăng nhập EN/VI, thông báo hệ thống, trạng thái cá nhân, hiệu ứng chào mừng và [hiệu ứng lễ hội](docs/demo#seasonal-effects--festivals)
 
 <table>
   <tr>
     <td><img src="docs/demo/assets/screenshot-page.png" alt="Trang wiki hoàn chỉnh với mục lục và thanh điều hướng"></td>
     <td><img src="docs/demo/assets/screenshot-search.png" alt="Tìm kiếm toàn cục và lệnh nhanh Ctrl+K"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/demo/assets/screenshot-collab.png" alt="Đồng chỉnh sửa thời gian thực với con trỏ phân màu và thanh hiện diện"></td>
+    <td><img src="docs/demo/assets/screenshot-messages.png" alt="Không gian nhắn tin 3 cột với bình chọn, thẻ trang Wiki và chủ đề SVG phẳng"></td>
   </tr>
   <tr>
     <td><img src="docs/demo/assets/screenshot-permissions.png" alt="Phân quyền Space, trang và Quyền hiệu lực"></td>

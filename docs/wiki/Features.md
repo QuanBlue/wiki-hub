@@ -26,12 +26,22 @@
 - **Shared Live Draft → Publish Lifecycle**: Closing the editor keeps unpublished team edits inside a shared persisted live draft (`page_collab_states`), showing an *Unpublished collaborative draft* banner with **Continue editing** and **Discard draft** actions. Clicking **Publish** commits one clean revision crediting every contributor since the previous publish as a co-author without removing active editors.
 - **Resilience & Solo Source Protection**: Brief drops show a *Reconnecting...* badge, buffer local keystrokes, and pause **Publish** until resynced. Raw Markdown/HTML source tabs work when editing alone and lock automatically when 2+ editors are active. Administrators can toggle `collab_enabled` globally under **Administration → Settings** (`WIKIHUB_COLLAB_ENABLED`).
 
+<p align="center">
+<img src="images/screenshot-collab.png" alt="Real-time collaborative editing with live colour-coded cursors and presence avatars" width="720"><br>
+<em>Real-time multi-user co-editing with colour-coded cursors, Editing presence avatars, and shared live draft publishing.</em>
+</p>
+
 ## Real-Time Team Messaging
 
 - **Everywhere in WikiHub**: Open 1-on-1 or group conversations from the top-bar Messenger popover (`MessageCircleMore`), floating mini chat windows at the bottom right (minimizable to avatar bubbles, with active-window highlight and settings opening outside to the left), teammate profile cards, `:messages`, or the full 3-card `/messages` workspace (custom group photos, rename rooms, add/remove members, and safe owner promotion on leave).
 - **Polls, Files, Link Previews & Wiki Quick View**: Create single- or multi-choice polls directly from the composer `+` menu (`More actions` → *Create a poll*), vote live, let members add options, inspect voter avatar stacks, and close polls; upload multiple files or images up to **5 MB** each (picker, whole-window drag-and-drop, `Ctrl+V` paste, lightbox, zero-flicker *Shared media* / *Shared files* tabs); unfurl compact SSRF-safe OpenGraph link previews; and click any shared Wiki page card to open the in-chat **Quick View** modal (`WikiPageQuickViewDialog`) or jump to the full page.
 - **Searchable Emoji Picker, `@mentions` & Interactions**: Pick reactions or composer emojis from a full **categorized, searchable emoji picker** with persistent recents (`ChatEmojiPicker` powered by `emojibase-data`); type `@` to autocomplete conversation members (`@mentions` bypass mute to play audio, open floating chat, and trigger desktop popups; clicking `@username` opens their profile card); enable browser/OS desktop notifications in both the top-bar **Notification Bell** and chat; send borderless 1–3 jumbo emoji messages; quote replies; pin up to 50 messages; forward to up to 10 targets; edit or unsend; and track live presence, typing waves, and `seen_at` read timestamps.
 - **Flat SVG Themes, Nicknames & Controls**: Pick from **14 synced conversation themes** styled with flat solid colours and hand-drawn SVG vector backdrops across light and dark mode (zero gradients), inherit a DM partner's `welcome_effect` theme in direct headers when no custom theme is set, set per-conversation nicknames cleanly row by row, mute threads flexibly, and enforce admin `chat_enabled` / impersonation safeguards.
+
+<p align="center">
+<img src="images/screenshot-messages.png" alt="Real-time team messaging workspace with polls, shared Wiki page cards, reactions, and flat SVG theme" width="720"><br>
+<em>Full 3-card /messages workspace with flat SVG themes, shared Wiki page cards, @mentions, reactions, and live polls.</em>
+</p>
 
 ## Search & Commands
 
