@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-11
+
+### Fixed
+- **Persistent Last-Known Peer Cursors & Reliable Jump-to-Cursor**: Prevented `WikiHubCollabProvider` from broadcasting peer awareness timeout removals (`origin === "timeout"`, filtering exclusively to `this.doc.clientID`) and refreshed local awareness on tab wake-up (`visibilitychange`), while updating `createIdleCollabCaretExtension` to publish initial `lastCursor` positions on mount (`queueMicrotask`), retain cached peer cursor markers across blur/background-tab timeouts, and clamp fallback positions cleanly if target blocks are removed.
+- **Empty-Paragraph Collab Seeding Guard**: Updated `_doc_has_prosemirror_content` in `backend/app/modules/collab/room.py` and seeding checks in `frontend/components/pages/rich-text-editor.tsx` so empty `<paragraph></paragraph>` fragments never block re-seeding non-empty published content (even when flagged dirty).
+- **Unclipped `Editing` Avatar Pencil Badge**: Added `overflow-visible` to `UserProfileTrigger` (`variant="avatar"`) and jump-to-cursor avatar buttons in `PagePresence` with `size-3.5` + `z-10` badge sizing so the bottom-right editing pencil icon is never clipped.
+
+### Changed
+- **Streamlined Co-Editing Header**: Removed the duplicate `concurrent-editing-banner` in `PageEditorPane` since the `Editing (N)` pill in `PagePresence` right below already displays active collaborators and provides one-click Jump-to-cursor controls.
+
 ## [0.3.2] - 2026-12-11
 
 ### Added
@@ -120,7 +130,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.3...v0.3.0
