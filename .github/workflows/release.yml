@@ -61,8 +61,18 @@ jobs:
       - name: Sign the chart (cosign keyless)
         run: |
           set -euo pipefail
+          cosign signing-config create --with-default-rekor-v2 --out "$RUNNER_TEMP/signing-config.json"
           for chart in "$RUNNER_TEMP"/chart/*.tgz; do
-            cosign sign-blob --yes --bundle "$chart.sigstore.json" "$chart"
+            signed=0
+            for attempt in 1 2 3; do
+              if cosign sign-blob --yes --signing-config "$RUNNER_TEMP/signing-config.json" --bundle "$chart.sigstore.json" "$chart"; then
+                signed=1
+                break
+              fi
+              echo "cosign sign-blob attempt $attempt failed; retrying in $((attempt * 5))s" >&2
+              sleep $((attempt * 5))
+            done
+            [ "$signed" = 1 ] || exit 1
           done
 
       - name: Create or update the GitHub release

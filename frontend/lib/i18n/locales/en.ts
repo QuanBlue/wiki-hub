@@ -1445,6 +1445,7 @@ export const en = {
       "You are editing as another user — live collaborative sync is disabled for this session.",
     collabOfflinePublishDisabled: "Wait for reconnection before publishing.",
     jumpToCursor: "Jump to {name}'s cursor",
+    jumpToCursorShort: "Jump to cursor",
     jumpToCursorNotFound:
       "{name} does not have an active cursor in the document yet.",
   },

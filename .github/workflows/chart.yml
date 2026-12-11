@@ -79,7 +79,17 @@ jobs:
           digest="$(sed -n 's/^Digest: //p' <<<"$out")"
           [[ "$digest" == sha256:* ]] || { echo "no digest in the helm push output"; exit 1; }
           printf '%s' "$REGISTRY_TOKEN" | cosign login ghcr.io --username "$REGISTRY_USER" --password-stdin
-          cosign sign --yes "ghcr.io/$owner/charts/wiki-hub@$digest"
+          cosign signing-config create --with-default-rekor-v2 --out "$RUNNER_TEMP/signing-config.json"
+          signed=0
+          for attempt in 1 2 3; do
+            if cosign sign --yes --signing-config "$RUNNER_TEMP/signing-config.json" "ghcr.io/$owner/charts/wiki-hub@$digest"; then
+              signed=1
+              break
+            fi
+            echo "cosign sign attempt $attempt failed; retrying in $((attempt * 5))s" >&2
+            sleep $((attempt * 5))
+          done
+          [ "$signed" = 1 ] || exit 1
           echo "OWNER=$owner" >> "$GITHUB_ENV"
           {
             echo "### Chart pushed"

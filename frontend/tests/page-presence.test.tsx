@@ -22,7 +22,7 @@ describe("PagePresence", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders active users and distinguishes viewing and editing", () => {
+  it("renders separated Editing and Viewing pills with per-group counts", () => {
     const users: PresenceUser[] = [
       {
         user_id: "u-1",
@@ -42,11 +42,18 @@ describe("PagePresence", () => {
       },
     ];
 
-    render(<PagePresence users={users} />);
+    const { container } = render(<PagePresence users={users} />);
 
     // Renders initials
     expect(screen.getByText("AS")).toBeInTheDocument();
     expect(screen.getByText("BJ")).toBeInTheDocument();
+
+    const editingGroup = container.querySelector('[data-presence-group="editing"]');
+    const viewingGroup = container.querySelector('[data-presence-group="viewing"]');
+    expect(editingGroup).not.toBeNull();
+    expect(viewingGroup).not.toBeNull();
+    expect(editingGroup).toHaveTextContent("Editing(1)");
+    expect(viewingGroup).toHaveTextContent("Viewing(1)");
 
     // Bob has editing pencil indicator
     expect(screen.getByTitle("Editing")).toBeInTheDocument();
@@ -56,11 +63,15 @@ describe("PagePresence", () => {
     const { container } = render(
       <PagePresence
         showLabel={false}
-        users={[{ user_id: "u-1", username: "alice", full_name: "Alice", state: "viewing", last_seen: "" }]}
+        users={[
+          { user_id: "u-1", username: "alice", full_name: "Alice", state: "viewing", last_seen: "" },
+          { user_id: "u-2", username: "bob", full_name: "Bob", state: "editing", last_seen: "" },
+        ]}
       />,
     );
     expect(container.querySelector("[title]")).toBeInTheDocument();
     expect(screen.queryByText("Viewing")).not.toBeInTheDocument();
+    expect(screen.queryByText("Editing")).not.toBeInTheDocument();
   });
 
   it("opens profile hover card when avatar is clicked or hovered", async () => {
@@ -101,25 +112,24 @@ describe("PagePresence", () => {
     });
   });
 
-  it("shows overflow indicator when there are more than maxVisible users", async () => {
+  it("shows separate overflow popovers when editing or viewing exceeds maxVisible", async () => {
     const user = userEvent.setup();
     const users: PresenceUser[] = [
-      { user_id: "1", username: "u1", full_name: "User One", state: "viewing", last_seen: "" },
-      { user_id: "2", username: "u2", full_name: "User Two", state: "viewing", last_seen: "" },
-      { user_id: "3", username: "u3", full_name: "User Three", state: "viewing", last_seen: "" },
-      { user_id: "4", username: "u4", full_name: "User Four", state: "editing", last_seen: "" },
-      { user_id: "5", username: "u5", full_name: "User Five", state: "viewing", last_seen: "" },
-      { user_id: "6", username: "u6", full_name: "User Six", state: "viewing", last_seen: "" },
+      { user_id: "1", username: "e1", full_name: "Editor One", state: "editing", last_seen: "" },
+      { user_id: "2", username: "e2", full_name: "Editor Two", state: "editing", last_seen: "" },
+      { user_id: "3", username: "e3", full_name: "Editor Three", state: "editing", last_seen: "" },
+      { user_id: "4", username: "v1", full_name: "Viewer Four", state: "viewing", last_seen: "" },
+      { user_id: "5", username: "v2", full_name: "Viewer Five", state: "viewing", last_seen: "" },
+      { user_id: "6", username: "v3", full_name: "Viewer Six", state: "viewing", last_seen: "" },
     ];
 
-    render(<PagePresence users={users} maxVisible={4} />);
+    render(<PagePresence users={users} maxVisible={2} />);
 
-    // Shows first 4 and +2 badge
-    expect(screen.getByText("+2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Editing (3)" }));
+    expect(screen.getByText("Editor Three")).toBeInTheDocument();
+    expect(screen.queryByText("Viewer Six")).not.toBeInTheDocument();
 
-    // Clicking +2 opens popover with all users
-    await user.click(screen.getByText("+2"));
-    expect(screen.getByText("User Five")).toBeInTheDocument();
-    expect(screen.getByText("User Six")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Viewing (3)" }));
+    expect(screen.getByText("Viewer Six")).toBeInTheDocument();
   });
 });

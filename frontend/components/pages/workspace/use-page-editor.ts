@@ -831,11 +831,13 @@ export function usePageEditor({
         if (currentPage && canEdit && space.status === "active") {
           event.preventDefault();
           beginEditing(
-            currentPage.content_format === "markdown"
-              ? "markdown"
-              : currentPage.content_format === "html"
-                ? "html"
-                : "normal",
+            useCollab
+              ? "normal"
+              : currentPage.content_format === "markdown"
+                ? "markdown"
+                : currentPage.content_format === "html"
+                  ? "html"
+                  : "normal",
           );
         }
         return;
@@ -844,7 +846,7 @@ export function usePageEditor({
 
     window.addEventListener("keydown", handleWorkspaceShortcuts);
     return () => window.removeEventListener("keydown", handleWorkspaceShortcuts);
-  }, [canEdit, currentPage, editing, space.status]);
+  }, [canEdit, currentPage, editing, space.status, useCollab]);
 
   useEffect(
     () => () => {

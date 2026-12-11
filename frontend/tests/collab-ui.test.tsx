@@ -15,10 +15,11 @@ import {
   RichTextEditor,
   type RichTextCollabSession,
 } from "@/components/pages/rich-text-editor";
+import { PageEditorPane } from "@/components/pages/workspace/page-editor-pane";
 import { WorkspaceDialogs } from "@/components/pages/workspace/workspace-dialogs";
 import { PageReaderPane } from "@/components/pages/workspace/page-reader-pane";
 import { api } from "@/lib/api-client";
-import type { WikiHubCollabProvider } from "@/lib/collab/provider";
+import { WikiHubCollabProvider } from "@/lib/collab/provider";
 import { LocaleProvider } from "@/lib/i18n/context";
 import type { PageRevisionItem, PresenceUser, SiteSettings, Space, WikiPage } from "@/types/api";
 
@@ -350,7 +351,7 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
 });
 
 describe("PagePresence jump-to-cursor & slots", () => {
-  it("supports clicking editing avatars directly and inside overflow popover", async () => {
+  it("supports clicking editing avatars directly and inside Editing overflow popover while separating Viewing", async () => {
     const actor = userEvent.setup();
     const onJump = vi.fn();
     const users: PresenceUser[] = [
@@ -358,6 +359,14 @@ describe("PagePresence jump-to-cursor & slots", () => {
         user_id: "u-1",
         username: "bob",
         full_name: "Bob Editor",
+        avatar_url: null,
+        state: "editing",
+        last_seen: new Date().toISOString(),
+      },
+      {
+        user_id: "u-3",
+        username: "dan",
+        full_name: "Dan Coeditor",
         avatar_url: null,
         state: "editing",
         last_seen: new Date().toISOString(),
@@ -372,27 +381,28 @@ describe("PagePresence jump-to-cursor & slots", () => {
       },
     ];
 
-    render(
+    const { container } = render(
       <LocaleProvider initialLocale="en">
         <PagePresence
           users={users}
           maxVisible={1}
           onJumpToUser={onJump}
-          userSlots={{ "u-1": 2 }}
+          userSlots={{ "u-1": 2, "u-3": 4 }}
         />
       </LocaleProvider>,
     );
 
+    expect(container.querySelector('[data-presence-group="editing"]')).toHaveTextContent("Editing(2)");
+    expect(container.querySelector('[data-presence-group="viewing"]')).toHaveTextContent("Viewing(1)");
+
     await actor.click(screen.getByRole("button", { name: "Jump to Bob Editor's cursor" }));
     expect(onJump).toHaveBeenCalledWith("u-1", "Bob Editor");
 
-    // Open overflow popover and click the jump icon button there as well
-    await actor.click(screen.getByRole("button", { name: "Active users on this page" }));
-    const jumpButtons = await screen.findAllByRole("button", {
-      name: "Jump to Bob Editor's cursor",
-    });
-    await actor.click(jumpButtons[jumpButtons.length - 1]!);
+    // Open Editing overflow popover and click the jump icon button for the 2nd editor
+    await actor.click(screen.getByRole("button", { name: "Editing (2)" }));
+    await actor.click(await screen.findByRole("button", { name: "Jump to Dan Coeditor's cursor" }));
     expect(onJump).toHaveBeenCalledTimes(2);
+    expect(onJump).toHaveBeenLastCalledWith("u-3", "Dan Coeditor");
   });
 });
 
@@ -726,5 +736,149 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
     expect(screen.getByText("Unpublished collaborative draft")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue editing" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+  });
+
+  it("renders polished concurrent-editing banner with avatars and quick-jump action in PageEditorPane", async () => {
+    const actor = userEvent.setup();
+    const onJump = vi.fn();
+    const yDoc = new Y.Doc();
+    const provider = {
+      awareness: new awarenessProtocol.Awareness(yDoc),
+      destroy: vi.fn(),
+    } as unknown as WikiHubCollabProvider;
+    const otherEditors: PresenceUser[] = [
+      {
+        user_id: "u-2",
+        username: "bob",
+        full_name: "Bob Editor",
+        avatar_url: null,
+        state: "editing",
+        last_seen: new Date().toISOString(),
+      },
+    ];
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <PageEditorPane
+          space={space}
+          currentPage={page}
+          editMode="normal"
+          titleDraft={page.title}
+          draftContent={page.content}
+          markdownDraft=""
+          previewing={false}
+          previewSplit={50}
+          setPreviewSplit={() => {}}
+          previewLayout="split"
+          setPreviewLayout={() => {}}
+          conflictNotice={null}
+          activeUsers={otherEditors}
+          otherEditors={otherEditors}
+          onSubmit={async () => {}}
+          onUpdateTitleDraft={() => {}}
+          onUpdateDraftContent={() => {}}
+          onUpdateMarkdownDraft={() => {}}
+          onUploadFile={async () => ({
+            id: "a-1",
+            filename: "x.png",
+            content_type: "image/png",
+            content_url: "/x.png",
+          })}
+          onSubpageCreated={() => {}}
+          onOpenHistoryModal={() => {}}
+          onOpenOverwriteConfirm={() => {}}
+          collabSession={{
+            config: {
+              document: yDoc,
+              provider,
+              user: { id: "u-1", name: "Alice", slot: 1, color: "#216fc0" },
+            },
+            pendingSeed: null,
+            pendingApplyHtml: null,
+            onSeedApplied: () => {},
+            onHtmlApplied: () => {},
+            editable: true,
+          }}
+          collabUserSlots={{ "u-2": 2 }}
+          onJumpToUser={onJump}
+        />
+      </LocaleProvider>,
+    );
+
+    const banner = screen.getByTestId("concurrent-editing-banner");
+    expect(banner).toBeInTheDocument();
+    expect(banner).toHaveTextContent("Bob Editor is also editing this page.");
+    expect(banner).toHaveTextContent("BE");
+
+    await actor.click(banner.querySelector('button[aria-label="Jump to cursor"]')!);
+    expect(onJump).toHaveBeenCalledWith("u-2", "Bob Editor");
+
+    // Also verify multiple concurrent editors render stacked avatars and named jump buttons
+    render(
+      <LocaleProvider initialLocale="en">
+        <PageEditorPane
+          space={space}
+          currentPage={page}
+          editMode="normal"
+          titleDraft={page.title}
+          draftContent={page.content}
+          markdownDraft=""
+          previewing={false}
+          previewSplit={50}
+          setPreviewSplit={() => {}}
+          previewLayout="split"
+          setPreviewLayout={() => {}}
+          conflictNotice={null}
+          activeUsers={otherEditors}
+          otherEditors={[
+            ...otherEditors,
+            {
+              user_id: "u-3",
+              username: "dan",
+              full_name: "",
+              avatar_url: null,
+              state: "editing",
+              last_seen: new Date().toISOString(),
+            },
+          ]}
+          onSubmit={async () => {}}
+          onUpdateTitleDraft={() => {}}
+          onUpdateDraftContent={() => {}}
+          onUpdateMarkdownDraft={() => {}}
+          onUploadFile={async () => ({
+            id: "a-1",
+            filename: "x.png",
+            content_type: "image/png",
+            content_url: "/x.png",
+          })}
+          onSubpageCreated={() => {}}
+          onOpenHistoryModal={() => {}}
+          onOpenOverwriteConfirm={() => {}}
+          collabSession={{
+            config: {
+              document: yDoc,
+              provider,
+              user: { id: "u-1", name: "Alice", slot: 1, color: "#216fc0" },
+            },
+            pendingSeed: null,
+            pendingApplyHtml: null,
+            onSeedApplied: () => {},
+            onHtmlApplied: () => {},
+            editable: true,
+          }}
+          collabUserSlots={{ "u-2": 2 }}
+          onJumpToUser={onJump}
+        />
+      </LocaleProvider>,
+    );
+
+    const banners = screen.getAllByTestId("concurrent-editing-banner");
+    const multiBanner = banners[banners.length - 1]!;
+    expect(multiBanner).toHaveTextContent("Bob Editor, dan is also editing this page.");
+    await actor.click(multiBanner.querySelector('button[aria-label="dan"]')!);
+    expect(onJump).toHaveBeenLastCalledWith("u-3", "dan");
+
+    provider.awareness.destroy();
+    yDoc.destroy();
   });
 });
