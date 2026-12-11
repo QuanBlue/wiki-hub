@@ -159,6 +159,194 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
     awareness.destroy();
     doc.destroy();
   });
+
+  it("rebinds when collaboration transitions from null, syncs real-time edits across two editors, keeps blurred peer carets, and omits focus ring", async () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    const awarenessA = new awarenessProtocol.Awareness(docA);
+    const awarenessB = new awarenessProtocol.Awareness(docB);
+
+    docA.on("update", (update, origin) => {
+      if (origin !== "remote") {
+        Y.applyUpdate(docB, update, "remote");
+      }
+    });
+    docB.on("update", (update, origin) => {
+      if (origin !== "remote") {
+        Y.applyUpdate(docA, update, "remote");
+      }
+    });
+    awarenessA.on(
+      "update",
+      (
+        {
+          added,
+          updated,
+          removed,
+        }: { added: number[]; updated: number[]; removed: number[] },
+        origin: unknown,
+      ) => {
+        if (origin === "remote") return;
+        const changed = added.concat(updated).concat(removed);
+        if (changed.length === 0) return;
+        awarenessProtocol.applyAwarenessUpdate(
+          awarenessB,
+          awarenessProtocol.encodeAwarenessUpdate(awarenessA, changed),
+          "remote",
+        );
+      },
+    );
+    awarenessB.on(
+      "update",
+      (
+        {
+          added,
+          updated,
+          removed,
+        }: { added: number[]; updated: number[]; removed: number[] },
+        origin: unknown,
+      ) => {
+        if (origin === "remote") return;
+        const changed = added.concat(updated).concat(removed);
+        if (changed.length === 0) return;
+        awarenessProtocol.applyAwarenessUpdate(
+          awarenessA,
+          awarenessProtocol.encodeAwarenessUpdate(awarenessB, changed),
+          "remote",
+        );
+      },
+    );
+
+    const providerA = { awareness: awarenessA } as unknown as WikiHubCollabProvider;
+    const providerB = { awareness: awarenessB } as unknown as WikiHubCollabProvider;
+    const onSeedApplied = vi.fn();
+
+    const makeSessionA = (pendingSeed: { html: string; token: number } | null): RichTextCollabSession => ({
+      config: {
+        document: docA,
+        provider: providerA,
+        user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+      },
+      pendingSeed,
+      pendingApplyHtml: null,
+      onSeedApplied,
+      onHtmlApplied: vi.fn(),
+      editable: true,
+    });
+
+    const sessionB: RichTextCollabSession = {
+      config: {
+        document: docB,
+        provider: providerB,
+        user: { id: "u-b", name: "Bob", slot: 2, color: "#c2410c" },
+      },
+      pendingSeed: null,
+      pendingApplyHtml: null,
+      onSeedApplied: vi.fn(),
+      onHtmlApplied: vi.fn(),
+      editable: true,
+    };
+
+    // Start Editor A with null (pre-effect frame), then transition to active session
+    const viewA = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor content="" onChange={vi.fn()} collaboration={null} />
+      </LocaleProvider>,
+    );
+    const viewB = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor content="" onChange={vi.fn()} collaboration={sessionB} />
+      </LocaleProvider>,
+    );
+
+    const wrapperA = viewA.container.firstElementChild?.querySelector(".ProseMirror")?.parentElement;
+    expect(wrapperA?.className).not.toContain("focus-within:ring-ring");
+    expect(wrapperA?.className).not.toContain("focus-within:ring-2");
+
+    viewA.rerender(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content=""
+          onChange={vi.fn()}
+          collaboration={makeSessionA({ html: "<p>Hello collab</p>", token: 1 })}
+        />
+      </LocaleProvider>,
+    );
+
+    await waitFor(() => {
+      expect(onSeedApplied).toHaveBeenCalledWith(1);
+      expect(docA.getXmlFragment("prosemirror").length).toBeGreaterThan(0);
+    });
+
+    const pmB = viewB.container.querySelector(".ProseMirror") as HTMLElement & {
+      editor?: import("@tiptap/core").Editor;
+    };
+    await waitFor(() => {
+      expect(pmB.textContent).toContain("Hello collab");
+    });
+
+    // Live edit on Editor A propagates to Editor B in real time
+    const pmA = viewA.container.querySelector(".ProseMirror") as HTMLElement & {
+      editor?: import("@tiptap/core").Editor;
+    };
+    act(() => {
+      pmA.editor?.commands.setTextSelection(6);
+      pmA.editor?.commands.insertContent(" world");
+    });
+    await waitFor(() => {
+      expect(pmB.textContent).toContain("Hello world collab");
+    });
+
+    // Publish remote cursor when Alice is focused vs blurred (cursor: null, lastSelection retained)
+    const fragA = docA.getXmlFragment("prosemirror");
+    const relPos = Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(fragA.get(0), 2));
+    act(() => {
+      awarenessA.setLocalState({
+        user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+        cursor: { anchor: relPos, head: relPos },
+        lastSelection: {
+          prosemirror: { anchor: relPos, head: relPos, time: Date.now(), focused: true },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      const caretEl = pmB.querySelector('[data-collab-user-id="u-a"]');
+      expect(caretEl).not.toBeNull();
+      expect(caretEl?.textContent).toContain("Alice");
+    });
+
+    act(() => {
+      awarenessA.setLocalState({
+        user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+        cursor: null,
+        lastSelection: {
+          prosemirror: { anchor: relPos, head: relPos, time: Date.now(), focused: false },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      const idleCaretEl = pmB.querySelector('[data-collab-user-id="u-a"]');
+      expect(idleCaretEl).not.toBeNull();
+      expect(idleCaretEl?.getAttribute("data-collab-idle")).toBe("true");
+    });
+
+    // Remove peer awareness completely -> caret disappears
+    act(() => {
+      awarenessProtocol.removeAwarenessStates(awarenessA, [docA.clientID], "disconnect");
+    });
+    await waitFor(() => {
+      expect(pmB.querySelector('[data-collab-user-id="u-a"]')).toBeNull();
+    });
+
+    viewA.unmount();
+    viewB.unmount();
+    awarenessA.destroy();
+    awarenessB.destroy();
+    docA.destroy();
+    docB.destroy();
+  });
 });
 
 describe("PagePresence jump-to-cursor & slots", () => {

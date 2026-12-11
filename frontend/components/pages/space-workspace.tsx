@@ -938,9 +938,10 @@ export function SpaceWorkspace({
                 onOpenHistoryModal={() => setHistoryModalOpen(true)}
                 onOpenOverwriteConfirm={() => editor.setOverwriteConfirmOpen(true)}
                 collabSession={editor.collabSession}
+                collabInitializing={editor.useCollab && !editor.collabSession}
                 collabSessionKey={
                   editor.useCollab
-                    ? `collab-${currentPage.id}-${editor.collabSessionVersion}`
+                    ? `collab-${currentPage.id}-${editor.collabSessionVersion}-${editor.collabInstanceId}`
                     : `local-${currentPage.id}`
                 }
                 collabRevokedReason={editor.collabRevokedReason}

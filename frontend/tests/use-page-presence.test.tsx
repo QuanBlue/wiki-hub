@@ -111,6 +111,29 @@ describe("usePagePresence", () => {
     unmount();
   });
 
+  it("immediately pushes an updated editing state over an open presence websocket", () => {
+    const { rerender, unmount } = renderHook(
+      ({ editing }: { editing: boolean }) =>
+        usePagePresence({ spaceKey: "ENG", pageSlug: "runbook", editing }),
+      { initialProps: { editing: false } },
+    );
+    const socket = FakeSocket.instances[0]!;
+    // Before socket opens, toggling editing is safely ignored until connected/heartbeat
+    rerender({ editing: true });
+    expect(socket.send).not.toHaveBeenCalled();
+
+    act(() => {
+      socket.readyState = FakeSocket.OPEN;
+      socket.onopen?.();
+    });
+    rerender({ editing: false });
+    expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ action: "heartbeat", editing: false }));
+
+    rerender({ editing: true });
+    expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ action: "heartbeat", editing: true }));
+    unmount();
+  });
+
   it("polls when a websocket cannot be constructed and reports a failed poll", async () => {
     vi.stubGlobal("WebSocket", class { constructor() { throw new Error("unavailable"); } });
     vi.mocked(api.post).mockRejectedValue(new Error("offline"));

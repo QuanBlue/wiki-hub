@@ -4,6 +4,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { dropPoint } from "@tiptap/pm/transform";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import {
   useCallback,
   useEffect,
@@ -324,10 +325,10 @@ export function RichTextEditor({
       }
       emitEditorContent(updatedEditor);
     },
-  });
+  }, [collabConfig?.document, collabConfig?.provider]);
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (editor.isEditable !== collabEditable) {
       editor.setEditable(collabEditable);
     }
@@ -337,16 +338,16 @@ export function RichTextEditor({
   const pendingSeed = collaboration?.pendingSeed ?? null;
   const onSeedApplied = collaboration?.onSeedApplied;
   useEffect(() => {
-    if (!editor || !collabConfig || !pendingSeed) return;
+    if (!editor || editor.isDestroyed || !collabConfig || !pendingSeed) return;
     if (appliedSeedTokenRef.current === pendingSeed.token) return;
     appliedSeedTokenRef.current = pendingSeed.token;
 
     const fragment = collabConfig.document.getXmlFragment("prosemirror");
     if (fragment.length === 0) {
       const seedHtml = normalizeConfluenceCodeMacros(pendingSeed.html);
-      collabConfig.document.transact(() => {
-        editor.commands.setContent(seedHtml, { emitUpdate: false });
-      }, "wikihub-seed");
+      editor.commands.setContent(seedHtml, { emitUpdate: false });
+      const undoState = yUndoPluginKey.getState(editor.state);
+      undoState?.undoManager?.clear();
     }
     emitEditorContent(editor);
     onSeedApplied?.(pendingSeed.token);
@@ -356,7 +357,7 @@ export function RichTextEditor({
   const pendingApplyHtml = collaboration?.pendingApplyHtml ?? null;
   const onHtmlApplied = collaboration?.onHtmlApplied;
   useEffect(() => {
-    if (!editor || !collabConfig || !pendingApplyHtml) return;
+    if (!editor || editor.isDestroyed || !collabConfig || !pendingApplyHtml) return;
     if (appliedHtmlTokenRef.current === pendingApplyHtml.token) return;
     appliedHtmlTokenRef.current = pendingApplyHtml.token;
     const nextHtml = normalizeConfluenceCodeMacros(pendingApplyHtml.html);
@@ -367,7 +368,7 @@ export function RichTextEditor({
 
   const onJumpToUserReady = collaboration?.onJumpToUserReady;
   useEffect(() => {
-    if (!editor || !onJumpToUserReady) return;
+    if (!editor || editor.isDestroyed || !onJumpToUserReady) return;
     const jumpFn = (userId: string): boolean => {
       const safeId = userId.replace(/["\\]/g, "");
       const target = editor.view.dom.querySelector(
@@ -548,7 +549,7 @@ export function RichTextEditor({
       <EditorContent
         editor={editor}
         className={cn(
-          "border-border bg-surface focus-within:ring-ring focus-within:ring-offset-background max-w-full min-w-0 overflow-x-auto rounded-b-md border border-t-0 focus-within:ring-2 focus-within:ring-offset-2",
+          "border-border bg-surface max-w-full min-w-0 overflow-x-auto rounded-b-md border border-t-0",
           !wrapText &&
             "[&_h1]:whitespace-nowrap [&_h2]:whitespace-nowrap [&_h3]:whitespace-nowrap [&_h4]:whitespace-nowrap [&_p]:whitespace-nowrap",
         )}

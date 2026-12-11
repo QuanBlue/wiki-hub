@@ -36,6 +36,7 @@ export function usePagePresence({
   editingRef.current = editing;
 
   const lastKnownUpdatedAtRef = useRef<string | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     if (!spaceKey || !pageSlug) {
@@ -117,6 +118,7 @@ export function usePagePresence({
       )}/pages/${encodeURIComponent(pageSlug)}/presence/ws?editing=${editing ? "1" : "0"}`;
 
       ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
 
       ws.onopen = () => {
         if (!active) {
@@ -171,6 +173,7 @@ export function usePagePresence({
       };
 
       ws.onclose = () => {
+        if (wsRef.current === ws) wsRef.current = null;
         if (heartbeatInterval) clearInterval(heartbeatInterval);
         if (active && !usePolling) {
           startHttpPolling();
@@ -186,6 +189,7 @@ export function usePagePresence({
       window.removeEventListener("pagehide", sendLeave);
       if (heartbeatInterval) clearInterval(heartbeatInterval);
       if (fallbackPollInterval) clearInterval(fallbackPollInterval);
+      if (wsRef.current === ws) wsRef.current = null;
       if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
         ws.close();
       }
@@ -194,7 +198,10 @@ export function usePagePresence({
 
   // When editing status changes while WS is connected, send update immediately
   useEffect(() => {
-    // Polling will pick up editing state on next heartbeat
+    const socket = wsRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ action: "heartbeat", editing }));
+    }
   }, [editing]);
 
   return { activeUsers, isConnected };

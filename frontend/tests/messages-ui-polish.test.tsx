@@ -17,6 +17,7 @@ import { FloatingChatDock } from "@/components/messages/floating-chat-dock";
 import { FloatingChatWindow } from "@/components/messages/floating-chat-window";
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import type { StreamEventListener } from "@/components/messages/messages-provider";
+import { MessagesWorkspace } from "@/components/messages/messages-workspace";
 import { WikiPageCard } from "@/components/messages/wiki-page-card";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { MAX_CHAT_ATTACHMENT_BYTES } from "@/lib/messages/api";
@@ -49,6 +50,7 @@ const m = vi.hoisted(() => ({
   closeWindow: vi.fn(),
   toastError: vi.fn(),
   listMessages: vi.fn(),
+  listConversationMedia: vi.fn(),
   listPinnedMessages: vi.fn(),
   searchMessages: vi.fn(),
   sendMessage: vi.fn(),
@@ -95,6 +97,7 @@ vi.mock("@/components/pages/rich-text-editor", () => ({
 vi.mock("@/lib/messages/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/messages/api")>()),
   listMessages: m.listMessages,
+  listConversationMedia: m.listConversationMedia,
   listPinnedMessages: m.listPinnedMessages,
   searchMessages: m.searchMessages,
   sendMessage: m.sendMessage,
@@ -277,6 +280,7 @@ describe("Chatbox UI polish & interactive features", () => {
       has_more_before: false,
       has_more_after: false,
     });
+    m.listConversationMedia.mockResolvedValue([]);
     m.listPinnedMessages.mockResolvedValue([]);
     m.toggleReaction.mockResolvedValue(undefined);
   });
@@ -539,5 +543,39 @@ describe("Chatbox UI polish & interactive features", () => {
       name: /Open original page/i,
     });
     expect(openOriginal).toHaveAttribute("href", "/spaces/ENG/pages/runbook");
+  });
+
+  it("applies the active chat theme to the Right Panel in MessagesWorkspace", async () => {
+    const oceanConv = makeConversation({
+      id: "c-ocean-panel",
+      theme_key: "ocean",
+    });
+    m.conversations = [oceanConv];
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-ocean-panel" />
+      </LocaleProvider>,
+    );
+
+    const infoAside = container.querySelector(
+      'aside[data-workspace-card="info"]',
+    ) as HTMLElement;
+    expect(infoAside).toHaveAttribute("data-chat-theme", "ocean");
+    expect(infoAside.style.getPropertyValue("--wh-chat-accent")).toBe(
+      "#0284c7",
+    );
+    expect(infoAside.querySelector(".wh-chat-canvas")).not.toBeNull();
+
+    const sharedImagesTab = within(infoAside).getByRole("button", {
+      name: "Shared media",
+    });
+    expect(sharedImagesTab.className).toContain("wh-chat-accent-tint");
+    expect(sharedImagesTab.className).toContain("wh-chat-accent-text");
+
+    const searchAction = within(infoAside).getByRole("button", {
+      name: "Search",
+    });
+    expect(searchAction.querySelector(".wh-chat-accent-tint")).not.toBeNull();
   });
 });

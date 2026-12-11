@@ -1,10 +1,19 @@
+import { Extension } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import Placeholder from "@tiptap/extension-placeholder";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
-import type * as Y from "yjs";
+import {
+  relativePositionToAbsolutePosition,
+  setMeta,
+  ySyncPluginKey,
+} from "@tiptap/y-tiptap";
+import type { Awareness } from "y-protocols/awareness";
+import * as Y from "yjs";
 import type { WikiHubCollabProvider } from "@/lib/collab/provider";
 import { translate } from "@/lib/i18n/core";
 import { lowlight } from "@/lib/code-highlight";
@@ -110,6 +119,155 @@ export function renderCollabCaretElement(
   return cursor;
 }
 
+const idleCollabCaretPluginKey = new PluginKey<DecorationSet>(
+  "wikihubIdleCollabCaret",
+);
+
+interface AwarenessLastSelectionEntry {
+  anchor?: ReturnType<typeof Y.relativePositionToJSON> | Y.RelativePosition;
+  head?: ReturnType<typeof Y.relativePositionToJSON> | Y.RelativePosition;
+}
+
+function buildIdleCollabDecorations(
+  state: import("@tiptap/pm/state").EditorState,
+  awareness: Awareness,
+): DecorationSet {
+  const ystate = ySyncPluginKey.getState(state);
+  if (
+    !ystate ||
+    !ystate.doc ||
+    !ystate.binding ||
+    ystate.binding.invalidContentError !== null ||
+    ystate.snapshot != null ||
+    ystate.prevSnapshot != null ||
+    ystate.binding.mapping.size === 0
+  ) {
+    return DecorationSet.create(state.doc, []);
+  }
+
+  const y = ystate.doc;
+  const decorations: Decoration[] = [];
+  const maxSize = Math.max(state.doc.content.size - 1, 0);
+
+  awareness.getStates().forEach((rawState, clientId) => {
+    if (clientId === y.clientID || !rawState) return;
+    const aw = rawState as {
+      cursor?: unknown;
+      user?: Record<string, unknown> | null;
+      lastSelection?: Record<string, AwarenessLastSelectionEntry> | null;
+    };
+    // Active focused cursors are already rendered live by yCursorPlugin.
+    if (aw.cursor != null) return;
+    const lastSel = aw.lastSelection?.prosemirror;
+    if (!lastSel?.anchor || !lastSel.head) return;
+
+    const user: Record<string, unknown> = { ...(aw.user ?? {}) };
+    if (typeof user.name !== "string" || !user.name) {
+      user.name = `User: ${clientId}`;
+    }
+
+    const relAnchor =
+      lastSel.anchor instanceof Y.RelativePosition
+        ? lastSel.anchor
+        : Y.createRelativePositionFromJSON(lastSel.anchor);
+    const relHead =
+      lastSel.head instanceof Y.RelativePosition
+        ? lastSel.head
+        : Y.createRelativePositionFromJSON(lastSel.head);
+
+    const resolvedAnchor = relativePositionToAbsolutePosition(
+      y,
+      ystate.type,
+      relAnchor,
+      ystate.binding.mapping,
+    );
+    const resolvedHead = relativePositionToAbsolutePosition(
+      y,
+      ystate.type,
+      relHead,
+      ystate.binding.mapping,
+    );
+    if (resolvedAnchor === null || resolvedHead === null) return;
+
+    const clampedAnchor = Math.min(Math.max(resolvedAnchor, 0), maxSize);
+    const clampedHead = Math.min(Math.max(resolvedHead, 0), maxSize);
+
+    decorations.push(
+      Decoration.widget(
+        clampedHead,
+        () => {
+          const el = renderCollabCaretElement(user);
+          el.setAttribute("data-collab-idle", "true");
+          return el;
+        },
+        { key: `idle-${clientId}`, side: 10 },
+      ),
+    );
+
+    const from = Math.min(clampedAnchor, clampedHead);
+    const to = Math.max(clampedAnchor, clampedHead);
+    if (from < to) {
+      decorations.push(
+        Decoration.inline(from, to, renderCollabSelectionAttrs(user), {
+          inclusiveEnd: true,
+          inclusiveStart: false,
+        }),
+      );
+    }
+  });
+
+  return DecorationSet.create(state.doc, decorations);
+}
+
+function createIdleCollabCaretExtension(awareness: Awareness) {
+  return Extension.create({
+    name: "wikihubIdleCollabCaret",
+    priority: 998,
+    addProseMirrorPlugins() {
+      return [
+        new Plugin<DecorationSet>({
+          key: idleCollabCaretPluginKey,
+          state: {
+            init: (_, state) => buildIdleCollabDecorations(state, awareness),
+            apply: (tr, prevState, _oldState, newState) => {
+              const ystate = ySyncPluginKey.getState(newState);
+              const meta = tr.getMeta(idleCollabCaretPluginKey) as
+                | { awarenessUpdated?: boolean }
+                | undefined;
+              if (ystate?.isChangeOrigin || meta?.awarenessUpdated) {
+                return buildIdleCollabDecorations(newState, awareness);
+              }
+              if (tr.docChanged) {
+                return prevState.map(tr.mapping, tr.doc);
+              }
+              return prevState;
+            },
+          },
+          props: {
+            decorations: (state) =>
+              idleCollabCaretPluginKey.getState(state) ?? DecorationSet.empty,
+          },
+          view: (view) => {
+            const onAwarenessChange = () => {
+              if (!view.isDestroyed) {
+                setMeta(view, idleCollabCaretPluginKey, {
+                  awarenessUpdated: true,
+                });
+              }
+            };
+            awareness.on("change", onAwarenessChange);
+            return {
+              destroy: () => {
+                awareness.off("change", onAwarenessChange);
+              },
+            };
+          },
+        }),
+      ];
+    },
+  });
+}
+
 export function renderCollabSelectionAttrs(user: Record<string, unknown>) {
   const slot = Number(user.slot) || 1;
   return {
@@ -157,6 +315,7 @@ export function buildEditorExtensions({
             render: renderCollabCaretElement,
             selectionRender: renderCollabSelectionAttrs,
           }),
+          createIdleCollabCaretExtension(collaboration.provider.awareness),
         ]
       : []),
     InlineCode,

@@ -525,19 +525,19 @@ export function RichTextToolbar({
   }
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
+    let dom: HTMLElement | null = null;
+    try {
+      dom = editor.view.dom;
+    } catch {
+      return;
+    }
     const handleDroppedFiles = (event: Event) => {
       void insertFiles((event as CustomEvent<File[]>).detail);
     };
-    editor.view.dom.addEventListener(
-      "wikihub:editor-files",
-      handleDroppedFiles,
-    );
+    dom.addEventListener("wikihub:editor-files", handleDroppedFiles);
     return () =>
-      editor.view.dom.removeEventListener(
-        "wikihub:editor-files",
-        handleDroppedFiles,
-      );
+      dom?.removeEventListener("wikihub:editor-files", handleDroppedFiles);
   });
 
   return (

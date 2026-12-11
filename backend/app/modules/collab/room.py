@@ -56,6 +56,11 @@ def collab_channel(page_id: uuid.UUID) -> str:
     return f"{_CHANNEL_PREFIX}{page_id}"
 
 
+def _doc_has_prosemirror_content(doc: pycrdt.Doc) -> bool:
+    fragment = doc.get("prosemirror", type=pycrdt.XmlFragment)
+    return len(list(fragment.children)) > 0
+
+
 @dataclass
 class CollabConnection:
     conn_id: str
@@ -165,6 +170,7 @@ class CollabHub:
         room: CollabRoom,
         *,
         page_updated_at: datetime,
+        has_initial_content: bool = False,
         session: AsyncSession | None = None,
     ) -> None:
         async with room.lock:
@@ -177,17 +183,24 @@ class CollabHub:
                     and row.base_updated_at != page_updated_at
                 )
                 if not stale_clean:
-                    room.doc = pycrdt.Doc()
+                    candidate_doc = pycrdt.Doc()
                     if row.yjs_state:
-                        room.doc.apply_update(row.yjs_state)
-                    room.seeded = True
-                    room.has_unpublished_changes = row.has_unpublished_changes
-                    room.base_updated_at = row.base_updated_at
-                    room.contributor_ids = set(row.contributor_ids or [])
-                    room.last_editor_id = row.last_editor_id
-                    room.updated_at = row.updated_at
-                    room.loaded = True
-                    return
+                        candidate_doc.apply_update(row.yjs_state)
+                    empty_corrupt_seed = (
+                        not row.has_unpublished_changes
+                        and has_initial_content
+                        and not _doc_has_prosemirror_content(candidate_doc)
+                    )
+                    if not empty_corrupt_seed:
+                        room.doc = candidate_doc
+                        room.seeded = True
+                        room.has_unpublished_changes = row.has_unpublished_changes
+                        room.base_updated_at = row.base_updated_at
+                        room.contributor_ids = set(row.contributor_ids or [])
+                        room.last_editor_id = row.last_editor_id
+                        room.updated_at = row.updated_at
+                        room.loaded = True
+                        return
             room.doc = pycrdt.Doc()
             room.seeded = False
             room.has_unpublished_changes = False
@@ -366,6 +379,9 @@ class CollabHub:
                     room.doc.apply_update(payload)
                 room.seeded = True
                 room.seeder_conn_id = None
+            if payload:
+                await self._broadcast_local(room, encode_sync_update(payload))
+            await self._broadcast_local(room, encode_control({"type": "seeded"}))
         elif kind == "awareness" and payload:
             await self._broadcast_local(room, encode_awareness_message(payload))
         elif kind == "published":
@@ -403,7 +419,11 @@ class CollabHub:
         content_format: str,
         page_updated_at: datetime,
     ) -> None:
-        await self.ensure_loaded(room, page_updated_at=page_updated_at)
+        await self.ensure_loaded(
+            room,
+            page_updated_at=page_updated_at,
+            has_initial_content=bool(initial_content and initial_content.strip()),
+        )
 
         should_request_seed = False
         cached_awareness: list[bytes] = []
@@ -535,6 +555,11 @@ class CollabHub:
                         await self._persist_room_state(room)
                         snapshot = room.doc.get_update()
                 if snapshot:
+                    await self._broadcast_local(
+                        room,
+                        encode_sync_update(snapshot),
+                        exclude_conn_id=conn.conn_id,
+                    )
                     await self._broadcast_local(
                         room,
                         encode_control({"type": "seeded"}),

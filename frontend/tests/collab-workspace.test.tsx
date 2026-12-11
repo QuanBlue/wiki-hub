@@ -104,7 +104,11 @@ vi.mock("@/components/pages/rich-text-editor", () => ({
   }) => {
     collaboration?.onJumpToUserReady?.(editorCallbacks.jumpFn);
     return (
-      <div data-testid="collab-rich-editor" data-editable={String(collaboration?.editable ?? true)}>
+      <div
+        data-testid="collab-rich-editor"
+        data-editable={String(collaboration?.editable ?? true)}
+        data-collab-ready={String(Boolean(collaboration))}
+      >
         <textarea
           aria-label="Rich editor"
           value={content}
@@ -279,6 +283,7 @@ describe("SpaceWorkspace real-time collaboration flow", () => {
     await actor.click(screen.getByRole("button", { name: "Continue editing" }));
     await waitFor(() => {
       expect(providerState.latestOptions).not.toBeNull();
+      expect(screen.getByTestId("collab-rich-editor")).toHaveAttribute("data-collab-ready", "true");
     });
 
     // Connecting status pill blocks offline publish

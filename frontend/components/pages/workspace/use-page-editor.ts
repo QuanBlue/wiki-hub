@@ -155,12 +155,14 @@ export function usePageEditor({
   const [discardCollabOpen, setDiscardCollabOpen] = useState(false);
   const [discardCollabPending, setDiscardCollabPending] = useState(false);
   const [collabRuntime, setCollabRuntime] = useState<{
+    instanceId: number;
     doc: Y.Doc;
     provider: WikiHubCollabProvider;
     user: { id: string; name: string; slot: number; color: string };
   } | null>(null);
   const seedCounterRef = useRef(0);
   const applyCounterRef = useRef(0);
+  const collabInstanceCounterRef = useRef(0);
   const jumpToUserFnRef = useRef<((userId: string) => boolean) | null>(null);
 
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
@@ -363,7 +365,9 @@ export function usePageEditor({
     provider.awareness.on("change", handleAwareness);
     handleAwareness();
 
+    const instanceId = ++collabInstanceCounterRef.current;
     setCollabRuntime({
+      instanceId,
       doc,
       provider,
       user: { id: currentUser.id, name: displayName, slot, color },
@@ -1018,14 +1022,22 @@ export function usePageEditor({
     [t],
   );
 
+  const collabConfig = useMemo(
+    () =>
+      collabRuntime
+        ? {
+            document: collabRuntime.doc,
+            provider: collabRuntime.provider,
+            user: collabRuntime.user,
+          }
+        : null,
+    [collabRuntime],
+  );
+
   const collabSession: RichTextCollabSession | null = useMemo(() => {
-    if (!useCollab || !collabRuntime) return null;
+    if (!useCollab || !collabConfig) return null;
     return {
-      config: {
-        document: collabRuntime.doc,
-        provider: collabRuntime.provider,
-        user: collabRuntime.user,
-      },
+      config: collabConfig,
       pendingSeed,
       pendingApplyHtml,
       onSeedApplied: handleSeedApplied,
@@ -1035,7 +1047,7 @@ export function usePageEditor({
     };
   }, [
     useCollab,
-    collabRuntime,
+    collabConfig,
     pendingSeed,
     pendingApplyHtml,
     handleSeedApplied,
@@ -1263,6 +1275,7 @@ export function usePageEditor({
     useCollab,
     collabStatus,
     collabSessionVersion,
+    collabInstanceId: collabRuntime?.instanceId ?? 0,
     collabConnectionStatus,
     collabEditorsCount,
     collabHasUnpublished,

@@ -279,7 +279,7 @@ export function linkifyPlainTextUrls(content: string): string {
 }
 
 export const editorClassName =
-  "wikihub-editor min-h-[calc(100vh-19rem)] px-5 py-4 text-sm leading-[1.45] outline-none " +
+  "wikihub-editor min-h-[calc(100vh-19rem)] px-5 pt-6 pb-4 text-sm leading-[1.45] outline-none " +
   "[&_p]:my-2 [&_p:first-child]:mt-0 " +
   "[&_h1]:mt-6 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:leading-tight " +
   "[&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:leading-tight " +

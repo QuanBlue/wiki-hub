@@ -554,3 +554,77 @@ async def test_room_edge_branches_for_full_coverage() -> None:
             assert db_row.has_unpublished_changes is False
             assert db_row.contributor_ids == []
         hub.clear()
+
+
+@pytest.mark.asyncio
+async def test_ensure_loaded_recovers_empty_corrupt_seed_and_broadcasts_seed_snapshot() -> None:
+    hub = CollabHub()
+    page_id = uuid.uuid4()
+    t1 = datetime.now(UTC)
+
+    # Simulate a legacy row seeded with title-only Yjs state while the page has body content
+    corrupt_doc = pycrdt.Doc()
+    corrupt_doc["title"] = pycrdt.Text("SSH Dev Info")
+    corrupt_row = MagicMock(
+        seeded=True,
+        has_unpublished_changes=False,
+        base_updated_at=t1,
+        yjs_state=corrupt_doc.get_update(),
+        contributor_ids=[],
+        last_editor_id=None,
+        updated_at=t1,
+    )
+
+    room = hub.get_room(page_id)
+    conn1, sent1, _ = _make_conn(name="Alice")
+    conn2, sent2, _ = _make_conn(name="Bob")
+
+    with (
+        patch.object(hub, "_load_state_row", AsyncMock(return_value=corrupt_row)),
+        patch.object(hub, "_persist_room_state", AsyncMock()),
+        patch("app.modules.collab.room.get_redis", side_effect=OSError("no redis")),
+    ):
+        await hub.join(
+            room,
+            conn1,
+            initial_title="SSH Dev Info",
+            initial_content="<p>Server list</p>",
+            content_format="html",
+            page_updated_at=t1,
+        )
+        assert room.seeded is False
+        parsed1 = _parse_sent(sent1)
+        assert parsed1[0][1]["needs_seed"] is True
+        assert any(
+            t == MSG_CONTROL and isinstance(v, dict) and v.get("type") == "seed_request"
+            for t, v in parsed1
+        )
+
+        # Peer joins while Alice is seeding, then Alice finishes seeding with XmlFragment body
+        await hub.join(
+            room,
+            conn2,
+            initial_title="SSH Dev Info",
+            initial_content="<p>Server list</p>",
+            content_format="html",
+            page_updated_at=t1,
+        )
+        sent2.clear()
+
+        valid_doc = pycrdt.Doc()
+        valid_doc["title"] = pycrdt.Text("SSH Dev Info")
+        frag = valid_doc.get("prosemirror", type=pycrdt.XmlFragment)
+        para = pycrdt.XmlElement("paragraph")
+        frag.children.append(para)
+        para.children.append(pycrdt.XmlText("Server list"))
+
+        await hub.handle_frame(room, conn1, encode_sync_update(valid_doc.get_update()))
+        await hub.handle_frame(room, conn1, encode_control({"type": "seed_complete"}))
+
+        parsed2_after = _parse_sent(sent2)
+        sync_frames = [v for t, v in parsed2_after if t == MSG_SYNC]
+        ctrl_frames = [v for t, v in parsed2_after if t == MSG_CONTROL]
+        assert len(sync_frames) >= 1
+        assert any(isinstance(c, dict) and c.get("type") == "seeded" for c in ctrl_frames)
+
+    hub.clear()

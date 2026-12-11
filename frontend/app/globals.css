@@ -3036,8 +3036,8 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .collaboration-carets__caret[data-collab-idle="true"] .collaboration-carets__label {
-  opacity: 0.25;
-  transform: translateY(2px);
+  opacity: 0.72;
+  transform: translateY(1px);
 }
 
 .collaboration-carets__caret:hover .collaboration-carets__label,

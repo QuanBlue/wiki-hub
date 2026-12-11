@@ -58,6 +58,7 @@ export type PageEditorPaneProps = {
   onOpenHistoryModal: () => void;
   onOpenOverwriteConfirm: () => void;
   collabSession?: RichTextCollabSession | null;
+  collabInitializing?: boolean;
   collabSessionKey?: string;
   collabRevokedReason?: CollabRevokedReason | null;
   collabUserSlots?: Record<string, number>;
@@ -89,6 +90,7 @@ export function PageEditorPane({
   onOpenHistoryModal,
   onOpenOverwriteConfirm,
   collabSession,
+  collabInitializing = false,
   collabSessionKey,
   collabRevokedReason,
   collabUserSlots,
@@ -201,7 +203,7 @@ export function PageEditorPane({
             disabled={readOnlyCollab}
             maxLength={255}
             required
-            className="text-foreground wikihub-page-header flex-1 min-w-[200px] rounded-md border border-transparent bg-transparent text-3xl font-semibold tracking-normal outline-none transition-colors duration-150 hover:border-border-strong focus-visible:border-border-strong focus-visible:ring-ring focus-visible:ring-2 disabled:opacity-75"
+            className="text-foreground wikihub-page-header flex-1 min-w-[200px] rounded-md border border-transparent bg-transparent text-3xl font-semibold tracking-normal outline-none transition-colors duration-150 hover:border-border-strong focus-visible:border-border-strong disabled:opacity-75"
           />
         </div>
         <PagePresence
@@ -227,22 +229,29 @@ export function PageEditorPane({
       >
         <div className={cn("min-w-0", fullPreview && "hidden")}>
           {editMode === "normal" ? (
-            <RichTextEditor
-              key={collabSessionKey}
-              content={draftContent}
-              onChange={onUpdateDraftContent}
-              onUploadFile={onUploadFile}
-              collaboration={collabSession}
-              pageLinkContext={{
-                spaceKey: space.key,
-                currentPageId: currentPage.id,
-              }}
-              onSubpageCreated={(page) => {
-                // Keep pageHref referenced consistently when navigating to subpages
-                void pageHref(space.key, page.slug);
-                onSubpageCreated(page);
-              }}
-            />
+            collabInitializing ? (
+              <div
+                data-testid="collab-editor-initializing"
+                className="border-border bg-surface min-h-[calc(100vh-19rem)] rounded-md border"
+              />
+            ) : (
+              <RichTextEditor
+                key={collabSessionKey}
+                content={draftContent}
+                onChange={onUpdateDraftContent}
+                onUploadFile={onUploadFile}
+                collaboration={collabSession}
+                pageLinkContext={{
+                  spaceKey: space.key,
+                  currentPageId: currentPage.id,
+                }}
+                onSubpageCreated={(page) => {
+                  // Keep pageHref referenced consistently when navigating to subpages
+                  void pageHref(space.key, page.slug);
+                  onSubpageCreated(page);
+                }}
+              />
+            )
           ) : (
             <SourceCodeEditor
               language={editMode}
