@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-11
+
+### Added
+- **Markdown & Code Blocks in Team Chat**: Added a safe React-only Markdown renderer (`ChatMessageMarkdown`) in `MessageTimeline` supporting fenced code blocks (with syntax label and one-click Copy button), `#`/`##`/`###` headings, blockquotes, ordered/unordered lists, inline `` `code` ``, bold, italic (preserving `snake_case` filenames/identifiers), strikethrough, safe HTTP(S) Markdown links, auto-linked URLs, and nested `@mentions` / `@all`.
+- **Per-User Collaborative Edit Discard**: Added per-user **Discard my edits** during multi-editor collaboration (`>= 2` editors) using `Y.UndoManager` across both page body and title so reverting your own unpublished changes preserves peers' edits, paired with WebSocket/Redis `local_discard` -> `peer_discarded` toast notifications.
+
+### Changed
+- **Modal-Only Theme Preview**: `ChatThemeDialog` previews themes solely inside its live preview card until **Save** is clicked, leaving the external chatbox unchanged during exploration.
+- **Chatbox Visual Polish & Panel Consistency**: Slimmed the `FloatingChatWindow` header to match compact Messenger proportions with subtle center-faded motifs, softened rounded corners across bubbles/cards/dialogs/menus, synchronized `/messages` with a flush bright Left Panel (`bg-surface md:border-r`) and a neutral un-themed Right Info Panel, and compactly anchored queued attachment image thumbnails (`size-12 rounded-xl`) with a top-left remove button.
+- **Refined Editor Synced Pill**: Styled the collaborative `Synced` status pill in `WorkspaceHeader` as a compact rounded-full pill with a ringed status dot.
+
+### Fixed
+- **Blank-Editor Flash & Duplicate Toast on Solo Collab Discard**: Propagated `actor_id` in `CollabHub.reset_room` so self-initiated solo discards skip redundant `onReset` reconnects and duplicate toast alerts.
+- **Group Dialog Height Jumping**: Switched `NewChatDialog` (`520px`) and `GroupMembersDialog` (`460px`) to fixed-height flex layouts so switching tabs, toggling member chips, or loading results never resizes the modal.
+- **Messenger Popover State Reset**: Cleared search query, user results, and filter tab when closing `MessengerTopBarButton` or picking a searched user so reopening shows the conversation list.
+- **Row-1 Table Collaborator Cursor Clipping**: Added top padding on `.tableWrapper` in edit mode and elevated collaborator caret/label stacking (`z-index: 30`) in `globals.css`.
+- **Presence & Profile Card Polish**: Removed native browser hover `title` tooltips on `PagePresence` badges and prevented initial auto-focus ring highlighting on the `UserProfileTrigger` `Message` button.
+
 ## [0.3.3] - 2026-12-11
 
 ### Fixed
@@ -130,7 +148,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.0...v0.3.1

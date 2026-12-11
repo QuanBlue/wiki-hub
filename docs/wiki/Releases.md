@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.4 (2026-12-11)
+
+Patch release adding safe Markdown/code-block formatting in team chat, per-user edit discarding during real-time co-editing, and comprehensive Messenger & collaborative UI refinements:
+- **Chat Markdown & Code Blocks**: Team chat now renders fenced code blocks (with syntax header and Copy button), headings, blockquotes, lists, inline code, bold/italic/strikethrough (preserving `snake_case`), safe links, bare URLs, and `@mentions` / `@all`.
+- **Chatbox UI & Layout Polish**: Isolated theme previews to the modal preview card until **Save**, stabilized group/member dialog heights (`520px`/`460px`), reset top-bar popover search/filter state on selection or close, slimmed floating chat headers with faded motifs, synchronized flush bright Left and neutral Right `/messages` panels, softened corner radii, and compacted queued image thumbnails.
+- **Per-User Collaborative Discard & Caret Fixes**: Eliminated solo-discard blank flashes/duplicate toasts, introduced per-user **Discard my edits** (`Y.UndoManager` + `peer_discarded` toast) when co-editing so collaborators' work stays untouched, unclipped row-1 table cursor labels, styled the `Synced` pill, and cleaned up presence tooltips and profile popover focus rings.
 
 ## v0.3.3 (2026-12-11)
 

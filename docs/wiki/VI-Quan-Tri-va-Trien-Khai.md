@@ -56,7 +56,7 @@ Tải [`docker-compose.release.yml`](https://github.com/QuanBlue/wiki-hub/blob/m
 cp .env.example .env
 # Chỉnh .env: WIKIHUB_ENV=production, WIKIHUB_SECRET_KEY (>= 32 ký tự),
 # WIKIHUB_ADMIN_PASSWORD (khác admin123), WIKIHUB_CORS_ORIGINS, WIKIHUB_PUBLIC_URL
-# WIKIHUB_IMAGE_TAG=0.3.3   # `latest` theo release ổn định mới nhất; `edge` theo master
+# WIKIHUB_IMAGE_TAG=0.3.4   # `latest` theo release ổn định mới nhất; `edge` theo master
 docker compose -f docker-compose.release.yml pull
 docker compose -f docker-compose.release.yml up -d
 ```
@@ -67,7 +67,7 @@ Chart chính thức được phát hành qua OCI trên GHCR và niêm yết trê
 
 ```bash
 helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
-  --version 0.3.3 \
+  --version 0.3.4 \
   -n wikihub --create-namespace
 ```
 
@@ -75,7 +75,7 @@ Cài đặt kèm Ingress HTTPS:
 
 ```bash
 helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
-  --version 0.3.3 \
+  --version 0.3.4 \
   -n wikihub --create-namespace \
   --set ingress.enabled=true \
   --set ingress.className=nginx \
