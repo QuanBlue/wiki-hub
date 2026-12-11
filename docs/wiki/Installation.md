@@ -8,8 +8,8 @@
 
 `linux/amd64` images are published to GHCR for both services:
 
-- `ghcr.io/quanblue/wiki-hub-backend` (API server + `arq` worker + Alembic migrations)
-- `ghcr.io/quanblue/wiki-hub-frontend` (Next.js standalone server)
+- `ghcr.io/quanblue/wiki-hub-backend` (API server + WebSockets + `arq` worker + Alembic migrations)
+- `ghcr.io/quanblue/wiki-hub-frontend` (Next.js standalone server + zero-dependency HTTP/WebSocket proxy `scripts/ws-proxy-server.mjs`)
 
 | Tag | Meaning |
 |---|---|
@@ -61,7 +61,7 @@ helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
   --set ingress.tls.secretName=wikihub-tls
 ```
 
-When `auth.secretKey` and `auth.adminPassword` are omitted, the chart generates strong random credentials in `<release>-secrets` and preserves them across upgrades.
+When `auth.secretKey` and `auth.adminPassword` are omitted, the chart generates strong random credentials in `<release>-secrets` and preserves them across upgrades. The bundled Ingress template routes `/api/v1` directly to the backend service for collaborative editing WebSockets and chat SSE streams.
 
 To enable ONLYOFFICE document editing in Kubernetes:
 

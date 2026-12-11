@@ -17,7 +17,7 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 
 Feature release introducing real-time multi-user collaborative page editing, a full categorized chat emoji picker with in-chat wiki page quick view, and improved Ctrl+K search ranking:
 - **Real-Time Collaborative Page Editing**: Built on Yjs CRDT (`yjs`, `pycrdt`) directly inside FastAPI WebSockets with Redis Pub/Sub cross-worker sync (`20261211_0001`), following a shared live draft → **Publish** lifecycle that credits co-authors cleanly in revision history (`RevisionCoAuthorsBadge`), syncs title + WYSIWYG body with semantic-token carets, supports Jump-to-cursor presence avatars, locks raw Markdown/HTML source mode whenever multiple editors join, includes a zero-dependency Node WS proxy (`ws-proxy-server.mjs`) and Helm Ingress routing, and provides an admin `collab_enabled` control plus EN/VI Help documentation.
-- **Full Messaging Emoji Picker & Wiki Quick View**: Added a searchable mobile-style `ChatEmojiPicker` (`emojibase-data` with categories and recents), in-chat `WikiPageQuickViewDialog`, and messaging desktop-notification, poll, and timeline polish.
+- **Full Messaging Emoji Picker, Wiki Quick View & Desktop Notifications**: Added a searchable mobile-style `ChatEmojiPicker` (`emojibase-data` with categories and recents), in-chat `WikiPageQuickViewDialog`, browser/OS desktop notifications in the top-bar Notification Bell alongside chat alerts, whole-window file drag-and-drop, and poll/timeline polish.
 - **Improved Ctrl+K Search Ranking**: Prioritized title matches (`title_match`) ahead of body hits and simplified the search dialog UX.
 
 ## v0.2.3 (2026-12-10)

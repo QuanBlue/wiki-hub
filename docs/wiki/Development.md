@@ -14,13 +14,13 @@ WikiHub is a **modular monolith**:
 Browser
   │
   ▼
-Next.js 16 (App Router, Tailwind CSS v4, Tiptap 3, proxies /api/v1/*)
+Next.js 16 (App Router, Tailwind CSS v4, Tiptap 3, Yjs, HTTP + WS proxy ws-proxy-server.mjs)
   │
   ▼
-FastAPI (Routers -> Services -> Repositories -> SQLAlchemy async)
+FastAPI (HTTP / SSE / WebSockets + pycrdt, Routers -> Services -> Repositories -> SQLAlchemy async)
   │
-  ├──▶ PostgreSQL 16 (pgvector, full-text search, adjacency-list pages, append-only revisions)
-  ├──▶ Redis 7       (arq job queue, login/AI rate limits, embedding query cache)
+  ├──▶ PostgreSQL 16 (pgvector, full-text search, adjacency-list pages, page_collab_states, revisions)
+  ├──▶ Redis 7       (arq job queue, collab/chat pub/sub, presence, rate limits, embedding query cache)
   └──▶ MinIO / S3    (attachments, chunked uploads, export packages)
          ▲
   arq worker (same backend image, different entrypoint)

@@ -2,16 +2,16 @@
 
 > Everything WikiHub includes out of the box across editing, search, migration, AI, and administration.
 
-**On this page:** [Knowledge & Editing](#knowledge--editing) · [Real-Time Team Messaging](#real-time-team-messaging) · [Search & Commands](#search--commands) · [Import, Export & Office](#import-export--office) · [AI Assistant & Knowledge Graph](#ai-assistant--knowledge-graph) · [Workspace Polish & Bilingual UI](#workspace-polish--bilingual-ui)
+**On this page:** [Knowledge & Editing](#knowledge--editing) · [Real-Time Collaborative Editing](#real-time-collaborative-editing) · [Real-Time Team Messaging](#real-time-team-messaging) · [Search & Commands](#search--commands) · [Import, Export & Office](#import-export--office) · [AI Assistant & Knowledge Graph](#ai-assistant--knowledge-graph) · [Workspace Polish & Bilingual UI](#workspace-polish--bilingual-ui)
 
 ## Knowledge & Editing
 
 - **Spaces & Page Trees**: Organise documentation into Open or Restricted spaces with unique keys, icons, and arbitrarily nested page trees. Move pages anywhere (including across spaces) with cycle checks.
-- **Rich Tiptap 3 Editor**: WYSIWYG editing with `/` slash commands, tables (format painter, sticky headers, right-click menu), CodeMirror 6 syntax-highlighted code blocks, Mermaid diagrams, callouts, toggles, to-do lists, page properties, Child pages reports, and instant switching to Markdown or HTML source mode.
+- **Rich Tiptap 3 Editor**: WYSIWYG editing with `/` slash commands, tables (format painter, sticky headers, borders, right-click menu), right-click image menus, CodeMirror 6 syntax-highlighted code blocks, Mermaid diagrams, callouts, toggles, to-do lists, page properties, Child pages reports, and solo Markdown or HTML source mode switching (automatically locked while co-editing).
 - **Presentation Mode**: Press `:present` on any page to launch a full-screen slide presentation directly from its sections.
 - **Page Templates**: 18 built-in bilingual (EN/VI) templates (ADR, RFC, PRD, Runbook, Post-mortem, API Spec, Deployment Checklist, etc.), global and per-space templates, and one-click *Save as template*.
-- **Drafts & Immutable Revisions**: Auto-saved server drafts survive closed tabs with recovery banners. Every explicit save creates an append-only snapshot in `page_revisions` with visual diff and non-destructive restore.
-- **Collaboration**: Threaded comments, `@mentions` with in-app notifications, likes, *Save for later*, and *Pinned pages*.
+- **Drafts & Immutable Revisions**: Auto-saved personal server drafts (when solo) and persisted shared live collaborative drafts survive closed tabs cleanly. Every explicit **Publish** creates an append-only snapshot in `page_revisions` with visual diff, non-destructive restore, and co-author attribution (`RevisionCoAuthorsBadge`).
+- **Comments & Curation**: Threaded comments, `@mentions` with optional browser/OS desktop notifications, likes, *Save for later*, and *Pinned pages*.
 - **Trash & Retention**: Soft-deleted pages stay recoverable in Trash until purged automatically on the configured retention schedule.
 
 <p align="center">
@@ -19,13 +19,19 @@
 <em>Syntax-highlighted code blocks with language labels and one-click copy.</em>
 </p>
 
+## Real-Time Collaborative Editing
+
+- **Simultaneous Multi-User Co-Editing**: Driven by Yjs CRDT (`yjs`, `pycrdt`) over FastAPI WebSockets and Redis Pub/Sub cross-worker relay, syncing both the page title (`Y.Text`) and rich-text body (`Y.XmlFragment`) in real time while readers see the last published revision.
+- **Live Colour-Coded Cursors & Presence**: Each active editor gets a semantic-token cursor and selection colour (`--wh-collab-1..8`) with an auto-fading name pill. Click any editing teammate's avatar in the header presence bar for one-click **Jump to cursor**.
+- **Shared Live Draft → Publish Lifecycle**: Closing the editor keeps unpublished team edits inside a shared persisted live draft (`page_collab_states`), showing an *Unpublished collaborative draft* banner with **Continue editing** and **Discard draft** actions. Clicking **Publish** commits one clean revision crediting every contributor since the previous publish as a co-author without removing active editors.
+- **Resilience & Solo Source Protection**: Brief drops show a *Reconnecting...* badge, buffer local keystrokes, and pause **Publish** until resynced. Raw Markdown/HTML source tabs work when editing alone and lock automatically when 2+ editors are active. Administrators can toggle `collab_enabled` globally under **Administration → Settings** (`WIKIHUB_COLLAB_ENABLED`).
+
 ## Real-Time Team Messaging
 
-- **Everywhere in WikiHub**: Open 1-on-1 or group conversations from the top-bar Messenger popover (`MessageCircleMore`), floating mini chat windows at the bottom right (minimizable to avatar bubbles, with settings menu opening outside to the left), teammate profile cards, `:messages`, or the full 3-card `/messages` workspace (conversation list, chat timeline, and a permanently docked desktop right info panel with large avatar, circular *Profile*, *Mute*, and *Search* actions, and clickable direct-chat header links).
-- **Groups**: Create groups, upload/crop custom group photos, rename rooms, add or remove members, and leave safely with automatic owner promotion.
-- **Polls, Files, Link Previews & Wiki Cards**: Create single- or multi-choice polls directly from the composer `+` menu (`More actions` → *Create a poll*), vote live, let members add options, inspect voter avatar stacks, and close polls; upload multiple files or images up to **5 MB** each (picker, drag-and-drop, `Ctrl+V` paste, full-screen lightbox, and zero-flicker *Shared media* / *Shared files* tabs); unfurl compact SSRF-safe OpenGraph link previews; and share WikiHub page cards checked per viewer.
-- **Mentions & Rich Interactions**: Type `@` to autocomplete conversation members (`@mentions` bypass conversation mute to trigger chime sound, auto-open floating chat, and show native desktop pop-ups, and clicking any `@username` opens their profile popover card); react with unified corner reaction capsules; send borderless 1–3 jumbo emoji messages; reply cleanly with jump-to-message; pin up to 50 important messages; forward messages to up to 10 targets; edit or unsend messages; and follow live presence, typing waves, and `seen_at` read receipt tooltips.
-- **Flat SVG Themes, Nicknames & Controls**: Pick from **14 synced conversation themes** styled with flat solid colours and hand-drawn SVG vector backdrops/watermarks (zero gradients), inherit a DM partner's `welcome_effect` theme in direct headers when no custom theme is set, set per-conversation nicknames cleanly row by row, mute threads (15m / 1h / 8h / 24h / permanently), and enforce admin `chat_enabled` / impersonation safeguards.
+- **Everywhere in WikiHub**: Open 1-on-1 or group conversations from the top-bar Messenger popover (`MessageCircleMore`), floating mini chat windows at the bottom right (minimizable to avatar bubbles, with active-window highlight and settings opening outside to the left), teammate profile cards, `:messages`, or the full 3-card `/messages` workspace (custom group photos, rename rooms, add/remove members, and safe owner promotion on leave).
+- **Polls, Files, Link Previews & Wiki Quick View**: Create single- or multi-choice polls directly from the composer `+` menu (`More actions` → *Create a poll*), vote live, let members add options, inspect voter avatar stacks, and close polls; upload multiple files or images up to **5 MB** each (picker, whole-window drag-and-drop, `Ctrl+V` paste, lightbox, zero-flicker *Shared media* / *Shared files* tabs); unfurl compact SSRF-safe OpenGraph link previews; and click any shared Wiki page card to open the in-chat **Quick View** modal (`WikiPageQuickViewDialog`) or jump to the full page.
+- **Searchable Emoji Picker, `@mentions` & Interactions**: Pick reactions or composer emojis from a full **categorized, searchable emoji picker** with persistent recents (`ChatEmojiPicker` powered by `emojibase-data`); type `@` to autocomplete conversation members (`@mentions` bypass mute to play audio, open floating chat, and trigger desktop popups; clicking `@username` opens their profile card); enable browser/OS desktop notifications in both the top-bar **Notification Bell** and chat; send borderless 1–3 jumbo emoji messages; quote replies; pin up to 50 messages; forward to up to 10 targets; edit or unsend; and track live presence, typing waves, and `seen_at` read timestamps.
+- **Flat SVG Themes, Nicknames & Controls**: Pick from **14 synced conversation themes** styled with flat solid colours and hand-drawn SVG vector backdrops across light and dark mode (zero gradients), inherit a DM partner's `welcome_effect` theme in direct headers when no custom theme is set, set per-conversation nicknames cleanly row by row, mute threads flexibly, and enforce admin `chat_enabled` / impersonation safeguards.
 
 ## Search & Commands
 
@@ -34,10 +40,10 @@
 <em>Global search, Go to shortcuts, and :commands from Ctrl/⌘+K.</em>
 </p>
 
-- **Accent-insensitive Full-Text Search**: PostgreSQL `tsvector` with unaccenting and EN/VI synonym expansion (`tai khoan` matches *tài khoản*).
+- **Title-First, Accent-Insensitive Search**: `Ctrl`/`⌘`+`K` uses PostgreSQL `tsvector` with unaccenting and EN/VI synonym expansion (`tai khoan` matches *tài khoản*) while ranking People, **Go to** screens, Help guides, Spaces, and matching page titles (`title_match`) ahead of body/file hits under *Found in page content*.
 - **Hybrid Semantic Search**: Optional vector similarity search powered by `pgvector`, fused with keyword search using reciprocal rank fusion.
 - **Attachment Text Search**: Background worker extracts readable text from attached Word, PDF, Excel, HTML, and text files so attached files appear in search and AI answers.
-- **Go To & `:commands`**: Press `Ctrl`/`⌘`+`K` to jump directly (`:help`, `:account`, `:password`, `:messages`, `:present`, `:chat`, `:ask <question>`, `:users`, `:backup`, `:server`, etc.).
+- **Go To & `:commands`**: Type actions like *change password*, or start with `:` to launch commands directly (`:help`, `:account`, `:password`, `:messages`, `:present`, `:chat`, `:ask <question>`, `:users`, `:backup`, `:server`, etc.). Press `?` anytime for the keyboard shortcuts and commands cheat sheet.
 
 ## Import, Export & Office
 

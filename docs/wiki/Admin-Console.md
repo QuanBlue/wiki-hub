@@ -26,7 +26,7 @@ Open Administration from the sidebar or via `Ctrl`/`⌘`+`K` commands (`:users`,
 
 Under **Administration → Settings**:
 - **Theme & Branding**: Choose curated palettes or a custom hex colour, upload a custom SVG/image logo, set default page typography, and preview before saving.
-- **General & Sessions**: Site name, session lifetime, upload/archive size limits, allowed attachment extensions, the global **User messaging (`chat_enabled`)** toggle (also disabled automatically during admin impersonation), and **2FA enforcement policy** (*Off*, *Administrators only*, or *Everyone*) paired with optional SMTP email OTP fallback.
+- **General & Sessions**: Site name, session lifetime, upload/archive size limits, allowed attachment extensions, the global **Real-time Collaborative Editing (`collab_enabled`)** toggle (switching it off immediately returns active sessions to single-editor mode; collaborative editing is also disabled while impersonating), the global **User messaging (`chat_enabled`)** toggle, and **2FA enforcement policy** (*Off*, *Administrators only*, or *Everyone*) paired with optional SMTP email OTP fallback.
 - **Sign-in page**: Customize the headline, description, three feature blurbs, footer, and illustration separately in English and Tiếng Việt with live preview.
 - **System Announcement**: Publish a scheduled top banner (*Information*, *Warning*, *Critical*, or *Completed*) with optional user dismissal.
 

@@ -2,7 +2,7 @@
 
 > Authentication, TOTP & email OTP 2FA, space/page RBAC, upload validation, messaging security, XSS boundaries, and production hardening.
 
-**On this page:** [Access Control Model (RBAC)](#access-control-model-rbac) · [Authentication & Two-Factor (2FA)](#authentication--two-factor-2fa) · [Content & Upload Security](#content--upload-security) · [Messaging Security](#messaging-security) · [Production Hardening Checklist](#production-hardening-checklist)
+**On this page:** [Access Control Model (RBAC)](#access-control-model-rbac) · [Authentication & Two-Factor (2FA)](#authentication--two-factor-2fa) · [Content & Upload Security](#content--upload-security) · [Collaborative Editing Security](#collaborative-editing-security) · [Messaging Security](#messaging-security) · [Production Hardening Checklist](#production-hardening-checklist)
 
 ## Access Control Model (RBAC)
 
@@ -30,6 +30,14 @@ WikiHub enforces authorization server-side across reads, writes, search results,
 - **Upload validation**: Uploaded attachments are checked against configured extensions, max sizes (`max_upload_size_mb`), and **MIME + magic bytes**. SVG uploads are disallowed by default to prevent inline script execution.
 - **Archive & import limits**: Backup restores verify paths, symlinks, compression ratios, and SHA-256 manifests. Document imports enforce media count (`300`), unpacked media byte limits (`100 MB`), and PDF page ceilings (`2000`).
 - **Observability & redaction**: Production logs emit structured JSON with automatic redaction of passwords, tokens, secrets, keys, and cookies, plus `X-Request-ID` correlation headers.
+
+## Collaborative Editing Security
+
+Real-time multi-user page editing (`/api/v1/spaces/{key}/pages/{slug}/collab/ws`) validates access both at connection time and continuously throughout the session:
+
+- **Handshake & 30-second keepalive revalidation**: Connections check JWT validity, active session state (`SessionService.require_active`), active user state (`AuthService.get_active_user`), global `collab_enabled`, active space status, and `PermissionService.can_edit_page`. Revocation switches active editors safely to read-only.
+- **Impersonation guard**: Collaborative WebSocket connections and edits are blocked while an administrator is impersonating another account (`4403`), preventing unattributed synced edits.
+- **Connection & payload caps**: Concurrent collaborative WebSocket connections are capped at **8 per user** and **30 per page**, with a **2 MB** frame payload ceiling and server-side validation on publish and co-author recording.
 
 ## Messaging Security
 

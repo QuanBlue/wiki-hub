@@ -23,6 +23,7 @@ All backend configuration is validated at startup by `backend/app/core/config.py
 | `WIKIHUB_ADMIN_FULL_NAME` | `WikiHub Administrator` | Bootstrap admin display name |
 | `WIKIHUB_PUBLIC_SHARES_ENABLED` | `true` | Enable external read-only public share links system-wide |
 | `WIKIHUB_CHAT_ENABLED` | `true` | Enable real-time user-to-user messaging system-wide |
+| `WIKIHUB_COLLAB_ENABLED` | `true` | Enable real-time multi-user collaborative page editing (Yjs CRDT) system-wide |
 
 ## Database, Redis & Object Storage
 
@@ -33,7 +34,7 @@ All backend configuration is validated at startup by `backend/app/core/config.py
 | `POSTGRES_DB` | `wikihub` | Database name |
 | `POSTGRES_HOST` | `postgres` | Database host |
 | `POSTGRES_PORT` | `5432` | Database port |
-| `WIKIHUB_REDIS_URL` | `redis://localhost:6379/0` | `redis://` or `rediss://` DSN for `arq`, rate limits, real-time chat SSE pub/sub, and presence |
+| `WIKIHUB_REDIS_URL` | `redis://localhost:6379/0` | `redis://` or `rediss://` DSN for `arq`, rate limits, collaborative editing WebSocket pub/sub, real-time chat SSE pub/sub, and presence |
 | `WIKIHUB_S3_ENDPOINT_URL` | `None` | S3/MinIO internal endpoint (e.g. `http://minio:9000`) |
 | `WIKIHUB_S3_PUBLIC_ENDPOINT_URL` | `None` | Optional public S3 endpoint for direct browser links |
 | `WIKIHUB_S3_REGION` | `us-east-1` | S3 region |
@@ -48,7 +49,7 @@ All backend configuration is validated at startup by `backend/app/core/config.py
 | Variable | Default | Notes |
 |---|---|---|
 | `WIKIHUB_FRONTEND_INTERNAL_URL` | `http://frontend:3000` | URL headless Chromium visits for `/print` PDF/Word exports |
-| `API_INTERNAL_BASE_URL` | `http://backend:8000` | Frontend Next.js rewrite destination for `/api/v1/*` |
+| `API_INTERNAL_BASE_URL` | `http://backend:8000` | Frontend HTTP + WebSocket proxy destination (`scripts/ws-proxy-server.mjs`) for `/api/v1/*` |
 | `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL` | `http://localhost:8080` | Browser-reachable ONLYOFFICE URL (substituted at frontend container start) |
 | `WIKIHUB_ONLYOFFICE_ENABLED` | `false` | Enable ONLYOFFICE Document Server integration |
 | `WIKIHUB_ONLYOFFICE_BACKEND_URL` | `""` | URL ONLYOFFICE uses to reach WikiHub backend |

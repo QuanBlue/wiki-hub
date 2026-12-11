@@ -14,6 +14,7 @@
 - **Cấp Space & Trang**: Space hỗ trợ các quyền `View`, `Add/Edit`, `Delete`, `Delete own`, `Restrictions`, `Move`, `Admin`. Trang con mặc định kế thừa từ trang cha hoặc thiết lập danh sách cho phép riêng.
 - **Quyền hiệu lực**: Kiểm tra chính xác một tài khoản cụ thể được làm gì trên từng Space/trang mà không cần tự đối chiếu thủ công qua từng nhóm.
 - **Bảo mật hệ thống & 2FA**: Mật khẩu băm `Argon2id`, JWT xoay vòng refresh token, 2FA TOTP kèm **mã OTP email dự phòng qua SMTP** (giới hạn tần suất, audit log và nhật ký gửi mail), kiểm tra tệp tải lên theo MIME và magic bytes (chặn SVG), xem thay tài khoản hỗ trợ có gắn banner và ghi **Nhật ký kiểm toán (Audit logs)**.
+- **Bảo mật đồng chỉnh sửa thời gian thực (WebSocket)**: Kiểm tra JWT, phiên làm việc (`SessionService.require_active`), trạng thái tài khoản, `collab_enabled`, quyền `can_edit_page` và trạng thái Space cả khi bắt tay lẫn mỗi 30 giây keepalive (tự chuyển về chỉ đọc nếu bị thu hồi quyền); chặn đồng chỉnh sửa khi admin đang xem thay tài khoản (`4403`); giới hạn tối đa **8 kết nối/người dùng**, **30 kết nối/trang** và kích thước frame **2 MB**.
 - **Bảo mật nhắn tin nội bộ**: Tái xác thực JWT/phiên/`chat_enabled` định kỳ trên luồng SSE (gửi sự kiện `auth_revoked` ngắt kết nối cũ), giới hạn tối đa 8 luồng SSE/người dùng, giới hạn tệp chat **5 MB** kèm kiểm tra magic bytes & danh sách chặn tệp web chủ động (`.svg`, `.html`, `.js`, `.xml`, `.swf`) + header `nosniff` và `default-src 'none'; sandbox`, chống SSRF & DNS rebinding khi tải xem trước liên kết (`no-referrer`), kiểm tra `can_view_page` từng người xem khi chia sẻ/chuyển tiếp trang Wiki, và tự động tắt nhắn tin khi admin xem thay tài khoản.
 
 ## Bảng điều khiển Quản trị
@@ -21,7 +22,7 @@
 Quản trị viên mở nhanh qua thanh bên hoặc lệnh `:` trong `Ctrl`/`⌘`+`K`:
 - **Người dùng & Nhóm (`:users`, `:groups`)**: Tạo/vô hiệu hóa tài khoản, đặt lại mật khẩu, **Đặt lại 2FA** khi thành viên mất điện thoại. Tài khoản quản trị gốc (`WIKIHUB_ADMIN_USERNAME`) được bảo vệ khỏi thao tác xóa qua API.
 - **Trợ lý AI (`:ai`)**: Quản lý các kết nối OpenAI-compatible, cấu hình tìm kiếm ngữ nghĩa (hoặc bật/tắt **Ollama tự host** ngay trên giao diện), bật tìm kiếm web (Tavily, Brave Search, Serper) và chỉnh sửa prompt kỹ năng.
-- **Giao diện, Cài đặt, Trang đăng nhập & Lễ hội (`:settings`)**: Tùy biến bảng màu, tải lên logo riêng, bật/tắt nhắn tin toàn hệ thống (`chat_enabled`), cấu hình bắt buộc 2FA, sửa nội dung trang đăng nhập riêng cho EN/VI, đăng thông báo hệ thống có lịch hẹn giờ, và bật **Hiệu ứng lễ hội** tự động theo lịch 35+ ngày lễ Việt Nam & quốc tế (Tết, Trung Thu, 20/11, Giáng Sinh...).
+- **Giao diện, Cài đặt, Trang đăng nhập & Lễ hội (`:settings`)**: Tùy biến bảng màu, tải lên logo riêng, bật/tắt **đồng chỉnh sửa thời gian thực (`collab_enabled`)** và **nhắn tin nội bộ (`chat_enabled`)**, cấu hình bắt buộc 2FA, sửa nội dung trang đăng nhập riêng cho EN/VI, đăng thông báo hệ thống có lịch hẹn giờ, và bật **Hiệu ứng lễ hội** tự động theo lịch 35+ ngày lễ Việt Nam & quốc tế (Tết, Trung Thu, 20/11, Giáng Sinh...).
 - **Máy chủ, Thống kê, Mail & Lưu trữ (`:server`, `:stats`, `:mail`, `:storage`)**: Theo dõi CPU/RAM/ổ đĩa và log container (đã ẩn thông tin nhạy cảm), biểu đồ lượt xem và token AI 7/30/90 ngày, cấu hình SMTP và nhật ký gửi mail (gồm OTP 2FA), và quản lý đối tượng trên MinIO/S3 (gồm `chat_attachment` và `chat_avatar`).
 
 ## Sao lưu & Di chuyển Confluence
@@ -90,7 +91,7 @@ kubectl -n wikihub get secret wiki-hub-secrets \
   -o jsonpath='{.data.WIKIHUB_ADMIN_PASSWORD}' | base64 -d && echo
 ```
 
-Nếu dùng PostgreSQL, Redis hoặc S3 ngoài cụm, chỉ cần đặt `postgres.enabled=false`, `redis.enabled=false`, `minio.enabled=false` và điền thông số `externalDatabase.*`, `externalRedis.url`, `externalS3.*` (xem chi tiết trong [Installation](Installation) và [Configuration](Configuration)).
+Nếu dùng PostgreSQL, Redis hoặc S3 ngoài cụm, chỉ cần đặt `postgres.enabled=false`, `redis.enabled=false`, `minio.enabled=false` và điền thông số `externalDatabase.*`, `externalRedis.url`, `externalS3.*` (xem chi tiết trong [Installation](Installation) và [Configuration](Configuration)). Template Ingress đi kèm tự định tuyến `/api/v1` thẳng về dịch vụ backend cho kết nối WebSocket đồng chỉnh sửa và luồng SSE chat.
 
 ---
 

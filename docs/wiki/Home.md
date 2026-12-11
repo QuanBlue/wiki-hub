@@ -21,7 +21,7 @@
 
 </div>
 
-WikiHub is a modular, self-hosted documentation platform built with Python (FastAPI), Next.js 16, PostgreSQL (`pgvector`), Redis (`arq`), and S3/MinIO. Your team's knowledge stays on your own infrastructure with no per-seat licensing or vendor lock-in.
+WikiHub is a modular, self-hosted documentation platform built with Python (FastAPI, WebSockets, `pycrdt`), Next.js 16 (`Yjs`), PostgreSQL (`pgvector`), Redis (`arq`), and S3/MinIO. Your team's knowledge stays on your own infrastructure with no per-seat licensing or vendor lock-in.
 
 ## Why WikiHub
 
@@ -32,8 +32,8 @@ WikiHub is a modular, self-hosted documentation platform built with Python (Fast
 Nested page trees with drag-and-drop moves, 18 built-in EN/VI templates, favorites, pins, and Trash recovery.
 </td>
 <td width="33%" valign="top">
-<h4>Rich Editor &amp; Immutable History</h4>
-Tiptap 3 WYSIWYG with <code>/</code> slash commands, code blocks, Mermaid diagrams, Markdown/HTML source mode, and append-only revisions.
+<h4>Real-Time Co-Editing &amp; History</h4>
+Yjs CRDT collaborative editing with live colour-coded cursors, Jump to cursor, shared live drafts → Publish with co-author tracking, Tiptap 3 WYSIWYG, and append-only revisions.
 </td>
 <td width="33%" valign="top">
 <h4>First-class Confluence Migration</h4>
@@ -57,11 +57,11 @@ One-command Docker Compose, prebuilt GHCR images, or the Kubernetes Helm chart o
 <tr>
 <td width="33%" valign="top">
 <h4>Real-Time Team Messaging</h4>
-1-on-1 and group chat from the top bar, floating dock, or <code>/messages</code> — with polls, <code>@mentions</code>, Wiki cards, and 14 flat SVG themes.
+1-on-1 and group chat from the top bar, floating dock, or <code>/messages</code> — with polls, full searchable emoji picker, in-chat Wiki quick view, <code>@mentions</code>, OS desktop alerts, and 14 flat SVG themes.
 </td>
 <td width="33%" valign="top">
 <h4>Search, Knowledge Graph &amp; Slides</h4>
-<code>Ctrl</code>/<code>⌘</code>+<code>K</code> accent-insensitive EN/VI search, interactive space knowledge maps, Content Health reports, and <code>:present</code> slides.
+<code>Ctrl</code>/<code>⌘</code>+<code>K</code> title-first EN/VI search (separating <em>Found in page content</em>), interactive space knowledge maps, Content Health reports, and <code>:present</code> slides.
 </td>
 <td width="33%" valign="top">
 <h4>Bilingual EN/VI &amp; Branding</h4>
@@ -100,6 +100,7 @@ Instant EN/VI switching, custom colour palettes &amp; logos, editable sign-in pa
 | I want to | English | Tiếng Việt |
 |---|---|---|
 | Explore every feature | [Features](Features) | [Trang chủ](VI-Trang-Chu) |
+| Collaborate in real time on Wiki pages | [Real-Time Collaborative Editing](Features#real-time-collaborative-editing) | [Spaces &amp; Cộng tác trên trang](VI-Huong-Dan-Su-Dung#spaces--cộng-tác-trên-trang) |
 | Use real-time 1-on-1 &amp; group messaging | [Real-Time Team Messaging](Features#real-time-team-messaging) | [Nhắn tin trực tiếp &amp; Nhóm chat](VI-Huong-Dan-Su-Dung#nhắn-tin-trực-tiếp--nhóm-chat) |
 | Run WikiHub locally in 2 minutes | [Getting Started](Getting-Started) | [Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung) |
 | Deploy with Docker Compose or Kubernetes Helm | [Installation](Installation) | [Quản trị &amp; Triển khai](VI-Quan-Tri-va-Trien-Khai) |

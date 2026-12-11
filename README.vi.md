@@ -5,7 +5,7 @@
 # WikiHub
 
 **Giải pháp mã nguồn mở, tự host thay thế Confluence và Notion.**<br>
-Spaces, trang phân cấp, trình soạn thảo phong phú có lịch sử phiên bản, tệp đính kèm, nhập dữ liệu từ Confluence, xuất tài liệu ngoại tuyến, nhắn tin nội bộ thời gian thực và trợ lý AI tùy chọn — tất cả trên hạ tầng do bạn kiểm soát.<br>
+Spaces, trang phân cấp, đồng chỉnh sửa thời gian thực, trình soạn thảo phong phú có lịch sử phiên bản, tệp đính kèm, nhập dữ liệu từ Confluence, xuất tài liệu ngoại tuyến, nhắn tin nội bộ thời gian thực và trợ lý AI tùy chọn — tất cả trên hạ tầng do bạn kiểm soát.<br>
 Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 
 [![Stars](https://img.shields.io/github/stars/QuanBlue/wiki-hub?color=f6cf8f)](https://github.com/QuanBlue/wiki-hub/stargazers)
@@ -31,10 +31,11 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 
 - **Tự host & miễn phí.** Mã nguồn mở Apache-2.0, không tính phí theo từng tài khoản; toàn bộ tri thức của đội ngũ nằm trên hạ tầng của bạn.
 - **Triển khai một lệnh với Docker.** `./scripts/run.sh` tự tạo `.env`, tự xử lý xung đột cổng, chạy migration, khởi tạo tài khoản admin và dựng toàn bộ hệ thống.
+- **Đồng chỉnh sửa thời gian thực.** Nhiều người cùng sửa một trang qua Yjs CRDT trên WebSockets và Redis Pub/Sub — đồng bộ tiêu đề và nội dung trực quan, con trỏ phân màu theo thành viên, nhảy thẳng tới con trỏ đồng nghiệp, bản nháp dùng chung → **Xuất bản** ghi nhận đồng tác giả, cùng công tắc `collab_enabled` cho quản trị viên.
 - **Di chuyển từ Confluence mượt mà.** Nhập trực tiếp bản xuất XML hoặc HTML từ Confluence thành Spaces và Pages có cấu trúc kèm báo cáo tiến độ, hoặc xuất ngược sang Confluence XML, Markdown, HTML, PDF hay Word.
-- **Nhắn tin nội bộ tích hợp sẵn.** Trò chuyện 1-1 và theo nhóm theo thời gian thực ngay từ thanh đầu trang, khung chat nổi, thẻ hồ sơ hoặc màn hình `/messages` — hỗ trợ bình chọn (polls), `@mention`, chia sẻ trang Wiki, xem trước liên kết và 14 chủ đề màu phẳng kèm họa tiết SVG.
+- **Nhắn tin nội bộ tích hợp sẵn.** Trò chuyện 1-1 và theo nhóm theo thời gian thực ngay từ thanh đầu trang, khung chat nổi, thẻ hồ sơ hoặc màn hình `/messages` — hỗ trợ bình chọn (polls), bộ chọn emoji đầy đủ có tìm kiếm, xem nhanh trang Wiki ngay trong chat, `@mention`, thông báo desktop, xem trước liên kết và 14 chủ đề màu phẳng kèm họa tiết SVG.
 - **Phân quyền chi tiết.** Space Công khai hoặc Hạn chế, phân quyền theo người dùng/nhóm, kế thừa quyền và danh sách cho phép tới từng trang, kèm màn hình *Quyền hiệu lực*.
-- **Bảo mật tích hợp sẵn.** Mật khẩu Argon2id, JWT xoay vòng refresh token, xác thực 2 bước TOTP kèm mã khôi phục và mã OTP email dự phòng, chế độ admin xem thay tài khoản có ghi nhật ký kiểm toán, kiểm tra tệp tải lên theo MIME/magic bytes và bảo vệ nhắn tin chống SSRF.
+- **Bảo mật tích hợp sẵn.** Mật khẩu Argon2id, JWT xoay vòng refresh token, xác thực 2 bước TOTP kèm mã khôi phục và mã OTP email dự phòng, chế độ admin xem thay tài khoản có ghi nhật ký kiểm toán, kiểm tra tệp tải lên theo MIME/magic bytes, bảo vệ nhắn tin chống SSRF và tái xác thực phiên/quyền liên tục trên WebSocket đồng chỉnh sửa.
 - **Trợ lý AI tùy chọn (tự kết nối endpoint).** Kết nối bất kỳ API tương thích OpenAI nào để hỏi đáp có trích dẫn, trò chuyện nhiều lượt, tạo trang nháp, tóm tắt TL;DR, dịch thuật và tìm kiếm ngữ nghĩa kết hợp (hỗ trợ Ollama tự host). Không tốn tài nguyên khi tắt.
 - **Song ngữ Anh & Việt.** Chuyển ngôn ngữ ngay trên thanh công cụ không cần tải lại trang, 18 mẫu trang EN/VI có sẵn và tìm kiếm không phân biệt dấu.
 
@@ -43,23 +44,24 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 **Tri thức & soạn thảo**
 
 - [Spaces & trang phân cấp](docs/demo#a-page-rendered): cây trang đa cấp, kéo thả di chuyển, đánh dấu yêu thích và Thùng rác có thể khôi phục
-- [Trình soạn thảo phong phú](docs/demo#editing-a-page): Tiptap WYSIWYG với lệnh `/`, bảng (chổi sao chép định dạng, cố định tiêu đề bảng, menu chuột phải), khối mã nguồn, callout, toggle, thuộc tính trang, báo cáo trang con và chế độ mã nguồn Markdown/HTML
+- **Đồng chỉnh sửa thời gian thực**: đồng bộ Yjs CRDT trên WebSockets (`pycrdt`) cho cả tiêu đề và nội dung trực quan, con trỏ phân màu theo thành viên kèm nhãn tên tự ẩn, ảnh đại diện thanh hiện diện bấm **Nhảy tới con trỏ**, đệm chỉnh sửa khi mất mạng kèm khóa an toàn trước khi đồng bộ xong, và tự khóa chế độ nguồn Markdown/HTML khi có nhiều người cùng sửa
+- [Trình soạn thảo phong phú](docs/demo#editing-a-page): Tiptap WYSIWYG với lệnh `/`, bảng (chổi sao chép định dạng, viền bảng, cố định tiêu đề bảng, menu chuột phải), menu chuột phải trên ảnh, khối mã nguồn, callout, toggle, thuộc tính trang, báo cáo trang con và chế độ mã nguồn Markdown/HTML khi sửa một mình
 - **Chế độ trình chiếu (Presentation)**: gõ `:present` để biến trang bất kỳ thành bộ slide toàn màn hình ngay trên wiki
 - **Mẫu trang (Templates)**: 18 mẫu EN/VI dựng sẵn, mẫu toàn hệ thống & theo Space, lưu bất kỳ trang nào thành mẫu chỉ với một cú nhấp
-- [Lịch sử phiên bản & bản nháp](docs/demo#drafts--recovery): lưu bản chụp bất biến mỗi lần lưu, so sánh trực quan, khôi phục không mất lịch sử mới hơn và tự động lưu bản nháp
+- [Lịch sử phiên bản & bản nháp](docs/demo#drafts--recovery): bản chụp bất biến kèm so sánh trực quan và khôi phục không mất lịch sử mới hơn, ghi nhận đồng tác giả (`RevisionCoAuthorsBadge`), bản nháp cá nhân tự động lưu khi sửa một mình và bản nháp dùng chung được duy trì cho tới khi Xuất bản
 - **Bình luận**: trả lời theo luồng, `@mention` có thông báo, lượt thích và bộ lọc thảo luận
 - **Tệp đính kèm & chỉnh sửa Office**: ảnh, video (phụ đề & PiP), PDF và chỉnh sửa trực tiếp Word/Excel/PowerPoint qua ONLYOFFICE
 
 **Nhắn tin nội bộ (thời gian thực)**
 
-- **Trò chuyện 1-1 & nhóm**: mở nhanh từ biểu tượng Messenger trên thanh đầu trang (`MessageCircleMore`), khung chat nổi góc phải (thu gọn thành bong bóng ảnh đại diện, menu cài đặt mở ra bên trái), thẻ hồ sơ thành viên, lệnh `:messages` hoặc giao diện 3 cột `/messages` (tạo nhóm, ảnh đại diện nhóm, đổi tên, quản lý thành viên và chuyển trưởng nhóm an toàn khi rời nhóm)
-- **Bình chọn (Polls), tệp, liên kết & trang Wiki**: tạo bình chọn một hoặc nhiều lựa chọn với cập nhật tức thì (menu `+` → *Tạo cuộc thăm dò ý kiến*), đính kèm nhiều ảnh/tệp tối đa 5 MB (chọn tệp, kéo-thả, dán `Ctrl+V`, xem ảnh phóng to, tab *Ảnh/video* & *Tệp đã chia sẻ*), thẻ xem trước liên kết an toàn chống SSRF và thẻ trang Wiki kiểm tra quyền theo từng người xem
-- **Tag tên & tương tác**: `@mention` gợi ý thành viên kèm thông báo xuyên chế độ tắt tiếng (chuông, tự mở khung chat, thông báo desktop) và nhấn mở nhanh hồ sơ; nhóm cảm xúc gọn ở góc bong bóng; emoji lớn 1–3 ký tự; trả lời trích dẫn và nhảy tới tin gốc; ghim nhiều tin (tối đa 50); chuyển tiếp nhiều đích (tối đa 10); sửa/thu hồi; trạng thái trực tuyến, đang gõ và ảnh đại diện đã xem kèm thời điểm đọc
-- **Chủ đề, biệt danh & kiểm soát quản trị**: 14 chủ đề màu phẳng đồng bộ có nền họa tiết SVG vẽ vector không dùng gradient, tiêu đề chat theo hiệu ứng chào mừng của đối phương, biệt danh riêng từng cuộc trò chuyện, tắt thông báo linh hoạt, công tắc `chat_enabled` cho quản trị viên và tăng cường bảo mật SSE/tải lên
+- **Trò chuyện 1-1 & nhóm**: mở nhanh từ biểu tượng Messenger trên thanh đầu trang (`MessageCircleMore`), khung chat nổi góc phải (thu gọn thành bong bóng ảnh đại diện, tô sáng khung đang hoạt động, menu cài đặt mở ra bên trái), thẻ hồ sơ thành viên, lệnh `:messages` hoặc giao diện 3 cột `/messages` (tạo nhóm, ảnh đại diện nhóm, đổi tên, quản lý thành viên và chuyển trưởng nhóm an toàn khi rời nhóm)
+- **Bình chọn (Polls), tệp, liên kết & xem nhanh trang Wiki**: tạo bình chọn một hoặc nhiều lựa chọn với cập nhật tức thì (menu `+` → *Tạo cuộc thăm dò ý kiến*), đính kèm nhiều ảnh/tệp tối đa 5 MB (chọn tệp, kéo-thả trên toàn khung chat, dán `Ctrl+V`, xem ảnh phóng to, tab *Ảnh/video* & *Tệp đã chia sẻ*), thẻ xem trước liên kết an toàn chống SSRF và thẻ trang Wiki kiểm tra quyền kèm **hộp thoại xem nhanh ngay trong chat** (`WikiPageQuickViewDialog`)
+- **Bộ chọn emoji đầy đủ, `@mention` & tương tác**: chọn emoji phân loại có ô tìm kiếm và mục dùng gần đây (`ChatEmojiPicker` dùng `emojibase-data`) cho cả soạn tin lẫn thả cảm xúc; `@mention` gợi ý thành viên kèm thông báo xuyên chế độ tắt tiếng và nhấn mở nhanh hồ sơ; thông báo desktop OS trên cả chuông thông báo hệ thống lẫn chat; emoji lớn 1–3 ký tự; trả lời trích dẫn và nhảy tới tin gốc; ghim nhiều tin (tối đa 50); chuyển tiếp nhiều đích (tối đa 10); sửa/thu hồi; trạng thái trực tuyến, đang gõ và thời điểm `đã xem`
+- **Chủ đề SVG phẳng, biệt danh & kiểm soát quản trị**: 14 chủ đề màu phẳng đồng bộ có nền họa tiết SVG vẽ vector cho cả chế độ sáng/tối (không dùng gradient), tiêu đề chat theo hiệu ứng chào mừng của đối phương, biệt danh riêng từng cuộc trò chuyện, tắt thông báo linh hoạt, công tắc `chat_enabled` và tăng cường bảo mật SSE/tải lên
 
 **Tìm kiếm, nhập & xuất dữ liệu**
 
-- [Tìm kiếm & lệnh nhanh](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` tìm không phân biệt dấu, điều hướng nhanh **Đi tới** và các `:lệnh` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
+- - [Tìm kiếm & lệnh nhanh](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` tìm không phân biệt dấu, ưu tiên xếp người dùng, màn hình **Đi tới**, bài Trợ giúp, Space và trang khớp tiêu đề lên trước nhóm *Tìm thấy trong nội dung trang*, cùng các `:lệnh` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
 - **Nhập tài liệu hàng loạt**: nhập Word, PDF, Excel, CSV, HTML, Markdown, EPUB, ODT, RTF hoặc liên kết Google Docs/Sheets chia sẻ, tùy chọn rà soát & dịch bằng AI
 - [Nhập & xuất Confluence](docs/demo#backup--migration): nhập Space XML/HTML kèm báo cáo macro chưa hỗ trợ; xuất định dạng XML Confluence Data Center
 - **Xuất ngoại tuyến**: xuất một trang, nhánh trang, cả Space hoặc toàn bộ hệ thống ra gói ZIP Markdown/HTML, PDF hoặc Word (`.docx`)
@@ -74,7 +76,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 **Quản trị & không gian làm việc**
 
 - [Phân quyền & xác thực](docs/demo#permissions--access-control): RBAC, Quyền hiệu lực, TOTP & email OTP 2FA, xem thay tài khoản có kiểm toán và nhật ký hệ thống
-- [Sao lưu & vận hành](docs/demo#backup--migration): sao lưu định kỳ hỗ trợ tiếp tục khi gián đoạn, giám sát máy chủ/container chỉ đọc, thống kê sử dụng, gửi mail SMTP, theo dõi dung lượng file chat (`chat_attachment`, `chat_avatar`), bật/tắt nhắn tin toàn hệ thống (`chat_enabled`) và trình theo dõi sự cố (hỗ trợ xuất Word)
+- - [Sao lưu & vận hành](docs/demo#backup--migration): sao lưu định kỳ hỗ trợ tiếp tục khi gián đoạn, giám sát máy chủ/container chỉ đọc, thống kê sử dụng, gửi mail SMTP, theo dõi dung lượng file chat (`chat_attachment`, `chat_avatar`), bật/tắt đồng chỉnh sửa (`collab_enabled`) và nhắn tin (`chat_enabled`) toàn hệ thống, và trình theo dõi sự cố (hỗ trợ xuất Word)
 - [Giao diện & cá nhân hóa](docs/demo#theme--branding): tùy biến bảng màu & logo, chỉnh sửa trang đăng nhập EN/VI, thông báo hệ thống, trạng thái cá nhân, hiệu ứng chào mừng và [hiệu ứng lễ hội](docs/demo#seasonal-effects--festivals)
 
 <table>
@@ -159,13 +161,13 @@ make e2e                            # kiểm thử end-to-end với Playwright
 
 | Tầng | Công nghệ |
 |---|---|
-| Backend | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 (async) · Alembic · luồng SSE thời gian thực · structlog |
-| Frontend | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Radix UI · TanStack Query |
-| Trình soạn thảo & Tài liệu | Tiptap 3 · CodeMirror 6 · Mermaid · ONLYOFFICE Document Server · Pandoc · PyMuPDF · openpyxl · python-docx |
-| Dữ liệu & Lưu trữ | PostgreSQL 16 (full-text search) · Redis 7 (pub/sub, cache) · arq (tác vụ nền) · MinIO / S3 |
+| Backend | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 (async) · Alembic · `pycrdt` · SSE & WebSockets · structlog |
+| Frontend | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Radix UI · TanStack Query · Yjs (`yjs`) |
+| Trình soạn thảo & Tài liệu | Tiptap 3 · CodeMirror 6 · Yjs CRDT · Mermaid · ONLYOFFICE Document Server · Pandoc · PyMuPDF · openpyxl · python-docx |
+| Dữ liệu & Lưu trữ | PostgreSQL 16 (full-text search) · Redis 7 (collab/chat pub/sub, cache) · arq (tác vụ nền) · MinIO / S3 |
 | Xác thực & Bảo mật | Argon2id · JWT (xoay vòng refresh token) · TOTP & email OTP 2FA · bộ lọc HTML `nh3` |
 | AI (tùy chọn) | Mọi endpoint chat & embedding tương thích OpenAI · Ollama tự host |
-| Kiểm thử & Triển khai | pytest · Vitest · Playwright · Ruff · mypy · ESLint · Docker Compose |
+| Kiểm thử & Triển khai | pytest · Vitest · Playwright · Ruff · mypy · ESLint · Docker Compose · Kubernetes Helm |
 
 ## Tài liệu
 
