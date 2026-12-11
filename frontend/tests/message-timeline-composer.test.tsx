@@ -9,7 +9,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ChatMessageMarkdown, safeHttpUrl } from "@/components/messages/chat-message-markdown";
+import {
+  ChatMessageMarkdown,
+  isCodeOnlyMarkdown,
+  safeHttpUrl,
+} from "@/components/messages/chat-message-markdown";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import { api } from "@/lib/api-client";
@@ -856,6 +860,106 @@ describe("MessageTimeline & MessageComposer", () => {
       "text-inherit",
     );
     expect(screen.getByText("cmd").className).toContain("bg-black/20");
+    const codeCard = container.querySelector(".wikihub-code") as HTMLElement;
+    expect(codeCard).not.toBeNull();
+    expect(codeCard.className).toContain("bg-code-bg");
+    expect(codeCard.className).toContain("text-code-fg");
+  });
+
+  it("renders standalone code-only messages outside colored bubbles and keeps mixed text+code inside bubbles", () => {
+    const codeOnlyOut: ChatMessage = {
+      ...MESSAGES[2]!,
+      id: "m-code-only",
+      sender_id: ALICE.id,
+      reply_to_id: null,
+      reply_to: null,
+      shared_page: null,
+      attachments: [],
+      reactions: [],
+      body: "```python\nprint('hi')\n```",
+      edited_at: "2026-12-10T04:15:00Z",
+    };
+    const mixedOut: ChatMessage = {
+      ...MESSAGES[2]!,
+      id: "m-code-mixed",
+      sender_id: ALICE.id,
+      reply_to_id: null,
+      reply_to: null,
+      shared_page: null,
+      attachments: [],
+      reactions: [],
+      body: "Here is output:\n```sh\nls -la\n```",
+      edited_at: null,
+    };
+    const codeOnlyIn: ChatMessage = {
+      ...MESSAGES[1]!,
+      id: "m-code-in",
+      sender_id: BOB.id,
+      reply_to_id: null,
+      reply_to: null,
+      shared_page: null,
+      attachments: [],
+      reactions: [],
+      body: "```\nplain\n```",
+      edited_at: "2026-12-10T04:16:00Z",
+    };
+    const codeOnlyUnedited: ChatMessage = {
+      ...MESSAGES[2]!,
+      id: "m-code-unedited",
+      sender_id: ALICE.id,
+      reply_to_id: null,
+      reply_to: null,
+      shared_page: null,
+      attachments: [],
+      reactions: [],
+      body: "```ts\nconst x = 1;\n```",
+      edited_at: null,
+    };
+
+    expect(isCodeOnlyMarkdown("")).toBe(false);
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={CONV}
+          messages={[codeOnlyOut, mixedOut, codeOnlyIn, codeOnlyUnedited]}
+          currentUserId={ALICE.id}
+          highlightedMessageId="m-code-only"
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const codeOnlyNode = container.querySelector(
+      '[data-message-id="m-code-only"] [data-code-only-message="true"]',
+    ) as HTMLElement;
+    expect(codeOnlyNode).not.toBeNull();
+    expect(codeOnlyNode.className).toContain("ring-2");
+    expect(
+      container.querySelector(
+        '[data-message-id="m-code-only"] .wh-chat-bubble-mine',
+      ),
+    ).toBeNull();
+    expect(codeOnlyNode.querySelector(".wikihub-code")?.className).toContain(
+      "rounded-2xl",
+    );
+
+    const mixedNode = container.querySelector(
+      '[data-message-id="m-code-mixed"]',
+    ) as HTMLElement;
+    expect(mixedNode.querySelector(".wh-chat-bubble-mine")).not.toBeNull();
+    expect(mixedNode.querySelector(".wikihub-code")?.className).toContain(
+      "rounded-xl",
+    );
+
+    const codeInNode = container.querySelector(
+      '[data-message-id="m-code-in"] [data-code-only-message="true"]',
+    ) as HTMLElement;
+    expect(codeInNode).not.toBeNull();
+    expect(screen.getAllByText("Edited")).toHaveLength(2);
   });
 
   it("supports @all mentions in group chats, continuous themed composer, quick emoji, hideBackdrop, and non-blocking seen tooltips", async () => {

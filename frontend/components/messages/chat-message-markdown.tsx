@@ -343,11 +343,11 @@ function renderLines(
 function ChatCodeBlock({
   code,
   language,
-  isMine,
+  standalone = false,
 }: {
   code: string;
   language: string;
-  isMine: boolean;
+  standalone?: boolean;
 }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -369,20 +369,11 @@ function ChatCodeBlock({
   return (
     <div
       className={cn(
-        "min-w-0 max-w-full overflow-hidden rounded-xl border text-left",
-        isMine
-          ? "border-white/20 bg-black/25 text-white"
-          : "border-border/80 bg-surface text-foreground",
+        "wikihub-code border-code-border bg-code-bg text-code-fg min-w-[210px] max-w-full overflow-hidden border text-left shadow-xs sm:min-w-[260px]",
+        standalone ? "rounded-2xl" : "rounded-xl",
       )}
     >
-      <div
-        className={cn(
-          "flex items-center justify-between gap-2 border-b px-2.5 py-1 text-[11px]",
-          isMine
-            ? "border-white/15 bg-black/15 text-white/80"
-            : "border-border/60 bg-surface-sunken/80 text-muted-foreground",
-        )}
-      >
+      <div className="border-code-border bg-code-inset text-code-muted flex items-center justify-between gap-4 border-b px-3 py-1.5 text-[11px]">
         <span className="truncate font-mono font-medium">
           {language || t("chat.code")}
         </span>
@@ -392,12 +383,7 @@ function ChatCodeBlock({
             e.stopPropagation();
             void handleCopy();
           }}
-          className={cn(
-            "focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-            isMine
-              ? "hover:bg-white/15 hover:text-white"
-              : "hover:bg-surface-hover hover:text-foreground",
-          )}
+          className="focus-visible:ring-ring hover:text-code-fg inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:outline-none"
         >
           {copied ? (
             <Check className="size-3" aria-hidden />
@@ -407,7 +393,7 @@ function ChatCodeBlock({
           {copied ? t("chat.copied") : t("chat.copy")}
         </button>
       </div>
-      <pre className="overflow-x-auto px-2.5 py-2 font-mono text-xs leading-relaxed whitespace-pre">
+      <pre className="text-code-fg overflow-x-auto px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre">
         <code>{code}</code>
       </pre>
     </div>
@@ -531,6 +517,13 @@ function parseBlocks(body: string): MdBlock[] {
   return blocks;
 }
 
+/** Return true when every parsed Markdown block is a fenced code block. */
+export function isCodeOnlyMarkdown(body: string): boolean {
+  if (!body) return false;
+  const blocks = parseBlocks(body);
+  return blocks.length > 0 && blocks.every((block) => block.kind === "code");
+}
+
 /**
  * Safe React-only Markdown renderer for team chat messages.
  * Supports fenced code blocks (with copy button), inline code, bold, italic,
@@ -542,12 +535,14 @@ export function ChatMessageMarkdown({
   currentUsername,
   participantsByUsername,
   isMine,
+  standalone = false,
 }: {
   body: string;
   mentions?: readonly string[];
   currentUsername?: string;
   participantsByUsername?: ReadonlyMap<string, ChatUser>;
   isMine: boolean;
+  standalone?: boolean;
 }) {
   if (!body) return <>{body}</>;
 
@@ -574,7 +569,7 @@ export function ChatMessageMarkdown({
                 key={key}
                 code={block.code}
                 language={block.language}
-                isMine={isMine}
+                standalone={standalone}
               />
             );
           case "heading":

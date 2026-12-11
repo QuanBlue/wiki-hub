@@ -1275,3 +1275,88 @@ async def test_group_all_mentions_resolution_hydration_and_notifications(
     hydrated = await svc._hydrate_messages([grp_msg, dm_msg], viewer=actor)  # type: ignore[arg-type]
     assert hydrated[0].mentions == ["all", "bob"]
     assert hydrated[1].mentions == ["bob"]
+
+
+async def test_list_links_and_router_handler(monkeypatch: pytest.MonkeyPatch) -> None:
+    conv_id = uuid.uuid4()
+    alice = SimpleNamespace(
+        id=uuid.uuid4(),
+        username="alice",
+        full_name="Alice Nguyen",
+        avatar_url=None,
+        avatar_content_type=None,
+        avatar_crop=None,
+        avatar_updated_at=None,
+        status_emoji="",
+        status_text="",
+        status_expires_at=None,
+        welcome_effect="",
+    )
+    msg_multi = ChatMessage(
+        id=uuid.uuid4(),
+        conversation_id=conv_id,
+        sender_id=alice.id,
+        kind="text",
+        body="See https://example.com/one and https://example.com/two",
+        link_preview={
+            "url": "https://example.com/one",
+            "title": "Example One",
+            "description": "Desc",
+            "image_url": "https://example.com/thumb.png",
+            "site_name": "Example",
+            "favicon_url": "https://example.com/favicon.ico",
+        },
+        created_at=datetime.now(UTC),
+    )
+    msg_preview_only = ChatMessage(
+        id=uuid.uuid4(),
+        conversation_id=conv_id,
+        sender_id=None,
+        kind="text",
+        body="Check link",
+        link_preview={"url": "https://example.com/fallback", "title": "Fallback"},
+        created_at=datetime.now(UTC) - timedelta(minutes=1),
+    )
+
+    session = AsyncMock()
+    svc = MessageService(session)
+    monkeypatch.setattr(svc, "require_enabled", AsyncMock())
+    monkeypatch.setattr(svc, "_get_active_participant", AsyncMock())
+    monkeypatch.setattr(msg_service_mod, "resolve_presence", AsyncMock(return_value={}))
+    session.scalars = AsyncMock(
+        side_effect=[
+            SimpleNamespace(all=lambda: [msg_multi, msg_preview_only]),
+            SimpleNamespace(all=lambda: [alice]),
+            SimpleNamespace(all=lambda: []),
+        ]
+    )
+
+    links = await svc.list_links(alice, conv_id, limit=10, offset=0)  # type: ignore[arg-type]
+    assert [link.url for link in links] == [
+        "https://example.com/one",
+        "https://example.com/two",
+        "https://example.com/fallback",
+    ]
+    assert links[0].title == "Example One"
+    assert links[0].sender is not None and links[0].sender.username == "alice"
+    assert links[1].title is None
+    assert links[2].title == "Fallback"
+    assert links[2].sender is None
+
+    # Empty message result skips user/presence lookup cleanly
+    empty_links = await svc.list_links(alice, conv_id)  # type: ignore[arg-type]
+    assert empty_links == []
+
+    # FastAPI router handler delegates to MessageService.list_links
+    fake_svc = SimpleNamespace(list_links=AsyncMock(return_value=links))
+    monkeypatch.setattr(messages_api, "MessageService", lambda _db: fake_svc)
+    routed = await messages_api.list_conversation_links(
+        conv_id,
+        alice,  # type: ignore[arg-type]
+        session,
+        None,
+        limit=20,
+        offset=0,
+    )
+    assert routed == links
+    fake_svc.list_links.assert_awaited_once_with(alice, conv_id, limit=20, offset=0)

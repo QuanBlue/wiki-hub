@@ -6,6 +6,7 @@ import {
   editMessage,
   fetchChatSummary,
   getConversation,
+  listConversationLinks,
   listConversationMedia,
   listConversations,
   listMessages,
@@ -237,6 +238,8 @@ describe("lib/messages/api.ts", () => {
     await sendTyping("c/1", true);
     await listConversationMedia("c/1", "images");
     await listConversationMedia("c/1", "files", 12, 4);
+    await listConversationLinks("c/1");
+    await listConversationLinks("c/1", 10, 2);
     await searchMessages("hello");
     await searchMessages("hello", "c/1", 15);
     await sendPresenceHeartbeat();

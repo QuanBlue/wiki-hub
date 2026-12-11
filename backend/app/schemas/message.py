@@ -252,6 +252,20 @@ class ChatLinkPreviewRead(BaseModel):
     favicon_url: str | None = None
 
 
+class ChatSharedLinkRead(BaseModel):
+    """Link shared in a conversation message, enriched with optional preview metadata."""
+
+    message_id: uuid.UUID
+    url: str
+    title: str | None = None
+    description: str | None = None
+    image_url: str | None = None
+    site_name: str | None = None
+    favicon_url: str | None = None
+    sender: ChatUserRead | None = None
+    created_at: datetime
+
+
 class ChatPollVoterRead(BaseModel):
     """A participant who voted for a poll option."""
 

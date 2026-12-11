@@ -53,6 +53,7 @@ from app.schemas.message import (
     ChatPinnedMessageRead,
     ChatReactionSummary,
     ChatSearchHitRead,
+    ChatSharedLinkRead,
     ChatSummaryRead,
     ChatUserRead,
     ConversationFilter,
@@ -774,6 +775,24 @@ async def list_conversation_media(
 ) -> list[ChatAttachmentRead]:
     return await MessageService(session).list_media(
         user, conversation_id, kind=kind, limit=limit, offset=offset
+    )
+
+
+@router.get(
+    "/conversations/{conversation_id}/links",
+    response_model=list[ChatSharedLinkRead],
+    summary="List links shared in a conversation",
+)
+async def list_conversation_links(
+    conversation_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    _guard: NotImpersonating,
+    limit: int = Query(default=40, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[ChatSharedLinkRead]:
+    return await MessageService(session).list_links(
+        user, conversation_id, limit=limit, offset=offset
     )
 
 

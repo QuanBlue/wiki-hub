@@ -24,6 +24,7 @@ def _reset_cache():
 
 def test_extract_first_url_and_helpers() -> None:
     assert lp.extract_first_url("") is None
+    assert lp.extract_all_urls("") == []
     assert lp.extract_first_url("no links here") is None
     assert lp.extract_first_url("visit https://!") is None
     assert (
@@ -31,6 +32,9 @@ def test_extract_first_url_and_helpers() -> None:
         == "https://en.wikipedia.org/wiki/Python_(lang)"
     )
     assert lp.extract_first_url("Check https://example.com/a, then go") == "https://example.com/a"
+    assert lp.extract_all_urls(
+        "See https://a.example.com/1, http://b.example.com/2 and https://a.example.com/1! Ignore https://!"
+    ) == ["https://a.example.com/1", "http://b.example.com/2"]
 
     assert lp._truncate(None, 10) is None
     assert lp._truncate("   \n ", 10) is None

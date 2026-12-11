@@ -2183,6 +2183,18 @@ export interface ChatLinkPreview {
   favicon_url: string | null;
 }
 
+export interface ChatSharedLink {
+  message_id: string;
+  url: string;
+  title: string | null;
+  description: string | null;
+  image_url: string | null;
+  site_name: string | null;
+  favicon_url: string | null;
+  sender: ChatUser | null;
+  created_at: string;
+}
+
 export interface ChatPollVoter {
   user_id: string;
   username: string;

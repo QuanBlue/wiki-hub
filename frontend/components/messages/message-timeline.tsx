@@ -36,6 +36,7 @@ import {
 import type { HeaderMotifVariant } from "@/components/messages/chat-header-theme";
 import {
   ChatMessageMarkdown,
+  isCodeOnlyMarkdown,
   safeHttpUrl,
 } from "@/components/messages/chat-message-markdown";
 import { ChatPollCard } from "@/components/messages/chat-poll-card";
@@ -974,6 +975,36 @@ export function MessageTimeline({
                           >
                             {msg.body.trim()}
                           </span>
+                          {msg.edited_at ? (
+                            <span
+                              className={cn(
+                                "text-muted-foreground mt-0.5 block text-[10px]",
+                                isMine ? "text-right" : "text-left",
+                              )}
+                            >
+                              {t("messages.edited")}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : msg.body &&
+                        !hasLinkPreview &&
+                        isCodeOnlyMarkdown(msg.body) ? (
+                        <div
+                          data-code-only-message="true"
+                          className={cn(
+                            "max-w-full transition-shadow duration-300",
+                            isHighlighted &&
+                              "ring-ring rounded-2xl ring-2 ring-offset-2",
+                          )}
+                        >
+                          <ChatMessageMarkdown
+                            body={msg.body}
+                            mentions={msg.mentions}
+                            currentUsername={currentUsername}
+                            participantsByUsername={participantsByUsername}
+                            isMine={isMine}
+                            standalone
+                          />
                           {msg.edited_at ? (
                             <span
                               className={cn(

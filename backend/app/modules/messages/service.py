@@ -46,7 +46,11 @@ from app.modules.attachments.store import (
 )
 from app.modules.comments.service import extract_mention_names
 from app.modules.messages.broker import publish_to_users
-from app.modules.messages.link_preview import extract_first_url, get_cached_link_preview
+from app.modules.messages.link_preview import (
+    extract_all_urls,
+    extract_first_url,
+    get_cached_link_preview,
+)
 from app.modules.messages.presence import resolve_presence
 from app.modules.notifications.service import notify
 from app.modules.permissions.service import PermissionService
@@ -76,6 +80,7 @@ from app.schemas.message import (
     ChatReactorRead,
     ChatReplyPreview,
     ChatSearchHitRead,
+    ChatSharedLinkRead,
     ChatSharedPageRead,
     ChatSummaryRead,
     ChatUserRead,
@@ -1773,6 +1778,76 @@ class MessageService:
             ).all()
         )
         return [self._attachment_read(att) for att in rows]
+
+    async def list_links(
+        self,
+        user: User,
+        conversation_id: uuid.UUID,
+        *,
+        limit: int = 40,
+        offset: int = 0,
+    ) -> list[ChatSharedLinkRead]:
+        await self.require_enabled()
+        await self._get_active_participant(conversation_id, user.id)
+        rows = list(
+            (
+                await self.session.scalars(
+                    select(ChatMessage)
+                    .where(
+                        ChatMessage.conversation_id == conversation_id,
+                        ChatMessage.kind == "text",
+                        ChatMessage.deleted_at.is_(None),
+                        or_(
+                            ChatMessage.link_preview.is_not(None),
+                            ChatMessage.body.ilike("%http://%"),
+                            ChatMessage.body.ilike("%https://%"),
+                        ),
+                    )
+                    .order_by(ChatMessage.created_at.desc())
+                    .limit(limit + offset + 20)
+                )
+            ).all()
+        )
+        sender_ids = {msg.sender_id for msg in rows if msg.sender_id is not None}
+        users_by_id: dict[uuid.UUID, User] = {}
+        presence_map: dict[uuid.UUID, tuple[bool, datetime | None]] = {}
+        if sender_ids:
+            users_by_id = {
+                u.id: u
+                for u in (
+                    await self.session.scalars(select(User).where(User.id.in_(sender_ids)))
+                ).all()
+            }
+            presence_map = await resolve_presence(self.session, sender_ids)
+
+        items: list[ChatSharedLinkRead] = []
+        for msg in rows:
+            sender_obj = users_by_id.get(msg.sender_id) if msg.sender_id else None
+            sender_read = (
+                _build_user_read(sender_obj, presence_map) if sender_obj is not None else None
+            )
+            preview = msg.link_preview if isinstance(msg.link_preview, dict) else None
+            urls = extract_all_urls(msg.body)
+            if preview is not None:
+                preview_url = preview.get("url")
+                if isinstance(preview_url, str) and preview_url and preview_url not in urls:
+                    urls = [preview_url, *urls]
+            for idx, url in enumerate(urls):
+                matched = preview is not None and (preview.get("url") == url or idx == 0)
+                items.append(
+                    ChatSharedLinkRead(
+                        message_id=msg.id,
+                        url=url,
+                        title=preview.get("title") if matched and preview else None,
+                        description=preview.get("description") if matched and preview else None,
+                        image_url=preview.get("image_url") if matched and preview else None,
+                        site_name=preview.get("site_name") if matched and preview else None,
+                        favicon_url=preview.get("favicon_url") if matched and preview else None,
+                        sender=sender_read,
+                        created_at=msg.created_at,
+                    )
+                )
+        return items[offset : offset + limit]
 
     async def read_attachment(
         self,

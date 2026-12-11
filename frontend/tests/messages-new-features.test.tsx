@@ -72,6 +72,7 @@ const m = vi.hoisted(() => ({
   searchChatUsers: vi.fn(),
   getConversation: vi.fn(),
   listMessages: vi.fn(),
+  listConversationLinks: vi.fn(),
   listConversationMedia: vi.fn(),
   searchMessages: vi.fn(),
   sendMessage: vi.fn(),
@@ -108,6 +109,7 @@ vi.mock("@/lib/messages/api", async (importOriginal) => ({
   searchChatUsers: m.searchChatUsers,
   getConversation: m.getConversation,
   listMessages: m.listMessages,
+  listConversationLinks: m.listConversationLinks,
   listConversationMedia: m.listConversationMedia,
   searchMessages: m.searchMessages,
   sendMessage: m.sendMessage,
@@ -274,6 +276,7 @@ describe("Chat v2 new features & Messenger UI", () => {
     m.listPinnedMessages.mockResolvedValue([]);
     m.listMessages.mockResolvedValue({ items: [], has_more_before: false });
     m.listConversationMedia.mockResolvedValue([]);
+    m.listConversationLinks.mockResolvedValue([]);
     m.searchChatUsers.mockResolvedValue([CHARLIE]);
     m.searchMessages.mockResolvedValue({ items: [] });
   });
@@ -963,6 +966,7 @@ describe("Chat v2 new features & Messenger UI", () => {
     };
     m.conversations = [dmConv];
     m.listConversationMedia.mockResolvedValue([]);
+    m.listConversationLinks.mockResolvedValue([]);
 
     const { container } = render(
       <LocaleProvider initialLocale="en">
@@ -983,5 +987,150 @@ describe("Chat v2 new features & Messenger UI", () => {
       name: "Conversation info",
     });
     expect(desktopInfoBtn.className).toContain("lg:hidden");
+  });
+
+  it("loads and renders Shared links tab in the Right Panel with previews, empty state, and SSE link refresh", async () => {
+    const user = userEvent.setup();
+    const conv = makeGroupConversation({ id: "c-links" });
+    m.conversations = [conv];
+    m.listConversationMedia.mockResolvedValue([]);
+    m.listConversationLinks.mockResolvedValue([
+      {
+        message_id: "m-l1",
+        url: "https://instagram.com/reel/123",
+        title: "Reel Video",
+        description: "Desc",
+        image_url: "https://cdn.example.com/reel.jpg",
+        site_name: "Instagram",
+        favicon_url: null,
+        sender: ALICE,
+        created_at: "2026-12-10T10:00:00Z",
+      },
+      {
+        message_id: "m-l2",
+        url: "https://github.com/QuanBlue/wiki-hub",
+        title: null,
+        description: null,
+        image_url: null,
+        site_name: null,
+        favicon_url: "https://github.com/favicon.ico",
+        sender: null,
+        created_at: "2026-12-10T09:59:00Z",
+      },
+      {
+        message_id: "m-l-thumb-no-title",
+        url: "https://media.example.com/item",
+        title: null,
+        description: null,
+        image_url: "https://media.example.com/thumb.png",
+        site_name: null,
+        favicon_url: null,
+        sender: null,
+        created_at: "2026-12-10T09:58:30Z",
+      },
+      {
+        message_id: "m-l3",
+        url: "https://plain.example.com/path",
+        title: null,
+        description: null,
+        image_url: null,
+        site_name: null,
+        favicon_url: null,
+        sender: null,
+        created_at: "2026-12-10T09:58:00Z",
+      },
+      {
+        message_id: "m-l-bad",
+        url: "javascript:alert(1)",
+        title: "Unsafe",
+        description: null,
+        image_url: null,
+        site_name: null,
+        favicon_url: null,
+        sender: null,
+        created_at: "2026-12-10T09:57:00Z",
+      },
+    ]);
+
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-links" />
+      </LocaleProvider>,
+    );
+
+    const infoAside = container.querySelector(
+      'aside[data-workspace-card="info"]',
+    ) as HTMLElement;
+    await user.click(
+      within(infoAside).getByRole("button", { name: "Shared links" }),
+    );
+
+    const reelLink = await within(infoAside).findByRole("link", {
+      name: /Reel Video/,
+    });
+    expect(reelLink).toHaveAttribute("href", "https://instagram.com/reel/123");
+    expect(reelLink).toHaveAttribute("target", "_blank");
+    expect(within(infoAside).getByAltText("Reel Video")).toBeInTheDocument();
+    expect(
+      within(infoAside).getByRole("link", { name: /github\.com/ }),
+    ).toHaveAttribute("href", "https://github.com/QuanBlue/wiki-hub");
+    expect(
+      within(infoAside).getByRole("link", { name: /plain\.example\.com/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(infoAside).getByAltText("media.example.com"),
+    ).toBeInTheDocument();
+    expect(
+      within(infoAside).queryByRole("link", { name: /Unsafe/ }),
+    ).toBeNull();
+
+    // Sending a message with a URL via composer triggers Shared links refresh
+    const chatSection = container.querySelector(
+      '[data-workspace-card="chat"]',
+    ) as HTMLElement;
+    const sentMsg = makeMessage({
+      id: "m-sent-url",
+      conversation_id: "c-links",
+      body: "See https://sent.example.com",
+    });
+    m.sendMessage.mockResolvedValueOnce(sentMsg);
+    m.listConversationLinks.mockResolvedValueOnce([
+      {
+        message_id: "m-sent-url",
+        url: "https://sent.example.com",
+        title: "Sent Link",
+        description: null,
+        image_url: null,
+        site_name: "sent.example.com",
+        favicon_url: null,
+        sender: ALICE,
+        created_at: "2026-12-10T10:01:00Z",
+      },
+    ]);
+    const textbox = within(chatSection).getByRole("textbox");
+    await user.type(textbox, "See https://sent.example.com{Enter}");
+    expect(
+      await within(infoAside).findByRole("link", { name: /Sent Link/ }),
+    ).toBeInTheDocument();
+
+    // SSE message.new with a URL refreshes Shared links without calling listConversationMedia again
+    const mediaCallsBefore = m.listConversationMedia.mock.calls.length;
+    m.listConversationLinks.mockResolvedValueOnce([]);
+    const newUrlMsg = makeMessage({
+      id: "m-sse-url",
+      conversation_id: "c-links",
+      body: "Updated https://docs.example.com/new",
+    });
+    for (const listener of m.listeners) {
+      listener({
+        type: "message.new",
+        conversation_id: "c-links",
+        message: newUrlMsg,
+      });
+    }
+    expect(
+      await within(infoAside).findByText("No shared links yet"),
+    ).toBeInTheDocument();
+    expect(m.listConversationMedia.mock.calls.length).toBe(mediaCallsBefore);
   });
 });

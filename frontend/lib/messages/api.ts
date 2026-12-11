@@ -7,6 +7,7 @@ import type {
   ChatPinnedMessage,
   ChatReactionSummary,
   ChatSearchHit,
+  ChatSharedLink,
   ChatSummary,
   ChatUser,
 } from "@/types/api";
@@ -284,6 +285,17 @@ export async function listConversationMedia(
   return api.get<ChatAttachment[]>(
     `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/media`,
     { query: { kind, limit, offset } },
+  );
+}
+
+export async function listConversationLinks(
+  conversationId: string,
+  limit = 40,
+  offset = 0,
+): Promise<ChatSharedLink[]> {
+  return api.get<ChatSharedLink[]>(
+    `/api/v1/messages/conversations/${encodeURIComponent(conversationId)}/links`,
+    { query: { limit, offset } },
   );
 }
 

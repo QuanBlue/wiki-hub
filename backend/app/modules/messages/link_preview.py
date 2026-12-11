@@ -42,16 +42,26 @@ def _trim_url(raw: str) -> str:
     return url
 
 
-def extract_first_url(body: str) -> str | None:
-    """Return the first ``http(s)://`` URL in ``body``, or ``None``."""
+def extract_all_urls(body: str) -> list[str]:
+    """Return all unique ``http(s)://`` URLs present in ``body`` in order of appearance."""
     if not body:
-        return None
+        return []
+    seen: set[str] = set()
+    urls: list[str] = []
     for match in _URL_RE.finditer(body):
         candidate = _trim_url(match.group(0))
         parsed = urlsplit(candidate)
         if parsed.scheme.lower() in ("http", "https") and parsed.netloc and parsed.hostname:
-            return candidate
-    return None
+            if candidate not in seen:
+                seen.add(candidate)
+                urls.append(candidate)
+    return urls
+
+
+def extract_first_url(body: str) -> str | None:
+    """Return the first ``http(s)://`` URL in ``body``, or ``None``."""
+    urls = extract_all_urls(body)
+    return urls[0] if urls else None
 
 
 def _truncate(value: str | None, limit: int) -> str | None:

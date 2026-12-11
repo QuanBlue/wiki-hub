@@ -372,7 +372,7 @@ describe("MessageImageLightbox", () => {
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
 
-    // Single image renders without pagination suffix
+    // Single image renders without pagination suffix, closes on backdrop click (not image click), and upscales small images naturally
     rerender(
       <LocaleProvider initialLocale="en">
         <MessageImageLightbox
@@ -384,6 +384,83 @@ describe("MessageImageLightbox", () => {
       </LocaleProvider>,
     );
     expect(screen.getAllByText("first.png").length).toBeGreaterThanOrEqual(2);
+
+    const previewImg = screen.getByRole("img", { name: "first.png" }) as HTMLImageElement;
+    Object.defineProperty(previewImg, "naturalWidth", { configurable: true, value: 275 });
+    Object.defineProperty(previewImg, "naturalHeight", { configurable: true, value: 210 });
+    fireEvent.load(previewImg);
+    expect(previewImg.style.width).toBe("550px");
+    expect(previewImg.className).toContain("max-h-[82vh]");
+    expect(previewImg.className).toContain("max-w-[84vw]");
+
+    // Clicking the image does NOT close the lightbox
+    onClose.mockClear();
+    await user.click(previewImg);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Zoom controls, wheel zoom, double-click zoom toggle, drag-to-pan, and reset
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByText("150%")).toBeInTheDocument();
+
+    class FakePointerEvent extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, params: PointerEventInit = {}) {
+        super(type, params);
+        this.pointerId = params.pointerId ?? 0;
+      }
+    }
+    vi.stubGlobal("PointerEvent", FakePointerEvent);
+    try {
+      fireEvent.pointerDown(previewImg, { pointerId: 1, clientX: 100, clientY: 100 });
+      fireEvent.pointerMove(previewImg, { pointerId: 99, clientX: 140, clientY: 140 });
+      fireEvent.pointerMove(previewImg, { pointerId: 1, clientX: 120, clientY: 130 });
+      expect(previewImg.style.transform).toContain("translate(20px, 30px) scale(1.5)");
+      fireEvent.pointerUp(previewImg, { pointerId: 99 });
+      fireEvent.pointerUp(previewImg, { pointerId: 1 });
+      previewImg.setPointerCapture = vi.fn();
+      fireEvent.pointerDown(previewImg, { pointerId: 3, clientX: 100, clientY: 100 });
+      expect(previewImg.setPointerCapture).toHaveBeenCalledWith(3);
+      fireEvent.pointerCancel(previewImg, { pointerId: 3 });
+
+      await user.click(screen.getByRole("button", { name: "Zoom out" }));
+      expect(screen.getByText("100%")).toBeInTheDocument();
+      // Clicking pointerDown while 1x does not start drag
+      fireEvent.pointerDown(previewImg, { pointerId: 2, clientX: 50, clientY: 50 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const stage = screen.getByTestId("lightbox-backdrop");
+    fireEvent.wheel(stage, { deltaY: -200 });
+    expect(screen.queryByText("100%")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reset zoom" }));
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    fireEvent.doubleClick(previewImg);
+    expect(screen.getByText("200%")).toBeInTheDocument();
+    fireEvent.doubleClick(previewImg);
+    expect(screen.getByText("100%")).toBeInTheDocument();
+
+    // Large natural image keeps 1:1 natural sizing (no forced width override)
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <MessageImageLightbox
+          images={images}
+          activeIndex={1}
+          onChangeIndex={onChangeIndex}
+          onClose={onClose}
+        />
+      </LocaleProvider>,
+    );
+    const largeImg = screen.getByRole("img", { name: "second.png" }) as HTMLImageElement;
+    Object.defineProperty(largeImg, "naturalWidth", { configurable: true, value: 1600 });
+    Object.defineProperty(largeImg, "naturalHeight", { configurable: true, value: 1000 });
+    fireEvent.load(largeImg);
+    expect(largeImg.style.width).toBe("");
+
+    // Clicking dark area outside image closes preview
+    await user.click(screen.getByTestId("lightbox-backdrop"));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -8,8 +8,10 @@ import {
   Check,
   ChevronDown,
   Download,
+  ExternalLink,
   File as FileIcon,
   Info,
+  Link2,
   LogOut,
   MessageCircleMore,
   MoreHorizontal,
@@ -48,6 +50,7 @@ import {
   ChatHeaderWelcomeDecor,
   getChatHeaderTheme,
 } from "@/components/messages/chat-header-theme";
+import { safeHttpUrl } from "@/components/messages/chat-message-markdown";
 import { ChatNicknamesDialog } from "@/components/messages/chat-nicknames-dialog";
 import { ChatThemeDialog } from "@/components/messages/chat-theme-dialog";
 import {
@@ -96,6 +99,7 @@ import {
   closePoll,
   editMessage,
   getConversation,
+  listConversationLinks,
   listConversationMedia,
   listMessages,
   listPinnedMessages,
@@ -129,6 +133,7 @@ import type {
   ChatMessage,
   ChatPinnedMessage,
   ChatSearchHit,
+  ChatSharedLink,
   ChatUser,
 } from "@/types/api";
 
@@ -235,11 +240,14 @@ export function MessagesWorkspace({
     initialConversationId || initialUsername ? "chat" : "list",
   );
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
-  const [mediaTab, setMediaTab] = useState<"images" | "files">("images");
+  const [mediaTab, setMediaTab] = useState<"images" | "files" | "links">(
+    "images",
+  );
   const [mediaByTab, setMediaByTab] = useState<{
     images: ChatAttachment[];
     files: ChatAttachment[];
   }>({ images: [], files: [] });
+  const [sharedLinks, setSharedLinks] = useState<ChatSharedLink[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const [openSections, setOpenSections] = useState({
@@ -395,7 +403,18 @@ export function MessagesWorkspace({
     }
   }, []);
 
-  // Load messages, pinned messages, and both media tabs ONLY when selectedId changes
+  const loadLinks = useCallback(async (convId: string) => {
+    try {
+      const items = await Promise.resolve(listConversationLinks?.(convId, 40, 0));
+      if (selectedIdRef.current === convId && Array.isArray(items)) {
+        setSharedLinks(items);
+      }
+    } catch {
+      // Keep existing cached links on transient failure to avoid flicker
+    }
+  }, []);
+
+  // Load messages, pinned messages, shared links, and both media tabs ONLY when selectedId changes
   // (never when switching between Shared media / Shared files tabs!).
   useEffect(() => {
     let active = true;
@@ -405,6 +424,7 @@ export function MessagesWorkspace({
         setMessages([]);
         setPins([]);
         setMediaByTab({ images: [], files: [] });
+        setSharedLinks([]);
         return;
       }
       setReplyTo(null);
@@ -413,14 +433,23 @@ export function MessagesWorkspace({
       setInChatSearchOpen(false);
       setInChatSearchQuery("");
       setMediaByTab({ images: [], files: [] });
+      setSharedLinks([]);
       void loadConversationMessages(selectedId);
       void loadMedia(selectedId);
       void loadPins(selectedId);
+      void loadLinks(selectedId);
     });
     return () => {
       active = false;
     };
-  }, [chatEnabled, loadConversationMessages, loadMedia, loadPins, selectedId]);
+  }, [
+    chatEnabled,
+    loadConversationMessages,
+    loadLinks,
+    loadMedia,
+    loadPins,
+    selectedId,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -437,6 +466,7 @@ export function MessagesWorkspace({
         void loadConversationMessages(selectedId);
         void loadMedia(selectedId);
         void loadPins(selectedId);
+        void loadLinks(selectedId);
         return;
       }
       if (!selectedId || !("conversation_id" in event)) return;
@@ -457,6 +487,12 @@ export function MessagesWorkspace({
         if (event.message.attachments.length > 0) {
           void loadMedia(selectedId);
         }
+        if (
+          event.message.link_preview ||
+          /https?:\/\//i.test(event.message.body)
+        ) {
+          void loadLinks(selectedId);
+        }
       } else if (
         event.type === "message.updated" ||
         event.type === "message.deleted"
@@ -464,6 +500,7 @@ export function MessagesWorkspace({
         setMessages((prev) =>
           prev.map((m) => (m.id === event.message.id ? event.message : m)),
         );
+        void loadLinks(selectedId);
         if (event.type === "message.deleted") {
           void loadMedia(selectedId);
           void loadPins(selectedId);
@@ -488,6 +525,7 @@ export function MessagesWorkspace({
   }, [
     currentUser?.id,
     loadConversationMessages,
+    loadLinks,
     loadMedia,
     loadPins,
     markConversationRead,
@@ -635,6 +673,9 @@ export function MessagesWorkspace({
       if (created.attachments.length > 0) {
         void loadMedia(activeConv.id);
       }
+      if (created.link_preview || /https?:\/\//i.test(created.body)) {
+        void loadLinks(activeConv.id);
+      }
     } catch (err) {
       toast.error(describeApiError(err, t("messages.sendError")));
       throw err;
@@ -647,6 +688,7 @@ export function MessagesWorkspace({
       setMessages((prev) =>
         prev.map((m) => (m.id === updated.id ? updated : m)),
       );
+      void loadLinks(updated.conversation_id);
     } catch (err) {
       toast.error(describeApiError(err, t("messages.editError")));
       throw err;
@@ -662,6 +704,7 @@ export function MessagesWorkspace({
       if (activeConv) {
         void loadMedia(activeConv.id);
         void loadPins(activeConv.id);
+        void loadLinks(activeConv.id);
       }
     } catch (err) {
       toast.error(describeApiError(err, t("messages.unsendError")));
@@ -2197,14 +2240,18 @@ export function MessagesWorkspace({
 
                   {openSections.media ? (
                     <div className="px-1.5 pt-1.5">
-                      <div className="mb-2.5 flex items-center gap-1">
-                        {(["images", "files"] as const).map((kind) => (
+                      <div className="mb-2.5 flex flex-wrap items-center gap-1">
+                        {(["images", "files", "links"] as const).map((kind) => (
                           <button
                             key={kind}
                             type="button"
                             onClick={() => {
                               setMediaTab(kind);
-                              void loadMedia(activeConv.id, kind);
+                              if (kind === "links") {
+                                void loadLinks(activeConv.id);
+                              } else {
+                                void loadMedia(activeConv.id, kind);
+                              }
                             }}
                             className={cn(
                               "focus-visible:ring-ring cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
@@ -2215,12 +2262,78 @@ export function MessagesWorkspace({
                           >
                             {kind === "images"
                               ? t("messages.sharedImages")
-                              : t("messages.sharedFiles")}
+                              : kind === "files"
+                                ? t("messages.sharedFiles")
+                                : t("messages.sharedLinks")}
                           </button>
                         ))}
                       </div>
 
-                      {activeMediaItems.length === 0 ? (
+                      {mediaTab === "links" ? (
+                        sharedLinks.length === 0 ? (
+                          <p className="text-muted-foreground py-4 text-center text-xs">
+                            {t("messages.noSharedLinks")}
+                          </p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {sharedLinks.map((item) => {
+                              const safeHref = safeHttpUrl(item.url);
+                              if (!safeHref) return null;
+                              const host = new URL(safeHref).hostname.replace(
+                                /^www\./,
+                                "",
+                              );
+                              const thumbSrc = safeHttpUrl(item.image_url);
+                              const faviconSrc = safeHttpUrl(item.favicon_url);
+                              return (
+                                <li key={`${item.message_id}:${item.url}`}>
+                                  <a
+                                    href={safeHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                  >
+                                    <span className="bg-surface-sunken flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+                                      {thumbSrc ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={thumbSrc}
+                                          alt={item.title ?? host}
+                                          className="size-full object-cover"
+                                        />
+                                      ) : faviconSrc ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={faviconSrc}
+                                          alt=""
+                                          className="size-4 object-contain"
+                                        />
+                                      ) : (
+                                        <Link2
+                                          className="text-primary size-4"
+                                          aria-hidden
+                                        />
+                                      )}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="text-foreground block truncate font-medium">
+                                        {item.title || host}
+                                      </span>
+                                      <span className="text-muted-foreground block truncate text-[11px]">
+                                        {item.site_name || item.url}
+                                      </span>
+                                    </span>
+                                    <ExternalLink
+                                      className="text-muted-foreground size-3.5 shrink-0"
+                                      aria-hidden
+                                    />
+                                  </a>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )
+                      ) : activeMediaItems.length === 0 ? (
                         <p className="text-muted-foreground py-4 text-center text-xs">
                           {mediaTab === "images"
                             ? t("messages.noSharedImages")
