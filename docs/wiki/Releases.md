@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,12 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.1 (2026-12-11)
+
+Patch release fixing real-time Yjs collaborative editing synchronization, idle peer carets, and instant presence updates, extending flat SVG chat themes to the `/messages` right info panel, calming editor focus rings, and adding live collaboration and messaging screenshots across the docs and landing page:
+- **Real-Time Collab Sync, Auto-Recovery & Idle Carets**: Prevented early non-Yjs mounts (`collabInitializing`), synced initial Yjs seeds through `ySyncPlugin`, added empty/title-only `PageCollabState` recovery in `room.py`, kept blurred peers' cursors visible via `createIdleCollabCaretExtension`, and sent immediate `{"action":"heartbeat","editing"}` presence updates on edit toggle.
+- **Themed `/messages` Right Panel, Calm Editor Focus & Live Screenshots**: Styled the full-screen `/messages` right info panel (`<aside data-workspace-card="info">`) with the active flat SVG conversation theme across light/dark modes, removed distracting editor focus rings, and published live `screenshot-collab.png` and `screenshot-messages.png` captures across the landing page, Wiki, demo walkthrough, and READMEs.
 
 ## v0.3.0 (2026-12-11)
 

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
+### Fixed
+- **Real-Time Collaborative Sync, Auto-Recovery & Idle Peer Carets**: Prevented `RichTextEditor` from mounting outside Yjs mode during initial `collabSession` setup (`collabInitializing`), rebound `useEditor` on `[collabConfig?.document, collabConfig?.provider]`, synced initial document seeds directly through `ySyncPlugin` (clearing seed undo history and guarding destroyed editor toolbar cleanup), added empty/title-only `PageCollabState` auto-recovery (`_doc_has_prosemirror_content`) and mid-seed snapshot broadcasts in `backend/app/modules/collab/room.py`, and added `createIdleCollabCaretExtension` so blurred peers' remote cursors remain visible with `pt-6` top spacing and tuned idle label opacity.
+- **Immediate `Editing (N)` Presence Broadcast**: Updated `frontend/lib/use-page-presence.ts` to transmit `{"action":"heartbeat","editing"}` immediately over open presence WebSockets when toggling edit mode so teammates see `Editing (N)` instantly instead of waiting for the next periodic heartbeat.
+
+### Changed
+- **Themed `/messages` Right Info Panel & Calm Editor Focus**: Applied the active flat SVG conversation theme (`data-chat-theme`, `data-welcome-theme`, `cssVars`, `.wh-chat-canvas`, and `ChatThemeHeaderDecor`/`ChatHeaderWelcomeDecor`) to the full-screen `/messages` right info panel (`<aside data-workspace-card="info">`) across light and dark modes with zero gradients; removed distracting focus rings around the rich-text editor, source-code editor, and page title input while retaining neutral focus borders.
+- **Updated Landing Page, Wiki, Demo Walkthrough & Live Screenshots**: Expanded the landing page (`#tour`), GitHub Wiki (`Home`, `Features`, `VI-Huong-Dan-Su-Dung`), `docs/demo/README.md`, and `README*.md` with live production screenshots of real-time collaborative editing and `/messages` team messaging.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
@@ -96,7 +106,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.1...v0.2.2
