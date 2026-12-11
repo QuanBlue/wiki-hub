@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WikiHub — a self-hosted wiki for teams</title>
-<meta name="description" content="WikiHub is an open-source, self-hosted team wiki: spaces, nested pages, a rich editor, revision history, permissions and Confluence import. Apache-2.0.">
+<meta name="description" content="WikiHub is an open-source, self-hosted team wiki: spaces, nested pages, a rich editor, revision history, permissions, real-time team chat and Confluence import. Apache-2.0.">
 <meta property="og:title" content="WikiHub — a self-hosted wiki for teams">
 <meta property="og:image" content="img/social-preview.png">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
@@ -312,6 +312,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       <a href="#tour">Tour</a>
       <a href="#start">Install</a>
       <a href="#compare">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
       <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs">Docs</a>
     </nav>
     <div class="right">
@@ -334,7 +335,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
             <span class="ln" aria-hidden="true"><span style="--i:2">you <em>control.</em></span></span>
           </h1>
           <div class="fade" style="--d:500ms">
-            <p class="lead">Spaces, nested pages, a proper editor, full revision history and page-level permissions. Move off Confluence in one import. No per-seat bill.</p>
+            <p class="lead">Spaces, nested pages, a proper editor, full revision history, page-level permissions and built-in real-time team chat. Move off Confluence in one import. No per-seat bill.</p>
             <div class="actions">
               <a class="btn primary" href="#start">Install with Docker <span class="arr">→</span></a>
               <a class="btn" href="#tour">See it in use</a>
@@ -342,6 +343,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
             <div class="meta">
               <span><svg aria-hidden="true"><use href="#i-check"/></svg>Self-hosted</span>
               <span><svg aria-hidden="true"><use href="#i-check"/></svg>English &amp; Tiếng Việt</span>
+              <span><svg aria-hidden="true"><use href="#i-check"/></svg>Team chat</span>
               <span><svg aria-hidden="true"><use href="#i-check"/></svg>Optional AI</span>
             </div>
           </div>
@@ -377,11 +379,11 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         <p>One modular application, started with one Docker Compose command. Every feature here ships today; pick a topic.</p>
       </div>
       <div class="ftabs rv" role="tablist" aria-label="Feature groups">
-        <button class="ftab" type="button" data-g="write" aria-selected="true">Write <span>11</span></button>
-        <button class="ftab" type="button" data-g="collab" aria-selected="false">Collaborate <span>12</span></button>
+        <button class="ftab" type="button" data-g="write" aria-selected="true">Write <span>13</span></button>
+        <button class="ftab" type="button" data-g="collab" aria-selected="false">Collaborate <span>16</span></button>
         <button class="ftab" type="button" data-g="find" aria-selected="false">Find <span>9</span></button>
         <button class="ftab" type="button" data-g="ai" aria-selected="false">AI <span>12</span></button>
-        <button class="ftab" type="button" data-g="control" aria-selected="false">Control <span>9</span></button>
+        <button class="ftab" type="button" data-g="control" aria-selected="false">Control <span>10</span></button>
         <button class="ftab" type="button" data-g="move" aria-selected="false">Migrate <span>8</span></button>
         <button class="ftab" type="button" data-g="ops" aria-selected="false">Operate <span>12</span></button>
       </div>
@@ -399,6 +401,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:8"><span class="n">09</span><h3>Slide decks without PowerPoint</h3><p>Open an attached PowerPoint deck and present it full screen straight from the wiki, nothing installed on the presenting computer.</p></div>
           <div class="card" style="--k:9"><span class="n">10</span><h3>Labels and related pages</h3><p>Label pages and let WikiHub suggest labels and existing pages on the same topic, one click to add.</p></div>
           <div class="card" style="--k:10"><span class="n">11</span><h3>Page templates</h3><p>Start from 18 built-in EN/VI templates (PRD, Runbook, ADR, Post-mortem, API Spec, Sprint Retro, SOP and more), global or per-space templates, or save any page as a reusable template.</p></div>
+          <div class="card" style="--k:11"><span class="n">12</span><h3>Presentation mode</h3><p>Run <code>:present</code> on any wiki page to launch a clean full-screen slide deck from its headings and blocks.</p></div>
+          <div class="card" style="--k:12"><span class="n">13</span><h3>Page properties &amp; table tools</h3><p>Add key-value Page properties and Child pages summary blocks, copy formatting with Format painter, freeze sticky table headers and edit tables via right-click menus.</p></div>
         </div>
       </div>
       <div class="fpanel" data-g="collab" role="tabpanel">
@@ -416,13 +420,17 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:9"><span class="n">10</span><h3>Contact an administrator</h3><p>Someone who cannot sign in sends a request from the sign-in screen; admins handle it under Requests.</p></div>
           <div class="card" style="--k:10"><span class="n">11</span><h3>Welcome effects</h3><p>Pick one of 26 animated themes for your Home: Hubby, the WikiHub owl, presents your avatar to visitors for a few seconds, with an optional greeting. Preview first; skip any time.</p></div>
           <div class="card" style="--k:11"><span class="n">12</span><h3>Personal status</h3><p>Share an icon and a short note as a thought bubble on your profile, cleared after an hour, a day, a week or never.</p></div>
+          <div class="card" style="--k:12"><span class="n">13</span><h3>Real-time team messaging</h3><p>1-on-1 and group chat from the top-bar popover, floating mini dock, profile cards, <code>:messages</code> or the 3-card <code>/messages</code> workspace — with live presence, typing and <code>seen_at</code> receipts.</p></div>
+          <div class="card" style="--k:13"><span class="n">14</span><h3>Polls, link previews &amp; Wiki cards</h3><p>Run single- or multi-choice polls with live voting from the <code>+</code> menu, upload up to 5 MB files and images with a lightbox, unfurl SSRF-safe OpenGraph link previews, and share permission-checked Wiki pages.</p></div>
+          <div class="card" style="--k:14"><span class="n">15</span><h3>Mentions, pins, replies &amp; forwarding</h3><p><code>@mentions</code> with mute-bypass alerts, native desktop pop-ups and clickable profile cards, tight reaction capsules, quoted replies, up to 50 pinned messages and multi-target forwarding.</p></div>
+          <div class="card" style="--k:15"><span class="n">16</span><h3>Flat SVG themes &amp; nicknames</h3><p>14 synced flat-colour themes with drawn SVG vector backdrops, partner welcome-effect headers, row-by-row conversation nicknames and flexible thread muting.</p></div>
         </div>
       </div>
       <div class="fpanel" data-g="find" role="tabpanel">
         <h3 class="label fhead">Search &amp; discovery</h3>
         <div class="cards">
           <div class="card" style="--k:0"><span class="n">01</span><h3>One search box</h3><p><kbd>Ctrl</kbd> <kbd>K</kbd> across every space and page you may see. Matched words highlighted, accents optional, English and Vietnamese pairs matched.</p></div>
-          <div class="card" style="--k:1"><span class="n">02</span><h3>Go to and commands</h3><p>Type <em>change password</em> to jump to the form, or start with <code>:</code> for <code>:help</code>, <code>:account</code>, <code>:users</code>, <code>:trash</code> and more.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Go to and commands</h3><p>Type <em>change password</em> to jump to the form, or start with <code>:</code> for <code>:help</code>, <code>:messages</code>, <code>:present</code>, <code>:account</code>, <code>:users</code>, <code>:trash</code> and more.</p></div>
           <div class="card" style="--k:2"><span class="n">03</span><h3>Hybrid and semantic</h3><p>Keyword ranking by how telling each word is, typos in titles tolerated. With an embedding model it also finds pages by meaning.</p></div>
           <div class="card" style="--k:3"><span class="n">04</span><h3>Search inside files</h3><p>Words in attached Word, Excel, PDF and HTML files are indexed with their page. Ask about one file alone.</p></div>
           <div class="card" style="--k:4"><span class="n">05</span><h3>Knowledge graph</h3><p>Related pages are worked out from links, names and similar content, listed under each page and drawn as a map, for one space or all of them, with Insights for orphans.</p></div>
@@ -460,7 +468,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:5"><span class="n">06</span><h3>Audit log</h3><p>Administrator actions are recorded and can be browsed, filtered and exported.</p></div>
           <div class="card" style="--k:6"><span class="n">07</span><h3>Your account</h3><p>Profile with avatar, bio and links, a strong-password generator, and a list of active sessions you can sign out.</p></div>
           <div class="card" style="--k:7"><span class="n">08</span><h3>Hardened by default</h3><p>Argon2id passwords and rotating refresh tokens. Uploads checked by extension, MIME type and magic bytes. A strict CSP, and logs that redact secrets.</p></div>
-          <div class="card" style="--k:8"><span class="n">09</span><h3>Two-factor authentication (2FA)</h3><p>Standard TOTP authenticator apps with offline QR setup, 10 one-time recovery codes, seamless QR rotation, optional enforcement for admins or everyone, and audited admin resets.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Two-factor authentication (2FA)</h3><p>Standard TOTP authenticator apps with offline QR setup, 10 one-time recovery codes, optional email OTP fallback via SMTP, enforcement for admins or everyone, and audited admin resets.</p></div>
+          <div class="card" style="--k:9"><span class="n">10</span><h3>Hardened messaging &amp; uploads</h3><p>Periodic SSE session/auth revalidation, 8-stream caps, 5 MB attachment limits with magic-byte checks, active web content blocking, <code>sandbox</code> download CSP, DNS-pinned SSRF-safe link previews and an admin <code>chat_enabled</code> switch.</p></div>
         </div>
       </div>
       <div class="fpanel" data-g="move" role="tabpanel">
@@ -486,11 +495,11 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:4"><span class="n">05</span><h3>Statistics</h3><p>Over 7, 30 or 90 days: users, people active, edits, page views, AI token use and the most viewed pages and spaces.</p></div>
           <div class="card" style="--k:5"><span class="n">06</span><h3>Server monitor</h3><p>Load, memory, swap, disk and uptime, plus WikiHub&#39;s own Docker containers with their last log lines. Read-only.</p></div>
           <div class="card" style="--k:6"><span class="n">07</span><h3>Storage browser</h3><p>Filter bucket objects, get safe download links, preview files and delete what you no longer need.</p></div>
-          <div class="card" style="--k:7"><span class="n">08</span><h3>Workspace settings</h3><p>Site name, session length, upload and archive limits, attachment types, trash period and sidebar visibility per role.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Workspace settings</h3><p>Site name, session length, upload and archive limits, attachment types, trash period, <code>chat_enabled</code> messaging toggle and sidebar visibility per role.</p></div>
           <div class="card" style="--k:8"><span class="n">09</span><h3>Seasonal effects and festivals</h3><p>Hand-drawn holiday art on the top bar, margins and sign-in page, switched on by date from an editable calendar of 35+ Vietnamese and international holidays. Home plays the festival scene with a greeting.</p></div>
           <div class="card" style="--k:9"><span class="n">10</span><h3>Your own sign-in page</h3><p>Rewrite the headline, blurbs, footer and illustration of the sign-in screen in English and Vietnamese, with a live preview.</p></div>
           <div class="card" style="--k:10"><span class="n">11</span><h3>System announcements</h3><p>A scheduled banner for everyone: information, warning, critical or resolved, dismissible or not.</p></div>
-          <div class="card" style="--k:11"><span class="n">12</span><h3>Admin mail &amp; delivery logs</h3><p>Connect outbound SMTP mailboxes, reply to user requests from the inbox, send broadcasts, and inspect grouped, sortable delivery logs.</p></div>
+          <div class="card" style="--k:11"><span class="n">12</span><h3>Admin mail &amp; delivery logs</h3><p>Connect outbound SMTP mailboxes, reply to user requests from the inbox, send broadcasts, and inspect grouped, sortable delivery logs (including 2FA email OTPs).</p></div>
         </div>
       </div>
       <p class="fnote">Every screen is documented in the <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo">walkthrough</a>, and in the app's own Help centre.</p>
@@ -558,15 +567,15 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         </div>
         <div class="tier">
           <span class="label"><svg><use href="#i-server"/></svg>Your team</span>
-          <h3>A server, no build step.</h3>
-          <ul><li>Prebuilt images on GitHub Container Registry (<code>latest</code> on releases, <code>edge</code> on <code>master</code>)</li><li>Copy one compose file and a <code>.env</code>, then pull</li><li>Pin an <code>X.Y.Z</code> tag when you want stability</li></ul>
-          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub#-deployment">Deployment notes <span class="arr">→</span></a>
+          <h3>A server or Kubernetes cluster, no build step.</h3>
+          <ul><li>Prebuilt GHCR images (<code>latest</code> on releases, <code>edge</code> on <code>master</code>) and Kubernetes Helm chart on Artifact Hub</li><li>Copy one compose file and a <code>.env</code>, or run <code>helm install</code></li><li>Pin an <code>X.Y.Z</code> tag when you want stability</li></ul>
+          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub/wiki/Installation">Deployment notes <span class="arr">→</span></a>
         </div>
         <div class="tier">
           <span class="label"><svg><use href="#i-import"/></svg>Migrate</span>
           <h3>Bring Confluence with you.</h3>
           <ul><li>XML or HTML space exports become real spaces and pages</li><li>Word, PDF, Markdown, Excel and Google Docs too</li><li>Nothing dropped silently: a report lists what didn't fit</li></ul>
-          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub#-importing-from-confluence">Import guide <span class="arr">→</span></a>
+          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub/wiki/Backup-and-Migration">Import guide <span class="arr">→</span></a>
         </div>
       </div>
     </div>
@@ -617,6 +626,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
             <tr><td>Confluence import</td><td class="us">One step</td><td>—</td><td>No</td></tr>
             <tr><td>Revision history &amp; restore</td><td class="us">Yes</td><td>Yes</td><td>Yes</td></tr>
             <tr><td>Space &amp; page permissions</td><td class="us">Yes</td><td>Yes</td><td>Varies by plan</td></tr>
+            <tr><td>Built-in team chat &amp; polls</td><td class="us">Yes (real-time)</td><td>No</td><td>No</td></tr>
           </tbody>
         </table>
       </div>
@@ -634,7 +644,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         </div>
         <div class="stackline">
           <span><b>Backend</b> Python 3.12, FastAPI</span><span><b>Frontend</b> Next.js 16, React 19, Tiptap 3</span>
-          <span><b>Data</b> PostgreSQL 16, Redis 7, S3/MinIO</span><span><b>Deploy</b> Docker Compose</span>
+          <span><b>Data</b> PostgreSQL 16, Redis 7, S3/MinIO</span><span><b>Deploy</b> Docker Compose, Kubernetes Helm</span>
         </div>
       </div>
     </div>
@@ -646,6 +656,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
     <span>WikiHub · Apache-2.0</span>
     <nav aria-label="Footer">
       <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
       <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs">Documentation</a>
       <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo">Walkthrough</a>
       <a href="https://github.com/QuanBlue/wiki-hub/issues">Issues</a>

@@ -68,7 +68,7 @@ export function PinnedMessagesDialog({
                 return (
                   <li
                     key={pin.id}
-                    className="border-border bg-surface-sunken/60 flex items-start gap-2.5 rounded-xl border p-2.5"
+                    className="border-border bg-surface-sunken/60 flex items-start gap-2.5 rounded-lg border p-2.5"
                   >
                     {msg.sender ? (
                       <Avatar

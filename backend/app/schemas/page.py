@@ -143,6 +143,7 @@ class PageUpdate(BaseModel):
     change_summary: str | None = Field(default=None, max_length=255)
     base_updated_at: datetime | None = None
     force: bool = False
+    from_collab: bool = False
     properties: PageProperties | None = None
 
 

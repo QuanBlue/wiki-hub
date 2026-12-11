@@ -33,10 +33,6 @@ FUZZY = 40.0
 _FUZZY_RATIO = 0.75
 #: Shorter than this and every name is "alike": "ab" is one letter from half the wiki.
 _FUZZY_MIN_CHARS = 4
-#: A name matched at least this well is the one meant ("space:dms1" picks dms1.0, not every
-#: space that merely shares a word with it).
-STRONG = CONTAINS
-
 #: What :func:`compact` takes out, for its SQL twin (see ``ddl.compact_key_sql``).
 COMPACT_SQL_PATTERN = "[^a-z0-9]+"
 

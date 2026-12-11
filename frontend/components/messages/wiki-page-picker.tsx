@@ -85,10 +85,10 @@ export function WikiPagePickerPanel({
                 <button
                   type="button"
                   onClick={() => onSelect(page)}
-                  className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  className="focus-visible:ring-ring flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
                 >
                   <FileText
-                    className="text-primary mt-0.5 size-3.5 shrink-0"
+                    className="wh-chat-accent-text mt-0.5 size-3.5 shrink-0"
                     aria-hidden
                   />
                   <span className="min-w-0 flex-1">

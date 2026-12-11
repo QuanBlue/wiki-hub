@@ -15,6 +15,7 @@ import { PagePresence } from "@/components/pages/page-presence";
 import {
   RichTextContent,
   RichTextEditor,
+  type RichTextCollabSession,
 } from "@/components/pages/rich-text-editor";
 import { SourceCodeEditor } from "@/components/pages/source-code-editor";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { useTranslation } from "@/lib/i18n/context";
 import { formatTime } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 import type {
+  CollabRevokedReason,
   PageAttachmentUpload,
   PresenceUser,
   PageSavedEvent,
@@ -55,6 +57,12 @@ export type PageEditorPaneProps = {
   onSubpageCreated: (page: WikiPage) => void;
   onOpenHistoryModal: () => void;
   onOpenOverwriteConfirm: () => void;
+  collabSession?: RichTextCollabSession | null;
+  collabSessionKey?: string;
+  collabRevokedReason?: CollabRevokedReason | null;
+  collabUserSlots?: Record<string, number>;
+  isImpersonatingCollabDisabled?: boolean;
+  onJumpToUser?: (userId: string, displayName: string) => void;
 };
 
 export function PageEditorPane({
@@ -80,10 +88,17 @@ export function PageEditorPane({
   onSubpageCreated,
   onOpenHistoryModal,
   onOpenOverwriteConfirm,
+  collabSession,
+  collabSessionKey,
+  collabRevokedReason,
+  collabUserSlots,
+  isImpersonatingCollabDisabled = false,
+  onJumpToUser,
 }: PageEditorPaneProps) {
   const { t, locale } = useTranslation();
   const splitPreview = previewing && previewLayout === "split";
   const fullPreview = previewing && previewLayout === "full";
+  const readOnlyCollab = Boolean(collabRevokedReason);
 
   return (
     <form
@@ -92,6 +107,22 @@ export function PageEditorPane({
       className="space-y-5"
       noValidate
     >
+      {isImpersonatingCollabDisabled ? (
+        <div className="border-info/30 bg-info-bg text-info flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+          <span>{t("workspace.collabImpersonationBanner")}</span>
+        </div>
+      ) : null}
+      {collabRevokedReason ? (
+        <div className="border-danger/30 bg-danger-bg text-danger flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+          <span>
+            {t("workspace.collabRevokedNotice", {
+              reason: collabRevokedReason,
+            })}
+          </span>
+        </div>
+      ) : null}
       {conflictNotice ? (
         <div className="bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200 flex flex-col gap-2 rounded-lg border p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-2.5">
@@ -167,12 +198,18 @@ export function PageEditorPane({
             aria-label={t("workspace.pageTitleAria")}
             value={titleDraft}
             onChange={(event) => onUpdateTitleDraft(event.target.value)}
+            disabled={readOnlyCollab}
             maxLength={255}
             required
-            className="text-foreground wikihub-page-header flex-1 min-w-[200px] rounded-md border border-transparent bg-transparent text-3xl font-semibold tracking-normal outline-none transition-colors duration-150 hover:border-border-strong focus-visible:border-border-strong focus-visible:ring-ring focus-visible:ring-2"
+            className="text-foreground wikihub-page-header flex-1 min-w-[200px] rounded-md border border-transparent bg-transparent text-3xl font-semibold tracking-normal outline-none transition-colors duration-150 hover:border-border-strong focus-visible:border-border-strong focus-visible:ring-ring focus-visible:ring-2 disabled:opacity-75"
           />
         </div>
-        <PagePresence users={activeUsers} className="shrink-0 pt-1" />
+        <PagePresence
+          users={activeUsers}
+          onJumpToUser={collabSession ? onJumpToUser : undefined}
+          userSlots={collabUserSlots}
+          className="shrink-0 pt-1"
+        />
       </div>
       <div
         className={cn(
@@ -191,9 +228,11 @@ export function PageEditorPane({
         <div className={cn("min-w-0", fullPreview && "hidden")}>
           {editMode === "normal" ? (
             <RichTextEditor
+              key={collabSessionKey}
               content={draftContent}
               onChange={onUpdateDraftContent}
               onUploadFile={onUploadFile}
+              collaboration={collabSession}
               pageLinkContext={{
                 spaceKey: space.key,
                 currentPageId: currentPage.id,

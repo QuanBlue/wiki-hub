@@ -9,6 +9,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 
+class RevisionAuthorRead(BaseModel):
+    user_id: str | None = None
+    username: str | None = None
+    full_name: str | None = None
+
+
 class PageRevisionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -22,6 +28,7 @@ class PageRevisionRead(BaseModel):
     change_summary: str | None = None
     created_by_username: str | None = None
     created_by_full_name: str | None = None
+    co_authors: list[RevisionAuthorRead] = []
 
 
 class PageRevisionDiffChunk(BaseModel):

@@ -1,7 +1,11 @@
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
+import type * as Y from "yjs";
+import type { WikiHubCollabProvider } from "@/lib/collab/provider";
 import { translate } from "@/lib/i18n/core";
 import { lowlight } from "@/lib/code-highlight";
 import { SlashCommand } from "@/components/pages/slash-command";
@@ -73,10 +77,57 @@ type PlaceholderText = NonNullable<
   Parameters<typeof Placeholder.configure>[0]
 >["placeholder"];
 
+export interface EditorCollaborationConfig {
+  document: Y.Doc;
+  provider: WikiHubCollabProvider;
+  user: {
+    id: string;
+    name: string;
+    slot: number;
+    color: string;
+  };
+}
+
+export function renderCollabCaretElement(
+  user: Record<string, unknown>,
+): HTMLElement {
+  const slot = Number(user.slot) || 1;
+  const cursor = document.createElement("span");
+  cursor.classList.add("collaboration-carets__caret");
+  cursor.setAttribute("data-collab-slot", String(slot));
+  if (typeof user.id === "string" && user.id) {
+    cursor.setAttribute("data-collab-user-id", user.id);
+  }
+  const label = document.createElement("div");
+  label.classList.add("collaboration-carets__label");
+  label.textContent = typeof user.name === "string" ? user.name : "";
+  cursor.appendChild(label);
+  window.setTimeout(() => {
+    if (cursor.isConnected) {
+      cursor.setAttribute("data-collab-idle", "true");
+    }
+  }, 4000);
+  return cursor;
+}
+
+export function renderCollabSelectionAttrs(user: Record<string, unknown>) {
+  const slot = Number(user.slot) || 1;
+  return {
+    nodeName: "span",
+    class: "collaboration-carets__selection",
+    "data-collab-slot": String(slot),
+  };
+}
+
 export function buildEditorExtensions({
   allowBase64 = false,
   placeholder,
-}: { allowBase64?: boolean; placeholder?: PlaceholderText } = {}) {
+  collaboration,
+}: {
+  allowBase64?: boolean;
+  placeholder?: PlaceholderText;
+  collaboration?: EditorCollaborationConfig | null;
+} = {}) {
   return [
     StarterKit.configure({
       heading: false,
@@ -87,11 +138,27 @@ export function buildEditorExtensions({
       listItem: false,
       // Replaced by UnderlineMark below, which controls the mark's nesting order.
       underline: false,
+      // Collaboration provides its own Yjs UndoManager; disable StarterKit's local one.
+      ...(collaboration ? { undoRedo: false } : {}),
       // The stock drop cursor draws a rule across the whole block, which reads
       // like a horizontal divider rather than an insertion point. Styled down to
       // a caret in globals.css; the colour comes from there too.
       dropcursor: { class: "wikihub-dropcursor", width: 2, color: false },
     }),
+    ...(collaboration
+      ? [
+          Collaboration.configure({
+            document: collaboration.document,
+            field: "prosemirror",
+          }),
+          CollaborationCaret.configure({
+            provider: collaboration.provider,
+            user: collaboration.user,
+            render: renderCollabCaretElement,
+            selectionRender: renderCollabSelectionAttrs,
+          }),
+        ]
+      : []),
     InlineCode,
     HeadingWithId.configure({ levels: [...headingLevels] }),
     CustomCodeBlock.configure({

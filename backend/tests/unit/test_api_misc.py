@@ -267,6 +267,7 @@ async def test_group_user_audit_and_meta_wrappers(monkeypatch: pytest.MonkeyPatc
                 login_image_url=None,
                 public_shares_enabled=False,
                 chat_enabled=True,
+                collab_enabled=True,
             )
         ),
     )

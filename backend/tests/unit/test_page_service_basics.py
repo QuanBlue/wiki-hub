@@ -19,6 +19,7 @@ def make_service() -> PageService:
     result.session.get = AsyncMock()
     result.session.flush = AsyncMock()
     result.session.refresh = AsyncMock()
+    result.session.execute = AsyncMock()
     result.session.scalar = AsyncMock(return_value=None)
     result.session.scalars = AsyncMock(return_value=[])
     result.spaces.require_add = AsyncMock()

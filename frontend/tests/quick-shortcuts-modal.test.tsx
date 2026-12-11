@@ -69,7 +69,7 @@ describe("QuickShortcutsModal", () => {
     // Switch to Search syntax tab
     const searchTab = screen.getByRole("button", { name: /Cú pháp tìm kiếm|Search syntax/i });
     fireEvent.click(searchTab);
-    expect(screen.getByText("space:KEY")).toBeInTheDocument();
+    expect(screen.queryByText("space:KEY")).toBeNull();
     expect(screen.getByText(/:ask (câu hỏi|question)/i)).toBeInTheDocument();
 
     // Switch to Editor tab

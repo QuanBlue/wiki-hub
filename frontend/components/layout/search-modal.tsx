@@ -15,7 +15,12 @@ import {
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { guideHref, type GuideMatch } from "@/components/help/help-data";
+import {
+  guideHref,
+  searchGuides,
+  type GuideMatch,
+} from "@/components/help/help-data";
+import type { HelpSection } from "@/components/help/help-ui";
 import { useNavigate } from "@/components/layout/navigation-progress";
 import {
   SearchAnswer,
@@ -34,13 +39,6 @@ import { useTranslation } from "@/lib/i18n/context";
 import { matchesShortcut } from "@/lib/keyboard-shortcuts";
 import { compactRanges, highlightRanges } from "@/lib/search-highlight";
 import { isLocalFindActive } from "@/lib/local-find-registry";
-import {
-  appendFilterToQuery,
-  parseActiveFilters,
-  QUICK_FILTER_OPTIONS,
-  removeFilterFromQuery,
-  type ActiveFilter,
-} from "@/lib/search-filters";
 import {
   openCheatSheet,
   SEARCH_OPEN_EVENT,
@@ -124,6 +122,16 @@ function literalRanges(text: string, query: string): [number, number][] {
   return ranges;
 }
 
+type GuideLibrary = { en: HelpSection[]; vi: HelpSection[] };
+
+async function loadGuides(): Promise<GuideLibrary> {
+  const [en, vi] = await Promise.all([
+    import("@/components/help/help-content.en"),
+    import("@/components/help/help-content.vi"),
+  ]);
+  return { en: en.sectionsEn, vi: vi.sectionsVi };
+}
+
 const SMART_TIPS = [
   "search.tipAttachment",
   "search.tipAi",
@@ -147,10 +155,6 @@ export function SearchModal({
   const siteName = themeSettings?.siteName || "WikiHub";
   const [query, setQuery] = useState("");
   const [tipIndex, setTipIndex] = useState(0);
-  const { cleanQuery, filters: activeFilters } = useMemo(
-    () => parseActiveFilters(query),
-    [query],
-  );
   const [results, setResults] = useState<SearchResults | null>(null);
   const [loading, setLoading] = useState(false);
   // Which search is the latest: answers can arrive out of order, because a question that
@@ -160,31 +164,10 @@ export function SearchModal({
   const [aiOn, setAiOn] = useState(false);
   const [answer, setAnswer] = useState<AnswerState | null>(null);
   const latestAnswer = useRef(0);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  // The row the keyboard or mouse moved to; null until one does (see `selectedIndex`).
+  const [pickedIndex, setPickedIndex] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  // How many shortcuts head the list: the first guide sits right after them.
-  const navMatchCount = useRef(0);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  const removeFilter = useCallback(
-    (filter: ActiveFilter) => {
-      const next = removeFilterFromQuery(query, filter.rawToken);
-      setQuery(next);
-      setSelectedIndex(0);
-      inputRef.current?.focus();
-    },
-    [query],
-  );
-
-  const insertFilter = useCallback(
-    (prefix: string) => {
-      const next = appendFilterToQuery(query, prefix);
-      setQuery(next);
-      setSelectedIndex(0);
-      inputRef.current?.focus();
-    },
-    [query],
-  );
 
   // Global quick-search shortcut, whatever the user has bound it to.
   useEffect(() => {
@@ -225,21 +208,11 @@ export function SearchModal({
     } else {
       setQuery("");
       setResults(null);
-      setSelectedIndex(0);
+      setPickedIndex(null);
       latestAnswer.current += 1;
       setAnswer(null);
     }
   }, [open]);
-
-  // Scroll selected item into view
-  useEffect(() => {
-    if (itemRefs.current[selectedIndex]) {
-      itemRefs.current[selectedIndex]?.scrollIntoView({
-        block: "nearest",
-        behavior: "smooth",
-      });
-    }
-  }, [selectedIndex]);
 
   // Debounced search query
   useEffect(() => {
@@ -259,7 +232,7 @@ export function SearchModal({
         // A slower answer to an earlier question must not replace the answer to this one.
         if (mine !== latestSearch.current) return;
         setResults(data);
-        setSelectedIndex(0);
+        setPickedIndex(null);
       } catch {
         if (mine !== latestSearch.current) return;
         setResults({ query: query.trim(), spaces: [], pages: [] });
@@ -282,64 +255,73 @@ export function SearchModal({
     () =>
       command
         ? matchCommands(command.name, user, t, aiOn, spaceKeyFromPath(pathname), pathname)
-        : matchNavigation(cleanQuery || query, user, t, 5, pathname),
-    [command, cleanQuery, query, user, t, aiOn, pathname],
+        : matchNavigation(query, user, t, 5, pathname),
+    [command, query, user, t, aiOn, pathname],
   );
-  // ":help <words>" looks the words up in the Help guides. They are large, so load them only now.
-  const helpQuestion =
-    command && "help".startsWith(command.name) && command.name !== ""
-      ? command.rest
-      : "";
-  // The guides found, with the question they answer: a later question shows none until
-  // its own arrive.
-  const [found, setFound] = useState<{ question: string; matches: GuideMatch[] } | null>(null);
-  const guides =
-    helpQuestion.length >= 2 && found?.question === helpQuestion ? found.matches : null;
+  // ":help <words>" looks the words up in the whole Help guides; a plain search lists only the
+  // few guides whose title or keywords hold every word, next to the wiki's own pages.
+  const isHelpCommand =
+    command !== null && command.name !== "" && "help".startsWith(command.name);
+  const helpQuestion = command ? (isHelpCommand ? command.rest : "") : query.trim();
+  // The guides are large, so they are loaded by the first search, then kept.
+  const [library, setLibrary] = useState<GuideLibrary | null>(null);
+  const wantsGuides = open && helpQuestion.length >= 2;
   useEffect(() => {
-    if (helpQuestion.length < 2) return;
+    if (!wantsGuides || library) return;
     let live = true;
-    void (async () => {
-      const [{ searchGuides }, en, vi] = await Promise.all([
-        import("@/components/help/help-data"),
-        import("@/components/help/help-content.en"),
-        import("@/components/help/help-content.vi"),
-      ]);
-      if (!live) return;
-      const [own, other] =
-        locale === "vi" ? [vi.sectionsVi, en.sectionsEn] : [en.sectionsEn, vi.sectionsVi];
-      setFound({ question: helpQuestion, matches: searchGuides(own, helpQuestion, 6, other) });
-      setSelectedIndex(navMatchCount.current);
-    })();
+    void loadGuides().then((loaded) => {
+      if (live) setLibrary(loaded);
+    });
     return () => {
       live = false;
     };
-  }, [helpQuestion, locale]);
+  }, [wantsGuides, library]);
+  const guides = useMemo(() => {
+    if (!wantsGuides || !library) return null;
+    const [own, other] =
+      locale === "vi" ? [library.vi, library.en] : [library.en, library.vi];
+    return searchGuides(own, helpQuestion, isHelpCommand ? 6 : 3, other, !isHelpCommand);
+  }, [wantsGuides, library, locale, helpQuestion, isHelpCommand]);
+  // ":help <words>" is after a guide: start on the first one, past the command itself.
+  const selectedIndex =
+    pickedIndex ?? (isHelpCommand && guides?.length ? navMatches.length : 0);
+
+  // Scroll selected item into view
+  useEffect(() => {
+    if (itemRefs.current[selectedIndex]) {
+      itemRefs.current[selectedIndex]?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }, [selectedIndex]);
 
   // What the AI is asked: the text after ":ask", or the whole box.
-  const questionText = command ? command.rest : (cleanQuery || query).trim();
+  const questionText = command ? command.rest : query.trim();
 
-  // Flatten items for unified keyboard navigation
-  const flatItems = useMemo<SearchItem[]>(() => {
-    const items: SearchItem[] = navMatches.map((data) => ({
-      kind: "nav",
-      data,
-    }));
-    for (const data of guides ?? []) items.push({ kind: "guide", data });
-    if (!results) return items;
-    for (const space of results.spaces) {
-      items.push({ kind: "space", data: space });
-    }
-    for (const person of results.users ?? []) {
-      items.push({ kind: "user", data: person });
-    }
-    for (const page of results.pages) {
-      items.push({ kind: "page", data: page });
-    }
-    return items;
-  }, [results, navMatches, guides]);
-  useEffect(() => {
-    navMatchCount.current = navMatches.length;
-  }, [navMatches]);
+  // What is named by the query comes first - people, app pages, guides, spaces, then pages by
+  // title - and pages that only mention it come last. The keyboard follows the same order.
+  const people = useMemo(() => results?.users ?? [], [results]);
+  const titlePages = useMemo(
+    // Older servers do not say which pages matched by title: list them all together.
+    () => results?.pages.filter((page) => page.title_match !== false) ?? [],
+    [results],
+  );
+  const contentPages = useMemo(
+    () => results?.pages.filter((page) => page.title_match === false) ?? [],
+    [results],
+  );
+  const flatItems = useMemo<SearchItem[]>(
+    () => [
+      ...people.map((data) => ({ kind: "user" as const, data })),
+      ...navMatches.map((data) => ({ kind: "nav" as const, data })),
+      ...(guides ?? []).map((data) => ({ kind: "guide" as const, data })),
+      ...(results?.spaces ?? []).map((data) => ({ kind: "space" as const, data })),
+      ...titlePages.map((data) => ({ kind: "page" as const, data })),
+      ...contentPages.map((data) => ({ kind: "page" as const, data })),
+    ],
+    [people, navMatches, guides, results, titlePages, contentPages],
+  );
 
   const leaveAnswer = useCallback(() => {
     latestAnswer.current += 1; // whatever is still on its way is out of date
@@ -422,11 +404,11 @@ export function SearchModal({
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setSelectedIndex((prev) => (prev + 1) % flatItems.length);
+      setPickedIndex((selectedIndex + 1) % flatItems.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setSelectedIndex(
-        (prev) => (prev - 1 + flatItems.length) % flatItems.length,
+      setPickedIndex(
+        (selectedIndex - 1 + flatItems.length) % flatItems.length,
       );
     } else if (event.key === "Enter") {
       event.preventDefault();
@@ -468,7 +450,7 @@ export function SearchModal({
                 setQuery(e.target.value);
                 // The list changes under what was highlighted (a mouse resting on it can
                 // have moved the highlight): start from the first row again.
-                setSelectedIndex(0);
+                setPickedIndex(null);
                 // An answer belongs to the question it was asked for.
                 if (answer) leaveAnswer();
               }}
@@ -498,40 +480,6 @@ export function SearchModal({
               ESC
             </kbd>
           </div>
-
-          {/* Active Filter Badges */}
-          {activeFilters.length > 0 ? (
-            <div className="border-border bg-surface-sunken/40 flex flex-wrap items-center gap-1.5 border-b px-4 py-2">
-              {activeFilters.map((filter, idx) => (
-                <span
-                  key={`${filter.key}-${filter.value}-${idx}`}
-                  className="border-border bg-surface text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium"
-                >
-                  <span className="text-muted-foreground text-[11px]">
-                    {filter.key === "space"
-                      ? t("search.filterSpace")
-                      : filter.key === "author"
-                        ? t("search.filterAuthor")
-                        : filter.key === "label"
-                          ? t("search.filterLabel")
-                          : filter.key === "type"
-                            ? t("search.filterType")
-                            : t("search.filterUpdated")}
-                    :
-                  </span>
-                  <span className="font-semibold text-xs">{filter.value}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeFilter(filter)}
-                    className="text-muted-foreground hover:text-foreground hover:bg-surface-hover ml-0.5 cursor-pointer rounded p-0.5 transition-colors"
-                    aria-label={t("search.removeFilter")}
-                  >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
 
           {/* Results List or Empty States */}
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -572,13 +520,79 @@ export function SearchModal({
                     </kbd>
                   </button>
                 ) : null}
+                {/* People Section */}
+                {people.length > 0 ? (
+                  <div className="mb-3">
+                    <div className="text-muted-foreground px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                      {t("search.sectionPeople", {
+                        count: people.length,
+                      })}
+                    </div>
+                    <ul className="space-y-1">
+                      {people.map((person) => {
+                        const itemIndex = flatItems.findIndex(
+                          (i) => i.kind === "user" && i.data.id === person.id,
+                        );
+                        const isSelected = itemIndex === selectedIndex;
+                        return (
+                          <li key={person.id}>
+                            <button
+                              ref={(el) => {
+                                itemRefs.current[itemIndex] = el;
+                              }}
+                              type="button"
+                              onClick={() =>
+                                selectItem({ kind: "user", data: person })
+                              }
+                              onMouseEnter={() =>
+                                setPickedIndex(itemIndex)
+                              }
+                              className={cn(
+                                "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                                isSelected
+                                  ? "bg-surface-selected text-primary"
+                                  : "hover:bg-surface-hover text-foreground",
+                              )}
+                            >
+                              <Avatar
+                                name={person.full_name}
+                                username={person.username}
+                                src={versionedAvatarUrl(
+                                  person.avatar_url,
+                                  person.avatar_updated_at,
+                                )}
+                                crop={person.avatar_crop}
+                                contentType={person.avatar_content_type}
+                                className="size-6 text-[10px]"
+                              />
+                              <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                                <HighlightText
+                                  text={person.full_name || person.username}
+                                  query={query}
+                                />
+                              </span>
+                              <span className="text-muted-foreground shrink-0 truncate font-mono text-[11px]">
+                                @
+                                <HighlightText
+                                  text={person.username}
+                                  query={query}
+                                />
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
                 {navMatches.length > 0 ? (
                   <div className="mb-3">
                     <div className="text-muted-foreground px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase">
                       {t("searchNav.section")}
                     </div>
                     <ul className="space-y-1">
-                      {navMatches.map((match, itemIndex) => {
+                      {navMatches.map((match, navIndex) => {
+                        const itemIndex = people.length + navIndex;
                         const Icon = match.entry.icon;
                         const isSelected = itemIndex === selectedIndex;
                         return (
@@ -591,7 +605,7 @@ export function SearchModal({
                               onClick={() =>
                                 selectItem({ kind: "nav", data: match })
                               }
-                              onMouseEnter={() => setSelectedIndex(itemIndex)}
+                              onMouseEnter={() => setPickedIndex(itemIndex)}
                               aria-disabled={match.disabled || undefined}
                               className={cn(
                                 "focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
@@ -632,7 +646,7 @@ export function SearchModal({
                     </ul>
                   </div>
                 ) : null}
-                {helpQuestion.length >= 2 && guides ? (
+                {guides && (guides.length > 0 || isHelpCommand) ? (
                   <div className="mb-3">
                     <div className="text-muted-foreground px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase">
                       {t("searchNav.guidesSection")}
@@ -644,7 +658,7 @@ export function SearchModal({
                     ) : (
                       <ul className="space-y-1">
                         {guides.map((guide, guideIndex) => {
-                          const itemIndex = navMatches.length + guideIndex;
+                          const itemIndex = people.length + navMatches.length + guideIndex;
                           return (
                             <li key={guide.section.id}>
                               <button
@@ -655,7 +669,7 @@ export function SearchModal({
                                 onClick={() =>
                                   selectItem({ kind: "guide", data: guide })
                                 }
-                                onMouseEnter={() => setSelectedIndex(itemIndex)}
+                                onMouseEnter={() => setPickedIndex(itemIndex)}
                                 className={cn(
                                   "focus-visible:ring-ring flex w-full cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                                   itemIndex === selectedIndex
@@ -699,41 +713,13 @@ export function SearchModal({
                     {/* Clean, single-row pill suggestions */}
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 px-2">
                       <span className="text-muted-foreground text-[11px] font-medium mr-0.5">
-                        {t("search.filterPrefixes")}:
+                        {t("search.quickCommands")}:
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => insertFilter("space:")}
-                        className="border-border bg-surface hover:bg-surface-hover hover:border-primary/40 focus-visible:ring-ring text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        space:
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertFilter("type:pdf")}
-                        className="border-border bg-surface hover:bg-surface-hover hover:border-primary/40 focus-visible:ring-ring text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        type:pdf
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertFilter("author:")}
-                        className="border-border bg-surface hover:bg-surface-hover hover:border-primary/40 focus-visible:ring-ring text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        author:
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertFilter("label:")}
-                        className="border-border bg-surface hover:bg-surface-hover hover:border-primary/40 focus-visible:ring-ring text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                      >
-                        label:
-                      </button>
                       <button
                         type="button"
                         onClick={() => {
                           setQuery(":ask ");
-                          setSelectedIndex(0);
+                          setPickedIndex(null);
                           inputRef.current?.focus();
                         }}
                         className="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:border-primary/50 focus-visible:ring-ring inline-flex cursor-pointer items-center rounded-md border px-2 py-1 font-mono text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
@@ -745,7 +731,7 @@ export function SearchModal({
                         type="button"
                         onClick={() => {
                           setQuery(":help ");
-                          setSelectedIndex(0);
+                          setPickedIndex(null);
                           inputRef.current?.focus();
                         }}
                         className="border-border bg-surface hover:bg-surface-hover hover:border-primary/40 focus-visible:ring-ring text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
@@ -803,7 +789,7 @@ export function SearchModal({
                                     selectItem({ kind: "space", data: space })
                                   }
                                   onMouseEnter={() =>
-                                    setSelectedIndex(itemIndex)
+                                    setPickedIndex(itemIndex)
                                   }
                                   className={cn(
                                     "flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 text-left transition-colors duration-150",
@@ -817,7 +803,7 @@ export function SearchModal({
                                     <span className="truncate text-sm font-medium">
                                       <HighlightText
                                         text={space.name}
-                                        query={cleanQuery || query}
+                                        query={query}
                                         terms={results?.terms}
                                       />
                                     </span>
@@ -826,7 +812,7 @@ export function SearchModal({
                                         —{" "}
                                         <HighlightText
                                           text={space.description}
-                                          query={cleanQuery || query}
+                                          query={query}
                                           terms={results?.terms}
                                         />
                                       </span>
@@ -846,155 +832,92 @@ export function SearchModal({
                       </div>
                     ) : null}
 
-                    {/* People Section */}
-                    {results?.users && results.users.length > 0 ? (
-                      <div>
-                        <div className="text-muted-foreground px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase">
-                          {t("search.sectionPeople", {
-                            count: results.users.length,
-                          })}
-                        </div>
-                        <ul className="space-y-1">
-                          {results.users.map((person) => {
-                            const itemIndex = flatItems.findIndex(
-                              (i) => i.kind === "user" && i.data.id === person.id,
-                            );
-                            const isSelected = itemIndex === selectedIndex;
-                            return (
-                              <li key={person.id}>
-                                <button
-                                  ref={(el) => {
-                                    itemRefs.current[itemIndex] = el;
-                                  }}
-                                  type="button"
-                                  onClick={() =>
-                                    selectItem({ kind: "user", data: person })
-                                  }
-                                  onMouseEnter={() =>
-                                    setSelectedIndex(itemIndex)
-                                  }
-                                  className={cn(
-                                    "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                                    isSelected
-                                      ? "bg-surface-selected text-primary"
-                                      : "hover:bg-surface-hover text-foreground",
-                                  )}
-                                >
-                                  <Avatar
-                                    name={person.full_name}
-                                    username={person.username}
-                                    src={versionedAvatarUrl(
-                                      person.avatar_url,
-                                      person.avatar_updated_at,
+                    {/* Pages named by the query, then pages that only mention it */}
+                    {[
+                      { label: "search.sectionPages", pages: titlePages },
+                      { label: "search.sectionContent", pages: contentPages },
+                    ].map(({ label, pages }) =>
+                      pages.length > 0 ? (
+                        <div key={label}>
+                          <div className="text-muted-foreground px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                            {t(label, { count: pages.length })}
+                          </div>
+                          <ul className="space-y-1">
+                            {pages.map((page) => {
+                              const itemIndex = flatItems.findIndex(
+                                (i) => i.kind === "page" && i.data.id === page.id,
+                              );
+                              const isSelected = itemIndex === selectedIndex;
+                              return (
+                                <li key={page.id}>
+                                  <button
+                                    ref={(el) => {
+                                      itemRefs.current[itemIndex] = el;
+                                    }}
+                                    type="button"
+                                    onClick={() =>
+                                      selectItem({ kind: "page", data: page })
+                                    }
+                                    onMouseEnter={() =>
+                                      setPickedIndex(itemIndex)
+                                    }
+                                    className={cn(
+                                      "flex w-full cursor-pointer items-start justify-between rounded-lg px-3 py-2.5 text-left transition-colors duration-150",
+                                      isSelected
+                                        ? "bg-surface-selected text-primary"
+                                        : "hover:bg-surface-hover text-foreground",
                                     )}
-                                    crop={person.avatar_crop}
-                                    contentType={person.avatar_content_type}
-                                    className="size-6 text-[10px]"
-                                  />
-                                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                                    <HighlightText
-                                      text={person.full_name || person.username}
-                                      query={cleanQuery || query}
-                                    />
-                                  </span>
-                                  <span className="text-muted-foreground shrink-0 truncate font-mono text-[11px]">
-                                    @
-                                    <HighlightText
-                                      text={person.username}
-                                      query={cleanQuery || query}
-                                    />
-                                  </span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ) : null}
-
-                    {/* Pages Section */}
-                    {results?.pages && results.pages.length > 0 ? (
-                      <div>
-                        <div className="text-muted-foreground px-3 py-1.5 text-[11px] font-semibold tracking-wider uppercase">
-                          {t("search.sectionPages", {
-                            count: results.pages.length,
-                          })}
-                        </div>
-                        <ul className="space-y-1">
-                          {results.pages.map((page) => {
-                            const itemIndex = flatItems.findIndex(
-                              (i) => i.kind === "page" && i.data.id === page.id,
-                            );
-                            const isSelected = itemIndex === selectedIndex;
-                            return (
-                              <li key={page.id}>
-                                <button
-                                  ref={(el) => {
-                                    itemRefs.current[itemIndex] = el;
-                                  }}
-                                  type="button"
-                                  onClick={() =>
-                                    selectItem({ kind: "page", data: page })
-                                  }
-                                  onMouseEnter={() =>
-                                    setSelectedIndex(itemIndex)
-                                  }
-                                  className={cn(
-                                    "flex w-full cursor-pointer items-start justify-between rounded-lg px-3 py-2.5 text-left transition-colors duration-150",
-                                    isSelected
-                                      ? "bg-surface-selected text-primary"
-                                      : "hover:bg-surface-hover text-foreground",
-                                  )}
-                                >
-                                  <div className="flex min-w-0 flex-1 items-start gap-3 pr-3">
-                                    <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="truncate text-sm font-medium">
-                                        <HighlightText
-                                          text={page.title}
-                                          query={cleanQuery || query}
-                                          terms={results?.terms}
-                                        />
-                                      </div>
-                                      {page.file_name ? (
-                                        <div className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 text-[11px]">
-                                          <Paperclip
-                                            className="size-3 shrink-0"
-                                            aria-hidden
-                                          />
-                                          <span className="truncate">
-                                            {t("search.resultInFile", {
-                                              file: page.file_name,
-                                            })}
-                                          </span>
-                                        </div>
-                                      ) : null}
-                                      {page.snippet ? (
-                                        <div className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">
+                                  >
+                                    <div className="flex min-w-0 flex-1 items-start gap-3 pr-3">
+                                      <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                                      <div className="min-w-0 flex-1">
+                                        <div className="truncate text-sm font-medium">
                                           <HighlightText
-                                            text={page.snippet}
-                                            query={cleanQuery || query}
+                                            text={page.title}
+                                            query={query}
                                             terms={results?.terms}
                                           />
                                         </div>
-                                      ) : null}
+                                        {page.file_name ? (
+                                          <div className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1 text-[11px]">
+                                            <Paperclip
+                                              className="size-3 shrink-0"
+                                              aria-hidden
+                                            />
+                                            <span className="truncate">
+                                              {t("search.resultInFile", {
+                                                file: page.file_name,
+                                              })}
+                                            </span>
+                                          </div>
+                                        ) : null}
+                                        {page.snippet ? (
+                                          <div className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">
+                                            <HighlightText
+                                              text={page.snippet}
+                                              query={query}
+                                              terms={results?.terms}
+                                            />
+                                          </div>
+                                        ) : null}
+                                      </div>
                                     </div>
-                                  </div>
-                                  <div className="flex shrink-0 flex-col items-end gap-1">
-                                    <Badge
-                                      variant="subtle"
-                                      className="font-mono text-[11px]"
-                                    >
-                                      {page.space_key}
-                                    </Badge>
-                                  </div>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ) : null}
+                                    <div className="flex shrink-0 flex-col items-end gap-1">
+                                      <Badge
+                                        variant="subtle"
+                                        className="font-mono text-[11px]"
+                                      >
+                                        {page.space_key}
+                                      </Badge>
+                                    </div>
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ) : null,
+                    )}
                   </div>
                 )}
               </>

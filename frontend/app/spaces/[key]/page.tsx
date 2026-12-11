@@ -69,6 +69,7 @@ export default async function SpaceDetailPage({ params }: Params) {
         user.is_superuser ||
         space.my_permissions?.includes("add") === true
       }
+      isImpersonating={Boolean(user.impersonator)}
     />
   );
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 import uuid
 from datetime import datetime
 from typing import Any, Literal
@@ -9,6 +10,98 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ALLOWED_REACTION_EMOJIS: tuple[str, ...] = ("👍", "❤️", "😂", "😮", "😢", "😡")
+
+_EXTRA_EMOJI_CODEPOINTS: frozenset[int] = frozenset({
+    0x00A9,  # ©
+    0x00AE,  # ®
+    0x203C,  # ‼️
+    0x2049,  # ⁉️
+    0x2122,  # ™
+    0x2139,  # ℹ️
+    0x2194,
+    0x2195,
+    0x2196,
+    0x2197,
+    0x2198,
+    0x2199,
+    0x21A9,
+    0x21AA,
+    0x25FB,
+    0x25FC,
+    0x25FD,
+    0x25FE,
+    0x2934,
+    0x2935,
+    0x3030,
+    0x303D,
+    0x3297,
+    0x3299,
+})
+
+
+def _is_emoji_base(ch: str) -> bool:
+    cp = ord(ch)
+    if (
+        0x1F000 <= cp <= 0x1FAFF
+        or 0x2600 <= cp <= 0x27BF
+        or 0x231A <= cp <= 0x23FA
+        or 0x2B05 <= cp <= 0x2B55
+        or cp in _EXTRA_EMOJI_CODEPOINTS
+    ):
+        return True
+    # Exclude standalone regional indicators / modifiers from generic base check.
+    if 0x1F1E6 <= cp <= 0x1F1FF or 0x1F3FB <= cp <= 0x1F3FF:
+        return False
+    return unicodedata.category(ch) == "So" and cp >= 0x2190
+
+
+def is_valid_reaction_emoji(value: str) -> bool:
+    """Return True if *value* is a single standard Unicode emoji sequence."""
+    if not value or value != value.strip() or len(value) > 16:
+        return False
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+        return False
+
+    # Regional indicator country flags (e.g. 🇻🇳, 🇺🇸)
+    if len(value) == 2 and all(0x1F1E6 <= ord(ch) <= 0x1F1FF for ch in value):
+        return True
+
+    # Keycap sequences (e.g. 1️⃣, #️⃣, *️⃣)
+    if (
+        len(value) in (2, 3)
+        and value[0] in "0123456789#*"
+        and value[-1] == "\u20E3"
+        and (len(value) == 2 or value[1] == "\uFE0F")
+    ):
+        return True
+
+    # Subdivision tag flags (e.g. 🏴󠁧󠁢󠁥󠁮󠁧󠁿)
+    if (
+        len(value) >= 3
+        and value[0] == "\U0001F3F4"
+        and value[-1] == "\U000E007F"
+        and all(0xE0020 <= ord(ch) <= 0xE007E for ch in value[1:-1])
+    ):
+        return True
+
+    segments = value.split("\u200D")
+    if not (1 <= len(segments) <= 5):
+        return False
+
+    for seg in segments:
+        if not seg or len(seg) > 3 or not _is_emoji_base(seg[0]):
+            return False
+        seen_vs16 = False
+        seen_skin = False
+        for ch in seg[1:]:
+            cp = ord(ch)
+            if ch == "\uFE0F" and not seen_vs16:
+                seen_vs16 = True
+            elif 0x1F3FB <= cp <= 0x1F3FF and not seen_skin:
+                seen_skin = True
+            else:
+                return False
+    return True
 ALLOWED_CHAT_THEMES: tuple[str, ...] = (
     "classic",
     "berry",
@@ -374,7 +467,7 @@ class ReactionToggle(BaseModel):
     @field_validator("emoji")
     @classmethod
     def _check_allowed_emoji(cls, value: str) -> str:
-        if value not in ALLOWED_REACTION_EMOJIS:
+        if not is_valid_reaction_emoji(value):
             raise ValueError("Unsupported reaction emoji.")
         return value
 

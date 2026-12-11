@@ -1,8 +1,8 @@
 # Permissions and Security
 
-> Authentication, TOTP 2FA, space/page RBAC, upload validation, XSS boundaries, and production hardening.
+> Authentication, TOTP & email OTP 2FA, space/page RBAC, upload validation, messaging security, XSS boundaries, and production hardening.
 
-**On this page:** [Access Control Model (RBAC)](#access-control-model-rbac) · [Authentication & Two-Factor (2FA)](#authentication--two-factor-2fa) · [Content & Upload Security](#content--upload-security) · [Production Hardening Checklist](#production-hardening-checklist)
+**On this page:** [Access Control Model (RBAC)](#access-control-model-rbac) · [Authentication & Two-Factor (2FA)](#authentication--two-factor-2fa) · [Content & Upload Security](#content--upload-security) · [Messaging Security](#messaging-security) · [Production Hardening Checklist](#production-hardening-checklist)
 
 ## Access Control Model (RBAC)
 
@@ -21,7 +21,7 @@ WikiHub enforces authorization server-side across reads, writes, search results,
 
 - **Password hashing**: `Argon2id` with strength rules enforced on creation and change.
 - **Sessions**: Rotating JWT refresh tokens, rate-limited login (`WIKIHUB_LOGIN_RATE_LIMIT`, default `10/minute`), and per-user active session management (**Account → Sessions**).
-- **TOTP 2FA**: Works with Google Authenticator, Authy, 1Password, and Bitwarden. QR codes are generated locally in the browser, backed by 10 downloadable one-time recovery codes. Administrators can enforce 2FA for *Off*, *Administrators only*, or *Everyone* (the protected bootstrap admin remains exempt from lockout).
+- **TOTP 2FA & Email OTP Fallback**: Works with Google Authenticator, Authy, 1Password, and Bitwarden. QR codes are generated locally in the browser, backed by 10 downloadable one-time recovery codes. When an account has a deliverable email and an admin SMTP mailbox is active, users can also request a one-time 6-digit email OTP at sign-in within an extended 10-minute challenge window (protected by IP/user rate limits, audit events, and mail delivery logs). Administrators can enforce 2FA for *Off*, *Administrators only*, or *Everyone* (the protected bootstrap admin remains exempt from lockout).
 - **Audited impersonation**: Support impersonation displays a persistent banner and writes immutable entries to **Audit logs**.
 
 ## Content & Upload Security
@@ -30,6 +30,14 @@ WikiHub enforces authorization server-side across reads, writes, search results,
 - **Upload validation**: Uploaded attachments are checked against configured extensions, max sizes (`max_upload_size_mb`), and **MIME + magic bytes**. SVG uploads are disallowed by default to prevent inline script execution.
 - **Archive & import limits**: Backup restores verify paths, symlinks, compression ratios, and SHA-256 manifests. Document imports enforce media count (`300`), unpacked media byte limits (`100 MB`), and PDF page ceilings (`2000`).
 - **Observability & redaction**: Production logs emit structured JSON with automatic redaction of passwords, tokens, secrets, keys, and cookies, plus `X-Request-ID` correlation headers.
+
+## Messaging Security
+
+Real-time user messaging applies defense-in-depth protections alongside workspace permissions:
+
+- **SSE stream revalidation & caps**: Live `/api/v1/messages/stream` connections periodically revalidate JWT expiry, active session state (`SessionService.require_active`), active user status, and `chat_enabled` on keepalives (emitting `auth_revoked` to stop stale clients), cap concurrent streams per user (`8`), and exclude deactivated users from live broadcasts and online presence.
+- **Upload & download hardening**: Chat attachments and group photos enforce a **5 MB** ceiling (`MAX_CHAT_ATTACHMENT_BYTES`), validate raster images via magic bytes, strictly block active web content extensions (`.svg`, `.html`, `.js`, `.xml`, `.swf`), and serve downloads with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
+- **SSRF-safe link previews & permission-checked forwards**: Background link preview fetches restrict protocols/ports (`80`/`443`), resolve and pin public IPs with `Host`/SNI verification to block DNS rebinding and private-network SSRF, and load preview images with `referrerPolicy="no-referrer"`. Forwarded messages duplicate attachments to independent S3 keys, enforce per-viewer `can_view_page` access checks on shared Wiki cards, cap pinned messages at `50` per conversation, and apply rate limits across messaging routes. Messaging APIs are blocked during admin user impersonation.
 
 ## Production Hardening Checklist
 

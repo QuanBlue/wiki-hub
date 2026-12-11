@@ -55,6 +55,7 @@ async def test_draft_lifecycle_and_conflict_flag() -> None:
     )
     service.session.flush = AsyncMock()
     service.session.refresh = AsyncMock()
+    service.session.execute = AsyncMock()
 
     payload = PageDraftUpsert(
         content="<p>Draft</p>",
@@ -217,6 +218,7 @@ async def test_update_removes_existing_draft_after_snapshot() -> None:
     draft = SimpleNamespace()
     service.session.flush = AsyncMock()
     service.session.refresh = AsyncMock()
+    service.session.execute = AsyncMock()
     service.snapshot_revision = AsyncMock()
     service._notify_watchers = AsyncMock()
     service.drafts.get = AsyncMock(return_value=draft)

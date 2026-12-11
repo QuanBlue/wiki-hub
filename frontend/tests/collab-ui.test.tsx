@@ -1,0 +1,542 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as awarenessProtocol from "y-protocols/awareness";
+import * as Y from "yjs";
+
+import { SiteSettingsForm } from "@/components/admin/site-settings-form";
+import {
+  renderCollabCaretElement,
+  renderCollabSelectionAttrs,
+} from "@/components/pages/editor/extensions";
+import { PageHistoryModal } from "@/components/pages/page-history-modal";
+import { PagePresence } from "@/components/pages/page-presence";
+import {
+  RichTextEditor,
+  type RichTextCollabSession,
+} from "@/components/pages/rich-text-editor";
+import { WorkspaceDialogs } from "@/components/pages/workspace/workspace-dialogs";
+import { PageReaderPane } from "@/components/pages/workspace/page-reader-pane";
+import { api } from "@/lib/api-client";
+import type { WikiHubCollabProvider } from "@/lib/collab/provider";
+import { LocaleProvider } from "@/lib/i18n/context";
+import type { PageRevisionItem, PresenceUser, SiteSettings, Space, WikiPage } from "@/types/api";
+
+const { toastSuccess, toastError, routerRefresh } = vi.hoisted(() => ({
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+  routerRefresh: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: routerRefresh }),
+}));
+vi.mock("sonner", () => ({
+  toast: { success: toastSuccess, error: toastError, info: vi.fn() },
+}));
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api-client")>()),
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
+}));
+vi.mock("@/components/theme-color-provider", () => ({
+  useThemeSettings: () => ({
+    setSiteName: vi.fn(),
+    setThemeColor: vi.fn(),
+    setDefaultFont: vi.fn(),
+    setLogoIcon: vi.fn(),
+    setCustomLogoUrl: vi.fn(),
+    setPreviewSeasonalPreset: vi.fn(),
+    setSeasonalTheme: vi.fn(),
+    seasonalTheme: { preset: "none", source: "auto", mode: "auto" },
+  }),
+}));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("collaboration editor extensions & RichTextEditor session", () => {
+  it("renders caret DOM with idle fade timer and selection attributes", () => {
+    vi.useFakeTimers();
+    const el = renderCollabCaretElement({ id: "u-1", name: "Alice", slot: 3 });
+    document.body.appendChild(el);
+    expect(el.getAttribute("data-collab-slot")).toBe("3");
+    expect(el.getAttribute("data-collab-user-id")).toBe("u-1");
+    expect(el.textContent).toBe("Alice");
+    expect(el.getAttribute("data-collab-idle")).toBeNull();
+
+    vi.advanceTimersByTime(4000);
+    expect(el.getAttribute("data-collab-idle")).toBe("true");
+    el.remove();
+
+    const fallback = renderCollabCaretElement({});
+    expect(fallback.getAttribute("data-collab-slot")).toBe("1");
+    expect(fallback.getAttribute("data-collab-user-id")).toBeNull();
+
+    expect(renderCollabSelectionAttrs({ slot: 5 })).toEqual({
+      nodeName: "span",
+      class: "collaboration-carets__selection",
+      "data-collab-slot": "5",
+    });
+    expect(renderCollabSelectionAttrs({})["data-collab-slot"]).toBe("1");
+  });
+
+  it("mounts RichTextEditor in collab mode, seeds fragment, applies HTML, locates cursors, and toggles editable", async () => {
+    const doc = new Y.Doc();
+    const awareness = new awarenessProtocol.Awareness(doc);
+    const fakeProvider = { awareness } as unknown as WikiHubCollabProvider;
+    const onChange = vi.fn();
+    const onSeedApplied = vi.fn();
+    const onHtmlApplied = vi.fn();
+    let registeredJump: ((userId: string) => boolean) | null = null;
+
+    const baseSession: RichTextCollabSession = {
+      config: {
+        document: doc,
+        provider: fakeProvider,
+        user: { id: "u-self", name: "Self", slot: 1, color: "#2563eb" },
+      },
+      pendingSeed: { html: "<p>Seeded body</p>", token: 1 },
+      pendingApplyHtml: null,
+      onSeedApplied,
+      onHtmlApplied,
+      editable: true,
+      onJumpToUserReady: (fn) => {
+        registeredJump = fn;
+      },
+    };
+
+    const { rerender, container } = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content="<p>Seeded body</p>"
+          onChange={onChange}
+          collaboration={baseSession}
+        />
+      </LocaleProvider>,
+    );
+
+    await waitFor(() => {
+      expect(onSeedApplied).toHaveBeenCalledWith(1);
+    });
+    expect(registeredJump).not.toBeNull();
+    expect(registeredJump!("missing-user")).toBe(false);
+
+    // Put a synthetic peer caret inside ProseMirror DOM and invoke jumpToUser
+    const pm = container.querySelector(".ProseMirror")!;
+    const caret = document.createElement("span");
+    caret.setAttribute("data-collab-user-id", "u-peer");
+    pm.appendChild(caret);
+
+    vi.useFakeTimers();
+    expect(registeredJump!("u-peer")).toBe(true);
+    expect(caret.classList.contains("wh-collab-jump-highlight")).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(2200);
+    });
+    expect(caret.classList.contains("wh-collab-jump-highlight")).toBe(false);
+    vi.useRealTimers();
+
+    // Apply HTML from mode switch & disable editing on revocation
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content="<p>Updated from markdown</p>"
+          onChange={onChange}
+          collaboration={{
+            ...baseSession,
+            pendingSeed: { html: "<p>Seeded body</p>", token: 1 },
+            pendingApplyHtml: { html: "<p>Updated from markdown</p>", token: 2 },
+            editable: false,
+          }}
+        />
+      </LocaleProvider>,
+    );
+
+    await waitFor(() => {
+      expect(onHtmlApplied).toHaveBeenCalledWith(2);
+    });
+    awareness.destroy();
+    doc.destroy();
+  });
+});
+
+describe("PagePresence jump-to-cursor & slots", () => {
+  it("supports clicking editing avatars directly and inside overflow popover", async () => {
+    const actor = userEvent.setup();
+    const onJump = vi.fn();
+    const users: PresenceUser[] = [
+      {
+        user_id: "u-1",
+        username: "bob",
+        full_name: "Bob Editor",
+        avatar_url: null,
+        state: "editing",
+        last_seen: new Date().toISOString(),
+      },
+      {
+        user_id: "u-2",
+        username: "carol",
+        full_name: "Carol Viewer",
+        avatar_url: null,
+        state: "viewing",
+        last_seen: new Date().toISOString(),
+      },
+    ];
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <PagePresence
+          users={users}
+          maxVisible={1}
+          onJumpToUser={onJump}
+          userSlots={{ "u-1": 2 }}
+        />
+      </LocaleProvider>,
+    );
+
+    await actor.click(screen.getByRole("button", { name: "Jump to Bob Editor's cursor" }));
+    expect(onJump).toHaveBeenCalledWith("u-1", "Bob Editor");
+
+    // Open overflow popover and click the jump icon button there as well
+    await actor.click(screen.getByRole("button", { name: "Active users on this page" }));
+    const jumpButtons = await screen.findAllByRole("button", {
+      name: "Jump to Bob Editor's cursor",
+    });
+    await actor.click(jumpButtons[jumpButtons.length - 1]!);
+    expect(onJump).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("PageHistoryModal co-authors badge", () => {
+  it("lists single and multiple co-authors in revision history", async () => {
+    const actor = userEvent.setup();
+    const revs: PageRevisionItem[] = [
+      {
+        id: "r-2",
+        page_id: "p-1",
+        version: 2,
+        title: "Doc",
+        content: "<p>v2</p>",
+        content_format: "html",
+        created_at: "2026-06-01T12:00:00Z",
+        change_summary: "Collab publish",
+        created_by_username: "alice",
+        created_by_full_name: "Alice",
+        co_authors: [
+          { user_id: "u-2", username: "bob", full_name: "Bob" },
+          { user_id: null, username: null, full_name: "Guest Editor" },
+        ],
+      },
+      {
+        id: "r-1",
+        page_id: "p-1",
+        version: 1,
+        title: "Doc",
+        content: "<p>v1</p>",
+        content_format: "html",
+        created_at: "2026-06-01T10:00:00Z",
+        change_summary: null,
+        created_by_username: "alice",
+        created_by_full_name: "Alice",
+        co_authors: [{ user_id: "u-2", username: "bob", full_name: "Bob" }],
+      },
+    ];
+
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url.endsWith("/revisions")) return revs;
+      if (url.includes("/diff")) {
+        return {
+          from_version: 1,
+          to_version: 2,
+          title_changed: false,
+          from_title: "Doc",
+          to_title: "Doc",
+          chunks: [],
+          added_count: 1,
+          deleted_count: 0,
+          lines: [],
+        };
+      }
+      if (url.endsWith("/ai/status")) return { enabled: false, can_configure: false };
+      return null;
+    });
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <PageHistoryModal
+          spaceKey="ENG"
+          slug="doc"
+          pageTitle="Doc"
+          open
+          onOpenChange={() => {}}
+          onRestored={() => {}}
+        />
+      </LocaleProvider>,
+    );
+
+    const manyBadge = await screen.findByRole("button", { name: "+2 co-authors" });
+    expect(screen.getByRole("button", { name: "+1 co-author" })).toBeInTheDocument();
+
+    await actor.click(manyBadge);
+    expect(await screen.findByText("Co-authors")).toBeInTheDocument();
+    expect(screen.getByText("Guest Editor")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Co-authors"));
+  });
+});
+
+describe("SiteSettingsForm collaborative editing toggle", () => {
+  it("toggles collab_enabled and sends it in PATCH payload", async () => {
+    const actor = userEvent.setup();
+    const settings: SiteSettings = {
+      overrides: {
+        site_name: null,
+        theme_color: null,
+        default_font: null,
+        logo_icon: null,
+        custom_logo_url: null,
+        max_upload_size_mb: null,
+        max_backup_import_size_mb: null,
+        allowed_attachment_types: null,
+        sidebar_permissions: null,
+        session_ttl_hours: null,
+        trash_retention_days: null,
+        collab_enabled: null,
+      },
+      effective: {
+        site_name: "WikiHub",
+        theme_color: "blue",
+        default_font: "inter",
+        logo_icon: "default",
+        custom_logo_url: null,
+        max_upload_size_mb: 50,
+        max_upload_size_bytes: 50 * 1024 * 1024,
+        max_backup_import_size_mb: 1024,
+        max_backup_import_size_bytes: 1024 * 1024 * 1024,
+        allowed_attachment_types: [],
+        sidebar_permissions: {
+          home: ["admin", "member"],
+          spaces: ["admin", "member"],
+          favorites: ["admin", "member"],
+          pinned: ["admin", "member"],
+          settings: ["admin"],
+          backups: ["admin"],
+        },
+        session_ttl_hours: 12,
+        trash_retention_days: 30,
+        collab_enabled: true,
+        seasonal_theme: {
+          mode: "auto",
+          manual_preset: "none",
+          reminder_enabled: true,
+          reminder_days_before: 7,
+          reminder_send_email: true,
+          events: [],
+          notified_occurrences: {},
+        },
+      },
+      updated_at: null,
+      updated_by_username: null,
+    };
+
+    vi.mocked(api.patch).mockResolvedValueOnce({
+      ...settings,
+      overrides: { ...settings.overrides, collab_enabled: false },
+      effective: { ...settings.effective, collab_enabled: false },
+    });
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <SiteSettingsForm settings={settings} />
+      </LocaleProvider>,
+    );
+
+    const toggle = screen.getByRole("switch", { name: "Enable real-time collaborative editing" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    await actor.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    const saveBtn = screen.getByRole("button", { name: /Save General/ });
+    await actor.click(saveBtn);
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        "/api/v1/settings",
+        expect.objectContaining({ collab_enabled: false }),
+      );
+    });
+  });
+});
+
+describe("WorkspaceDialogs shared draft discard modal", () => {
+  const space: Space = {
+    id: "sp-1",
+    key: "ENG",
+    name: "Engineering",
+    description: "",
+    icon: "",
+    font_family: null,
+    max_upload_size_mb: null,
+    status: "active",
+    visibility: "open",
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    created_by_username: "ann",
+    owners: [],
+    is_owner: false,
+    member_count: 1,
+    group_permission_count: 0,
+    direct_user_permission_count: 0,
+    is_favorite: false,
+    my_role: "admin",
+  };
+  const page: WikiPage = {
+    id: "pg-1",
+    space_id: "sp-1",
+    parent_id: null,
+    title: "Home",
+    slug: "home",
+    content: "<p>Hi</p>",
+    content_format: "html",
+    is_restricted: false,
+    own_restricted: false,
+    inherit_restrictions: true,
+    created_by_username: "ann",
+    updated_by_username: "ann",
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+
+  it("warns about active editors when other editors are present and closes on dismiss", async () => {
+    const actor = userEvent.setup();
+    const setOpen = vi.fn();
+    const onDiscard = vi.fn(async () => {});
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <WorkspaceDialogs
+          space={space}
+          pages={[page]}
+          members={[]}
+          groups={[]}
+          currentPage={page}
+          canAdmin
+          canManageRestrictions
+          related={null}
+          leaveHref={null}
+          reloadPending={false}
+          cancelEditPending={false}
+          pageEditDirty={false}
+          savePending={false}
+          draftNowPending={false}
+          onDismissLeaveDialog={() => {}}
+          onLeaveWithoutSaving={() => {}}
+          onSaveDraftAndCancel={async () => {}}
+          onSaveBeforeLeave={async () => {}}
+          conversionMode={null}
+          onDismissConversion={() => {}}
+          onConfirmConversion={() => {}}
+          discardDraftOpen={false}
+          setDiscardDraftOpen={() => {}}
+          discardDraftPending={false}
+          onDiscardRecoveryDraft={async () => {}}
+          overwriteConfirmOpen={false}
+          setOverwriteConfirmOpen={() => {}}
+          onConfirmOverwrite={() => {}}
+          movePageOpen={false}
+          setMovePageOpen={() => {}}
+          pageAccessOpen={false}
+          setPageAccessOpen={() => {}}
+          presentOpen={false}
+          setPresentOpen={() => {}}
+          pageLabels={[]}
+          summaryOpen={false}
+          setSummaryOpen={() => {}}
+          shareDialogOpen={false}
+          setShareDialogOpen={() => {}}
+          onCopyLink={async () => {}}
+          onShared={() => {}}
+          publicShareDialogOpen={false}
+          setPublicShareDialogOpen={() => {}}
+          historyModalOpen={false}
+          setHistoryModalOpen={() => {}}
+          onRefresh={() => {}}
+          editSpaceModalOpen={false}
+          setEditSpaceModalOpen={() => {}}
+          trashOpen={false}
+          setTrashOpen={() => {}}
+          mapOpen={false}
+          setMapOpen={() => {}}
+          healthOpen={false}
+          setHealthOpen={() => {}}
+          relatedOpen={false}
+          setRelatedOpen={() => {}}
+          importDialogOpen={false}
+          setImportDialogOpen={() => {}}
+          attachmentsDialogOpen={false}
+          setAttachmentsDialogOpen={() => {}}
+          labelsDialogOpen={false}
+          setLabelsDialogOpen={() => {}}
+          onPageLabelsChange={() => {}}
+          deletePageOpen={false}
+          setDeletePageOpen={() => {}}
+          trashDays={30}
+          deletePagePending={false}
+          onDeletePage={async () => {}}
+          discardCollabOpen
+          setDiscardCollabOpen={setOpen}
+          discardCollabPending={false}
+          collabOtherEditorsCount={2}
+          onDiscardCollabDraft={onDiscard}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(
+      screen.getByText(/2 other people are currently editing this page/),
+    ).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Discard draft" }));
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+    await actor.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("renders PageReaderPane unpublished collab banner without contributors or action callbacks", () => {
+    render(
+      <LocaleProvider initialLocale="en">
+        <PageReaderPane
+          space={space}
+          members={[]}
+          currentPage={page}
+          title={page.title}
+          body={page.content}
+          author="ann"
+          updatedBy="ann"
+          updatedAt={page.updated_at}
+          canEdit
+          activeUsers={[]}
+          pageLabels={[]}
+          likeStatus={{ liked_by_me: false, like_count: 0 }}
+          likePending={false}
+          shareCount={0}
+          composerSlot={null}
+          setComposerSlot={() => {}}
+          onToggleLiked={async () => {}}
+          onOpenLabelsDialog={() => {}}
+          onOpenShareDialog={() => {}}
+          collabStatus={{
+            enabled: true,
+            has_unpublished_changes: true,
+            active_editors_count: 1,
+            contributors: [],
+            updated_at: null,
+            base_updated_at: null,
+          }}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByText("Unpublished collaborative draft")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue editing" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+  });
+});

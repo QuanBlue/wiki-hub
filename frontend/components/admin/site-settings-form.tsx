@@ -440,6 +440,9 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
   const [chatEnabled, setChatEnabled] = useState<boolean>(
     settings.overrides.chat_enabled ?? settings.effective.chat_enabled ?? true,
   );
+  const [collabEnabled, setCollabEnabled] = useState<boolean>(
+    settings.overrides.collab_enabled ?? settings.effective.collab_enabled ?? true,
+  );
   const [require2faMode, setRequire2faMode] = useState<RequireTwoFactorMode>(
     settings.overrides.require_2fa_mode ?? settings.effective.require_2fa_mode ?? "off",
   );
@@ -691,6 +694,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
       trash_retention_days: trashDays.trim() ? Number(trashDays) : null,
       public_shares_enabled: publicSharesEnabled,
       chat_enabled: chatEnabled,
+      collab_enabled: collabEnabled,
       require_2fa_mode: require2faMode,
     });
   }
@@ -756,6 +760,8 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
     settings.overrides.public_shares_enabled ?? settings.effective.public_shares_enabled ?? true;
   const initialChatEnabled =
     settings.overrides.chat_enabled ?? settings.effective.chat_enabled ?? true;
+  const initialCollabEnabled =
+    settings.overrides.collab_enabled ?? settings.effective.collab_enabled ?? true;
   const initialRequire2faMode: RequireTwoFactorMode =
     settings.overrides.require_2fa_mode ?? settings.effective.require_2fa_mode ?? "off";
   const effectiveTrashDays =
@@ -771,6 +777,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
     trashDays.trim() !== initialTrashDays.trim() ||
     publicSharesEnabled !== initialPublicShares ||
     chatEnabled !== initialChatEnabled ||
+    collabEnabled !== initialCollabEnabled ||
     require2faMode !== initialRequire2faMode;
 
   const normalizeSidebar = (perms?: SidebarPermissions | null) => ({
@@ -1208,6 +1215,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
                       setTrashDays("");
                       setPublicSharesEnabled(settings.effective.public_shares_enabled ?? true);
                       setChatEnabled(settings.effective.chat_enabled ?? true);
+                      setCollabEnabled(settings.effective.collab_enabled ?? true);
                       setRequire2faMode(settings.effective.require_2fa_mode ?? "off");
                     }}
                   >
@@ -1743,6 +1751,79 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
                         {chatEnabled
                           ? t("adminSettings.chatEnabledBadge")
                           : t("adminSettings.chatDisabledBadge")}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Section 4b: Real-time Collaborative Editing */}
+                <div
+                  id="collab-editing-settings"
+                  className="border-border bg-surface-sunken/40 rounded-xl border p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="border-primary/20 bg-primary-subtle text-primary flex size-9 items-center justify-center rounded-lg border shrink-0">
+                        <Users className="size-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-foreground text-sm sm:text-base font-semibold">
+                          {t("adminSettings.collabTitle")}
+                        </h4>
+                        <p className="text-muted-foreground mt-0.5 text-xs max-w-xl">
+                          {t("adminSettings.collabDescription")}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge
+                      variant={collabEnabled ? "success" : "neutral"}
+                      className="text-[11px] font-medium shadow-2xs"
+                    >
+                      {collabEnabled
+                        ? t("adminSettings.collabEnabledBadge")
+                        : t("adminSettings.collabDisabledBadge")}
+                    </Badge>
+                  </div>
+
+                  <div className="border-border bg-surface rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <span className="text-foreground text-xs font-semibold">
+                        {t("adminSettings.collabEnableLabel")}
+                      </span>
+                      <p className="text-muted-foreground text-[11px]">
+                        {t("adminSettings.collabHelp")}
+                      </p>
+                    </div>
+
+                    <label
+                      className={cn(
+                        "border-border bg-surface has-disabled:opacity-60 flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 select-none self-start sm:self-center shrink-0",
+                        "has-disabled:cursor-not-allowed",
+                        "has-not-disabled:hover:bg-surface-hover has-not-disabled:hover:border-border-strong",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-checked={collabEnabled}
+                        aria-label={t("adminSettings.collabEnableLabel")}
+                        checked={collabEnabled}
+                        disabled={pending}
+                        onChange={(event) =>
+                          setCollabEnabled(event.target.checked)
+                        }
+                        className="peer sr-only"
+                      />
+                      <span
+                        aria-hidden
+                        className="bg-border-strong peer-checked:bg-success relative h-4 w-7 shrink-0 rounded-full transition-colors duration-150"
+                      >
+                        <span className="bg-surface absolute top-0.5 left-0.5 size-3 rounded-full shadow-sm transition-transform duration-150 peer-checked:translate-x-3" />
+                      </span>
+                      <span>
+                        {collabEnabled
+                          ? t("adminSettings.collabEnabledBadge")
+                          : t("adminSettings.collabDisabledBadge")}
                       </span>
                     </label>
                   </div>

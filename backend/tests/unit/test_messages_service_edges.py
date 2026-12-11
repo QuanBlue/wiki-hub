@@ -95,13 +95,15 @@ def test_schema_validators_and_helpers() -> None:
         GroupConversationUpdate(title="   ")
     with pytest.raises(PydanticValidationError):
         MessageUpdate(body="   ")
-    with pytest.raises(PydanticValidationError):
-        ReactionToggle(emoji="🚀")
+    for bad_emoji in ("hello", "<script>", "👍👍", "", "\uFE0F"):
+        with pytest.raises(PydanticValidationError):
+            ReactionToggle(emoji=bad_emoji)
 
     assert GroupConversationCreate(title="  Team  ", member_ids=[uuid.uuid4()]).title == "Team"
     assert GroupConversationUpdate(title="  Team 2  ").title == "Team 2"
     assert MessageUpdate(body="  Hello  ").body == "Hello"
-    assert ReactionToggle(emoji=ALLOWED_REACTION_EMOJIS[0]).emoji == ALLOWED_REACTION_EMOJIS[0]
+    for good_emoji in (ALLOWED_REACTION_EMOJIS[0], "🚀", "❤️‍🔥", "👍🏽", "🇻🇳", "1️⃣"):
+        assert ReactionToggle(emoji=good_emoji).emoji == good_emoji
     assert _utc(None) is None
     naive = datetime(2026, 1, 1, 12, 0)
     assert _utc(naive).tzinfo == UTC

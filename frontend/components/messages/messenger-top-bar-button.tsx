@@ -12,6 +12,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -46,6 +47,10 @@ import {
 } from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/context";
 import { searchChatUsers, type ConversationFilter } from "@/lib/messages/api";
+import {
+  getDesktopNotificationReason,
+  type DesktopNotificationSupportReason,
+} from "@/lib/messages/desktop-notify";
 import { formatConversationPreview } from "@/lib/messages/format";
 import { formatRelative } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
@@ -82,10 +87,33 @@ export function MessengerTopBarButton() {
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatTab, setNewChatTab] = useState<"direct" | "group">("direct");
   const [promptDismissed, setPromptDismissed] = useState(false);
+  const [desktopReason, setDesktopReason] =
+    useState<DesktopNotificationSupportReason>("supported");
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setDesktopReason(getDesktopNotificationReason());
+    });
+    return () => {
+      active = false;
+    };
+  }, [desktopNotifyPermission]);
 
   async function handleDesktopNotifyToggle() {
     const perm = await toggleDesktopNotify();
     if (perm === "denied") {
+      toast.info(t("messages.desktopNotifyBlocked"));
+    } else if (perm === "unsupported") {
+      toast.info(t("messages.desktopNotifyUnsupported"));
+    }
+  }
+
+  async function handleRequestDesktopNotify() {
+    const perm = await requestDesktopNotify();
+    if (perm === "granted") {
+      toast.success(t("notifications.desktopNotifyEnabledToast"));
+    } else if (perm === "denied") {
       toast.info(t("messages.desktopNotifyBlocked"));
     } else if (perm === "unsupported") {
       toast.info(t("messages.desktopNotifyUnsupported"));
@@ -183,15 +211,13 @@ export function MessengerTopBarButton() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <DropdownMenuTrigger asChild>
-                      <Button
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                         aria-label={t("messages.moreActions")}
                       >
                         <MoreHorizontal className="size-4" aria-hidden />
-                      </Button>
+                      </button>
                     </DropdownMenuTrigger>
                   </TooltipTrigger>
                   <TooltipContent>{t("messages.moreActions")}</TooltipContent>
@@ -240,29 +266,23 @@ export function MessengerTopBarButton() {
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    asChild
-                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                  <Link
+                    href="/messages"
+                    onClick={() => setOpen(false)}
                     aria-label={t("messages.openFull")}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                   >
-                    <Link href="/messages" onClick={() => setOpen(false)}>
-                      <Maximize2 className="size-4" aria-hidden />
-                    </Link>
-                  </Button>
+                    <Maximize2 className="size-4" aria-hidden />
+                  </Link>
                 </TooltipTrigger>
                 <TooltipContent>{t("messages.openFull")}</TooltipContent>
               </Tooltip>
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground size-8 rounded-full"
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                     onClick={() => {
                       setOpen(false);
                       setNewChatTab("direct");
@@ -271,7 +291,7 @@ export function MessengerTopBarButton() {
                     aria-label={t("messages.newMessage")}
                   >
                     <SquarePen className="size-4" aria-hidden />
-                  </Button>
+                  </button>
                 </TooltipTrigger>
                 <TooltipContent>{t("messages.newMessage")}</TooltipContent>
               </Tooltip>
@@ -279,7 +299,7 @@ export function MessengerTopBarButton() {
           </div>
 
           <div className="space-y-2.5 px-4 pb-2.5">
-            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-colors duration-150">
+            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-md border border-transparent px-3 transition-colors duration-150">
               <Search
                 className="text-muted-foreground size-4 shrink-0"
                 aria-hidden
@@ -301,10 +321,10 @@ export function MessengerTopBarButton() {
                   type="button"
                   onClick={() => setFilter(tabKey)}
                   className={cn(
-                    "focus-visible:ring-ring cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-ring cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                     filter === tabKey
                       ? "bg-primary-subtle text-primary"
-                      : "text-foreground/80 hover:bg-surface-hover active:bg-surface-selected",
+                      : "text-foreground/80 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08]",
                   )}
                 >
                   {t(`messages.filter_${tabKey}`)}
@@ -313,24 +333,45 @@ export function MessengerTopBarButton() {
             </div>
 
             {desktopNotifyPermission === "default" && !promptDismissed ? (
-              <div className="bg-surface-sunken/90 border-border/60 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
-                <span className="text-muted-foreground min-w-0 truncate">
-                  {t("messages.desktopNotifyPrompt")}{" "}
+              <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs">
+                <span className="text-foreground min-w-0 flex-1 leading-snug">
+                  {t("messages.desktopNotifyPrompt")}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => void requestDesktopNotify()}
-                    className="text-primary focus-visible:ring-ring cursor-pointer rounded font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                    onClick={() => void handleRequestDesktopNotify()}
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded-md px-2 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {t("messages.desktopNotifyEnableBtn")}
                   </button>
+                  <button
+                    type="button"
+                    aria-label={t("messages.close")}
+                    onClick={() => setPromptDismissed(true)}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-full p-0.5 transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            ) : !promptDismissed &&
+              (desktopNotifyPermission === "denied" ||
+                (desktopNotifyPermission === "unsupported" &&
+                  desktopReason === "insecure_context")) ? (
+              <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[11px]">
+                <span className="text-muted-foreground min-w-0 flex-1 leading-snug">
+                  {desktopNotifyPermission === "denied"
+                    ? t("messages.desktopNotifyBlocked")
+                    : t("messages.desktopNotifyUnsupported")}
                 </span>
                 <button
                   type="button"
                   aria-label={t("messages.close")}
                   onClick={() => setPromptDismissed(true)}
-                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer rounded-full px-1.5 py-0.5 transition-colors duration-150"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                 >
-                  ×
+                  <X className="size-3.5" aria-hidden />
                 </button>
               </div>
             ) : null}
@@ -371,7 +412,7 @@ export function MessengerTopBarButton() {
                           setOpen(false);
                           openConversation(conv.id);
                         }}
-                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 pr-9 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                        className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 pr-9 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset dark:hover:bg-white/[0.07]"
                       >
                         <ConversationAvatar
                           conversation={conv}
@@ -493,7 +534,7 @@ export function MessengerTopBarButton() {
                         setOpen(false);
                         void openDirectChat(person.id);
                       }}
-                      className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                     >
                       <ChatUserAvatar user={person} size="md" />
                       <span className="min-w-0 flex-1">

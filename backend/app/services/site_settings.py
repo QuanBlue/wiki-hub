@@ -25,6 +25,7 @@ from app.core.logging import get_logger
 from app.models.audit import AuditAction
 from app.models.site_settings import DEFAULT_TRASH_RETENTION_DAYS, SINGLETON_ID, SiteSettings
 from app.models.user import User
+from app.modules.collab.room import collab_hub
 from app.schemas.site_settings import (
     ActiveSeasonalTheme,
     AnnouncementRead,
@@ -70,6 +71,7 @@ AUDITED_FIELDS = (
     "trash_retention_days",
     "public_shares_enabled",
     "chat_enabled",
+    "collab_enabled",
     "require_2fa_mode",
 )
 
@@ -219,6 +221,11 @@ class SiteSettingsService:
                 if getattr(row, "chat_enabled", None) is not None
                 else getattr(settings, "chat_enabled", True)
             ),
+            collab_enabled=(
+                getattr(row, "collab_enabled", None)
+                if getattr(row, "collab_enabled", None) is not None
+                else getattr(settings, "collab_enabled", True)
+            ),
             require_2fa_mode=(
                 raw_2fa
                 if (raw_2fa := getattr(row, "require_2fa_mode", None)) in ("off", "admins", "all")
@@ -348,5 +355,7 @@ class SiteSettingsService:
                 entity_label="Site settings",
                 details={"changes": diff},
             )
+            if "collab_enabled" in diff and not self._effective(row).collab_enabled:
+                await collab_hub.revoke_all_rooms(reason="collab_disabled")
 
         return await self.read()

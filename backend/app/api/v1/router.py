@@ -17,6 +17,7 @@ from app.api.v1 import (
     audit_logs,
     auth,
     backup,
+    collab,
     comments,
     confluence_import,
     document_imports,
@@ -48,6 +49,7 @@ api_router.include_router(spaces.router)
 api_router.include_router(pages.router)
 api_router.include_router(pages.standalone_router)
 api_router.include_router(pages.trash_router)
+api_router.include_router(collab.router)
 api_router.include_router(graph.router)
 api_router.include_router(graph.global_router)
 api_router.include_router(revisions.router)

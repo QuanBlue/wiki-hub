@@ -26,7 +26,7 @@ Open Administration from the sidebar or via `Ctrl`/`⌘`+`K` commands (`:users`,
 
 Under **Administration → Settings**:
 - **Theme & Branding**: Choose curated palettes or a custom hex colour, upload a custom SVG/image logo, set default page typography, and preview before saving.
-- **General & Sessions**: Site name, session lifetime, upload/archive size limits, allowed attachment extensions, and 2FA enforcement policy (*Off*, *Administrators only*, or *Everyone*).
+- **General & Sessions**: Site name, session lifetime, upload/archive size limits, allowed attachment extensions, the global **User messaging (`chat_enabled`)** toggle (also disabled automatically during admin impersonation), and **2FA enforcement policy** (*Off*, *Administrators only*, or *Everyone*) paired with optional SMTP email OTP fallback.
 - **Sign-in page**: Customize the headline, description, three feature blurbs, footer, and illustration separately in English and Tiếng Việt with live preview.
 - **System Announcement**: Publish a scheduled top banner (*Information*, *Warning*, *Critical*, or *Completed*) with optional user dismissal.
 
@@ -44,8 +44,8 @@ Under **Administration → Settings**:
 
 - **Server** (`:server`): Read-only host metrics (CPU load, memory, swap, disk, uptime) and WikiHub container health, resource usage, and credential-redacted logs.
 - **Statistics** (`:stats`): 7/30/90-day activity trends, active users, page views, top spaces/pages, and per-user/per-feature AI token consumption.
-- **Mail** (`:mail`): Configure outbound SMTP mailboxes (passwords encrypted via Fernet), review delivery logs, manage contact-admin inbox requests, and send workspace broadcasts.
-- **Storage** (`:storage`): Browse S3/MinIO bucket objects, preview safe files, generate presigned links, and clean up orphaned objects.
+- **Mail** (`:mail`): Configure outbound SMTP mailboxes (passwords encrypted via Fernet), review delivery logs (including 2FA email OTP sends), manage contact-admin inbox requests, and send workspace broadcasts.
+- **Storage** (`:storage`): Browse S3/MinIO bucket objects (including tracked `chat_attachment` and `chat_avatar` uploads), preview safe files, generate presigned links, and clean up orphaned objects.
 
 ---
 

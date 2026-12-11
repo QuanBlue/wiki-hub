@@ -27,6 +27,11 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { IssueMarkdown } from "@/components/issues/issue-markdown";
 import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
 import {
@@ -53,7 +58,11 @@ import { aiStatus } from "@/lib/ai-summary";
 import { formatDateTime } from "@/lib/i18n/format";
 import { useTranslation } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
-import type { PageRevisionDiff, PageRevisionItem } from "@/types/api";
+import type {
+  PageRevisionDiff,
+  PageRevisionItem,
+  RevisionAuthor as RevisionCoAuthor,
+} from "@/types/api";
 
 function RevisionAuthor({
   username,
@@ -66,6 +75,75 @@ function RevisionAuthor({
   const label = fullName || username || t("history.systemAuthor");
   if (!username || username === "system") return <>{label}</>;
   return <UserProfileTrigger username={username} fullName={fullName} />;
+}
+
+function RevisionCoAuthorsBadge({
+  coAuthors,
+  interactive = true,
+}: {
+  coAuthors?: RevisionCoAuthor[];
+  interactive?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!coAuthors || coAuthors.length === 0) return null;
+  const label =
+    coAuthors.length === 1
+      ? t("history.coAuthorsBadge", { count: 1 })
+      : t("history.coAuthorsBadgeMany", { count: coAuthors.length });
+
+  if (!interactive) {
+    const names = coAuthors
+      .map((a) => a.full_name || a.username || t("history.systemAuthor"))
+      .join(", ");
+    return (
+      <span
+        title={`${t("history.coAuthorsTitle")}: ${names}`}
+        className="border-border bg-surface-sunken text-muted-foreground inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium"
+      >
+        {label}
+      </span>
+    );
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={(e) => e.stopPropagation()}
+          className="border-border bg-surface-sunken text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring inline-flex cursor-pointer items-center rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-56 p-2.5 text-xs shadow-lg"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-muted-foreground mb-1.5 font-semibold">
+          {t("history.coAuthorsTitle")}
+        </p>
+        <ul className="space-y-1">
+          {coAuthors.map((author, index) => (
+            <li
+              key={author.user_id || author.username || String(index)}
+              className="text-foreground flex items-center gap-1.5 truncate"
+            >
+              {author.username ? (
+                <UserProfileTrigger
+                  username={author.username}
+                  fullName={author.full_name}
+                />
+              ) : (
+                <span>{author.full_name || t("history.systemAuthor")}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function attachmentKey(link: Element): string | null {
@@ -772,6 +850,10 @@ export function PageHistoryModal({
                                 rev.created_by_username ||
                                 t("history.systemAuthor")}
                             </span>
+                            <RevisionCoAuthorsBadge
+                              coAuthors={rev.co_authors}
+                              interactive={false}
+                            />
                           </div>
 
                           {rev.change_summary &&
@@ -962,14 +1044,17 @@ export function PageHistoryModal({
                       <p className="text-foreground text-sm font-semibold">
                         v{selectedToRev.version}: {selectedToRev.title}
                       </p>
-                      <p className="text-muted-foreground mt-1">
+                      <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5">
                         <RevisionAuthor
                           username={selectedToRev.created_by_username}
                           fullName={selectedToRev.created_by_full_name}
                         />
-                        <span className="mx-1">·</span>
+                        <RevisionCoAuthorsBadge
+                          coAuthors={selectedToRev.co_authors}
+                        />
+                        <span>·</span>
                         {formatDateTime(selectedToRev.created_at, locale)}
-                        <span className="mx-1">·</span>
+                        <span>·</span>
                         {t("history.firstVersionNote")}
                       </p>
                     </div>
@@ -1044,12 +1129,15 @@ export function PageHistoryModal({
                                 </span>
                               </div>
                             </div>
-                            <p className="mt-1">
+                            <p className="mt-1 flex flex-wrap items-center gap-1.5">
                               <RevisionAuthor
                                 username={selectedFromRev.created_by_username}
                                 fullName={selectedFromRev.created_by_full_name}
                               />
-                              <span className="mx-1">·</span>
+                              <RevisionCoAuthorsBadge
+                                coAuthors={selectedFromRev.co_authors}
+                              />
+                              <span>·</span>
                               {formatDateTime(
                                 selectedFromRev.created_at,
                                 locale,
@@ -1097,12 +1185,15 @@ export function PageHistoryModal({
                             </span>
                           </div>
                         </div>
-                        <p className="mt-1">
+                        <p className="mt-1 flex flex-wrap items-center gap-1.5">
                           <RevisionAuthor
                             username={selectedToRev.created_by_username}
                             fullName={selectedToRev.created_by_full_name}
                           />
-                          <span className="mx-1">·</span>
+                          <RevisionCoAuthorsBadge
+                            coAuthors={selectedToRev.co_authors}
+                          />
+                          <span>·</span>
                           {formatDateTime(selectedToRev.created_at, locale)}
                         </p>
                       </div>

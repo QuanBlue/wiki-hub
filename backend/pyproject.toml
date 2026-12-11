@@ -28,6 +28,8 @@ dependencies = [
   "asyncpg>=0.30",
   "alembic>=1.14,<2",
   "greenlet>=3.1",
+  # --- realtime collaboration ---
+  "pycrdt>=0.12,<1.0",
   # --- cache / queue ---
   "redis>=5.2,<7",
   "arq>=0.26,<0.27",

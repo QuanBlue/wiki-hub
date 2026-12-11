@@ -55,8 +55,10 @@ vi.mock("@/lib/messages/api", () => ({
 }));
 
 vi.mock("@/lib/messages/desktop-notify", () => ({
+  DESKTOP_NOTIFY_CHANGE_EVENT: "wikihub:desktop-notify-changed",
   getDesktopNotificationEnabled: m.getDesktopNotificationEnabled,
   getDesktopNotificationPermission: m.getDesktopNotificationPermission,
+  getDesktopNotificationReason: vi.fn(() => "supported"),
   requestDesktopNotificationPermission: m.requestDesktopNotificationPermission,
   setDesktopNotificationEnabled: m.setDesktopNotificationEnabled,
   showMessageDesktopNotification: m.showMessageDesktopNotification,

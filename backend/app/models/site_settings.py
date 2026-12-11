@@ -64,6 +64,8 @@ class SiteSettings(TimestampMixin, Base):
     public_shares_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     #: Whether real-time user-to-user messaging is enabled system-wide. NULL = on.
     chat_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    #: Whether real-time collaborative page editing is enabled system-wide. NULL = on.
+    collab_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     #: Days a deleted page can be restored from its space's Trash. NULL = the default above.
     trash_retention_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Per-role visibility for the application navigation. NULL keeps the

@@ -106,6 +106,11 @@ export type WorkspaceDialogsProps = {
   trashDays: number;
   deletePagePending: boolean;
   onDeletePage: () => Promise<void>;
+  discardCollabOpen?: boolean;
+  setDiscardCollabOpen?: (open: boolean) => void;
+  discardCollabPending?: boolean;
+  collabOtherEditorsCount?: number;
+  onDiscardCollabDraft?: () => Promise<void>;
 };
 
 export function WorkspaceDialogs({
@@ -184,6 +189,11 @@ export function WorkspaceDialogs({
   trashDays,
   deletePagePending,
   onDeletePage,
+  discardCollabOpen = false,
+  setDiscardCollabOpen,
+  discardCollabPending = false,
+  collabOtherEditorsCount = 0,
+  onDiscardCollabDraft,
 }: WorkspaceDialogsProps) {
   const { t, locale } = useTranslation();
 
@@ -259,6 +269,25 @@ export function WorkspaceDialogs({
         pending={discardDraftPending}
         onConfirm={() => void onDiscardRecoveryDraft()}
       />
+
+      {setDiscardCollabOpen && onDiscardCollabDraft ? (
+        <ConfirmDialog
+          open={discardCollabOpen}
+          onOpenChange={(open) => {
+            if (!open) setDiscardCollabOpen(false);
+          }}
+          title={t("workspace.collabDiscardConfirmTitle")}
+          description={
+            collabOtherEditorsCount > 0
+              ? `${t("workspace.collabDiscardConfirmBody")} ${t("workspace.collabDiscardActiveWarning", { count: collabOtherEditorsCount })}`
+              : t("workspace.collabDiscardConfirmBody")
+          }
+          confirmLabel={t("workspace.collabDiscardSharedDraft")}
+          destructive
+          pending={discardCollabPending}
+          onConfirm={() => void onDiscardCollabDraft()}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={overwriteConfirmOpen}

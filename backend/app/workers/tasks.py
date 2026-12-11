@@ -10,12 +10,15 @@ import asyncio
 import contextlib
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+
+from sqlalchemy import delete
 
 from app.core.logging import get_logger
 from app.core.redis import get_redis
 from app.db.session import session_scope
+from app.models.collab import PageCollabState
 from app.modules.admin_mail.service import AdminMailService
 from app.modules.attachments.text import extract_pending as extract_attachment_pending
 from app.modules.ai.admin import check_all_connections
@@ -390,3 +393,19 @@ async def install_ollama(ctx: dict[str, Any], model: str) -> bool:
     async with session_scope() as session:
         tuning = (await load_config(session)).tuning
     return await ollama.install(model, tuning)
+
+
+async def cleanup_stale_collab_states(ctx: dict[str, Any]) -> int:
+    """Remove published, idle Yjs snapshots older than 7 days (never delete drafts)."""
+    cutoff = datetime.now(UTC) - timedelta(days=7)
+    async with session_scope() as session:
+        result = await session.execute(
+            delete(PageCollabState).where(
+                PageCollabState.has_unpublished_changes.is_(False),
+                PageCollabState.updated_at < cutoff,
+            )
+        )
+        deleted = int(getattr(result, "rowcount", 0) or 0)
+    if deleted:
+        logger.info("stale_collab_states_cleaned", count=deleted)
+    return deleted

@@ -1,7 +1,7 @@
 # WikiHub
 
 **The open-source, self-hosted alternative to Confluence and Notion.**
-Spaces, hierarchical pages, a rich Tiptap editor with immutable revision history, attachments, Confluence migration, offline export, and an optional AI assistant — all on infrastructure you control.
+Spaces, hierarchical pages, a rich Tiptap editor with immutable revision history, attachments, Confluence migration, offline export, real-time team messaging, and an optional AI assistant — all on infrastructure you control.
 
 [Website](https://quanblue.github.io/wiki-hub/) · [GitHub](https://github.com/QuanBlue/wiki-hub) · [Wiki](https://github.com/QuanBlue/wiki-hub/wiki) · [Demo & Screenshots](https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo)
 

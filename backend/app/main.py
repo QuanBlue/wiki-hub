@@ -16,6 +16,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.core.redis import close_redis
 from app.db.session import dispose_engine
+from app.modules.collab.room import collab_hub
 from app.services.browser import close_browser
 
 logger = get_logger(__name__)
@@ -42,6 +43,7 @@ TAGS_METADATA = [
     {"name": "roles", "description": "Roles and permission assignments."},
     {"name": "spaces", "description": "Top-level documentation areas."},
     {"name": "pages", "description": "Hierarchical documentation pages."},
+    {"name": "collab", "description": "Real-time collaborative page editing (Yjs CRDT)."},
     {"name": "revisions", "description": "Immutable page version history."},
     {"name": "comments", "description": "Page comments."},
     {"name": "shares", "description": "Sharing a page with people."},
@@ -66,6 +68,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     yield
     logger.info("shutdown")
+    await collab_hub.shutdown()
     await dispose_engine()
     await close_redis()
     await close_browser()

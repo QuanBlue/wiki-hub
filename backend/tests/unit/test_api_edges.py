@@ -277,17 +277,7 @@ async def test_simple_read_endpoints_and_backup_validation() -> None:
     search_service = Mock(
         search=AsyncMock(return_value=SimpleNamespace(query="wiki", pages=[], spaces=[]))
     )
-    result = await search.search(
-        _user(),
-        search_service,
-        q="wiki",
-        limit=5,
-        space=None,
-        author=None,
-        label=None,
-        type=None,
-        updated=None,
-    )
+    result = await search.search(_user(), search_service, q="wiki", limit=5)
     assert result.query == "wiki"
     assert search.get_search_service(Mock())
     assert attachments.get_storage()

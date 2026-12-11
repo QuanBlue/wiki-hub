@@ -64,7 +64,7 @@ export function ChatThemeDialog({
             type="button"
             onClick={() => setSelected(null)}
             className={cn(
-              "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+              "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
               selected === null
                 ? "border-primary bg-primary-subtle/70 text-primary font-semibold"
                 : "border-border hover:bg-surface-hover text-foreground",
@@ -88,7 +88,7 @@ export function ChatThemeDialog({
                 type="button"
                 onClick={() => setSelected(theme.key)}
                 className={cn(
-                  "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                  "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                   active
                     ? "border-primary bg-primary-subtle/70 text-primary font-semibold"
                     : "border-border hover:bg-surface-hover text-foreground",

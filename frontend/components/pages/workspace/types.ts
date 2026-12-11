@@ -43,4 +43,6 @@ export type SpaceWorkspaceProps = {
   isSystemAdmin?: boolean;
   /** Who is reading; enables the comments section under a page. */
   currentUser?: CommentsUser;
+  /** True while an administrator is impersonating another account. */
+  isImpersonating?: boolean;
 };

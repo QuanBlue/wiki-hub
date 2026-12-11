@@ -96,6 +96,7 @@ RUN apt-get update \
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/scripts/ws-proxy-server.mjs ./scripts/ws-proxy-server.mjs
 
 # Fills in the ONLYOFFICE URL placeholder a CI-built image carries (see the
 # comment above the build args); a no-op for an image built without one.
@@ -108,4 +109,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
     CMD curl -fsS http://localhost:3000/ >/dev/null || exit 1
 
 ENTRYPOINT ["wikihub-entrypoint"]
-CMD ["node", "server.js"]
+CMD ["node", "scripts/ws-proxy-server.mjs", "--standalone"]

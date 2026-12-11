@@ -85,7 +85,7 @@ export function ChatNicknamesDialog({
       <DialogContent
         title={t("messages.nicknamesTitle")}
         headerCentered
-        className="max-w-md rounded-2xl"
+        className="max-w-md"
       >
         <TooltipProvider delayDuration={250}>
           <ul className="max-h-96 space-y-1 overflow-y-auto pr-0.5">
@@ -100,7 +100,7 @@ export function ChatNicknamesDialog({
                 return (
                   <li
                     key={part.user.id}
-                    className="flex items-center gap-3 rounded-xl px-2.5 py-2"
+                    className="flex items-center gap-3 rounded-md px-2.5 py-2"
                   >
                     <ChatUserAvatar user={part.user} size="md" showOnline={false} />
                     <div className="relative min-w-0 flex-1">
@@ -124,7 +124,7 @@ export function ChatNicknamesDialog({
                             setEditingUserId(null);
                           }
                         }}
-                        className="bg-muted/85 text-foreground placeholder:text-muted-foreground h-10 w-full rounded-full px-4 pr-9 text-sm outline-none"
+                        className="bg-muted/85 text-foreground placeholder:text-muted-foreground h-10 w-full rounded-md px-3 pr-9 text-sm outline-none"
                       />
                       {draft ? (
                         <button
@@ -166,7 +166,7 @@ export function ChatNicknamesDialog({
 
               return (
                 <li key={part.user.id}>
-                  <div className="hover:bg-surface-hover flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-150">
+                  <div className="hover:bg-surface-hover flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150">
                     <button
                       type="button"
                       onClick={() => startEditing(part.user.id, current)}

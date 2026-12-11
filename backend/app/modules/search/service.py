@@ -28,7 +28,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import reduce
-from typing import Any, Literal
+from typing import Literal
 
 import sqlalchemy as sa
 from sqlalchemy import select, text
@@ -39,7 +39,6 @@ from sqlalchemy.orm import selectinload
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.core.logging import get_logger
 from app.core.redis import get_redis
-from app.models.attachment import PageAttachment
 from app.models.attachment_text import AttachmentText
 from app.models.page import WikiPage
 from app.models.permission import Permission
@@ -52,12 +51,6 @@ from app.modules.graph.extract import copy_key
 from app.modules.graph.neighbors import related_pages
 from app.modules.permissions.service import PermissionService
 from app.modules.search.chunking import _blocks
-from app.modules.search.filters import (
-    SearchFilters,
-    build_page_filter_clauses,
-    file_type_clause,
-    parse_search_query,
-)
 from app.modules.search.indexer import (
     SEARCH_INDEX_LOCK,
     semantic_tables_exist,
@@ -65,10 +58,11 @@ from app.modules.search.indexer import (
 )
 from app.modules.search.names import (
     COMPACT_SQL_PATTERN,
-    STRONG,
+    WORDS_INSIDE,
     best_name_score,
     compact,
     mentions_all_words,
+    name_score,
     name_words,
 )
 from app.modules.search.query import (
@@ -169,6 +163,8 @@ class SearchResultPage:
     #: The attached file the snippet was read from, when the match is in a file.
     file_id: uuid.UUID | None = None
     file_name: str | None = None
+    #: The title itself answers the query, rather than only the text of the page or its files.
+    title_match: bool = False
 
 
 @dataclass(slots=True)
@@ -239,7 +235,6 @@ class SearchResults:
     spaces: list[SearchResultSpace]
     #: Folded words and synonyms worth highlighting in the titles and snippets.
     terms: list[str] = field(default_factory=list)
-    filters: dict[str, Any] | None = None
     users: list[SearchResultUser] = field(default_factory=list)
 
 
@@ -281,57 +276,17 @@ class SearchService:
         #: Every active space, once read (see ``_active_spaces``).
         self._spaces_cache: list[Space] | None = None
 
-    async def search(
-        self,
-        query: str,
-        user: User,
-        limit: int = 20,
-        *,
-        filters: SearchFilters | None = None,
-        raw_query: str | None = None,
-    ) -> SearchResults:
-        parsed = parse_search_query(query)
-        if filters is not None:
-            effective_filters = filters
-            clean_query = query.strip()
-        else:
-            effective_filters = parsed.filters
-            clean_query = parsed.clean_query
-
-        effective_filters.viewer_id = user.id
-        display_query = (raw_query or query).strip()
-
-        if not clean_query and effective_filters.is_empty:
-            return SearchResults(query=display_query, pages=[], spaces=[])
+    async def search(self, query: str, user: User, limit: int = 20) -> SearchResults:
+        """People, spaces and pages answering ``query``; pages named by it come first."""
+        query = query.strip()
+        if not query:
+            return SearchResults(query=query, pages=[], spaces=[])
 
         permissions = PermissionService(self.session)
-        # "space:dms1" and "author:quan" name a space or a person however they were typed.
-        await self._resolve_filters(effective_filters)
-
-        # 1. Spaces. Only worth listing when no page-only filter (type, label, author) is set.
-        space_results: list[SearchResultSpace] = []
-        if not (effective_filters.types or effective_filters.labels or effective_filters.authors):
-            space_results = await self._match_spaces(
-                clean_query, user, min(limit, _SPACE_LIMIT), permissions, effective_filters
-            )
-
-        # 2. People: a name typed on its own, without filters about pages.
-        user_results: list[SearchResultUser] = []
-        if clean_query and effective_filters.is_empty:
-            user_results = await self._match_users(clean_query)
-
-        page_results, terms = await self._search_pages(
-            clean_query, user, limit, permissions, filters=effective_filters
-        )
-
-        return SearchResults(
-            query=display_query,
-            pages=page_results,
-            spaces=space_results,
-            terms=terms,
-            filters=effective_filters.to_dict() if not effective_filters.is_empty else None,
-            users=user_results,
-        )
+        spaces = await self._match_spaces(query, user, min(limit, _SPACE_LIMIT), permissions)
+        users = await self._match_users(query)
+        pages, terms = await self._search_pages(query, user, limit, permissions, titles_first=True)
+        return SearchResults(query=query, pages=pages, spaces=spaces, terms=terms, users=users)
 
     # ----------------------------------------------------------- spaces, people
 
@@ -357,9 +312,8 @@ class SearchService:
         user: User,
         limit: int,
         permissions: PermissionService,
-        filters: SearchFilters,
     ) -> list[SearchResultSpace]:
-        """The spaces ``query`` (or a ``space:`` filter) names, best match first.
+        """The spaces ``query`` names, best match first.
 
         A space is matched by its key and name however they are typed (see ``names``), by a
         description holding every typed word, or by one word of a longer question naming it
@@ -368,23 +322,13 @@ class SearchService:
         """
         spaces = await self._active_spaces()
         scored: list[tuple[float, Space]] = []
-        if filters.spaces:
-            wanted = {i for ids in filters.space_ids if ids for i in ids}
-            for space in spaces:
-                raw = any(
-                    space.key.lower() == value.lower() or value.lower() in space.name.lower()
-                    for value in filters.spaces
-                )
-                if space.id in wanted or raw:
-                    scored.append((max(_space_score(v, space) for v in filters.spaces), space))
-        elif query:
-            tokens = {t for t in name_words(query) if len(t) >= 3}
-            for space in spaces:
-                score = _space_score(query, space)
-                if not score and any(_names_space(t, space.key, space.name) for t in tokens):
-                    score = _SPACE_NAMED_SCORE
-                if score:
-                    scored.append((score, space))
+        tokens = {t for t in name_words(query) if len(t) >= 3}
+        for space in spaces:
+            score = _space_score(query, space)
+            if not score and any(_names_space(t, space.key, space.name) for t in tokens):
+                score = _SPACE_NAMED_SCORE
+            if score:
+                scored.append((score, space))
         scored.sort(key=lambda item: (-item[0], item[1].name.lower()))
         found: list[SearchResultSpace] = []
         for _score, space in scored:
@@ -476,73 +420,7 @@ class SearchService:
             for _score, member in scored[:limit]
         ]
 
-    async def _resolve_filters(self, filters: SearchFilters) -> None:
-        """Fill ``space_ids`` and ``author_ids``: what each ``space:``/``author:`` value names.
-
-        Only a close match counts ("space:dms1" is the space "DMS 1.0", not every space that
-        shares a word with it). A value that names nothing keeps the plain match it always had.
-        """
-        if filters.spaces:
-            spaces = await self._active_spaces()
-            filters.space_ids = []
-            for value in filters.spaces:
-                ids = [s.id for s in spaces if _space_score(value, s, descriptions=False) >= STRONG]
-                filters.space_ids.append(ids or None)
-        if filters.authors:
-            filters.author_ids = []
-            for value in filters.authors:
-                people = await self._user_candidates(value, _USER_CANDIDATES)
-                ids = [
-                    p.id
-                    for p in people
-                    if best_name_score(value, p.username, p.full_name) >= STRONG
-                ]
-                filters.author_ids.append(ids or None)
-
     # ------------------------------------------------------------------ pages
-
-    async def _filter_only_pages(
-        self,
-        user: User,
-        limit: int,
-        permissions: PermissionService,
-        filters: SearchFilters,
-        filter_clauses: list[sa.ColumnElement[bool]],
-    ) -> list[SearchResultPage]:
-        """Pages matching the filters alone, newest first."""
-        stmt = (
-            select(WikiPage)
-            .options(selectinload(WikiPage.space), selectinload(WikiPage.created_by))
-            .join(Space, WikiPage.space_id == Space.id)
-            .where(Space.status == SpaceStatus.active, *filter_clauses)
-            .order_by(WikiPage.updated_at.desc())
-            .limit(limit * _OVERFETCH)
-        )
-        recent = list((await self.session.execute(stmt)).scalars().all())
-        matching_attachments = await self._matching_files([p.id for p in recent], filters)
-
-        hits: list[SearchResultPage] = []
-        for page in recent:
-            if not await permissions.can_view_page(page, user):
-                continue
-            att = matching_attachments.get(page.id)
-            snippet = extract_snippet(page.content, "", max_len=140)
-            hits.append(
-                SearchResultPage(
-                    id=page.id,
-                    title=page.title,
-                    slug=page.slug,
-                    space_key=page.space.key,
-                    space_name=page.space.name,
-                    snippet=snippet,
-                    updated_at=page.updated_at,
-                    file_id=att.id if att else None,
-                    file_name=att.filename if att else None,
-                )
-            )
-            if len(hits) >= limit:
-                break
-        return hits
 
     async def _search_pages(
         self,
@@ -550,15 +428,14 @@ class SearchService:
         user: User,
         limit: int,
         permissions: PermissionService,
-        filters: SearchFilters | None = None,
+        *,
+        titles_first: bool = False,
     ) -> tuple[list[SearchResultPage], list[str]]:
-        filter_clauses = build_page_filter_clauses(WikiPage, filters) if filters else []
+        """The pages ``user`` may read that answer ``query``, and the words to highlight.
 
-        # No free text, only filters (e.g. ``space:ENG`` or ``type:pdf``): list what they match.
-        if not query and filters and not filters.is_empty:
-            hits = await self._filter_only_pages(user, limit, permissions, filters, filter_clauses)
-            return hits, []
-
+        ``titles_first``: pages whose title answers the query come before those that only
+        mention it, however well they do - what someone looking a page up by name expects.
+        """
         started = time.perf_counter()
         wanted = limit * _OVERFETCH
         concepts = build_concepts(query)
@@ -573,12 +450,10 @@ class SearchService:
         keyword_seconds = semantic_seconds = 0.0
         try:
             mark = time.perf_counter()
-            ranked = await self._keyword_pages(
-                query, concepts, wanted, filter_clauses=filter_clauses
-            )
-            files = await self._file_hits(query, concepts, wanted, filters=filters)
+            ranked = await self._keyword_pages(query, concepts, wanted)
+            files = await self._file_hits(query, concepts, wanted)
             in_spaces = await self._named_space_pages(query, concepts, wanted)
-            by_name = await self._compact_title_pages(query, wanted, filter_clauses)
+            by_name = await self._compact_title_pages(query, wanted)
             keyword_seconds = time.perf_counter() - mark
             mark = time.perf_counter()
             semantic = await self._semantic_hits(embedding, wanted, config)
@@ -614,7 +489,6 @@ class SearchService:
                     .where(
                         WikiPage.id.in_(order),
                         Space.status == SpaceStatus.active,
-                        *filter_clauses,
                     )
                 )
             )
@@ -622,7 +496,15 @@ class SearchService:
             .all()
         }
 
-        extra_atts = await self._matching_files(list(pages), filters)
+        title_scores: dict[uuid.UUID, float] = {}
+        if titles_first:
+            title_scores = {
+                page_id: score
+                for page_id, page in pages.items()
+                if (score := _title_score(query, concepts, page.title))
+            }
+            # A stable sort: pages whose titles fit equally well keep the order found above.
+            order = sorted(order, key=lambda page_id: -title_scores.get(page_id, 0.0))
 
         results: list[SearchResultPage] = []
         for page_id in order:
@@ -642,8 +524,6 @@ class SearchService:
                 # that matched, which is what explains the result.
                 snippet = _passage_snippet(passage)
 
-            shown_file = file_ref or extra_atts.get(page.id)
-
             results.append(
                 SearchResultPage(
                     id=page.id,
@@ -653,8 +533,9 @@ class SearchService:
                     space_name=page.space.name,
                     snippet=snippet,
                     updated_at=page.updated_at,
-                    file_id=shown_file.id if shown_file else None,
-                    file_name=shown_file.filename if shown_file else None,
+                    file_id=file_ref.id if file_ref else None,
+                    file_name=file_ref.filename if file_ref else None,
+                    title_match=page.id in title_scores,
                 )
             )
             if len(results) >= limit:
@@ -1150,16 +1031,14 @@ class SearchService:
         query: str,
         concepts: list[Concept],
         wanted: int,
-        filter_clauses: list[sa.ColumnElement[bool]] | None = None,
     ) -> _Ranked:
         """Ranked keyword matches, then plain substring matches to fill the rest."""
         ranked = _Ranked(weights={t: 1.0 for c in concepts for t in c.terms()})
-        extra_where = filter_clauses or []
         try:
             # A savepoint: a database without the search objects raises here,
             # and that must not poison the surrounding transaction.
             async with self.session.begin_nested():
-                ranked = await self._ranked(query, concepts, wanted, filter_clauses=extra_where)
+                ranked = await self._ranked(query, concepts, wanted)
         except SQLAlchemyError:
             ranked.degraded = True
             logger.warning(
@@ -1176,7 +1055,6 @@ class SearchService:
                         Space.status == SpaceStatus.active,
                         ilike_contains(WikiPage.title, query)
                         | ilike_contains(WikiPage.content, query),
-                        *extra_where,
                     )
                     .limit(wanted)
                 )
@@ -1191,10 +1069,8 @@ class SearchService:
         query: str,
         concepts: list[Concept],
         wanted: int,
-        filter_clauses: list[sa.ColumnElement[bool]] | None = None,
     ) -> _Ranked:
         active = Space.status == SpaceStatus.active
-        extra_where = filter_clauses or []
         title_key = sa.func.wh_title_key(WikiPage.title)
         key_text = fold(query).strip()
         contains_title = title_key.like(f"%{like_escape(key_text)}%", escape="\\")
@@ -1247,7 +1123,7 @@ class SearchService:
             await self.session.execute(
                 select(WikiPage.id, in_body.label("body_weight"), contains_title.label("whole"))
                 .join(Space, WikiPage.space_id == Space.id)
-                .where(active, sa.or_(*matches), *extra_where)
+                .where(active, sa.or_(*matches))
                 .order_by(score.desc(), WikiPage.updated_at.desc())
                 .limit(wanted)
             )
@@ -1268,33 +1144,11 @@ class SearchService:
             ids=[row[0] for row in rows], weights=term_weights, best_coverage=min(best, 1.0)
         )
 
-    async def _matching_files(
-        self, page_ids: list[uuid.UUID], filters: SearchFilters | None
-    ) -> dict[uuid.UUID, PageAttachment]:
-        """``page id -> an attached file of a ``type:`` the user asked for``, if any."""
-        types = [t for t in (filters.types if filters else []) if t != "page"]
-        if not types or not page_ids:
-            return {}
-        stmt = select(PageAttachment).where(
-            PageAttachment.page_id.in_(page_ids),
-            sa.or_(
-                *(
-                    file_type_clause(PageAttachment.filename, PageAttachment.content_type, t)
-                    for t in types
-                )
-            ),
-        )
-        found: dict[uuid.UUID, PageAttachment] = {}
-        for att in (await self.session.execute(stmt)).scalars().all():
-            found.setdefault(att.page_id, att)
-        return found
-
     async def _file_hits(
         self,
         query: str,
         concepts: list[Concept],
         wanted: int,
-        filters: SearchFilters | None = None,
     ) -> dict[uuid.UUID, FileHit]:
         """``page id -> its best matching attached file``, best page first.
 
@@ -1326,20 +1180,12 @@ class SearchService:
                         for q, (_, w) in zip(queries, live, strict=True)
                     ),
                 )
-                file_where: list[sa.ColumnElement[bool]] = [
+                file_where = [
                     Space.status == SpaceStatus.active,
                     AttachmentText.status == "ok",
                     _FILE_VECTOR.op("@@")(any_idea),
                     held >= _MIN_COVERAGE * total_weight,
                 ]
-                if filters:
-                    # Types apply to the attached file itself, the rest to its page.
-                    for ext in filters.types:
-                        if ext != "page":
-                            file_where.append(file_type_clause(AttachmentText.filename, None, ext))
-                    file_where.extend(
-                        build_page_filter_clauses(WikiPage, filters, include_types=False)
-                    )
                 rows = (
                     await self.session.execute(
                         select(
@@ -1431,7 +1277,6 @@ class SearchService:
         self,
         query: str,
         wanted: int,
-        filter_clauses: list[sa.ColumnElement[bool]] | None = None,
     ) -> list[uuid.UUID]:
         """Pages whose title holds the query once both are squashed: "DMS10", "dms_1" or
         "dms 1" for "dms1.0 overview".
@@ -1457,7 +1302,6 @@ class SearchService:
                             .where(
                                 Space.status == SpaceStatus.active,
                                 squashed.like(f"%{like_escape(typed)}%", escape="\\"),
-                                *(filter_clauses or []),
                             )
                             .order_by(
                                 sa.case(
@@ -1650,11 +1494,29 @@ def _squashed_sql(folded: sa.ColumnElement[str]) -> sa.ColumnElement[str]:
     )
 
 
-def _space_score(query: str, space: Space, *, descriptions: bool = True) -> float:
-    """How well ``query`` names ``space``: by its key or name however typed, else (with
-    ``descriptions``) by a description holding every typed word. 0 when it does not."""
+def _title_score(query: str, concepts: list[Concept], title: str) -> float:
+    """How well a page's title answers ``query``: 0 when only the page's text can.
+
+    The title holds what was typed, however it was typed (see ``names``), or every idea of it
+    in either language ("tài khoản" for "Account NovaCloud"). A loose likeness does not count.
+    """
+    score = name_score(query, title)
+    if score >= WORDS_INSIDE:
+        return score
+    words = f" {' '.join(name_words(title))} "
+    if concepts and all(
+        f" {' '.join(c.words)}" in words or any(f" {' '.join(s)} " in words for s in c.synonyms)
+        for c in concepts
+    ):
+        return WORDS_INSIDE
+    return 0.0
+
+
+def _space_score(query: str, space: Space) -> float:
+    """How well ``query`` names ``space``: by its key or name however typed, else by a
+    description holding every typed word. 0 when it does not."""
     score = best_name_score(query, space.key, space.name)
-    if not score and descriptions and mentions_all_words(query, space.description or ""):
+    if not score and mentions_all_words(query, space.description or ""):
         score = _SPACE_DESCRIPTION_SCORE
     return score
 

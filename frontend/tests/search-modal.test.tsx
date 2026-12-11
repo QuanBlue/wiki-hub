@@ -134,16 +134,17 @@ describe("SearchModal", () => {
     // A person without a full name is shown by their username.
     expect(screen.getAllByText("bot.dms").length).toBeGreaterThan(0);
 
-    // Space first, then people, in keyboard order: two steps down is the second person.
+    // People first in keyboard order, ahead of the space: one step down is the second person.
     const input = screen.getByPlaceholderText("Search WikiHub...");
-    const personButtons = screen.getAllByRole("button").filter((btn) => btn.textContent?.includes("Quân"));
-    if (personButtons[0]) {
-      fireEvent.mouseEnter(personButtons[0]);
-      fireEvent.click(personButtons[0]);
-    }
+    const headings = screen.getAllByText(/^(People|Spaces) \(/).map((node) => node.textContent);
+    expect(headings).toEqual(["People (2)", "Spaces (1)"]);
+    const quan = screen
+      .getAllByRole("button")
+      .find((button) => button.textContent?.includes("@quannv"));
+    fireEvent.mouseEnter(quan!);
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(navigate).toHaveBeenCalledWith("/users/quannv");
+    expect(navigate).toHaveBeenCalledWith("/users/bot.dms");
   });
 
   it("marks a name typed with other breaks than the stored one", async () => {
@@ -479,16 +480,50 @@ describe("SearchModal", () => {
     expect(navigate).toHaveBeenCalledWith("/help");
   });
 
-  it("shows quick filter options in empty state and inserts prefix on click", async () => {
+  it("lists pages named by the query before the ones that only mention it", async () => {
+    mocked.get.mockResolvedValue({
+      ...RESULTS,
+      spaces: [],
+      pages: [
+        { ...RESULTS.pages[0]!, title_match: true },
+        { ...RESULTS.pages[1]!, title_match: false },
+      ],
+    });
     const actor = userEvent.setup();
     render(<Harness />);
-    expect(screen.getByText("Quick filters:")).toBeInTheDocument();
-
-    const spaceChip = screen.getByRole("button", { name: /^space:/ });
-    await actor.click(spaceChip);
-
     const input = screen.getByPlaceholderText("Search WikiHub...");
-    expect(input).toHaveValue("space:");
+    await actor.type(input, "ops");
+
+    expect(await screen.findByText("Pages (1)")).toBeInTheDocument();
+    expect(screen.getByText("Found in page content (1)")).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(navigate).toHaveBeenCalledWith("/spaces/OPS/pages/no%20snippet");
+  });
+
+  it("offers the Help guides named by a plain search, after the app pages", async () => {
+    mocked.get.mockResolvedValue({ query: "change password", spaces: [], pages: [] });
+    const actor = userEvent.setup();
+    render(<Harness user={USER} />);
+    await actor.type(screen.getByPlaceholderText("Search WikiHub..."), "change password");
+
+    const guides = await screen.findByText("Help guides", {}, { timeout: 5000 });
+    const goTo = screen.getByText("Go to");
+    expect(
+      goTo.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("offers no filters, and searches a former filter as plain text", async () => {
+    const actor = userEvent.setup();
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: /^(space|author|label|type):/ })).toBeNull();
+
+    await actor.type(screen.getByPlaceholderText("Search WikiHub..."), "author:qa");
+    await waitFor(() =>
+      expect(mocked.get).toHaveBeenCalledWith("/api/v1/search?q=author%3Aqa"),
+    );
+    expect(screen.queryByText("Author:")).toBeNull();
   });
 
   it("opens with a query from another part of the app", async () => {
@@ -517,37 +552,5 @@ describe("SearchModal", () => {
     expect(screen.getByTestId("state")).toHaveTextContent("closed");
     expect((opened.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ initialTab: "search" });
     window.removeEventListener(CHEAT_SHEET_OPEN_EVENT, opened);
-  });
-
-  it("labels author, type and updated search filters", async () => {
-    const actor = userEvent.setup();
-    render(<Harness />);
-    await actor.type(
-      screen.getByPlaceholderText("Search WikiHub..."),
-      "author:alice type:pdf updated:2026-11-01",
-    );
-    expect(screen.getByText("Author:")).toBeInTheDocument();
-    expect(screen.getByText("File type:")).toBeInTheDocument();
-    expect(screen.getByText("Updated:")).toBeInTheDocument();
-  });
-
-  it("renders active filter badges when typing filters and allows removing them", async () => {
-    const actor = userEvent.setup();
-    render(<Harness />);
-    const input = screen.getByPlaceholderText("Search WikiHub...");
-    await actor.type(input, "space:ENG label:runbook deployment");
-
-    expect(screen.getByText("Space:")).toBeInTheDocument();
-    expect(screen.getByText("ENG")).toBeInTheDocument();
-    expect(screen.getByText("Label:")).toBeInTheDocument();
-    expect(screen.getByText("runbook")).toBeInTheDocument();
-
-    // Click remove button on space:ENG badge
-    const removeButtons = screen.getAllByRole("button", { name: "Remove filter" });
-    await actor.click(removeButtons[0]!);
-
-    expect(input).toHaveValue("label:runbook deployment");
-    expect(screen.queryByText("ENG")).not.toBeInTheDocument();
-    expect(screen.getByText("runbook")).toBeInTheDocument();
   });
 });

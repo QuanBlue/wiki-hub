@@ -43,7 +43,7 @@ Resumable chunked import of Confluence XML and HTML space exports, plus offline 
 <tr>
 <td width="33%" valign="top">
 <h4>Fine-grained Access Control</h4>
-Open or Restricted spaces, group/user grants, page-level inheritance, Effective Permissions checker, Argon2id, and TOTP 2FA.
+Open or Restricted spaces, group/user grants, page-level inheritance, Effective Permissions checker, Argon2id, and TOTP &amp; email OTP 2FA.
 </td>
 <td width="33%" valign="top">
 <h4>Optional AI Assistant &amp; RAG</h4>
@@ -52,6 +52,20 @@ BYO OpenAI-compatible endpoint or self-hosted Ollama for cited Q&amp;A, streamin
 <td width="33%" valign="top">
 <h4>Deploy Anywhere</h4>
 One-command Docker Compose, prebuilt GHCR images, or the Kubernetes Helm chart on Artifact Hub.
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+<h4>Real-Time Team Messaging</h4>
+1-on-1 and group chat from the top bar, floating dock, or <code>/messages</code> — with polls, <code>@mentions</code>, Wiki cards, and 14 flat SVG themes.
+</td>
+<td width="33%" valign="top">
+<h4>Search, Knowledge Graph &amp; Slides</h4>
+<code>Ctrl</code>/<code>⌘</code>+<code>K</code> accent-insensitive EN/VI search, interactive space knowledge maps, Content Health reports, and <code>:present</code> slides.
+</td>
+<td width="33%" valign="top">
+<h4>Bilingual EN/VI &amp; Branding</h4>
+Instant EN/VI switching, custom colour palettes &amp; logos, editable sign-in pages, 26 welcome effects, and 35+ seasonal festivals.
 </td>
 </tr>
 </table>
@@ -86,6 +100,7 @@ One-command Docker Compose, prebuilt GHCR images, or the Kubernetes Helm chart o
 | I want to | English | Tiếng Việt |
 |---|---|---|
 | Explore every feature | [Features](Features) | [Trang chủ](VI-Trang-Chu) |
+| Use real-time 1-on-1 &amp; group messaging | [Real-Time Team Messaging](Features#real-time-team-messaging) | [Nhắn tin trực tiếp &amp; Nhóm chat](VI-Huong-Dan-Su-Dung#nhắn-tin-trực-tiếp--nhóm-chat) |
 | Run WikiHub locally in 2 minutes | [Getting Started](Getting-Started) | [Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung) |
 | Deploy with Docker Compose or Kubernetes Helm | [Installation](Installation) | [Quản trị &amp; Triển khai](VI-Quan-Tri-va-Trien-Khai) |
 | Set environment variables &amp; secrets | [Configuration](Configuration) | [Quản trị &amp; Triển khai](VI-Quan-Tri-va-Trien-Khai) |

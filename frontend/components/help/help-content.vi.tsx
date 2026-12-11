@@ -43,7 +43,9 @@ export const sectionsVi: HelpSection[] = [
           <strong>Mọi người</strong>: gõ một phần họ tên hoặc username, có dấu hay không dấu,
           theo thứ tự nào cũng được (<Code>quan nguyen</Code> tìm ra{" "}
           <Code>Nguyễn Văn Quân</Code>), rồi nhấn <Kbd>Enter</Kbd> để mở trang cá nhân của họ.
-          Khi trong ô đã có bộ lọc thì không liệt kê người. Bạn có thể gõ cả một câu
+          Kết quả xếp <strong>theo tên trước</strong>: người, trang của ứng dụng, hướng dẫn Help,
+          space và page có tiêu đề khớp, rồi mới đến các page chỉ nhắc tới từ bạn gõ ở mục{" "}
+          <strong>Tìm thấy trong nội dung page</strong>. Bạn có thể gõ cả một câu
           hỏi, ví dụ <Code>ip của Kestrel Atlas là bao nhiêu?</Code> - các từ đệm sẽ bị bỏ
           qua. Từ càng hiếm càng quan trọng (trong <Code>tài khoản cloud của nord</Code> thì
           từ <Code>nord</Code> quyết định), khớp ở <strong>tiêu đề</strong> được cộng thêm
@@ -54,15 +56,9 @@ export const sectionsVi: HelpSection[] = [
           viên đã đặt <strong>Tìm kiếm theo ý nghĩa</strong> (xem Trợ lý AI), tìm kiếm còn tìm trang
           theo <strong>ý nghĩa</strong>, kể cả khi không trùng từ nào với bạn gõ. Nó cũng tìm
           trong tên tệp đính kèm và nội dung tệp đính kèm (PDF, Word, Excel, PowerPoint, HTML, text),
-          và chỉ hiển thị những kết quả bạn có quyền xem. Bạn có thể lọc nhanh trực tiếp trong ô tìm kiếm
-          với các cú pháp: <Code>space:KEY</Code> (ví dụ <Code>space:ENG</Code>, hoặc tên space
-          gõ gần đúng như <Code>space:dms_1</Code>),{" "}
-          <Code>author:tên</Code> (ví dụ <Code>author:john</Code>, hoặc một phần họ tên không
-          dấu như <Code>author:quan</Code>),{" "}
-          <Code>label:nhãn</Code> (ví dụ <Code>label:runbook</Code>; chỉ khớp nhãn riêng của bạn),{" "}
-          <Code>type:định_dạng</Code> (ví dụ <Code>type:pdf</Code>), và{" "}
-          <Code>updated:khoảng_thời_gian</Code> (ví dụ <Code>updated:&gt;2026-01</Code>).
-          Tìm kiếm cũng liệt kê <strong>các trang của ứng dụng</strong> ở mục <strong>Đi tới</strong> -
+          và chỉ hiển thị những kết quả bạn có quyền xem.
+          Tìm kiếm cũng liệt kê <strong>các trang của ứng dụng</strong> ở mục <strong>Đi tới</strong> và các{" "}
+          <strong>hướng dẫn trong Help</strong> gần nhất -
           gõ <Code>đổi mật khẩu</Code> để mở thẳng form mật khẩu trong tài khoản, hoặc{" "}
           <Code>quản lý user</Code> để tới Quản trị &gt; Users. Bắt đầu bằng <Code>:</Code> để dùng lệnh: <Code>:help</Code> mở trang hướng dẫn này (thêm chữ, như <Code>:help đổi mật khẩu</Code>, để tìm trong các hướng dẫn), <Code>:present</Code> biến trang đang xem thành bộ slide thuyết trình toàn màn hình, <Code>:account</Code>, <Code>:password</Code>, <Code>:users</Code>, <Code>:chat</Code>, và <Code>:ask câu hỏi</Code> để nhờ AI trả lời. Lối tắt Quản trị chỉ hiện khi tài khoản
           của bạn được phép mở.
@@ -586,6 +582,14 @@ export const sectionsVi: HelpSection[] = [
       "chia sẻ trang",
       "đã xem",
       "đang nhập",
+      "bình chọn",
+      "poll",
+      "mention",
+      "thông báo desktop",
+      "chủ đề",
+      "biệt danh",
+      "ghim",
+      "chuyển tiếp",
     ],
     body: (
       <>
@@ -598,14 +602,17 @@ export const sectionsVi: HelpSection[] = [
             <strong>Nút Tin nhắn &amp; khung chat nổi</strong>: bấm biểu tượng tin nhắn cạnh chuông
             thông báo trên thanh đầu trang để xem các cuộc trò chuyện gần đây, lọc theo{" "}
             <Code>Tất cả</Code>, <Code>Chưa đọc</Code> hoặc <Code>Nhóm</Code>, tìm đồng nghiệp,
-            bật/tắt âm thanh chuông báo hoặc tạo hội thoại mới. Mở một cuộc trò chuyện sẽ bật khung
-            chat nổi ở góc dưới bên phải (có thể thu gọn thành bong bóng ảnh đại diện).
+            bật/tắt âm thanh chuông báo, thông báo desktop hoặc tạo hội thoại mới. Mở một cuộc trò
+            chuyện sẽ bật khung chat nổi ở góc dưới bên phải (có thể thu gọn thành bong bóng ảnh đại
+            diện; menu cài đặt mở ra phía ngoài bên trái khung chat).
           </li>
           <li>
             <strong>Không gian /messages đầy đủ</strong>: mở mục <strong>Tin nhắn</strong> ở thanh
             bên trái, bấm <strong>Mở toàn bộ Messenger</strong>, hoặc gõ <Kbd>:messages</Kbd> trong
-            Tìm kiếm nhanh để dùng giao diện 3 cột kèm tìm kiếm toàn văn, kho ảnh/tệp đã chia sẻ và
-            quản lý nhóm.
+            Tìm kiếm nhanh để dùng giao diện 3 thẻ cân đối (danh sách hội thoại, dòng tin nhắn với
+            tiêu đề bấm thẳng tới trang cá nhân, và cột thông tin cố định bên phải kèm 3 nút tròn{" "}
+            <strong>Trang cá nhân</strong>, <strong>Tắt thông báo</strong>,{" "}
+            <strong>Tìm kiếm</strong>, kho ảnh/tệp và quản lý nhóm).
           </li>
           <li>
             <strong>Hồ sơ người dùng</strong>: bấm nút <strong>Nhắn tin</strong> ngay trên thẻ xem
@@ -617,24 +624,32 @@ export const sectionsVi: HelpSection[] = [
             trưởng nhóm rời đi).
           </li>
           <li>
-            <strong>Ảnh, tệp đính kèm, liên kết &amp; trang Wiki</strong>: đính kèm nhiều ảnh/tệp
-            (tối đa 5 MB mỗi tệp) bằng nút kẹp giấy, kéo-thả hoặc dán <Kbd>Ctrl+V</Kbd>, xem ảnh
-            phóng to, tự động hiển thị thẻ xem trước liên kết web, và chia sẻ thẻ trang Wiki (quyền
-            xem trang luôn được kiểm tra theo từng người nhận để bảo mật nội dung riêng tư).
+            <strong>Bình chọn (Polls), ảnh, tệp đính kèm, liên kết &amp; trang Wiki</strong>: bấm nút{" "}
+            <Code>+</Code> ở ô nhập để <strong>Tạo cuộc thăm dò ý kiến</strong> (chọn 1 hoặc nhiều
+            đáp án, cho phép thành viên thêm lựa chọn, xem avatar người bình chọn và đóng bình
+            chọn); đính kèm nhiều ảnh/tệp (tối đa 5 MB mỗi tệp) bằng nút kẹp giấy, kéo-thả hoặc dán{" "}
+            <Kbd>Ctrl+V</Kbd>; xem ảnh phóng to; hiển thị thẻ xem trước liên kết gọn cho đường dẫn
+            web; và chia sẻ thẻ trang Wiki (quyền xem trang luôn được kiểm tra theo từng người nhận
+            để bảo mật nội dung riêng tư).
           </li>
           <li>
-            <strong>Cảm xúc, trả lời, ghim, chuyển tiếp, sửa &amp; thu hồi</strong>: thả cảm xúc{" "}
-            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, trích dẫn trả lời và nhảy tới tin gốc, ghim tin nhắn
-            quan trọng lên đầu đoạn chat, chuyển tiếp tin nhắn sang người dùng hoặc nhóm khác, chỉnh
-            sửa tin đã gửi hoặc thu hồi tin nhắn (xóa luôn tệp đã tải lên). Trạng thái trực tuyến,
-            đang nhập và ảnh đại diện đã xem kèm thời điểm đọc cập nhật theo thời gian thực.
+            <strong>@mention, cảm xúc, trả lời, ghim, chuyển tiếp, sửa &amp; thu hồi</strong>: gõ{" "}
+            <Code>@</Code> để nhắc tên thành viên (thông báo nhắc tên xuyên qua tắt tiếng để đổ
+            chuông, tự bật khung chat và thông báo desktop; nhấn vào <Code>@tên</Code> để mở thẻ hồ
+            sơ cá nhân), thả cảm xúc gọn ở góc bong bóng với <Code>👍 ❤️ 😂 😮 😢 😡</Code>, trích
+            dẫn trả lời và nhảy tới tin gốc, ghim tin nhắn quan trọng lên đầu đoạn chat, chuyển tiếp
+            tin nhắn sang người dùng hoặc nhóm khác, chỉnh sửa tin đã gửi hoặc thu hồi tin nhắn (xóa
+            luôn tệp đã tải lên). Trạng thái trực tuyến, đang nhập và ảnh đại diện đã xem kèm thời
+            điểm đọc cập nhật theo thời gian thực.
           </li>
           <li>
-            <strong>Chủ đề, biệt danh, tắt thông báo &amp; quyền bật/tắt</strong>: tùy chỉnh chủ đề
-            màu sắc và biệt danh thành viên ngay từ badge tiêu đề khung chat mini hoặc cột thông tin
-            bên phải, hoặc tắt tiếng thông báo theo 15 phút, 1 giờ, 8 giờ, 24 giờ hoặc cho tới khi
-            bật lại. Quản trị viên có thể bật/tắt tính năng nhắn tin trong{" "}
-            <em>Quản trị &rarr; Cài đặt</em>, và nhắn tin bị chặn khi đang giả lập tài khoản khác.
+            <strong>Chủ đề SVG phẳng, biệt danh, tắt thông báo &amp; quyền bật/tắt</strong>: tùy
+            chỉnh hội thoại với 14 chủ đề màu phẳng kèm nền họa tiết SVG vẽ vector không dùng gradient
+            (mặc định chat 1-1 thừa hưởng theme hiệu ứng chào mừng của đối phương), chỉnh sửa biệt
+            danh thành viên trực tiếp theo từng dòng, hoặc tắt tiếng thông báo theo 15 phút, 1 giờ,
+            8 giờ, 24 giờ hoặc cho tới khi bật lại. Quản trị viên có thể bật/tắt tính năng nhắn tin
+            trong <em>Quản trị &rarr; Cài đặt</em>, và nhắn tin bị chặn khi đang giả lập tài khoản
+            khác.
           </li>
         </ul>
       </>
@@ -1335,9 +1350,9 @@ export const sectionsVi: HelpSection[] = [
             <strong>Keyboard shortcuts</strong>: mọi phím tắt, đúng như bạn đã đặt.
           </li>
           <li>
-            <strong>Search syntax</strong>: các bộ lọc gõ được trong hộp tìm kiếm, như{" "}
-            <Code>space:KEY</Code> hay <Code>author:</Code>, kèm nút <strong>Try now</strong> để chạy
-            thử một cái.
+            <strong>Search syntax</strong>: các lệnh gõ được trong hộp tìm kiếm, như{" "}
+            <Code>:ask</Code> hay <Code>:help</Code>, kèm nút <strong>Try now</strong> để chạy thử
+            một lệnh.
           </li>
           <li>
             <strong>Editor commands (/)</strong>: menu dấu gạch chéo chèn được những gì.
@@ -2178,6 +2193,69 @@ export const sectionsVi: HelpSection[] = [
     ),
   },
   {
+    id: "realtime-collaboration",
+    title: "Đồng soạn thảo thời gian thực",
+    category: "Writing",
+    description:
+      "Cùng đồng nghiệp chỉnh sửa một trang wiki đồng thời với con trỏ trực tiếp, bản nháp chung và tự động ghi nhận đồng tác giả.",
+    keywords: [
+      "đồng soạn thảo",
+      "collaborative editing",
+      "thời gian thực",
+      "bản nháp chung",
+      "con trỏ",
+      "xuất bản",
+      "đồng tác giả",
+      "yjs",
+    ],
+    body: (
+      <>
+        <p>
+          Khi quản trị viên bật tính năng đồng soạn thảo, việc nhấn{" "}
+          <strong>Chỉnh sửa</strong> sẽ đưa bạn vào phiên làm việc chung theo thời
+          gian thực của trang. Cả tiêu đề và nội dung trình soạn thảo trực quan
+          được đồng bộ tức thì giữa mọi người đang sửa, trong khi người đọc vẫn xem
+          bản đã xuất bản ổn định.
+        </p>
+
+        <ul className="mt-3 list-disc pl-5 space-y-2 text-sm">
+          <li>
+            <strong>Con trỏ trực tiếp &amp; Nhảy tới con trỏ</strong>: mỗi người đang
+            sửa được gán một màu riêng cho con trỏ và vùng chọn. Nhấn vào ảnh đại
+            diện của đồng nghiệp trên thanh hiện diện để cuộn ngay tới vị trí con trỏ
+            của họ.
+          </li>
+          <li>
+            <strong>Bản nháp chung (Shared Live Draft)</strong>: thay đổi vẫn được
+            giữ trong bản nháp chung chưa xuất bản kể cả khi bạn nhấn{" "}
+            <Code>Đóng</Code>. Khi còn chỉnh sửa chưa xuất bản, người có quyền sửa
+            xem trang sẽ thấy banner <em>Có bản nháp đồng soạn thảo chưa xuất bản</em>{" "}
+            kèm nút <strong>Tiếp tục sửa</strong> và <strong>Hủy bản nháp</strong>.
+          </li>
+          <li>
+            <strong>Xuất bản &amp; Đồng tác giả</strong>: nhấn <Code>Xuất bản</Code>{" "}
+            tạo một phiên bản sạch trong <strong>Lịch sử phiên bản</strong> và tự
+            động ghi nhận mọi đồng nghiệp đã góp công sửa kể từ lần xuất bản trước mà
+            không đá người khác khỏi trình soạn thảo.
+          </li>
+          <li>
+            <strong>Chế độ nguồn Markdown &amp; HTML</strong>: bạn có thể chuyển sang{" "}
+            <Code>Markdown</Code> hoặc <Code>HTML</Code> khi chỉ có một mình sửa; các
+            chế độ nguồn tạm khóa khi có từ hai người trở lên đang sửa cùng lúc.
+          </li>
+          <li>
+            <strong>Ổn định mạng &amp; bảo mật</strong>: khi rớt mạng ngắn, huy hiệu{" "}
+            <em>Đang kết nối lại...</em> xuất hiện và bạn vẫn gõ tiếp cục bộ để tự
+            động gộp khi nối lại (nút Xuất bản tạm khóa tới khi đồng bộ xong). Nếu
+            bị thu hồi quyền sửa, hết phiên hoặc quản trị viên tắt đồng soạn thảo,
+            trình soạn thảo sẽ chuyển sang chỉ đọc an toàn. Đồng bộ đồng soạn thảo
+            cũng được tắt khi quản trị viên đang mạo danh tài khoản khác.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "page-templates",
     title: "Mẫu trang (Page Templates)",
     category: "Writing",
@@ -2761,7 +2839,7 @@ export const sectionsVi: HelpSection[] = [
     category: "Account",
     description:
       "Cập nhật thông tin hồ sơ, bảo mật mật khẩu, và quản lý các phiên đang hoạt động.",
-    keywords: ["avatar", "password", "mật khẩu", "authentication", "session", "phiên", "profile", "hồ sơ", "logout", "đăng xuất"],
+    keywords: ["avatar", "change password", "đổi mật khẩu", "authentication", "session", "phiên", "profile", "hồ sơ", "logout", "đăng xuất"],
     body: (
       <>
         <p>
@@ -3686,6 +3764,11 @@ export const sectionsVi: HelpSection[] = [
             <strong>Sidebar Access Matrix</strong>: Chọn mục điều hướng nào hiển
             thị theo từng vai trò người dùng (<Code>member</Code>,{" "}
             <Code>admin</Code>).
+          </li>
+          <li>
+            <strong>Đồng soạn thảo thời gian thực</strong>: Bật/tắt chế độ nhiều
+            người cùng sửa trang Wiki theo thời gian thực, bản nháp chung và ghi nhận
+            đồng tác giả toàn hệ thống (khi tắt sẽ chuyển về chế độ một người sửa).
           </li>
         </ul>
 

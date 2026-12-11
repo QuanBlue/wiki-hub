@@ -102,20 +102,6 @@ async def test_an_archived_or_hidden_space_is_not_listed(installed: AsyncSession
     assert for_stranger == []
 
 
-async def test_a_space_filter_names_the_space_however_typed(installed: AsyncSession) -> None:
-    owner = await _user(installed, "owner")
-    spaces = SpaceService(installed)
-    dms = await spaces.create(SpaceCreate(key="DMS10", name="dms1.0"), owner)
-    other = await spaces.create(SpaceCreate(key="OTHERX", name="Other"), owner)
-    pages = PageService(installed)
-    await pages.create(dms, PageCreate(title="Server list", content="<p>server a</p>"), owner)
-    await pages.create(other, PageCreate(title="Server list", content="<p>server b</p>"), owner)
-
-    found = (await SearchService(installed).search("server space:dms_1", owner)).pages
-
-    assert [page.space_key for page in found] == ["DMS10"]
-
-
 @pytest.mark.parametrize("typed", ["DMS10", "dms_1", "dms 1.0", "dms1"])
 async def test_a_page_title_is_found_however_its_name_is_typed(
     installed: AsyncSession, typed: str
@@ -175,24 +161,39 @@ async def test_a_disabled_account_is_not_listed(installed: AsyncSession) -> None
     assert (await SearchService(installed).search("quan", viewer)).users == []
 
 
-async def test_people_are_not_listed_for_a_filtered_search(installed: AsyncSession) -> None:
+async def test_a_page_named_by_the_query_comes_before_one_that_mentions_it(
+    installed: AsyncSession,
+) -> None:
+    owner = await _user(installed, "owner")
+    space = await SpaceService(installed).create(SpaceCreate(key="ZZTITLE", name="Titles"), owner)
+    pages = PageService(installed)
+    body = "<p>" + "zircon licence zircon licence " * 20 + "</p>"
+    await pages.create(space, PageCreate(title="Yearly costs", content=body), owner)
+    await pages.create(
+        space, PageCreate(title="Old zircon licence notes", content="<p>x</p>"), owner
+    )
+    await pages.create(space, PageCreate(title="Zircon licence", content="<p>x</p>"), owner)
+
+    found = (await SearchService(installed).search("zircon licence", owner)).pages
+
+    assert [(page.title, page.title_match) for page in found] == [
+        ("Zircon licence", True),
+        ("Old zircon licence notes", True),
+        ("Yearly costs", False),
+    ]
+
+
+async def test_a_former_filter_prefix_is_plain_text(installed: AsyncSession) -> None:
     viewer = await _user(installed, "viewer")
     await _person(installed, "quannv", "Nguyễn Văn Quân")
+    space = await SpaceService(installed).create(SpaceCreate(key="ZZPFX", name="Prefix"), viewer)
+    await PageService(installed).create(
+        space, PageCreate(title="Headers", content="<p>set author: zircon here</p>"), viewer
+    )
 
-    assert (await SearchService(installed).search("quan type:pdf", viewer)).users == []
+    found = (await SearchService(installed).search("author:zircon", viewer)).pages
 
-
-async def test_an_author_filter_matches_the_name_without_accents(installed: AsyncSession) -> None:
-    author = await _person(installed, "quannv", "Nguyễn Văn Quân")
-    other = await _user(installed, "other")
-    space = await SpaceService(installed).create(SpaceCreate(key="AUTHX", name="Auth"), author)
-    pages = PageService(installed)
-    await pages.create(space, PageCreate(title="Runbook one", content="<p>runbook</p>"), author)
-    await pages.create(space, PageCreate(title="Runbook two", content="<p>runbook</p>"), other)
-
-    found = (await SearchService(installed).search("runbook author:quan", author)).pages
-
-    assert [page.title for page in found] == ["Runbook one"]
+    assert [page.title for page in found] == ["Headers"]
 
 
 async def test_at_most_six_spaces_are_listed(installed: AsyncSession) -> None:

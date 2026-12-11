@@ -61,6 +61,8 @@ class InstanceInfo(BaseModel):
     public_shares_enabled: bool = True
     #: Whether real-time user-to-user messaging is enabled system-wide.
     chat_enabled: bool = True
+    #: Whether real-time collaborative page editing is enabled system-wide.
+    collab_enabled: bool = True
     #: Active announcement shown on public pages (/login, /contact-admin) when enabled.
     announcement: SystemAnnouncement | None = None
     #: Resolved global seasonal / holiday theme effect currently active.
@@ -105,6 +107,7 @@ async def instance_info(settings_service: SiteSettingsServiceDep) -> InstanceInf
         trash_retention_days=effective.trash_retention_days,
         public_shares_enabled=effective.public_shares_enabled,
         chat_enabled=effective.chat_enabled,
+        collab_enabled=effective.collab_enabled,
         login_panel=effective.login_panel,
         login_image_url=effective.login_image_url,
         announcement=(

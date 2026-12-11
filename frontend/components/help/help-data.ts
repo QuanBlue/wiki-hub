@@ -124,12 +124,15 @@ const FILLER = new Set(
  * rest must be found; a word in a guide's title counts for more than one in its keywords, its
  * summary or its text. ``alternates`` are the same guides in the other language, so a question
  * in Vietnamese finds the guide while the interface is in English, and the other way round.
+ * ``namedOnly`` keeps the guides whose title or keywords hold every word (as the start of one),
+ * for a list that guides share with other results: a person's name is in no guide's title.
  */
 export function searchGuides(
   sections: HelpSection[],
   query: string,
   limit = 6,
   alternates: HelpSection[] = [],
+  namedOnly = false,
 ): GuideMatch[] {
   const words = fold(query)
     .split(/[^a-z0-9]+/)
@@ -139,6 +142,14 @@ export function searchGuides(
   const other = new Map(alternates.map((section) => [section.id, section]));
   const matches: GuideMatch[] = [];
   for (const section of sections) {
+    if (namedOnly) {
+      const named = [section, other.get(section.id)].some((version) => {
+        if (!version) return false;
+        const names = fold([version.title, ...version.keywords].join(" ")).split(/[^a-z0-9]+/);
+        return words.every((word) => names.some((name) => name.startsWith(word)));
+      });
+      if (!named) continue;
+    }
     let best: { score: number; found: number; text: string; body: string } | null = null;
     for (const version of [section, other.get(section.id)]) {
       if (!version) continue;

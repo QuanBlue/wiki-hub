@@ -34,6 +34,7 @@ import {
 import {
   buildEditorExtensions,
   readOnlyEditorExtensions,
+  type EditorCollaborationConfig,
 } from "./editor/extensions";
 import {
   LinkFloatingToolbar,
@@ -60,12 +61,23 @@ export {
   readOnlyEditorExtensions,
 };
 
+export interface RichTextCollabSession {
+  config: EditorCollaborationConfig;
+  pendingSeed: { html: string; token: number } | null;
+  pendingApplyHtml: { html: string; token: number } | null;
+  onSeedApplied: (token: number) => void;
+  onHtmlApplied: (token: number) => void;
+  editable?: boolean;
+  onJumpToUserReady?: (jumpFn: ((userId: string) => boolean) | null) => void;
+}
+
 export function RichTextEditor({
   content,
   onChange,
   onUploadFile,
   pageLinkContext,
   onSubpageCreated,
+  collaboration,
 }: {
   content: string;
   onChange: (html: string) => void;
@@ -81,6 +93,7 @@ export function RichTextEditor({
   // space overview editor) - those two menu items then simply do nothing.
   pageLinkContext?: { spaceKey: string; currentPageId: string | null };
   onSubpageCreated?: (page: WikiPage) => void;
+  collaboration?: RichTextCollabSession | null;
 }) {
   const [wrapText, setWrapText] = useState(true);
   const [draggingFiles, setDraggingFiles] = useState(false);
@@ -186,13 +199,22 @@ export function RichTextEditor({
     },
     [onChange],
   );
+  const collabEditable = collaboration?.editable ?? true;
+  const collabConfig = collaboration?.config ?? null;
+  const extensions = useMemo(
+    () =>
+      buildEditorExtensions({
+        // The empty-line hint is drawn by EmptyLineHint (with the keys in code type).
+        placeholder: "",
+        collaboration: collabConfig,
+      }),
+    [collabConfig],
+  );
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: buildEditorExtensions({
-      // The empty-line hint is drawn by EmptyLineHint (with the keys in code type).
-      placeholder: "",
-    }),
-    content: normalizedContent,
+    editable: collabEditable,
+    extensions,
+    content: collabConfig ? undefined : normalizedContent,
     editorProps: {
       attributes: { class: editorClassName },
       handlePaste(view, event) {
@@ -286,7 +308,11 @@ export function RichTextEditor({
     // even just selecting a node, reported a change and armed the
     // unsaved-changes guard on a page nobody had touched.
     onCreate: ({ editor: createdEditor }) => {
-      lastEmittedHtml.current = createdEditor.getHTML();
+      if (collabConfig) {
+        emitEditorContent(createdEditor);
+      } else {
+        lastEmittedHtml.current = createdEditor.getHTML();
+      }
     },
     onUpdate: ({ editor: updatedEditor }) => emitEditorContent(updatedEditor),
     onTransaction: ({ editor: updatedEditor, transaction }) => {
@@ -299,6 +325,67 @@ export function RichTextEditor({
       emitEditorContent(updatedEditor);
     },
   });
+
+  useEffect(() => {
+    if (!editor) return;
+    if (editor.isEditable !== collabEditable) {
+      editor.setEditable(collabEditable);
+    }
+  }, [editor, collabEditable]);
+
+  const appliedSeedTokenRef = useRef<number | null>(null);
+  const pendingSeed = collaboration?.pendingSeed ?? null;
+  const onSeedApplied = collaboration?.onSeedApplied;
+  useEffect(() => {
+    if (!editor || !collabConfig || !pendingSeed) return;
+    if (appliedSeedTokenRef.current === pendingSeed.token) return;
+    appliedSeedTokenRef.current = pendingSeed.token;
+
+    const fragment = collabConfig.document.getXmlFragment("prosemirror");
+    if (fragment.length === 0) {
+      const seedHtml = normalizeConfluenceCodeMacros(pendingSeed.html);
+      collabConfig.document.transact(() => {
+        editor.commands.setContent(seedHtml, { emitUpdate: false });
+      }, "wikihub-seed");
+    }
+    emitEditorContent(editor);
+    onSeedApplied?.(pendingSeed.token);
+  }, [editor, collabConfig, pendingSeed, onSeedApplied, emitEditorContent]);
+
+  const appliedHtmlTokenRef = useRef<number | null>(null);
+  const pendingApplyHtml = collaboration?.pendingApplyHtml ?? null;
+  const onHtmlApplied = collaboration?.onHtmlApplied;
+  useEffect(() => {
+    if (!editor || !collabConfig || !pendingApplyHtml) return;
+    if (appliedHtmlTokenRef.current === pendingApplyHtml.token) return;
+    appliedHtmlTokenRef.current = pendingApplyHtml.token;
+    const nextHtml = normalizeConfluenceCodeMacros(pendingApplyHtml.html);
+    editor.commands.setContent(nextHtml, { emitUpdate: true });
+    emitEditorContent(editor);
+    onHtmlApplied?.(pendingApplyHtml.token);
+  }, [editor, collabConfig, pendingApplyHtml, onHtmlApplied, emitEditorContent]);
+
+  const onJumpToUserReady = collaboration?.onJumpToUserReady;
+  useEffect(() => {
+    if (!editor || !onJumpToUserReady) return;
+    const jumpFn = (userId: string): boolean => {
+      const safeId = userId.replace(/["\\]/g, "");
+      const target = editor.view.dom.querySelector(
+        `[data-collab-user-id="${safeId}"]`,
+      );
+      if (!(target instanceof HTMLElement)) return false;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.setAttribute("data-collab-highlight", "true");
+      target.classList.add("wh-collab-jump-highlight");
+      window.setTimeout(() => {
+        target.removeAttribute("data-collab-highlight");
+        target.classList.remove("wh-collab-jump-highlight");
+      }, 2200);
+      return true;
+    };
+    onJumpToUserReady(jumpFn);
+    return () => onJumpToUserReady(null);
+  }, [editor, onJumpToUserReady]);
 
   const handleDroppedFiles = useCallback(
     async (files: FileList) => {

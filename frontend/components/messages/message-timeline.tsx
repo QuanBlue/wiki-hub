@@ -11,6 +11,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Plus,
   Reply,
   Smile,
   Trash2,
@@ -21,6 +22,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
@@ -28,6 +30,10 @@ import { toast } from "sonner";
 import {
   ChatCanvasBackdrop,
 } from "@/components/messages/chat-canvas-backdrop";
+import {
+  ChatEmojiPicker,
+  recordRecentEmoji,
+} from "@/components/messages/chat-emoji-picker";
 import type { HeaderMotifVariant } from "@/components/messages/chat-header-theme";
 import { ChatPollCard } from "@/components/messages/chat-poll-card";
 import {
@@ -423,6 +429,7 @@ export function MessageTimeline({
   highlightedMessageId = null,
   compact = false,
   welcomeMotif = null,
+  themeCssVars,
   onLoadOlder,
   onReply,
   onEdit,
@@ -445,6 +452,7 @@ export function MessageTimeline({
   highlightedMessageId?: string | null;
   compact?: boolean;
   welcomeMotif?: HeaderMotifVariant | null;
+  themeCssVars?: CSSProperties;
   onLoadOlder?: () => Promise<void> | void;
   onReply: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
@@ -468,6 +476,7 @@ export function MessageTimeline({
   const [unsendTarget, setUnsendTarget] = useState<ChatMessage | null>(null);
   const [unsendPending, setUnsendPending] = useState(false);
   const [reactPopoverId, setReactPopoverId] = useState<string | null>(null);
+  const [expandedReactId, setExpandedReactId] = useState<string | null>(null);
   const [moreMenuId, setMoreMenuId] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     images: ChatAttachment[];
@@ -693,7 +702,7 @@ export function MessageTimeline({
                   }
                   void onLoadOlder();
                 }}
-                className="wh-chat-accent-text hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                className="wh-chat-accent-text focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
               >
                 {t("messages.loadOlder")}
               </button>
@@ -723,7 +732,7 @@ export function MessageTimeline({
                 <div key={msg.id} data-message-id={msg.id}>
                   {showDateDivider ? (
                     <div className="my-3 flex items-center justify-center">
-                      <span className="bg-surface-sunken text-muted-foreground rounded-full px-2.5 py-0.5 text-[11px] font-medium">
+                      <span className="bg-foreground/[0.055] text-muted-foreground rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-[2px] dark:bg-white/[0.08]">
                         {formatDayLabel(msg.created_at, locale, t)}
                       </span>
                     </div>
@@ -801,14 +810,14 @@ export function MessageTimeline({
 
             const bubbleRadius = isMine
               ? cn(
-                  "rounded-[18px]",
-                  groupedWithPrev && "rounded-tr-[5px]",
-                  groupedWithNext && "rounded-br-[5px]",
+                  "rounded-lg",
+                  groupedWithPrev && "rounded-tr-[3px]",
+                  groupedWithNext && "rounded-br-[3px]",
                 )
               : cn(
-                  "rounded-[18px]",
-                  groupedWithPrev && "rounded-tl-[5px]",
-                  groupedWithNext && "rounded-bl-[5px]",
+                  "rounded-lg",
+                  groupedWithPrev && "rounded-tl-[3px]",
+                  groupedWithNext && "rounded-bl-[3px]",
                 );
 
             const reactionTotalCount = msg.reactions.reduce(
@@ -825,7 +834,7 @@ export function MessageTimeline({
               >
                 {showDateDivider ? (
                   <div className="my-3 flex items-center justify-center">
-                    <span className="bg-surface-sunken text-muted-foreground rounded-full px-2.5 py-0.5 text-[11px] font-medium">
+                    <span className="bg-foreground/[0.055] text-muted-foreground rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-[2px] dark:bg-white/[0.08]">
                       {formatDayLabel(msg.created_at, locale, t)}
                     </span>
                   </div>
@@ -884,8 +893,8 @@ export function MessageTimeline({
                           name: replyTargetName,
                         })}: ${replyPreview}`}
                         className={cn(
-                          "bg-surface-hover/85 text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring max-w-[74%] cursor-pointer rounded-[16px] px-3 pt-1.5 pb-3.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none sm:max-w-[70%]",
-                          isMine ? "rounded-br-[6px]" : "rounded-bl-[6px]",
+                          "bg-surface-hover/85 text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring max-w-[74%] cursor-pointer rounded-lg px-3 pt-1.5 pb-3.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none sm:max-w-[70%]",
+                          isMine ? "rounded-br-[3px]" : "rounded-bl-[3px]",
                         )}
                       >
                         <span className="line-clamp-2 break-words">
@@ -942,7 +951,7 @@ export function MessageTimeline({
                                 <button
                                   type="button"
                                   aria-label={t("messages.moreActions")}
-                                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.07] active:bg-foreground/[0.11] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.10] dark:active:bg-white/[0.15]"
                                 >
                                   <MoreVertical className="size-3.5" aria-hidden />
                                 </button>
@@ -1013,7 +1022,7 @@ export function MessageTimeline({
                               type="button"
                               onClick={() => onReply(msg)}
                               aria-label={t("messages.reply")}
-                              className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.07] active:bg-foreground/[0.11] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.10] dark:active:bg-white/[0.15]"
                             >
                               <Reply className="size-3.5" aria-hidden />
                             </button>
@@ -1023,9 +1032,10 @@ export function MessageTimeline({
 
                         <Popover
                           open={reactPopoverId === msg.id}
-                          onOpenChange={(open) =>
-                            setReactPopoverId(open ? msg.id : null)
-                          }
+                          onOpenChange={(open) => {
+                            setReactPopoverId(open ? msg.id : null);
+                            if (!open) setExpandedReactId(null);
+                          }}
                         >
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -1033,7 +1043,7 @@ export function MessageTimeline({
                                 <button
                                   type="button"
                                   aria-label={t("messages.react")}
-                                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.07] active:bg-foreground/[0.11] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.10] dark:active:bg-white/[0.15]"
                                 >
                                   <Smile className="size-3.5" aria-hidden />
                                 </button>
@@ -1044,21 +1054,48 @@ export function MessageTimeline({
                           <PopoverContent
                             side="top"
                             align="center"
-                            className="flex w-auto items-center gap-1 rounded-full px-2 py-1 shadow-md"
+                            style={themeCssVars}
+                            className={
+                              expandedReactId === msg.id
+                                ? "w-[320px] max-w-[calc(100vw-2rem)] rounded-lg p-0 shadow-lg"
+                                : "flex w-auto items-center gap-1 rounded-full px-2 py-1 shadow-md"
+                            }
                           >
-                            {REACTION_EMOJIS.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                onClick={() => {
+                            {expandedReactId === msg.id ? (
+                              <ChatEmojiPicker
+                                onSelect={(emoji) => {
                                   setReactPopoverId(null);
+                                  setExpandedReactId(null);
                                   void onToggleReaction(msg.id, emoji);
                                 }}
-                                className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full text-base transition-transform duration-150 hover:scale-125 focus-visible:ring-2 focus-visible:outline-none"
-                              >
-                                {emoji}
-                              </button>
-                            ))}
+                              />
+                            ) : (
+                              <>
+                                {REACTION_EMOJIS.map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={() => {
+                                      recordRecentEmoji(emoji);
+                                      setReactPopoverId(null);
+                                      setExpandedReactId(null);
+                                      void onToggleReaction(msg.id, emoji);
+                                    }}
+                                    className="focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full text-base transition-transform duration-150 hover:scale-125 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                                <button
+                                  type="button"
+                                  aria-label={t("messages.moreReactions")}
+                                  onClick={() => setExpandedReactId(msg.id)}
+                                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.07] active:bg-foreground/[0.11] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.10]"
+                                >
+                                  <Plus className="size-3.5" aria-hidden />
+                                </button>
+                              </>
+                            )}
                           </PopoverContent>
                         </Popover>
                       </div>
@@ -1095,7 +1132,7 @@ export function MessageTimeline({
                           data-emoji-only="true"
                           className={cn(
                             "select-text px-1 py-0.5 transition-shadow duration-300",
-                            isHighlighted && "ring-ring rounded-xl ring-2 ring-offset-2",
+                            isHighlighted && "ring-ring rounded-lg ring-2 ring-offset-2",
                           )}
                         >
                           <span
@@ -1198,7 +1235,7 @@ export function MessageTimeline({
                         <div
                           className={cn(
                             msg.body && "mt-1",
-                            "grid gap-1 overflow-hidden rounded-xl",
+                            "grid gap-1 overflow-hidden rounded-lg",
                             !msg.body &&
                               isHighlighted &&
                               "ring-ring ring-2 ring-offset-2",
@@ -1232,7 +1269,7 @@ export function MessageTimeline({
                             "w-full max-w-64 space-y-1",
                             !msg.body &&
                               isHighlighted &&
-                              "ring-ring rounded-xl ring-2 ring-offset-2",
+                              "ring-ring rounded-lg ring-2 ring-offset-2",
                           )}
                         >
                           {files.map((file) => (
@@ -1240,7 +1277,7 @@ export function MessageTimeline({
                               key={file.id}
                               href={file.content_url}
                               download={file.filename}
-                              className="border-border bg-surface hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1.5 text-xs shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              className="border-border bg-surface hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-xs shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <FileIcon
                                 className="wh-chat-accent-text size-4 shrink-0"
@@ -1272,7 +1309,7 @@ export function MessageTimeline({
                             "w-full max-w-68",
                             !msg.body &&
                               isHighlighted &&
-                              "ring-ring rounded-xl ring-2 ring-offset-2",
+                              "ring-ring rounded-lg ring-2 ring-offset-2",
                           )}
                         >
                           <WikiPageCard
@@ -1289,7 +1326,7 @@ export function MessageTimeline({
                           className={cn(
                             "bg-surface ring-surface relative z-20 -mt-2 mr-1 inline-flex h-[20px] items-center self-end rounded-full border px-1 text-[12px] leading-none shadow-sm ring-2",
                             hasMyReaction
-                              ? "border-primary/35"
+                              ? "wh-chat-accent-border"
                               : "border-border/80",
                           )}
                         >
@@ -1432,7 +1469,7 @@ export function MessageTimeline({
                       .join(", "),
                   })}
                 </span>
-                <div className="bg-surface-hover inline-flex items-center gap-1 rounded-[18px] rounded-bl-[5px] px-3 py-2.5">
+                <div className="bg-surface-hover inline-flex items-center gap-1 rounded-lg rounded-bl-[3px] px-3 py-2.5">
                   <span className="wh-typing-dot" />
                   <span className="wh-typing-dot [animation-delay:160ms]" />
                   <span className="wh-typing-dot [animation-delay:320ms]" />

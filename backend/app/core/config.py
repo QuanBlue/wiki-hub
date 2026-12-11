@@ -134,6 +134,8 @@ class Settings(BaseSettings):
     public_shares_enabled: bool = True
     #: Whether real-time user-to-user messaging is enabled system-wide.
     chat_enabled: bool = True
+    #: Whether real-time collaborative page editing is enabled system-wide.
+    collab_enabled: bool = True
     #: Where people reach WikiHub in a browser, e.g. ``https://wiki.example.com``
     #: (no trailing slash needed). Used for the links in emails - "Open the
     #: Inbox" and "Sign in". Blank leaves those links out rather than guessing.

@@ -1,10 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { toast } from "sonner";
+import * as Y from "yjs";
+import type { CommentsUser } from "@/components/comments/page-comments";
+import type { RichTextCollabSession } from "@/components/pages/rich-text-editor";
 import { aiStatus } from "@/lib/ai-summary";
 import { api } from "@/lib/api-client";
+import { discardCollabDraft, getCollabStatus } from "@/lib/collab/api";
+import { collabSlotForUser, resolveCollabCaretColor } from "@/lib/collab/colors";
+import { WikiHubCollabProvider } from "@/lib/collab/provider";
+import { applyTitleToYText } from "@/lib/collab/title-sync";
 import {
   clearLocalPageDraft,
   discardPageDraft,
@@ -17,6 +31,9 @@ import { useTranslation } from "@/lib/i18n/context";
 import { matchesShortcut } from "@/lib/keyboard-shortcuts";
 import { markdownToHtml } from "@/lib/markdown-html";
 import type {
+  CollabConnectionStatus,
+  CollabRevokedReason,
+  CollabStatus,
   PageAttachmentUpload,
   PageDraft,
   PageSavedEvent,
@@ -32,21 +49,52 @@ import {
 } from "./content-transforms";
 import type { EditMode } from "./types";
 
+function describeRevokedReason(
+  reason: CollabRevokedReason,
+  t: (key: string) => string,
+): string {
+  if (reason === "collab_disabled") {
+    return t("workspace.collabRevokedDisabled");
+  }
+  if (reason === "session_expired" || reason === "invalid_token" || reason === "authentication_required") {
+    return t("workspace.collabRevokedSession");
+  }
+  if (reason === "impersonation_not_allowed") {
+    return t("workspace.collabRevokedImpersonation");
+  }
+  return t("workspace.collabRevokedPermission");
+}
+
 export function usePageEditor({
   space,
   currentPage,
   canEdit,
+  collabEnabled = true,
+  isImpersonating = false,
+  currentUser,
   onShareCurrentPage,
   onOpenLabelsDialog,
 }: {
   space: Space;
   currentPage?: WikiPage | null;
   canEdit: boolean;
+  collabEnabled?: boolean;
+  isImpersonating?: boolean;
+  currentUser?: CommentsUser;
   onShareCurrentPage: () => Promise<void>;
   onOpenLabelsDialog: () => void;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+
+  const useCollab = Boolean(
+    collabEnabled &&
+      !isImpersonating &&
+      currentPage &&
+      canEdit &&
+      space.status === "active" &&
+      currentUser?.id,
+  );
 
   const [editing, setEditing] = useState(false);
   const [editMode, setEditMode] = useState<EditMode>("normal");
@@ -85,6 +133,36 @@ export function usePageEditor({
   const [conflictNotice, setConflictNotice] = useState<PageSavedEvent | null>(null);
   const [overwriteConfirmOpen, setOverwriteConfirmOpen] = useState(false);
 
+  const [collabStatus, setCollabStatus] = useState<CollabStatus | null>(null);
+  const [collabSessionVersion, setCollabSessionVersion] = useState(0);
+  const [collabConnectionStatus, setCollabConnectionStatus] =
+    useState<CollabConnectionStatus>("connecting");
+  const [collabEditorsCount, setCollabEditorsCount] = useState(1);
+  const [collabHasUnpublished, setCollabHasUnpublished] = useState(false);
+  const [collabRevokedReason, setCollabRevokedReason] =
+    useState<CollabRevokedReason | null>(null);
+  const [collabUserSlots, setCollabUserSlots] = useState<Record<string, number>>(
+    {},
+  );
+  const [pendingSeed, setPendingSeed] = useState<{
+    html: string;
+    token: number;
+  } | null>(null);
+  const [pendingApplyHtml, setPendingApplyHtml] = useState<{
+    html: string;
+    token: number;
+  } | null>(null);
+  const [discardCollabOpen, setDiscardCollabOpen] = useState(false);
+  const [discardCollabPending, setDiscardCollabPending] = useState(false);
+  const [collabRuntime, setCollabRuntime] = useState<{
+    doc: Y.Doc;
+    provider: WikiHubCollabProvider;
+    user: { id: string; name: string; slot: number; color: string };
+  } | null>(null);
+  const seedCounterRef = useRef(0);
+  const applyCounterRef = useRef(0);
+  const jumpToUserFnRef = useRef<((userId: string) => boolean) | null>(null);
+
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
   const [reloadPending, setReloadPending] = useState(false);
   const [cancelEditPending, setCancelEditPending] = useState(false);
@@ -111,8 +189,8 @@ export function usePageEditor({
   };
 
   useEffect(() => {
-    if (!currentPage || !currentPage.can_edit) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear page-scoped recovery state when navigation changes page
+    if (!currentPage || !currentPage.can_edit || useCollab) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear page-scoped recovery state when navigation changes page or collab is active
       setRecoveryDraft(null);
       return;
     }
@@ -141,7 +219,171 @@ export function usePageEditor({
     return () => {
       active = false;
     };
-  }, [currentPage?.can_edit, currentPage?.slug, space.key]);
+  }, [currentPage?.can_edit, currentPage?.slug, space.key, useCollab]);
+
+  useEffect(() => {
+    if (!useCollab || editing || !currentPage) {
+      if (!useCollab) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- clear collab status when collaborative editing is inactive
+        setCollabStatus(null);
+      }
+      return;
+    }
+    let active = true;
+    void getCollabStatus(space.key, currentPage.slug)
+      .then((status) => {
+        if (active) setCollabStatus(status);
+      })
+      .catch(() => {
+        if (active) setCollabStatus(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [useCollab, editing, currentPage?.slug, space.key, collabSessionVersion]);
+
+  useEffect(() => {
+    if (!useCollab || !editing || !currentPage || !currentUser?.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- tear down collab runtime outside edit mode
+      setCollabRuntime(null);
+      return;
+    }
+
+    const doc = new Y.Doc();
+    const slot = collabSlotForUser(currentUser.id);
+    const color = resolveCollabCaretColor(slot);
+    const displayName = (currentUser.full_name || "").trim() || currentUser.username;
+
+    setCollabRevokedReason(null);
+    setCollabConnectionStatus("connecting");
+    setCollabEditorsCount(1);
+    setPendingSeed(null);
+
+    const provider = new WikiHubCollabProvider({
+      spaceKey: space.key,
+      pageSlug: currentPage.slug,
+      doc,
+      user: {
+        id: currentUser.id,
+        username: currentUser.username,
+        name: displayName,
+        slot,
+        color,
+        avatarUrl: currentUser.avatar_url,
+      },
+      onStatusChange: setCollabConnectionStatus,
+      onUnpublishedChange: setCollabHasUnpublished,
+      onEditorsCountChange: (count) => {
+        setCollabEditorsCount(count);
+        if (count >= 2 && latestPageDraft.current.editMode !== "normal") {
+          const nextHtml =
+            latestPageDraft.current.editMode === "markdown"
+              ? markdownToHtml(latestPageDraft.current.markdownDraft)
+              : latestPageDraft.current.draftContent;
+          latestPageDraft.current.draftContent = nextHtml;
+          latestPageDraft.current.editMode = "normal";
+          setDraftContent(nextHtml);
+          setEditMode("normal");
+          setPendingApplyHtml({
+            html: nextHtml,
+            token: ++applyCounterRef.current,
+          });
+          toast.info(t("workspace.collabSourceModeLocked"));
+        }
+      },
+      onSeedRequest: (seed) => {
+        applyTitleToYText(doc.getText("title"), seed.initial_title, "wikihub-seed");
+        const html =
+          seed.content_format === "markdown"
+            ? markdownToHtml(seed.initial_content)
+            : seed.initial_content;
+        setPendingSeed({ html, token: ++seedCounterRef.current });
+      },
+      onPublished: (event) => {
+        if (event.actor_id !== currentUser.id) {
+          toast.info(
+            t("workspace.collabPublishedByPeer", {
+              name: event.actor_name,
+              version: event.version,
+            }),
+          );
+        }
+        pageEditBaseline.current = {
+          html: latestPageDraft.current.draftContent,
+          markdown: latestPageDraft.current.markdownDraft,
+          title: latestPageDraft.current.titleDraft,
+        };
+        setCollabHasUnpublished(false);
+        router.refresh();
+      },
+      onReset: (event) => {
+        const msgKey =
+          event.reason === "restored"
+            ? "workspace.collabRestoredReset"
+            : event.reason === "updated_externally"
+              ? "workspace.collabUpdatedExternally"
+              : "workspace.collabDiscardedByPeer";
+        toast.info(t(msgKey, { name: event.actor_name || "" }));
+        setCollabHasUnpublished(false);
+        setCollabSessionVersion((prev) => prev + 1);
+        router.refresh();
+      },
+      onRevoked: (reason) => {
+        setCollabRevokedReason(reason);
+        toast.error(
+          t("workspace.collabRevokedNotice", {
+            reason: describeRevokedReason(reason, t),
+          }),
+        );
+      },
+    });
+
+    const yTitle = doc.getText("title");
+    const handleRemoteTitle = (
+      _event: Y.YTextEvent,
+      transaction: Y.Transaction,
+    ) => {
+      if (transaction.origin === "wikihub-local-title") return;
+      const nextTitle = yTitle.toString();
+      latestPageDraft.current.titleDraft = nextTitle;
+      setTitleDraft(nextTitle);
+    };
+    yTitle.observe(handleRemoteTitle);
+
+    const handleAwareness = () => {
+      const slots: Record<string, number> = {};
+      provider.awareness.getStates().forEach((state) => {
+        const u = state?.user as { id?: unknown; slot?: unknown } | undefined;
+        if (typeof u?.id === "string" && typeof u?.slot === "number") {
+          slots[u.id] = u.slot;
+        }
+      });
+      setCollabUserSlots(slots);
+    };
+    provider.awareness.on("change", handleAwareness);
+    handleAwareness();
+
+    setCollabRuntime({
+      doc,
+      provider,
+      user: { id: currentUser.id, name: displayName, slot, color },
+    });
+
+    return () => {
+      yTitle.unobserve(handleRemoteTitle);
+      provider.awareness.off("change", handleAwareness);
+      provider.destroy();
+      doc.destroy();
+      setCollabRuntime(null);
+    };
+  }, [
+    useCollab,
+    editing,
+    currentPage?.slug,
+    space.key,
+    currentUser?.id,
+    collabSessionVersion,
+  ]);
 
   const pageEditDirty =
     editing &&
@@ -155,6 +397,7 @@ export function usePageEditor({
   const currentEditContent = editMode === "markdown" ? markdownDraft : draftContent;
   // Enabled only while there is content the stored draft does not already have.
   const draftDirty =
+    !useCollab &&
     pageEditDirty &&
     (editMode === "markdown"
       ? markdownDraft !== pageEditBaseline.current.markdown
@@ -163,7 +406,10 @@ export function usePageEditor({
 
   const overviewEditDirty =
     overviewEditing && overviewDraft !== overviewEditBaseline.current;
-  const hasUnsavedChanges = pageEditDirty || overviewEditDirty;
+  const hasUnsavedChanges = useCollab
+    ? overviewEditDirty ||
+      (editing && collabConnectionStatus === "reconnecting" && collabHasUnpublished)
+    : pageEditDirty || overviewEditDirty;
   const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
 
@@ -262,6 +508,14 @@ export function usePageEditor({
   }
 
   function requestCancelEditing() {
+    if (useCollab) {
+      if (collabConnectionStatus === "reconnecting" && collabHasUnpublished) {
+        setCancelEditPending(true);
+        return;
+      }
+      cancelEditing();
+      return;
+    }
     if (!hasUnsavedChanges) {
       cancelEditing();
       return;
@@ -385,20 +639,30 @@ export function usePageEditor({
 
   function updateTitleDraft(nextTitle: string) {
     latestPageDraft.current.titleDraft = nextTitle;
-    pageEditDirtyRef.current = nextTitle !== pageEditBaseline.current.title;
+    if (useCollab && collabRuntime) {
+      applyTitleToYText(
+        collabRuntime.doc.getText("title"),
+        nextTitle,
+        "wikihub-local-title",
+      );
+    } else {
+      pageEditDirtyRef.current = nextTitle !== pageEditBaseline.current.title;
+    }
     setTitleDraft(nextTitle);
   }
 
   function updateDraftContent(nextContent: string) {
     latestPageDraft.current.draftContent = nextContent;
-    pageEditDirtyRef.current = nextContent !== pageEditBaseline.current.html;
-    if (currentPage) {
-      saveLocalPageDraft(space.key, currentPage.slug, {
-        content: nextContent,
-        content_format: formatForMode(editMode),
-        edit_mode: editMode,
-        base_updated_at: currentPage.updated_at,
-      });
+    if (!useCollab) {
+      pageEditDirtyRef.current = nextContent !== pageEditBaseline.current.html;
+      if (currentPage) {
+        saveLocalPageDraft(space.key, currentPage.slug, {
+          content: nextContent,
+          content_format: formatForMode(editMode),
+          edit_mode: editMode,
+          base_updated_at: currentPage.updated_at,
+        });
+      }
     }
     setDraftContent(nextContent);
   }
@@ -419,15 +683,17 @@ export function usePageEditor({
 
   function updateMarkdownDraft(nextContent: string) {
     latestPageDraft.current.markdownDraft = nextContent;
-    pageEditDirtyRef.current =
-      nextContent !== pageEditBaseline.current.markdown;
-    if (currentPage) {
-      saveLocalPageDraft(space.key, currentPage.slug, {
-        content: nextContent,
-        content_format: formatForMode(editMode),
-        edit_mode: editMode,
-        base_updated_at: currentPage.updated_at,
-      });
+    if (!useCollab) {
+      pageEditDirtyRef.current =
+        nextContent !== pageEditBaseline.current.markdown;
+      if (currentPage) {
+        saveLocalPageDraft(space.key, currentPage.slug, {
+          content: nextContent,
+          content_format: formatForMode(editMode),
+          edit_mode: editMode,
+          base_updated_at: currentPage.updated_at,
+        });
+      }
     }
     setMarkdownDraft(nextContent);
   }
@@ -497,7 +763,7 @@ export function usePageEditor({
   }
 
   useEffect(() => {
-    if (!editing || !autoSaveEnabled) return;
+    if (!editing || !autoSaveEnabled || useCollab) return;
 
     const interval = window.setInterval(() => {
       if (!hasUnsavedChangesRef.current || autoSaveInFlight.current) return;
@@ -508,7 +774,7 @@ export function usePageEditor({
     }, 30_000);
 
     return () => window.clearInterval(interval);
-  }, [autoSaveEnabled, editing]);
+  }, [autoSaveEnabled, editing, useCollab]);
 
   useEffect(() => {
     if (!editing) return;
@@ -589,7 +855,7 @@ export function usePageEditor({
   );
 
   useEffect(() => {
-    if (!editing || !pageEditDirty || !currentPage) return;
+    if (!editing || !pageEditDirty || !currentPage || useCollab) return;
     // Any earlier timer was already cleared by this effect's cleanup below.
     draftSaveTimer.current = window.setTimeout(() => {
       void persistDraft();
@@ -608,6 +874,7 @@ export function usePageEditor({
     editing,
     markdownDraft,
     pageEditDirty,
+    useCollab,
   ]);
 
   function openEditor(mode: EditMode) {
@@ -644,6 +911,10 @@ export function usePageEditor({
 
   function beginEditing(mode: EditMode) {
     if (!currentPage) return;
+    if (useCollab) {
+      openEditor(mode);
+      return;
+    }
     if (recoveryDraft) {
       openRecoveryDraft();
       return;
@@ -654,6 +925,124 @@ export function usePageEditor({
     }
     openEditor(mode);
   }
+
+  function switchCollabEditMode(nextMode: EditMode) {
+    if (!useCollab || nextMode === editMode) return;
+    if (nextMode !== "normal" && collabEditorsCount >= 2) {
+      toast.info(t("workspace.collabSourceModeLocked"));
+      return;
+    }
+    if (nextMode === "markdown") {
+      const md = htmlToMarkdown(latestPageDraft.current.draftContent);
+      latestPageDraft.current.markdownDraft = md;
+      latestPageDraft.current.editMode = "markdown";
+      setMarkdownDraft(md);
+      setEditMode("markdown");
+      return;
+    }
+    if (nextMode === "html") {
+      const formatted = prettyHtml(latestPageDraft.current.draftContent);
+      latestPageDraft.current.draftContent = formatted;
+      latestPageDraft.current.editMode = "html";
+      setDraftContent(formatted);
+      setEditMode("html");
+      return;
+    }
+    const nextHtml =
+      editMode === "markdown"
+        ? markdownToHtml(latestPageDraft.current.markdownDraft)
+        : latestPageDraft.current.draftContent;
+    latestPageDraft.current.draftContent = nextHtml;
+    latestPageDraft.current.editMode = "normal";
+    setDraftContent(nextHtml);
+    setPendingApplyHtml({ html: nextHtml, token: ++applyCounterRef.current });
+    setEditMode("normal");
+  }
+
+  async function discardSharedDraft(): Promise<void> {
+    if (!currentPage) return;
+    setDiscardCollabPending(true);
+    try {
+      await discardCollabDraft(space.key, currentPage.slug);
+      setDiscardCollabOpen(false);
+      setCollabHasUnpublished(false);
+      setCollabStatus((prev) =>
+        prev
+          ? { ...prev, has_unpublished_changes: false, contributors: [] }
+          : null,
+      );
+      if (editing) {
+        setCollabSessionVersion((v) => v + 1);
+      }
+      toast.success(t("workspace.draftDiscarded"));
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t("workspace.discardDraftError"),
+      );
+    } finally {
+      setDiscardCollabPending(false);
+    }
+  }
+
+  const handleSeedApplied = useCallback(
+    (token: number) => {
+      setPendingSeed((current) => (current?.token === token ? null : current));
+      collabRuntime?.provider.notifySeedComplete();
+    },
+    [collabRuntime],
+  );
+
+  const handleHtmlApplied = useCallback((token: number) => {
+    setPendingApplyHtml((current) =>
+      current?.token === token ? null : current,
+    );
+  }, []);
+
+  const handleJumpToUserReady = useCallback(
+    (jumpFn: ((userId: string) => boolean) | null) => {
+      jumpToUserFnRef.current = jumpFn;
+    },
+    [],
+  );
+
+  const jumpToUser = useCallback(
+    (userId: string, displayName: string) => {
+      const ok = jumpToUserFnRef.current?.(userId) ?? false;
+      if (!ok) {
+        toast.info(t("workspace.jumpToCursorNotFound", { name: displayName }));
+      }
+    },
+    [t],
+  );
+
+  const collabSession: RichTextCollabSession | null = useMemo(() => {
+    if (!useCollab || !collabRuntime) return null;
+    return {
+      config: {
+        document: collabRuntime.doc,
+        provider: collabRuntime.provider,
+        user: collabRuntime.user,
+      },
+      pendingSeed,
+      pendingApplyHtml,
+      onSeedApplied: handleSeedApplied,
+      onHtmlApplied: handleHtmlApplied,
+      editable: !collabRevokedReason,
+      onJumpToUserReady: handleJumpToUserReady,
+    };
+  }, [
+    useCollab,
+    collabRuntime,
+    pendingSeed,
+    pendingApplyHtml,
+    handleSeedApplied,
+    handleHtmlApplied,
+    collabRevokedReason,
+    handleJumpToUserReady,
+  ]);
 
   function cancelEditing() {
     setEditing(false);
@@ -719,6 +1108,17 @@ export function usePageEditor({
       editMode: mode,
     } = latestPageDraft.current;
     if (!page || autoSaveInFlight.current) return false;
+    if (
+      useCollab &&
+      (collabConnectionStatus === "connecting" ||
+        collabConnectionStatus === "reconnecting" ||
+        collabRevokedReason !== null)
+    ) {
+      if (announce) {
+        toast.error(t("workspace.collabOfflinePublishDisabled"));
+      }
+      return false;
+    }
     // An emptied-out title falls back to the page's current one rather than
     // failing the save outright - the title field enforces this visually
     // (see the `required` input below), but autosave can still fire mid-edit
@@ -736,9 +1136,11 @@ export function usePageEditor({
           content_format: formatForMode(mode),
           base_updated_at: page.updated_at,
           force,
+          from_collab: useCollab,
         },
       );
       setConflictNotice(null);
+      setCollabHasUnpublished(false);
       pageEditBaseline.current = {
         html: htmlDraft,
         markdown: markdownSource,
@@ -858,5 +1260,20 @@ export function usePageEditor({
     saveOverview,
     persistPage,
     savePage,
+    useCollab,
+    collabStatus,
+    collabSessionVersion,
+    collabConnectionStatus,
+    collabEditorsCount,
+    collabHasUnpublished,
+    collabRevokedReason,
+    collabUserSlots,
+    collabSession,
+    discardCollabOpen,
+    setDiscardCollabOpen,
+    discardCollabPending,
+    discardSharedDraft,
+    switchCollabEditMode,
+    jumpToUser,
   };
 }

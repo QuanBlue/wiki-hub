@@ -21,6 +21,8 @@ export interface SearchResultPage {
   /** Set when the words are in a file attached to the page, not on the page itself. */
   file_id?: string | null;
   file_name?: string | null;
+  /** The title answers the query, not only the page's text (absent on older servers). */
+  title_match?: boolean;
 }
 
 export interface SearchResultSpace {
@@ -49,8 +51,6 @@ export interface SearchResults {
   users?: SearchResultUser[];
   /** Folded words and synonyms to highlight (absent on older servers). */
   terms?: string[];
-  /** Applied search filters when parsed by the server. */
-  filters?: Record<string, unknown> | null;
 }
 
 export interface RecentPageItem {
@@ -68,6 +68,12 @@ export interface RecentPageItem {
   revision_count?: number | null;
 }
 
+export interface RevisionAuthor {
+  user_id?: string | null;
+  username?: string | null;
+  full_name?: string | null;
+}
+
 export interface PageRevisionItem {
   id: string;
   page_id: string;
@@ -79,6 +85,59 @@ export interface PageRevisionItem {
   change_summary: string | null;
   created_by_username: string | null;
   created_by_full_name: string | null;
+  co_authors?: RevisionAuthor[];
+}
+
+export interface CollabContributor {
+  user_id: string;
+  username: string;
+  full_name: string;
+  avatar_url?: string | null;
+}
+
+export interface CollabStatus {
+  enabled: boolean;
+  has_unpublished_changes: boolean;
+  active_editors_count: number;
+  contributors: CollabContributor[];
+  updated_at?: string | null;
+  base_updated_at?: string | null;
+}
+
+export interface CollabDiscardResult {
+  reset: boolean;
+  active_editors_notified: number;
+}
+
+export type CollabConnectionStatus =
+  | "connecting"
+  | "synced"
+  | "reconnecting"
+  | "disconnected"
+  | "revoked";
+
+export type CollabRevokedReason =
+  | "permission_revoked"
+  | "session_expired"
+  | "collab_disabled"
+  | "impersonation_not_allowed"
+  | "space_not_active"
+  | "invalid_token"
+  | "authentication_required"
+  | "too_many_connections"
+  | string;
+
+export interface CollabPublishedEvent {
+  actor_id: string;
+  actor_name: string;
+  version: number;
+  updated_at: string;
+  title: string;
+}
+
+export interface CollabResetEvent {
+  reason: string;
+  actor_name?: string | null;
 }
 
 export interface PageRevisionDiffChunk {
@@ -160,6 +219,7 @@ export interface InstanceInfo {
   trash_retention_days?: number;
   public_shares_enabled?: boolean;
   chat_enabled?: boolean;
+  collab_enabled?: boolean;
   announcement?: SystemAnnouncement | null;
   seasonal_theme?: ActiveSeasonalTheme;
   login_panel?: LoginPanel;
@@ -1113,6 +1173,7 @@ export interface SiteSettingsOverrides {
   trash_retention_days: number | null;
   public_shares_enabled?: boolean | null;
   chat_enabled?: boolean | null;
+  collab_enabled?: boolean | null;
   require_2fa_mode?: RequireTwoFactorMode | null;
 }
 
@@ -1136,6 +1197,7 @@ export interface EffectiveSettings {
   trash_retention_days: number;
   public_shares_enabled?: boolean;
   chat_enabled?: boolean;
+  collab_enabled?: boolean;
   require_2fa_mode?: RequireTwoFactorMode;
 }
 

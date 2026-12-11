@@ -17,6 +17,7 @@ from app.models.attachment_text import AttachmentText
 from app.models.audit import AuditAction, AuditLog
 from app.models.backup_job import AutomatedBackupSettings, BackupArchive, BackupJob
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.collab import PageCollabState
 from app.models.comment import CommentLike, PageComment
 from app.models.document_import import DocumentImportItem, DocumentImportJob
 from app.models.draft import PageDraft
@@ -117,6 +118,7 @@ __all__ = [
     "IssueStatus",
     "Notification",
     "PageAttachment",
+    "PageCollabState",
     "PageComment",
     "PageDraft",
     "PageGraphState",

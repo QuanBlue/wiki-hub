@@ -42,8 +42,9 @@ export const sectionsEn: HelpSection[] = [
           <strong>People</strong>: type part of someone&apos;s name or username, with or
           without accents and in any order (<Code>quan nguyen</Code> finds{" "}
           <Code>Nguyễn Văn Quân</Code>), and press <Kbd>Enter</Kbd> to open their profile.
-          People are not listed once a filter is in the box. You can type a whole
-          question, such as <Code>ip của Kestrel Atlas là bao nhiêu?</Code> - filler words
+          Results are listed by <strong>name first</strong>: people, app pages, Help guides,
+          spaces and pages whose title matches, then the pages that only mention your words
+          under <strong>Found in page content</strong>. You can type a whole question, such as <Code>ip của Kestrel Atlas là bao nhiêu?</Code> - filler words
           are ignored. Rarer words count for more (in <Code>tài khoản cloud của nord</Code>{" "}
           the word <Code>nord</Code> decides), a match in the <strong>title</strong> counts
           extra, and a page is only listed if it covers most of what you typed. Common
@@ -54,15 +55,8 @@ export const sectionsEn: HelpSection[] = [
           <strong>Semantic search</strong> (see AI assistant), search also finds pages by{" "}
           <strong>meaning</strong>, even when they share none of your words. It also searches
           attachment filenames and attachment text (PDF, Word, Excel, PowerPoint, HTML, text),
-          and only ever shows results you have permission to see. You can narrow results using
-          fast search filters directly in the search box: <Code>space:KEY</Code> (e.g. <Code>space:ENG</Code>,
-          or a space&apos;s name typed loosely, as in <Code>space:dms_1</Code>),{" "}
-          <Code>author:username</Code> (e.g. <Code>author:john</Code>, or part of a name without
-          accents, as in <Code>author:quan</Code>),{" "}
-          <Code>label:tag</Code> (e.g. <Code>label:runbook</Code>; matches your own private labels),{" "}
-          <Code>type:format</Code> (e.g. <Code>type:pdf</Code>), and{" "}
-          <Code>updated:range</Code> (e.g. <Code>updated:&gt;2026-01</Code>).
-          Search also lists <strong>app pages</strong> under <strong>Go to</strong> - type{" "}
+          and only ever shows results you have permission to see.
+          Search also lists <strong>app pages</strong> under <strong>Go to</strong> and the closest <strong>Help guides</strong> - type{" "}
           <Code>change password</Code> to jump to your account&apos;s password form, or{" "}
           <Code>manage users</Code> for Administration &gt; Users. Start with <Code>:</Code> for commands: <Code>:help</Code> opens this guide (add words, as in <Code>:help change password</Code>, to search the guides), <Code>:present</Code> turns the current page into a full-screen slide presentation, <Code>:account</Code>, <Code>:password</Code>, <Code>:users</Code>, <Code>:chat</Code>, and <Code>:ask your question</Code> for an AI answer. Administration shortcuts
           only appear if your account may open them.
@@ -591,6 +585,14 @@ export const sectionsEn: HelpSection[] = [
       "share page",
       "seen",
       "typing",
+      "poll",
+      "vote",
+      "mention",
+      "desktop notifications",
+      "theme",
+      "nickname",
+      "pin",
+      "forward",
     ],
     body: (
       <>
@@ -603,14 +605,17 @@ export const sectionsEn: HelpSection[] = [
             <strong>Top bar Messenger &amp; floating dock</strong>: click the chat bubble icon next
             to notifications in the top bar to browse recent conversations, filter by{" "}
             <Code>All</Code>, <Code>Unread</Code>, or <Code>Groups</Code>, search people, toggle
-            chime sounds, or start a new conversation. Opening a chat launches a floating mini
-            window at the bottom right (minimizable to avatar bubbles so you can keep browsing).
+            chime sounds or desktop pop-up notifications, or start a new conversation. Opening a
+            chat launches a floating mini window at the bottom right (minimizable to avatar bubbles,
+            with its conversation settings menu opening outside to the left of the frame).
           </li>
           <li>
             <strong>Full /messages workspace</strong>: open <strong>Messages</strong> in the left
             sidebar, click <strong>Open full Messenger</strong> in the popover, or run{" "}
-            <Kbd>:messages</Kbd> in Quick Search for a three-pane view with global message search,
-            shared media/files, and group management.
+            <Kbd>:messages</Kbd> in Quick Search for a balanced three-card view (conversation list,
+            chat timeline with clickable teammate profile headers, and a docked right info panel
+            featuring circular <strong>Profile</strong>, <strong>Mute</strong>, and{" "}
+            <strong>Search</strong> actions plus shared media/files and group controls).
           </li>
           <li>
             <strong>Profile cards</strong>: click <strong>Message</strong> on any teammate&apos;s
@@ -622,25 +627,31 @@ export const sectionsEn: HelpSection[] = [
             automatically if the owner leaves).
           </li>
           <li>
-            <strong>Files, images, links &amp; Wiki pages</strong>: attach multiple images or files
-            (up to 5 MB each) via the paperclip, drag-and-drop, or <Kbd>Ctrl+V</Kbd> clipboard
-            paste, view photos in a full-screen lightbox, unfurl rich link previews for web URLs,
-            and share rich WikiHub page cards (access checks are enforced per viewer so private pages
-            stay protected).
+            <strong>Polls, files, images, links &amp; Wiki pages</strong>: open the{" "}
+            <Code>+</Code> menu in the composer to <strong>Create a poll</strong> (single- or
+            multi-choice voting, optional member-added choices, voter avatar stacks, and closing a
+            poll); attach multiple images or files (up to 5 MB each) via the paperclip,
+            drag-and-drop, or <Kbd>Ctrl+V</Kbd> clipboard paste; view photos in a full-screen
+            lightbox; unfurl compact link previews for web URLs; and share rich WikiHub page cards
+            (access checks are enforced per viewer so private pages stay protected).
           </li>
           <li>
-            <strong>Reactions, replies, pins, forwarding, edit &amp; unsend</strong>: react with{" "}
-            <Code>👍 ❤️ 😂 😮 😢 😡</Code>, quote any message to reply and jump to it later, pin
-            important messages to the conversation header, forward messages to other teammates or
-            groups, edit your own messages, or unsend a message (deleting uploaded attachments as
-            well). Live online presence, typing indicators, and seen avatars with read timestamps
-            update over a shared real-time stream.
+            <strong>@mentions, reactions, replies, pins, forwarding, edit &amp; unsend</strong>:
+            type <Code>@</Code> to mention members (mentions bypass conversation mute to trigger
+            sound, auto-open floating chat, and native desktop alerts, and clicking any{" "}
+            <Code>@username</Code> opens their profile card), react inside compact corner capsules
+            with <Code>👍 ❤️ 😂 😮 😢 😡</Code>, quote any message to reply and jump to it later,
+            pin important messages, forward messages to other teammates or groups, edit your own
+            messages, or unsend a message (deleting uploaded attachments as well). Live online
+            presence, typing indicators, and seen avatars with read timestamps update over a shared
+            real-time stream.
           </li>
           <li>
-            <strong>Themes, nicknames, muting &amp; availability</strong>: customize any
-            conversation&apos;s color theme and member nicknames from the mini window header menu or
-            the right info panel, or mute noisy threads for 15 minutes, 1 hour, 8 hours, 24 hours,
-            or until unmuted. Administrators can enable or disable user messaging under{" "}
+            <strong>Flat SVG themes, nicknames, muting &amp; availability</strong>: customize any
+            conversation with 14 flat solid themes paired with drawn SVG vector backdrops (or
+            inherit a direct partner&apos;s welcome effect by default) and manage member nicknames
+            inline, or mute noisy threads for 15 minutes, 1 hour, 8 hours, 24 hours, or until
+            unmuted. Administrators can enable or disable user messaging under{" "}
             <em>Administration &rarr; Settings</em>, and messaging is disabled while impersonating
             another user.
           </li>
@@ -1338,9 +1349,9 @@ export const sectionsEn: HelpSection[] = [
             <strong>Keyboard shortcuts</strong>: every shortcut, as you have set them.
           </li>
           <li>
-            <strong>Search syntax</strong>: the filters you can type in the search box, such as{" "}
-            <Code>space:KEY</Code> or <Code>author:</Code>, with a <strong>Try now</strong> button
-            that runs one.
+            <strong>Search syntax</strong>: the commands you can type in the search box, such as{" "}
+            <Code>:ask</Code> or <Code>:help</Code>, with a <strong>Try now</strong> button that
+            runs one.
           </li>
           <li>
             <strong>Editor commands (/)</strong>: what the slash menu can insert.
@@ -2147,6 +2158,68 @@ export const sectionsEn: HelpSection[] = [
     ),
   },
   {
+    id: "realtime-collaboration",
+    title: "Real-Time Collaborative Editing",
+    category: "Writing",
+    description:
+      "Edit any wiki page simultaneously with teammates using live cursors, a shared live draft, and automatic co-author attribution.",
+    keywords: [
+      "collaborative editing",
+      "real-time",
+      "co-edit",
+      "shared draft",
+      "cursors",
+      "jump to cursor",
+      "publish",
+      "co-authors",
+      "yjs",
+    ],
+    body: (
+      <>
+        <p>
+          When collaborative editing is enabled by your administrator, clicking{" "}
+          <strong>Edit</strong> joins a shared real-time session for that page. Both the
+          page title and rich-text body sync automatically across every active editor
+          while readers continue seeing the last published version.
+        </p>
+
+        <ul className="mt-3 list-disc pl-5 space-y-2 text-sm">
+          <li>
+            <strong>Live cursors &amp; Jump to cursor</strong>: each active teammate is
+            assigned a distinct colour for their caret and selection. Click an editing
+            teammate&apos;s avatar in the presence bar to jump directly to their cursor.
+          </li>
+          <li>
+            <strong>Shared Live Draft</strong>: edits stay in one shared unpublished
+            draft even after you click <Code>Close</Code>. While unpublished edits exist,
+            editors viewing the page see an <em>Unpublished collaborative draft</em> banner
+            with <strong>Continue editing</strong> and <strong>Discard draft</strong>{" "}
+            actions.
+          </li>
+          <li>
+            <strong>Publish &amp; Co-authors</strong>: clicking <Code>Publish</Code>{" "}
+            saves one clean revision to <strong>Revision History</strong> and credits all
+            teammates who contributed since the previous publish as co-authors, without
+            kicking other active editors out of the editor.
+          </li>
+          <li>
+            <strong>Markdown &amp; HTML source modes</strong>: you can switch to{" "}
+            <Code>Markdown</Code> or <Code>HTML</Code> when editing alone, but source modes
+            are temporarily locked while two or more people are editing together.
+          </li>
+          <li>
+            <strong>Resilience &amp; security</strong>: brief network drops show a{" "}
+            <em>Reconnecting...</em> status and let you keep typing locally until
+            reconnected (publishing pauses until synced). If edit permission is revoked,
+            your session expires, or an admin disables collaborative editing, the editor
+            switches safely to read-only. Collaborative sync is also disabled while an
+            administrator is impersonating another account.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "page-templates",
     title: "Page Templates",
     category: "Writing",
@@ -2718,7 +2791,7 @@ export const sectionsEn: HelpSection[] = [
     category: "Account",
     description:
       "Update profile identity, enforce password security, and manage active sessions.",
-    keywords: ["avatar", "password", "authentication", "session", "profile", "logout"],
+    keywords: ["avatar", "change password", "authentication", "session", "profile", "logout"],
     body: (
       <>
         <p>
@@ -3611,6 +3684,9 @@ export const sectionsEn: HelpSection[] = [
           </li>
           <li>
             <strong>Sidebar Access Matrix</strong>: Select which navigation sections are visible per user role (<Code>member</Code>, <Code>admin</Code>).
+          </li>
+          <li>
+            <strong>Real-time Collaborative Editing</strong>: Toggle multi-user Yjs co-editing, shared live drafts, and co-author tracking across the workspace (disabling it immediately returns active sessions to single-editor mode).
           </li>
         </ul>
 

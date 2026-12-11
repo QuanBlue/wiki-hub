@@ -23,6 +23,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.core.redis import close_redis
 from app.db.session import dispose_engine
+from app.modules.collab.room import collab_hub
 
 
 @pytest.fixture(scope="session")
@@ -48,5 +49,6 @@ async def client(app) -> AsyncIterator[AsyncClient]:
 @pytest_asyncio.fixture(autouse=True)
 async def cleanup_engine():
     yield
+    await collab_hub.shutdown()
     await dispose_engine()
     await close_redis()

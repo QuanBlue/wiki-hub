@@ -23,6 +23,8 @@ from app.models.permission import Permission
 from app.models.revision import PageRevision
 from app.models.space import Space, SpaceStatus, SpaceWatch
 from app.models.user import User
+from app.modules.collab.room import collab_hub
+from app.modules.collab.service import CollabService
 from app.modules.notifications.service import notify
 from app.modules.presence.service import PresenceService
 from app.modules.spaces.service import SpaceService
@@ -55,6 +57,7 @@ from app.schemas.revision import (
     PageRevisionDiffRead,
     PageRevisionDiffSegment,
     PageRevisionRead,
+    RevisionAuthorRead,
 )
 from app.services.site_settings import SiteSettingsService
 
@@ -425,7 +428,11 @@ class PageService:
         return await self.like_status(page, user)
 
     async def snapshot_revision(
-        self, page: WikiPage, author: User | None, summary: str | None = None
+        self,
+        page: WikiPage,
+        author: User | None,
+        summary: str | None = None,
+        co_authors: list[dict[str, object]] | None = None,
     ) -> PageRevision:
         max_version = await self.revisions.get_max_version(page.id)
         rev = PageRevision(
@@ -436,6 +443,7 @@ class PageService:
             content_format=page.content_format,
             created_by_id=author.id if author else None,
             change_summary=summary,
+            co_authors=list(co_authors or []),
         )
         self.revisions.add(rev)
         await self.session.flush()
@@ -490,7 +498,7 @@ class PageService:
         self, space: Space, page: WikiPage, payload: PageUpdate, user: User
     ) -> WikiPage:
         await self.require_page_editor(page, user)
-        if payload.base_updated_at is not None and not payload.force:
+        if payload.base_updated_at is not None and not payload.force and not payload.from_collab:
             if page.updated_at is not None:
                 delta = (page.updated_at - payload.base_updated_at).total_seconds()
                 if delta > 1.0:
@@ -522,10 +530,37 @@ class PageService:
         await self.session.flush()
         await self.session.refresh(page)
         change_summary = str(data["change_summary"]).strip() if data.get("change_summary") else "Updated content"
-        await self.snapshot_revision(page, user, change_summary)
+        co_authors = (
+            await CollabService(self.session).collect_co_authors_for_publish(page, user)
+            if payload.from_collab
+            else []
+        )
+        rev = (
+            await self.snapshot_revision(page, user, change_summary, co_authors=co_authors)
+            if co_authors
+            else await self.snapshot_revision(page, user, change_summary)
+        )
         draft = await self.drafts.get(page.id, user.id)
         if draft is not None:
             await self.drafts.delete(draft)
+        actor_name = (user.full_name or "").strip() or user.username
+        if payload.from_collab:
+            await collab_hub.publish_room_published(
+                page.id,
+                actor_id=user.id,
+                actor_name=actor_name,
+                version=rev.version,
+                updated_at=page.updated_at,
+                title=page.title,
+                session=self.session,
+            )
+        else:
+            await collab_hub.reset_room(
+                page.id,
+                reason="updated_externally",
+                actor_name=actor_name,
+                session=self.session,
+            )
         await self._notify_watchers(space, page, user, is_create=False)
         await self._notify_page_mentions(space, page, user, previous_content, previous_format)
         await PresenceService.broadcast_page_saved(
@@ -632,6 +667,10 @@ class PageService:
                     created_by_full_name=author_user.full_name
                     if author_user and author_user.full_name
                     else (author_user.username if author_user else "System"),
+                    co_authors=[
+                        RevisionAuthorRead.model_validate(a)
+                        for a in (getattr(r, "co_authors", None) or [])
+                    ],
                 )
             )
         return items
@@ -663,6 +702,10 @@ class PageService:
             created_by_full_name=author_user.full_name
             if author_user and author_user.full_name
             else (author_user.username if author_user else "System"),
+            co_authors=[
+                RevisionAuthorRead.model_validate(a)
+                for a in (getattr(rev, "co_authors", None) or [])
+            ],
         )
 
     async def calculate_diff(
@@ -917,6 +960,12 @@ class PageService:
         await self.session.refresh(page)
 
         await self.snapshot_revision(page, user, f"Restored version {version}")
+        await collab_hub.reset_room(
+            page.id,
+            reason="restored",
+            actor_name=(user.full_name or "").strip() or user.username,
+            session=self.session,
+        )
         logger.info(
             "page_restored", space_key=space.key, slug=page.slug, version=version, by=user.username
         )

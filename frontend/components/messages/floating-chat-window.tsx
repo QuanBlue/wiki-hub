@@ -12,6 +12,7 @@ import {
   Pencil,
   Pin,
   Search,
+  Upload,
   User as UserIcon,
   UserPen,
   UserPlus,
@@ -19,7 +20,14 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import { toast } from "sonner";
 
 import { ChatThemeHeaderDecor } from "@/components/messages/chat-canvas-backdrop";
@@ -37,7 +45,10 @@ import {
   GroupRenameDialog,
 } from "@/components/messages/group-manage-dialogs";
 import { GroupMembersDialog } from "@/components/messages/group-members-dialog";
-import { MessageComposer } from "@/components/messages/message-composer";
+import {
+  MessageComposer,
+  type MessageComposerHandle,
+} from "@/components/messages/message-composer";
 import {
   getConversationDisplayName,
   getOtherDirectParticipant,
@@ -46,7 +57,6 @@ import {
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import { PinnedMessagesBar } from "@/components/messages/pinned-messages-bar";
 import { PinnedMessagesDialog } from "@/components/messages/pinned-messages-dialog";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -68,6 +78,7 @@ import {
 import { describeApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import {
+  MAX_CHAT_ATTACHMENT_MB,
   addPollOption,
   closePoll,
   editMessage,
@@ -93,14 +104,26 @@ import type {
   ChatSearchHit,
 } from "@/types/api";
 
+function hasDraggedFiles(dt: DataTransfer | null | undefined): boolean {
+  if (!dt) return false;
+  if (dt.files && dt.files.length > 0) return true;
+  const types = dt.types ? Array.from(dt.types) : [];
+  if (types.length === 0) return true;
+  return types.includes("Files") || types.includes("application/x-moz-file");
+}
+
 export function FloatingChatWindow({
   conversation,
   currentUserId,
+  isActive = false,
+  onActivate,
   onMinimize,
   onClose,
 }: {
   conversation: ChatConversation;
   currentUserId: string;
+  isActive?: boolean;
+  onActivate?: () => void;
   onMinimize: () => void;
   onClose: () => void;
 }) {
@@ -145,6 +168,9 @@ export function FloatingChatWindow({
 
   const highlightTimerRef = useRef<number | null>(null);
   const groupAvatarInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<MessageComposerHandle>(null);
+  const dragDepthRef = useRef(0);
+  const [draggingFiles, setDraggingFiles] = useState(false);
 
   const loadPins = useCallback(async () => {
     try {
@@ -517,15 +543,26 @@ export function FloatingChatWindow({
       (welcomeTheme && welcomeTheme.isLight),
   );
   const hasStyledHeader = Boolean(convTheme || welcomeTheme);
-  const themedBtnClass = hasStyledHeader
+  const isStackedGroupAvatar =
+    conversation.kind === "group" && !conversation.avatar_url;
+  const avatarRingClass = hasStyledHeader
     ? isLightHeader
-      ? "size-7 text-zinc-900/85 hover:bg-black/10 hover:text-zinc-950 active:bg-black/15 focus-visible:ring-zinc-900/60"
-      : "size-7 text-white/90 hover:bg-white/18 hover:text-white active:bg-white/28 focus-visible:ring-white/80"
-    : "size-7 wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15";
+      ? "ring-black/15 dark:ring-white/25"
+      : "ring-white/30"
+    : "ring-surface";
+  const themedBtnClass = cn(
+    "focus-visible:ring-ring flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+    hasStyledHeader
+      ? isLightHeader
+        ? "text-zinc-900/80 hover:bg-black/[0.06] hover:text-zinc-950 active:bg-black/[0.11] focus-visible:ring-zinc-900/60 dark:text-white/90 dark:hover:bg-white/12 dark:hover:text-white dark:active:bg-white/20"
+        : "text-white/90 hover:bg-white/12 hover:text-white active:bg-white/20 focus-visible:ring-white/80"
+      : "wh-chat-accent-text wh-chat-accent-hover",
+  );
 
   const pinnedCount = Math.max(pins.length, conversation.pinned_count ?? 0);
 
   function handleWindowFocusRead() {
+    onActivate?.();
     if (conversation.unread_count <= 0) return;
     const last = messages[messages.length - 1];
     if (last) {
@@ -533,15 +570,58 @@ export function FloatingChatWindow({
     }
   }
 
+  function handleWindowDragEnter(event: DragEvent<HTMLElement>) {
+    if (editingMsg || !hasDraggedFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setDraggingFiles(true);
+  }
+
+  function handleWindowDragOver(event: DragEvent<HTMLElement>) {
+    if (editingMsg || !hasDraggedFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    setDraggingFiles(true);
+  }
+
+  function handleWindowDragLeave() {
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setDraggingFiles(false);
+    }
+  }
+
+  function handleWindowDrop(event: DragEvent<HTMLElement>) {
+    if (editingMsg) return;
+    if (!hasDraggedFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setDraggingFiles(false);
+    if (event.dataTransfer?.files?.length) {
+      composerRef.current?.addFiles(event.dataTransfer.files);
+      onActivate?.();
+    }
+  }
+
   return (
     <TooltipProvider delayDuration={250}>
       <section
         aria-label={title}
+        data-chat-window-id={conversation.id}
+        data-active={isActive ? "true" : "false"}
         data-chat-theme={convTheme?.key}
         style={convTheme?.cssVars}
         onFocusCapture={handleWindowFocusRead}
         onPointerDown={handleWindowFocusRead}
-        className="border-border-strong/80 bg-surface ring-foreground/[0.08] pointer-events-auto flex h-[min(464px,calc(100dvh-var(--wh-topbar-height)-1rem))] w-[344px] flex-col overflow-hidden rounded-t-2xl border border-b-0 ring-1 shadow-[0_14px_38px_-6px_rgba(15,23,42,0.26),0_4px_14px_-2px_rgba(15,23,42,0.14)] dark:ring-white/[0.1] dark:shadow-[0_18px_44px_-4px_rgba(0,0,0,0.72)]"
+        onDragEnter={handleWindowDragEnter}
+        onDragOver={handleWindowDragOver}
+        onDragLeave={handleWindowDragLeave}
+        onDrop={handleWindowDrop}
+        className={cn(
+          "bg-surface pointer-events-auto relative flex w-[344px] flex-col overflow-hidden rounded-t-lg border border-b-0 transition-[height,box-shadow,border-color] duration-150",
+          isActive
+            ? "wh-chat-window-active z-10 h-[min(468px,calc(100dvh-var(--wh-topbar-height)-1rem))] ring-2 shadow-[0_22px_50px_-6px_rgba(15,23,42,0.32),0_8px_20px_-4px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_56px_-4px_rgba(0,0,0,0.84)]"
+            : "border-border-strong/80 ring-foreground/[0.06] h-[min(460px,calc(100dvh-var(--wh-topbar-height)-1rem))] ring-1 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.16),0_2px_8px_-2px_rgba(15,23,42,0.08)] dark:ring-white/[0.08] dark:shadow-[0_12px_28px_-4px_rgba(0,0,0,0.55)]",
+        )}
       >
         <input
           ref={groupAvatarInputRef}
@@ -569,7 +649,9 @@ export function FloatingChatWindow({
                 ? cn(
                     "border-black/10 shadow-xs dark:border-white/10",
                     welcomeTheme.headerBgClass,
-                    welcomeTheme.isLight ? "text-rose-950" : "text-white",
+                    welcomeTheme.isLight
+                      ? "text-rose-950 dark:text-pink-50"
+                      : "text-white",
                     welcomeTheme.mono && "font-mono",
                   )
                 : "border-border/80 bg-surface shadow-[0_2px_6px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.45)]",
@@ -584,83 +666,86 @@ export function FloatingChatWindow({
             <ChatHeaderWelcomeDecor theme={welcomeTheme} />
           ) : null}
 
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={t("messages.chatSettingsMenu")}
-                    className={cn(
-                      "relative z-10 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-1.5 py-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                      hasStyledHeader
-                        ? isLightHeader
-                          ? "hover:bg-black/10 focus-visible:ring-zinc-900/60"
-                          : "hover:bg-white/15 focus-visible:ring-white/80"
-                        : "hover:bg-surface-hover focus-visible:ring-ring",
-                    )}
-                  >
-                    <ConversationAvatar
-                      conversation={conversation}
-                      currentUserId={currentUserId}
-                      size="sm"
+          <div className="relative z-10 flex min-w-0 flex-1 items-center">
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t("messages.chatSettingsMenu")}
                       className={cn(
-                        "shrink-0 rounded-full",
-                        hasStyledHeader &&
-                          (isLightHeader
-                            ? "ring-2 ring-black/15"
-                            : "ring-2 ring-white/40"),
+                        "inline-flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        hasStyledHeader
+                          ? isLightHeader
+                            ? "hover:bg-black/[0.06] active:bg-black/[0.11] focus-visible:ring-zinc-900/60 dark:hover:bg-white/12 dark:active:bg-white/20"
+                            : "hover:bg-white/12 active:bg-white/20 focus-visible:ring-white/80"
+                          : "hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-ring dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]",
                       )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1">
-                        <span className="truncate text-xs font-semibold">
-                          {title}
-                        </span>
-                        {welcomeTheme && HeaderIcon ? (
-                          <span
-                            className={cn(
-                              "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
-                              welcomeTheme.isLight
-                                ? "bg-black/10 text-rose-950"
-                                : "bg-white/18 text-white",
-                            )}
-                          >
-                            <HeaderIcon className="size-2.5" aria-hidden />
-                          </span>
-                        ) : null}
-                        <ChevronDown
-                          className="size-3 shrink-0 opacity-80"
-                          aria-hidden
-                        />
-                      </span>
-                      <span
+                    >
+                      <ConversationAvatar
+                        conversation={conversation}
+                        currentUserId={currentUserId}
+                        size="md"
+                        ringClassName={avatarRingClass}
                         className={cn(
-                          "block truncate text-[10px]",
-                          hasStyledHeader
-                            ? isLightHeader
-                              ? "text-zinc-900/75 dark:text-zinc-100/80"
-                              : "text-white/80"
-                            : "text-muted-foreground",
+                          "shrink-0 rounded-full",
+                          hasStyledHeader &&
+                            !isStackedGroupAvatar &&
+                            (isLightHeader
+                              ? "ring-2 ring-black/15 dark:ring-white/25"
+                              : "ring-2 ring-white/35"),
                         )}
-                      >
-                        {subtitle}
+                      />
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1">
+                          <span className="truncate text-sm leading-tight font-semibold">
+                            {title}
+                          </span>
+                          {welcomeTheme && HeaderIcon ? (
+                            <span
+                              className={cn(
+                                "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
+                                welcomeTheme.isLight
+                                  ? "bg-black/[0.08] text-rose-950 dark:bg-white/15 dark:text-pink-100"
+                                  : "bg-white/18 text-white",
+                              )}
+                            >
+                              <HeaderIcon className="size-3" aria-hidden />
+                            </span>
+                          ) : null}
+                          <ChevronDown
+                            className="size-3.5 shrink-0 opacity-80"
+                            aria-hidden
+                          />
+                        </span>
+                        <span
+                          className={cn(
+                            "block truncate text-[11px] leading-tight",
+                            hasStyledHeader
+                              ? isLightHeader
+                                ? "text-zinc-700 dark:text-white/75"
+                                : "text-white/80"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {subtitle}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>{t("messages.chatSettingsMenu")}</TooltipContent>
-            </Tooltip>
+                    </button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>{t("messages.chatSettingsMenu")}</TooltipContent>
+              </Tooltip>
 
-            <DropdownMenuContent
-              side="left"
-              align="start"
-              sideOffset={12}
-              alignOffset={-6}
-              collisionPadding={12}
-              className="w-64 rounded-xl py-1.5 shadow-xl"
-            >
+              <DropdownMenuContent
+                side="left"
+                align="start"
+                sideOffset={12}
+                alignOffset={-6}
+                collisionPadding={12}
+                className="w-64 rounded-lg py-1.5 shadow-lg"
+              >
               <DropdownMenuItem asChild>
                 <Link
                   href={`/messages?c=${encodeURIComponent(conversation.id)}`}
@@ -781,59 +866,66 @@ export function FloatingChatWindow({
                   </DropdownMenuItem>
                 </>
               ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           <div className="relative z-10 flex shrink-0 items-center gap-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   className={themedBtnClass}
                   onClick={() => setSearchOpen((prev) => !prev)}
                   aria-label={t("messages.searchInChat")}
                 >
                   <Search className="size-3.5" aria-hidden />
-                </Button>
+                </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.searchInChat")}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   className={themedBtnClass}
                   onClick={onMinimize}
                   aria-label={t("messages.minimize")}
                 >
                   <Minus className="size-3.5" aria-hidden />
-                </Button>
+                </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.minimize")}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   className={themedBtnClass}
                   onClick={onClose}
                   aria-label={t("messages.close")}
                 >
                   <X className="size-3.5" aria-hidden />
-                </Button>
+                </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.close")}</TooltipContent>
             </Tooltip>
           </div>
         </header>
+
+        {draggingFiles ? (
+          <div className="wh-chat-accent-border bg-surface/92 pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed p-4 text-center backdrop-blur-[2px]">
+            <Upload className="wh-chat-accent-text size-6" aria-hidden />
+            <p className="wh-chat-accent-text text-sm font-semibold">
+              {t("messages.dropFilesHint")}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {t("messages.dropFilesSubhint", { maxMb: MAX_CHAT_ATTACHMENT_MB })}
+            </p>
+          </div>
+        ) : null}
 
         <PinnedMessagesBar
           pins={pins}
@@ -884,6 +976,7 @@ export function FloatingChatWindow({
           highlightedMessageId={highlightedId}
           compact
           welcomeMotif={welcomeTheme?.motifVariant ?? null}
+          themeCssVars={convTheme?.cssVars}
           onLoadOlder={handleLoadOlder}
           onReply={(msg) => {
             setEditingMsg(null);
@@ -904,6 +997,9 @@ export function FloatingChatWindow({
         />
 
         <MessageComposer
+          ref={composerRef}
+          disableDropZone
+          themeCssVars={convTheme?.cssVars}
           replyTo={replyTo}
           editingMessage={editingMsg}
           participants={conversation.participants.map((p) => p.user)}
@@ -938,6 +1034,7 @@ export function FloatingChatWindow({
           conversationId={conversation.id}
           open={pollDialogOpen}
           onOpenChange={setPollDialogOpen}
+          themeCssVars={convTheme?.cssVars}
           onCreated={(msg) => {
             setMessages((prev) =>
               prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],

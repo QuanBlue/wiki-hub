@@ -579,6 +579,23 @@
   --chart-6: #008300;
   --chart-other: var(--wh-neutral-400);
   --chart-system: var(--wh-neutral-600);
+  /* Real-time collaborative editing carets & selection tints (light). */
+  --wh-collab-1: #216fc0;
+  --wh-collab-1-bg: color-mix(in oklab, #216fc0 18%, transparent);
+  --wh-collab-2: #c2410c;
+  --wh-collab-2-bg: color-mix(in oklab, #c2410c 18%, transparent);
+  --wh-collab-3: #15803d;
+  --wh-collab-3-bg: color-mix(in oklab, #15803d 18%, transparent);
+  --wh-collab-4: #7e22ce;
+  --wh-collab-4-bg: color-mix(in oklab, #7e22ce 18%, transparent);
+  --wh-collab-5: #be185d;
+  --wh-collab-5-bg: color-mix(in oklab, #be185d 18%, transparent);
+  --wh-collab-6: #0f766e;
+  --wh-collab-6-bg: color-mix(in oklab, #0f766e 18%, transparent);
+  --wh-collab-7: #a16207;
+  --wh-collab-7-bg: color-mix(in oklab, #a16207 20%, transparent);
+  --wh-collab-8: #4338ca;
+  --wh-collab-8-bg: color-mix(in oklab, #4338ca 18%, transparent);
   --scrollbar-thumb: var(--wh-neutral-400);
   --scrollbar-thumb-hover: var(--wh-neutral-500);
   /* Inline `code` in prose: red text on a slightly darker chip so it stands
@@ -646,6 +663,23 @@
   --chart-6: #008300;
   --chart-other: #6b7280;
   --chart-system: #9ca3af;
+  /* Real-time collaborative editing carets & selection tints (dark). */
+  --wh-collab-1: #59adf3;
+  --wh-collab-1-bg: color-mix(in oklab, #59adf3 26%, transparent);
+  --wh-collab-2: #fb923c;
+  --wh-collab-2-bg: color-mix(in oklab, #fb923c 26%, transparent);
+  --wh-collab-3: #4ade80;
+  --wh-collab-3-bg: color-mix(in oklab, #4ade80 24%, transparent);
+  --wh-collab-4: #c084fc;
+  --wh-collab-4-bg: color-mix(in oklab, #c084fc 26%, transparent);
+  --wh-collab-5: #f472b6;
+  --wh-collab-5-bg: color-mix(in oklab, #f472b6 26%, transparent);
+  --wh-collab-6: #2dd4bf;
+  --wh-collab-6-bg: color-mix(in oklab, #2dd4bf 24%, transparent);
+  --wh-collab-7: #facc15;
+  --wh-collab-7-bg: color-mix(in oklab, #facc15 24%, transparent);
+  --wh-collab-8: #818cf8;
+  --wh-collab-8-bg: color-mix(in oklab, #818cf8 26%, transparent);
   --scrollbar-thumb: #4b5563;
   --scrollbar-thumb-hover: #6b7280;
   --inline-code-fg: #ff9a92;
@@ -2832,7 +2866,93 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 }
 
 .wh-chat-accent-hover:hover {
-  background-color: var(--wh-chat-accent-subtle, var(--primary-subtle));
+  background-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 10%,
+    transparent
+  );
+}
+
+.wh-chat-accent-hover:active {
+  background-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 16%,
+    transparent
+  );
+}
+
+.dark .wh-chat-accent-hover:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary))) 14%,
+    transparent
+  );
+}
+
+.dark .wh-chat-accent-hover:active {
+  background-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary))) 22%,
+    transparent
+  );
+}
+
+.wh-chat-accent-tint {
+  background-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 13%,
+    transparent
+  );
+}
+
+.dark .wh-chat-accent-tint {
+  background-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary))) 18%,
+    transparent
+  );
+}
+
+.wh-chat-accent-border {
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 42%,
+    transparent
+  );
+}
+
+.dark .wh-chat-accent-border {
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary))) 48%,
+    transparent
+  );
+}
+
+.wh-chat-window-active {
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 50%,
+    var(--border-strong)
+  );
+  --tw-ring-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent, var(--primary)) 26%,
+    transparent
+  );
+}
+
+.dark .wh-chat-window-active {
+  border-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary))) 60%,
+    var(--border-strong)
+  );
+  --tw-ring-color: color-mix(
+    in srgb,
+    var(--wh-chat-accent-dark, var(--wh-chat-accent, var(--primary))) 34%,
+    transparent
+  );
 }
 
 .wh-chat-accent-bg {
@@ -2875,6 +2995,89 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   .wh-typing-dot {
     animation: none !important;
     opacity: 0.72;
+  }
+}
+
+/* --- Real-time collaborative editing carets & selections --- */
+.collaboration-carets__caret {
+  position: relative;
+  display: inline-block;
+  border-left: 2px solid var(--wh-collab-color, var(--primary));
+  margin-left: -1px;
+  margin-right: -1px;
+  height: 1.15em;
+  vertical-align: text-bottom;
+  pointer-events: auto;
+  word-break: normal;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.35em;
+  left: -2px;
+  z-index: 20;
+  padding: 1px 6px;
+  border-radius: 4px 4px 4px 0;
+  background-color: var(--wh-collab-color, var(--primary));
+  color: #ffffff;
+  font-family: var(--font-inter), sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  opacity: 0.96;
+  transition: opacity 250ms ease, transform 200ms ease;
+}
+
+.dark .collaboration-carets__label {
+  color: #0f172a;
+}
+
+.collaboration-carets__caret[data-collab-idle="true"] .collaboration-carets__label {
+  opacity: 0.25;
+  transform: translateY(2px);
+}
+
+.collaboration-carets__caret:hover .collaboration-carets__label,
+.collaboration-carets__caret[data-collab-highlight="true"] .collaboration-carets__label {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.collaboration-carets__selection {
+  background-color: var(--wh-collab-bg, var(--selection));
+  border-radius: 2px;
+}
+
+[data-collab-slot="1"] { --wh-collab-color: var(--wh-collab-1); --wh-collab-bg: var(--wh-collab-1-bg); }
+[data-collab-slot="2"] { --wh-collab-color: var(--wh-collab-2); --wh-collab-bg: var(--wh-collab-2-bg); }
+[data-collab-slot="3"] { --wh-collab-color: var(--wh-collab-3); --wh-collab-bg: var(--wh-collab-3-bg); }
+[data-collab-slot="4"] { --wh-collab-color: var(--wh-collab-4); --wh-collab-bg: var(--wh-collab-4-bg); }
+[data-collab-slot="5"] { --wh-collab-color: var(--wh-collab-5); --wh-collab-bg: var(--wh-collab-5-bg); }
+[data-collab-slot="6"] { --wh-collab-color: var(--wh-collab-6); --wh-collab-bg: var(--wh-collab-6-bg); }
+[data-collab-slot="7"] { --wh-collab-color: var(--wh-collab-7); --wh-collab-bg: var(--wh-collab-7-bg); }
+[data-collab-slot="8"] { --wh-collab-color: var(--wh-collab-8); --wh-collab-bg: var(--wh-collab-8-bg); }
+
+@keyframes wh-collab-jump-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--wh-collab-color, var(--ring)) 65%, transparent); }
+  50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--wh-collab-color, var(--ring)) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.wh-collab-jump-highlight {
+  animation: wh-collab-jump-ring 1.1s ease-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collaboration-carets__label {
+    transition: none;
+  }
+  .wh-collab-jump-highlight {
+    animation: none;
+    outline: 2px solid var(--wh-collab-color, var(--ring));
+    outline-offset: 2px;
   }
 }
 

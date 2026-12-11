@@ -38,132 +38,61 @@ interface CommandSyntaxItem {
   token: string;
   example: string;
   description: string;
-  type: "filter" | "command";
 }
 
 const SEARCH_SYNTAX_VI: CommandSyntaxItem[] = [
   {
-    token: "space:KEY",
-    example: "space:ENG kiến trúc",
-    description: "Giới hạn tìm kiếm chỉ trong một space cụ thể theo mã space.",
-    type: "filter",
-  },
-  {
-    token: "type:pdf",
-    example: "type:pdf hợp đồng",
-    description: "Lọc theo định dạng tệp (pdf, docx, xlsx, pptx, html...).",
-    type: "filter",
-  },
-  {
-    token: "author:tên",
-    example: "author:an báo cáo",
-    description: "Tìm kiếm các trang được tạo hoặc sửa đổi bởi người dùng này.",
-    type: "filter",
-  },
-  {
-    token: "label:nhãn",
-    example: "label:runbook",
-    description: "Lọc các trang có gắn nhãn cụ thể.",
-    type: "filter",
-  },
-  {
-    token: "updated:thời_gian",
-    example: "updated:>2026-01",
-    description: "Lọc tài liệu theo khoảng thời gian cập nhật gần nhất.",
-    type: "filter",
-  },
-  {
     token: ":ask câu hỏi",
     example: ":ask quy trình xin nghỉ phép thế nào?",
     description: "Hỏi Trợ lý AI và nhận câu trả lời tổng hợp kèm nguồn trích dẫn từ wiki.",
-    type: "command",
   },
   {
     token: ":help chủ đề",
     example: ":help phím tắt",
     description: "Mở hoặc tìm kiếm nhanh các bài hướng dẫn sử dụng trong Help.",
-    type: "command",
   },
   {
     token: ":chat",
     example: ":chat",
     description: "Mở cửa sổ Chat AI tương tác trực tiếp với tài liệu.",
-    type: "command",
   },
   {
     token: ":present",
     example: ":present",
     description: "Biến trang đang xem thành bộ Slide thuyết trình toàn màn hình.",
-    type: "command",
   },
   {
     token: ":users",
     example: ":users",
     description: "Đi nhanh đến danh sách thành viên trong hệ thống.",
-    type: "command",
   },
 ];
 
 const SEARCH_SYNTAX_EN: CommandSyntaxItem[] = [
   {
-    token: "space:KEY",
-    example: "space:ENG architecture",
-    description: "Limit search to a specific space key.",
-    type: "filter",
-  },
-  {
-    token: "type:pdf",
-    example: "type:pdf contract",
-    description: "Filter by attachment file type (pdf, docx, xlsx, pptx, html...).",
-    type: "filter",
-  },
-  {
-    token: "author:name",
-    example: "author:john report",
-    description: "Find pages created or modified by a specific member.",
-    type: "filter",
-  },
-  {
-    token: "label:tag",
-    example: "label:runbook",
-    description: "Filter pages tagged with a specific label.",
-    type: "filter",
-  },
-  {
-    token: "updated:date",
-    example: "updated:>2026-01",
-    description: "Filter pages updated within a time range.",
-    type: "filter",
-  },
-  {
     token: ":ask question",
     example: ":ask what is the deployment procedure?",
     description: "Ask the AI assistant for a synthesized answer with cited sources.",
-    type: "command",
   },
   {
     token: ":help topic",
     example: ":help shortcuts",
     description: "Open or search the documentation guides in Help.",
-    type: "command",
   },
   {
     token: ":chat",
     example: ":chat",
     description: "Open the interactive AI chat assistant drawer.",
-    type: "command",
   },
   {
     token: ":present",
     example: ":present",
     description: "Present the current page as an interactive full-screen slide deck.",
-    type: "command",
   },
   {
     token: ":users",
     example: ":users",
     description: "Jump straight to the workspace members directory.",
-    type: "command",
   },
 ];
 
@@ -450,8 +379,8 @@ export function QuickShortcutsModal() {
               <div className="space-y-3">
                 <p className="text-muted-foreground text-xs">
                   {isVi
-                    ? "Nhập các tiền tố này vào ô tìm kiếm (Ctrl+K) để lọc kết quả chính xác hoặc giao tiếp với AI:"
-                    : "Enter these prefixes into the search box (Ctrl+K) to narrow results or prompt the AI:"}
+                    ? "Nhập các tiền tố này vào ô tìm kiếm (Ctrl+K) để chạy lệnh hoặc hỏi AI:"
+                    : "Enter these prefixes into the search box (Ctrl+K) to run a command or ask the AI:"}
                 </p>
                 <div className="space-y-2">
                   {syntaxItems.map((item) => (

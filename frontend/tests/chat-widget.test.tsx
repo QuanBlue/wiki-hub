@@ -133,7 +133,8 @@ describe("the chat widget", () => {
     const box = await openPanel(actor);
     await actor.type(box, "billing address{Enter}");
 
-    expect(await within(screen.getByRole("log")).findByText("billing address")).toBeInTheDocument();
+    const log = await screen.findByRole("log");
+    expect(await within(log).findByText("billing address")).toBeInTheDocument();
     expect(await screen.findByText("The server is")).toBeInTheDocument();
     // While it is being written there is a way to stop, and no way to send another.
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
@@ -366,7 +367,8 @@ describe("the chat widget", () => {
 
     act(() => openChat({ question: "billing address", result: FOUND }));
 
-    expect(await within(screen.getByRole("log")).findByText("billing address")).toBeInTheDocument();
+    const log = await screen.findByRole("log");
+    expect(await within(log).findByText("billing address")).toBeInTheDocument();
     expect(await screen.findByText("10.0.0.5")).toBeInTheDocument();
     expect(streamChat).not.toHaveBeenCalled();
     await actor.click(screen.getByRole("button", { name: "Expand chat" }));
@@ -477,7 +479,8 @@ describe("a question already asked", () => {
     ]);
     expect(within(screen.getByRole("log")).queryByText("billing adress")).toBeNull();
     expect(within(screen.getByRole("log")).queryByText("and its owner?")).toBeNull();
-    expect(await within(screen.getByRole("log")).findByText("billing address")).toBeInTheDocument();
+    const log = await screen.findByRole("log");
+    expect(await within(log).findByText("billing address")).toBeInTheDocument();
   });
 
   it("is left as it was when the edit is cancelled or not changed", async () => {

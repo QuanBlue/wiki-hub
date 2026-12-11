@@ -5,7 +5,7 @@
 # WikiHub
 
 **The open-source, self-hosted alternative to Confluence and Notion.**<br>
-Spaces, hierarchical pages, a rich editor with revision history, attachments, Confluence migration, offline export, and an optional AI assistant — all on infrastructure you control.<br>
+Spaces, hierarchical pages, a rich editor with revision history, attachments, Confluence migration, offline export, real-time team messaging, and an optional AI assistant — all on infrastructure you control.<br>
 No per-seat pricing. No vendor lock-in.
 
 [![Stars](https://img.shields.io/github/stars/QuanBlue/wiki-hub?color=f6cf8f)](https://github.com/QuanBlue/wiki-hub/stargazers)
@@ -32,8 +32,9 @@ No per-seat pricing. No vendor lock-in.
 - **Self-hosted & free.** Apache-2.0 open source with no per-seat pricing; your team's knowledge stays on your own servers.
 - **One-command Docker setup.** `./scripts/run.sh` creates `.env`, resolves host-port conflicts, runs migrations, seeds the admin account, and brings the stack up.
 - **First-class Confluence migration.** Import real Confluence XML or HTML space exports into structured Spaces and Pages with a live progress report, or export back to Confluence XML, Markdown, HTML, PDF, or Word.
+- **Built-in team messaging.** Real-time 1-on-1 and group chat from the top-bar popover, floating mini dock, profile cards, or `/messages` workspace — with interactive polls, `@mentions`, Wiki page cards, link previews, and 14 flat SVG themes.
 - **Fine-grained access control.** Open or Restricted spaces, per-user and per-group grants, page-level inheritance and allow-lists, plus an Effective Permissions view.
-- **Security built in.** Argon2id passwords, rotating JWTs, optional TOTP 2FA with recovery codes, audited admin impersonation, and strict MIME/magic-byte upload validation.
+- **Security built in.** Argon2id passwords, rotating JWTs, optional TOTP 2FA with recovery codes and email OTP fallback, audited admin impersonation, strict MIME/magic-byte upload validation, and DNS-pinned SSRF-safe messaging controls.
 - **Optional AI assistant (BYO endpoint).** Connect any OpenAI-compatible API for cited Q&A, streaming chat, page drafting, TL;DR summaries, translation, and hybrid semantic search (with optional self-hosted Ollama). Zero overhead when disabled.
 - **English & Vietnamese.** Instant top-bar language switch without reload, 18 built-in EN/VI templates, and accent-insensitive search.
 
@@ -42,15 +43,23 @@ No per-seat pricing. No vendor lock-in.
 **Knowledge & editing**
 
 - [Spaces & pages](docs/demo#a-page-rendered): nested page trees, drag-and-drop moves, favorites, and Trash with configurable retention
-- [Rich-text editor](docs/demo#editing-a-page): Tiptap WYSIWYG with `/` slash commands, tables, code blocks, callouts, toggles, and raw Markdown/HTML mode
+- [Rich-text editor](docs/demo#editing-a-page): Tiptap WYSIWYG with `/` slash commands, tables (format painter, sticky headers, right-click menu), code blocks, Mermaid diagrams, callouts, toggles, page properties, Child pages reports, and raw Markdown/HTML mode
+- **Presentation mode**: `:present` turns any page into a full-screen slide deck straight from the wiki
 - **Page templates**: 18 built-in EN/VI templates, global & per-space templates, and one-click *Save as template*
 - [Revisions & drafts](docs/demo#drafts--recovery): immutable version history, visual diffs, non-destructive restore, and auto-saved drafts
 - **Comments**: threaded replies, `@mentions` with notifications, likes, and discussion filters
 - **Attachments & Office editing**: images, video (subtitles & PiP), PDFs, and in-place Word/Excel/PowerPoint editing via ONLYOFFICE
 
+**Team messaging (real-time)**
+
+- **Direct & group chat**: 1-on-1 and group conversations via the top-bar Messenger popover (`MessageCircleMore`), floating mini dock (minimizable bubbles & outside-left settings menu), teammate profile cards, `:messages`, and the 3-card `/messages` workspace (custom group photos, rename, member management, safe owner promotion on leave)
+- **Polls, files, links & Wiki cards**: single- or multi-choice conversation polls with live voting (`Create a poll` in the composer `+` menu), up to 5 MB multi-file/image uploads (picker, drag-and-drop, clipboard paste, lightbox, `Shared media`/`Shared files` tabs), SSRF-safe OpenGraph link previews, and permission-checked Wiki page cards
+- **Mentions & interactions**: `@mentions` with autocomplete, mute-bypass sound/dock/desktop alerts and clickable profile popovers; reaction capsules; jumbo 1–3 emoji messages; quoted replies with jump-to-message; pinning (up to 50); forwarding (up to 10); edit/unsend; live presence, typing, and `seen_at` read receipts
+- **Themes, nicknames & admin control**: 14 synced flat-colour themes with hand-drawn SVG vector backdrops/watermarks, partner welcome-effect headers, synced per-conversation nicknames, flexible thread muting, `chat_enabled` toggle, and hardened SSE/upload security
+
 **Search, import & export**
 
-- [Search & commands](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` accent-insensitive search, **Go to** navigation, and `:commands` (`:help`, `:trash`, `:chat`, `:ask`)
+- [Search & commands](docs/demo#global-search-shortcuts--commands): `Ctrl`/`⌘`+`K` accent-insensitive search, **Go to** navigation, and `:commands` (`:help`, `:trash`, `:messages`, `:present`, `:chat`, `:ask`)
 - **Document import**: batch-import Word, PDF, Excel, CSV, HTML, Markdown, EPUB, ODT, RTF, or shared Google Docs/Sheets links, with optional AI review & translation
 - [Confluence import & export](docs/demo#backup--migration): XML and HTML space imports with unsupported-macro reports; Confluence Data Center XML export
 - **Offline export**: export a page, subtree, Space, or entire instance to Markdown/HTML ZIP, PDF, or Word (`.docx`)
@@ -64,8 +73,8 @@ No per-seat pricing. No vendor lock-in.
 
 **Administration & workspace**
 
-- [Permissions & auth](docs/demo#permissions--access-control): RBAC, Effective Permissions, TOTP 2FA, audited account impersonation, and audit logs
-- [Backups & operations](docs/demo#backup--migration): scheduled resumable backups, read-only server/container monitor, usage statistics, SMTP mail, and an issue tracker with Word export
+- [Permissions & auth](docs/demo#permissions--access-control): RBAC, Effective Permissions, TOTP & email OTP 2FA, audited account impersonation, and audit logs
+- [Backups & operations](docs/demo#backup--migration): scheduled resumable backups, read-only server/container monitor, usage statistics, SMTP mail, storage tracking (`chat_attachment`, `chat_avatar`), global `chat_enabled` messaging toggle, and an issue tracker with Word export
 - [Branding & polish](docs/demo#theme--branding): custom themes & logos, editable EN/VI sign-in page, system announcements, personal status, welcome & [seasonal effects](docs/demo#seasonal-effects--festivals)
 
 <table>
@@ -150,11 +159,11 @@ make e2e                            # Playwright end-to-end tests
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 (async) · Alembic · structlog |
+| Backend | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 (async) · Alembic · SSE real-time streams · structlog |
 | Frontend | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Radix UI · TanStack Query |
 | Editor & Docs | Tiptap 3 · CodeMirror 6 · Mermaid · ONLYOFFICE Document Server · Pandoc · PyMuPDF · openpyxl · python-docx |
-| Data & Storage | PostgreSQL 16 (full-text search) · Redis 7 · arq (async jobs) · MinIO / S3 |
-| Auth & Security | Argon2id · JWT (rotating refresh tokens) · TOTP 2FA · `nh3` HTML sanitizer |
+| Data & Storage | PostgreSQL 16 (full-text search) · Redis 7 (pub/sub, cache) · arq (async jobs) · MinIO / S3 |
+| Auth & Security | Argon2id · JWT (rotating refresh tokens) · TOTP & email OTP 2FA · `nh3` HTML sanitizer |
 | AI (optional) | Any OpenAI-compatible chat & embedding endpoint · self-hosted Ollama |
 | Testing & Deploy | pytest · Vitest · Playwright · Ruff · mypy · ESLint · Docker Compose |
 

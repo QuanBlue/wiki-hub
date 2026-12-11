@@ -85,7 +85,7 @@ export function ChatPollCard({
     <div
       data-poll-card={poll.id}
       className={cn(
-        "border-border bg-surface text-foreground w-[276px] max-w-full rounded-2xl border p-3.5 shadow-xs transition-shadow duration-300 sm:w-[304px]",
+        "border-border bg-surface text-foreground w-[276px] max-w-full rounded-lg border p-3.5 shadow-xs transition-shadow duration-300 sm:w-[304px]",
         isHighlighted && "ring-ring ring-2 ring-offset-2",
       )}
     >
@@ -124,18 +124,18 @@ export function ChatPollCard({
               onClick={() => void handleVote(opt.id)}
               aria-pressed={opt.voted_by_me}
               className={cn(
-                "group focus-visible:ring-ring relative flex w-full items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                "group focus-visible:ring-ring relative flex w-full items-center gap-2 overflow-hidden rounded-md border px-2.5 py-2 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                 poll.is_closed
                   ? "border-border/70 bg-surface-sunken/50 cursor-default"
                   : opt.voted_by_me
-                    ? "border-primary/45 bg-surface-hover/55 cursor-pointer"
-                    : "border-border/80 bg-surface hover:bg-surface-hover active:bg-surface-selected cursor-pointer",
+                    ? "wh-chat-accent-border bg-foreground/[0.035] dark:bg-white/[0.05] cursor-pointer"
+                    : "border-border/80 bg-surface cursor-pointer hover:bg-foreground/[0.05] active:bg-foreground/[0.08] dark:hover:bg-white/[0.07] dark:active:bg-white/[0.11]",
               )}
             >
               {/* Flat solid progress bar fill behind option content */}
               <span
                 aria-hidden
-                className="bg-primary/12 pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-200"
+                className="wh-chat-accent-tint pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-200"
                 style={{ width: `${widthPct}%` }}
               />
               <span
@@ -207,13 +207,13 @@ export function ChatPollCard({
             placeholder={t("messages.pollAddOptionPlaceholder")}
             aria-label={t("messages.pollAddOptionPlaceholder")}
             onChange={(e) => setNewOptionText(e.target.value)}
-            className="bg-surface-sunken placeholder:text-muted-foreground h-8 min-w-0 flex-1 rounded-full px-3 text-xs outline-none"
+            className="bg-surface-sunken placeholder:text-muted-foreground h-8 min-w-0 flex-1 rounded-md px-3 text-xs outline-none"
           />
           <button
             type="submit"
             disabled={!newOptionText.trim() || addingOption}
             aria-label={t("messages.pollAddOption")}
-            className="hover:bg-surface-hover active:bg-surface-selected text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
           >
             <Plus className="size-3.5" aria-hidden />
           </button>
@@ -226,7 +226,7 @@ export function ChatPollCard({
             type="button"
             disabled={closing}
             onClick={() => void handleClose()}
-            className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
           >
             {t("messages.pollClose")}
           </button>

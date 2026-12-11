@@ -69,6 +69,38 @@ export function FloatingChatDock() {
       .filter((c): c is NonNullable<typeof c> => Boolean(c)),
   ].slice(0, 6);
 
+  const currentTailWindowId =
+    visibleWindows[visibleWindows.length - 1]?.id ?? null;
+  const [prevTailWindowId, setPrevTailWindowId] = useState<string | null>(
+    currentTailWindowId,
+  );
+  const [focusedWindowId, setFocusedWindowId] = useState<string | null>(
+    currentTailWindowId,
+  );
+  if (currentTailWindowId !== prevTailWindowId) {
+    setPrevTailWindowId(currentTailWindowId);
+    setFocusedWindowId(currentTailWindowId);
+  }
+
+  useEffect(() => {
+    function handleOutsidePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (
+        target.closest("[data-chat-window-id]") ||
+        target.closest("[data-radix-popper-content-wrapper]") ||
+        target.closest('[role="dialog"]') ||
+        target.closest('[role="menu"]')
+      ) {
+        return;
+      }
+      setFocusedWindowId(null);
+    }
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () =>
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, []);
+
   // Publish dynamic dock offset so ScrollToTop shifts neatly above either
   // expanded mini windows or stacked minimized chat bubbles.
   useEffect(() => {
@@ -174,6 +206,8 @@ export function FloatingChatDock() {
             key={conv.id}
             conversation={conv}
             currentUserId={currentUser.id}
+            isActive={focusedWindowId === conv.id}
+            onActivate={() => setFocusedWindowId(conv.id)}
             onMinimize={() => minimizeWindow(conv.id)}
             onClose={() => closeWindow(conv.id)}
           />

@@ -21,6 +21,8 @@ All backend configuration is validated at startup by `backend/app/core/config.py
 | `WIKIHUB_ADMIN_PASSWORD` | `admin123` | **Must be changed in production** (`WIKIHUB_ENV=production` rejects `admin123`) |
 | `WIKIHUB_ADMIN_EMAIL` | `admin@wikihub.local` | Bootstrap admin email |
 | `WIKIHUB_ADMIN_FULL_NAME` | `WikiHub Administrator` | Bootstrap admin display name |
+| `WIKIHUB_PUBLIC_SHARES_ENABLED` | `true` | Enable external read-only public share links system-wide |
+| `WIKIHUB_CHAT_ENABLED` | `true` | Enable real-time user-to-user messaging system-wide |
 
 ## Database, Redis & Object Storage
 
@@ -31,7 +33,7 @@ All backend configuration is validated at startup by `backend/app/core/config.py
 | `POSTGRES_DB` | `wikihub` | Database name |
 | `POSTGRES_HOST` | `postgres` | Database host |
 | `POSTGRES_PORT` | `5432` | Database port |
-| `WIKIHUB_REDIS_URL` | `redis://localhost:6379/0` | `redis://` or `rediss://` DSN for `arq` and rate limits |
+| `WIKIHUB_REDIS_URL` | `redis://localhost:6379/0` | `redis://` or `rediss://` DSN for `arq`, rate limits, real-time chat SSE pub/sub, and presence |
 | `WIKIHUB_S3_ENDPOINT_URL` | `None` | S3/MinIO internal endpoint (e.g. `http://minio:9000`) |
 | `WIKIHUB_S3_PUBLIC_ENDPOINT_URL` | `None` | Optional public S3 endpoint for direct browser links |
 | `WIKIHUB_S3_REGION` | `us-east-1` | S3 region |

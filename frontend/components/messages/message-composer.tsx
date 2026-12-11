@@ -11,19 +11,25 @@ import {
   X,
 } from "lucide-react";
 import {
+  forwardRef,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type ClipboardEvent,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
 } from "react";
 import { toast } from "sonner";
 
+import {
+  ChatEmojiPicker,
+  recordRecentEmoji,
+} from "@/components/messages/chat-emoji-picker";
 import { WikiPagePickerPanel } from "@/components/messages/wiki-page-picker";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -44,40 +50,18 @@ import {
 import { cn } from "@/lib/utils";
 import type { ChatMessage, ChatUser, SearchResultPage } from "@/types/api";
 
-const QUICK_EMOJIS = [
-  "👍",
-  "❤️",
-  "😂",
-  "😮",
-  "😢",
-  "🙏",
-  "🎉",
-  "🔥",
-  "👏",
-  "✨",
-  "💯",
-  "👀",
-];
-
 interface QueuedFile {
   id: string;
   file: File;
   previewUrl: string | null;
 }
 
-export function MessageComposer({
-  replyTo,
-  editingMessage,
-  participants,
-  participantNicknames,
-  currentUserId,
-  onCancelReplyOrEdit,
-  onSend,
-  onSaveEdit,
-  onTypingChange,
-  onCreatePoll,
-  compact = false,
-}: {
+export interface MessageComposerHandle {
+  addFiles: (incoming: FileList | File[]) => void;
+  focus: () => void;
+}
+
+export interface MessageComposerProps {
   replyTo?: ChatMessage | null;
   editingMessage?: ChatMessage | null;
   participants?: ChatUser[];
@@ -94,7 +78,39 @@ export function MessageComposer({
   onTypingChange?: (isTyping: boolean) => void;
   onCreatePoll?: () => void;
   compact?: boolean;
-}) {
+  themeCssVars?: CSSProperties;
+  disableDropZone?: boolean;
+}
+
+function hasDraggedFiles(dt: DataTransfer | null | undefined): boolean {
+  if (!dt) return true;
+  if (dt.files && dt.files.length > 0) return true;
+  const types = dt.types ? Array.from(dt.types) : [];
+  if (types.length === 0) return true;
+  return types.includes("Files") || types.includes("application/x-moz-file");
+}
+
+export const MessageComposer = forwardRef<
+  MessageComposerHandle,
+  MessageComposerProps
+>(function MessageComposer(
+  {
+    replyTo,
+    editingMessage,
+    participants,
+    participantNicknames,
+    currentUserId,
+    onCancelReplyOrEdit,
+    onSend,
+    onSaveEdit,
+    onTypingChange,
+    onCreatePoll,
+    compact = false,
+    themeCssVars,
+    disableDropZone = false,
+  },
+  ref,
+) {
   const { t } = useTranslation();
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<QueuedFile[]>([]);
@@ -102,6 +118,8 @@ export function MessageComposer({
   const [sending, setSending] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [moreMode, setMoreMode] = useState<"closed" | "menu" | "wiki">("closed");
+  const moreModeRef = useRef(moreMode);
+  moreModeRef.current = moreMode;
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [mention, setMention] = useState<{
     query: string;
@@ -113,6 +131,10 @@ export function MessageComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimerRef = useRef<number | null>(null);
   const blurTimerRef = useRef<number | null>(null);
+  const dragDepthRef = useRef(0);
+  const lastCaretRef = useRef<{ start: number; end: number } | null>(null);
+  const emojiPickedRef = useRef(false);
+  const pendingCaretRef = useRef<number | null>(null);
   const isTypingRef = useRef(false);
 
   const mentionableMembers = useMemo(
@@ -251,6 +273,11 @@ export function MessageComposer({
     }
   }
 
+  useImperativeHandle(ref, () => ({
+    addFiles,
+    focus: () => textareaRef.current?.focus(),
+  }));
+
   function removeQueuedFile(id: string) {
     setFiles((prev) => {
       const found = prev.find((f) => f.id === id);
@@ -275,19 +302,33 @@ export function MessageComposer({
     }
   }
 
+  function handleDragEnter(event: DragEvent<HTMLDivElement>) {
+    if (disableDropZone || editingMessage) return;
+    if (!hasDraggedFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setDragging(true);
+  }
+
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    if (editingMessage) return;
+    if (disableDropZone || editingMessage) return;
+    if (!hasDraggedFiles(event.dataTransfer)) return;
     event.preventDefault();
     setDragging(true);
   }
 
   function handleDragLeave() {
-    setDragging(false);
+    if (disableDropZone) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setDragging(false);
+    }
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
-    if (editingMessage) return;
+    if (disableDropZone || editingMessage) return;
     event.preventDefault();
+    dragDepthRef.current = 0;
     setDragging(false);
     if (event.dataTransfer?.files?.length) {
       addFiles(event.dataTransfer.files);
@@ -336,7 +377,10 @@ export function MessageComposer({
         sharedPageId: pageId,
         files: attachedFiles,
       });
-      if (!overrideBody) setBody("");
+      if (!overrideBody) {
+        setBody("");
+        lastCaretRef.current = null;
+      }
       for (const item of files) {
         if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
       }
@@ -434,9 +478,34 @@ export function MessageComposer({
           : replyTo.shared_page?.title || t("messages.sharedPagePreview"))
       : "";
 
+  function insertEmoji(emoji: string) {
+    recordRecentEmoji(emoji);
+    const current = body;
+    const caret = lastCaretRef.current;
+    let nextBody: string;
+    let nextPos: number;
+    if (caret && caret.start <= current.length && caret.end <= current.length) {
+      nextBody = `${current.slice(0, caret.start)}${emoji}${current.slice(caret.end)}`;
+      nextPos = caret.start + emoji.length;
+    } else {
+      nextBody = current + emoji;
+      nextPos = nextBody.length;
+    }
+    setBody(nextBody);
+    lastCaretRef.current = { start: nextPos, end: nextPos };
+    pendingCaretRef.current = nextPos;
+    emojiPickedRef.current = true;
+    setEmojiOpen(false);
+    const box = textareaRef.current;
+    if (box) {
+      box.focus();
+    }
+  }
+
   return (
     <TooltipProvider delayDuration={250}>
       <div
+        onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -445,8 +514,8 @@ export function MessageComposer({
           compact ? "p-2" : "px-4 py-3",
         )}
       >
-        {dragging ? (
-          <div className="border-primary bg-primary-subtle/90 text-primary pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium">
+        {!disableDropZone && dragging ? (
+          <div className="wh-chat-accent-border wh-chat-accent-text bg-surface/92 pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium backdrop-blur-[1px]">
             {t("messages.dropFilesHint")}
           </div>
         ) : null}
@@ -456,7 +525,7 @@ export function MessageComposer({
             role="listbox"
             aria-label={t("messages.mentionPickerAria")}
             className={cn(
-              "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-xl border p-1 shadow-lg",
+              "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-lg border p-1 shadow-lg",
               compact ? "left-2 max-w-[calc(100%-1rem)]" : "left-4 max-w-[calc(100%-2rem)]",
             )}
           >
@@ -481,10 +550,10 @@ export function MessageComposer({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pickMention(candidate)}
                       className={cn(
-                        "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                         index === activeMentionIndex
                           ? "bg-surface-selected text-foreground"
-                          : "hover:bg-surface-hover active:bg-surface-selected",
+                          : "hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]",
                       )}
                     >
                       <Avatar
@@ -574,8 +643,8 @@ export function MessageComposer({
             </div>
           ))}
           {sharedPage ? (
-            <div className="border-primary/40 bg-primary-subtle relative flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 pr-7 text-xs">
-              <FileText className="text-primary size-3.5 shrink-0" aria-hidden />
+            <div className="wh-chat-accent-border wh-chat-accent-tint relative flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 pr-7 text-xs">
+              <FileText className="wh-chat-accent-text size-3.5 shrink-0" aria-hidden />
               <span className="max-w-44 truncate font-medium">
                 {sharedPage.title}
               </span>
@@ -602,12 +671,10 @@ export function MessageComposer({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <PopoverTrigger asChild>
-                    <Button
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="icon"
                       aria-label={t("messages.moreActions")}
-                      className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
+                      className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                     >
                       <Plus
                         className={cn(
@@ -616,7 +683,7 @@ export function MessageComposer({
                         )}
                         aria-hidden
                       />
-                    </Button>
+                    </button>
                   </PopoverTrigger>
                 </TooltipTrigger>
                 <TooltipContent>{t("messages.moreActions")}</TooltipContent>
@@ -625,9 +692,10 @@ export function MessageComposer({
                 side="top"
                 align="start"
                 sideOffset={10}
+                style={themeCssVars}
                 className={cn(
-                  "shadow-xl",
-                  moreMode === "wiki" ? "w-72 p-2" : "w-60 rounded-2xl p-1.5",
+                  "rounded-lg shadow-lg",
+                  moreMode === "wiki" ? "w-72 p-2" : "w-60 p-1.5",
                 )}
               >
                 {moreMode === "wiki" ? (
@@ -647,7 +715,7 @@ export function MessageComposer({
                           setMoreMode("closed");
                           onCreatePoll();
                         }}
-                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
                       >
                         <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
                           <BarChart3 className="size-3.5" aria-hidden />
@@ -658,7 +726,7 @@ export function MessageComposer({
                     <button
                       type="button"
                       onClick={() => setMoreMode("wiki")}
-                      className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
                     >
                       <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
                         <FileText className="size-3.5" aria-hidden />
@@ -682,36 +750,56 @@ export function MessageComposer({
             />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   aria-label={t("messages.attachFile")}
                   onClick={() => fileInputRef.current?.click()}
-                  className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
+                  className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <Paperclip className="size-4" aria-hidden />
-                </Button>
+                </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.attachFile")}</TooltipContent>
             </Tooltip>
           </>
         ) : null}
 
-        <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex min-w-0 flex-1 items-end rounded-[20px] border border-transparent px-3 py-1 transition-colors duration-150">
+        <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex min-w-0 flex-1 items-end rounded-lg border border-transparent px-3 py-1 transition-colors duration-150">
           <textarea
             ref={textareaRef}
             rows={1}
             value={body}
             onChange={(e) => {
+              if (e.target.selectionStart > 0 || e.target.value.length === 0) {
+                lastCaretRef.current = {
+                  start: e.target.selectionStart,
+                  end: e.target.selectionEnd ?? e.target.selectionStart,
+                };
+              }
               setBody(e.target.value);
               notifyTyping();
               trackMention(e.target.value, e.target.selectionStart);
             }}
-            onClick={(e) =>
-              trackMention(body, e.currentTarget.selectionStart)
-            }
+            onClick={(e) => {
+              lastCaretRef.current = {
+                start: e.currentTarget.selectionStart ?? e.currentTarget.value.length,
+                end: e.currentTarget.selectionEnd ?? e.currentTarget.value.length,
+              };
+              trackMention(body, e.currentTarget.selectionStart);
+            }}
+            onSelect={(e) => {
+              if (document.activeElement === e.currentTarget) {
+                lastCaretRef.current = {
+                  start: e.currentTarget.selectionStart ?? 0,
+                  end: e.currentTarget.selectionEnd ?? 0,
+                };
+              }
+            }}
             onKeyUp={(e) => {
+              lastCaretRef.current = {
+                start: e.currentTarget.selectionStart ?? 0,
+                end: e.currentTarget.selectionEnd ?? 0,
+              };
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                 trackMention(
                   e.currentTarget.value,
@@ -741,7 +829,7 @@ export function MessageComposer({
                   <button
                     type="button"
                     aria-label={t("messages.insertEmoji")}
-                    className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 focus-visible:ring-ring ml-1 shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring ml-1 shrink-0 cursor-pointer rounded-full p-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <Smile className="size-4" aria-hidden />
                   </button>
@@ -752,22 +840,30 @@ export function MessageComposer({
             <PopoverContent
               align="end"
               side="top"
-              className="grid w-48 grid-cols-6 gap-1 p-2"
+              style={themeCssVars}
+              onCloseAutoFocus={(event) => {
+                if (moreModeRef.current !== "closed") {
+                  emojiPickedRef.current = false;
+                  pendingCaretRef.current = null;
+                  event.preventDefault();
+                  return;
+                }
+                if (!emojiPickedRef.current) return;
+                emojiPickedRef.current = false;
+                event.preventDefault();
+                const box = textareaRef.current;
+                if (box) {
+                  box.focus();
+                  const pos = pendingCaretRef.current;
+                  pendingCaretRef.current = null;
+                  if (pos !== null && typeof box.setSelectionRange === "function") {
+                    box.setSelectionRange(pos, pos);
+                  }
+                }
+              }}
+              className="w-[320px] max-w-[calc(100vw-2rem)] rounded-lg p-0 shadow-lg"
             >
-              {QUICK_EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  onClick={() => {
-                    setBody((prev) => prev + emoji);
-                    setEmojiOpen(false);
-                    textareaRef.current?.focus();
-                  }}
-                  className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex size-7 cursor-pointer items-center justify-center rounded text-base transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  {emoji}
-                </button>
-              ))}
+              <ChatEmojiPicker onSelect={insertEmoji} />
             </PopoverContent>
           </Popover>
         </div>
@@ -775,34 +871,30 @@ export function MessageComposer({
         {hasContent || editingMessage ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <button
                 type="button"
-                variant="primary"
-                size="icon"
                 disabled={sending || (editingMessage ? !body.trim() : false)}
                 onClick={() => void submitMessage()}
                 aria-label={t("messages.send")}
-                className="wh-chat-accent-bg shrink-0 rounded-full hover:opacity-90"
+                className="wh-chat-accent-bg focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity duration-150 hover:opacity-85 active:opacity-75 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
               >
                 <SendHorizontal className="size-4" aria-hidden />
-              </Button>
+              </button>
             </TooltipTrigger>
             <TooltipContent>{t("messages.send")}</TooltipContent>
           </Tooltip>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
                 disabled={sending}
                 onClick={() => void submitMessage("👍")}
                 aria-label={t("messages.sendThumbsUp")}
-                className="wh-chat-accent-text wh-chat-accent-hover active:bg-primary/15 shrink-0 rounded-full"
+                className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
               >
                 <ThumbsUp className="size-4" aria-hidden />
-              </Button>
+              </button>
             </TooltipTrigger>
             <TooltipContent>{t("messages.sendThumbsUp")}</TooltipContent>
           </Tooltip>
@@ -811,4 +903,4 @@ export function MessageComposer({
       </div>
     </TooltipProvider>
   );
-}
+});

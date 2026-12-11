@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellRing, CheckCheck, Inbox } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Inbox, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,6 +22,15 @@ import {
 } from "@/components/ui/popover";
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import {
+  DESKTOP_NOTIFY_CHANGE_EVENT,
+  getDesktopNotificationPermission,
+  getDesktopNotificationReason,
+  requestDesktopNotificationPermission,
+  setDesktopNotificationEnabled,
+  type DesktopNotificationPermission,
+  type DesktopNotificationSupportReason,
+} from "@/lib/messages/desktop-notify";
 import { openNotificationTarget } from "@/lib/notification-open";
 import {
   describeNotification,
@@ -102,6 +111,44 @@ export function NotificationBell() {
   const unread = summary.unread_count;
   const listRef = useRef<HTMLUListElement>(null);
   const [listMaxHeight, setListMaxHeight] = useState<number | undefined>(undefined);
+  const [desktopPerm, setDesktopPerm] =
+    useState<DesktopNotificationPermission>("unsupported");
+  const [desktopReason, setDesktopReason] =
+    useState<DesktopNotificationSupportReason>("no_api");
+  const [promptDismissed, setPromptDismissed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const syncDesktop = () => {
+      if (!active) return;
+      setDesktopPerm(getDesktopNotificationPermission());
+      setDesktopReason(getDesktopNotificationReason());
+    };
+    void Promise.resolve().then(syncDesktop);
+    window.addEventListener("focus", syncDesktop);
+    document.addEventListener("visibilitychange", syncDesktop);
+    window.addEventListener(DESKTOP_NOTIFY_CHANGE_EVENT, syncDesktop);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", syncDesktop);
+      document.removeEventListener("visibilitychange", syncDesktop);
+      window.removeEventListener(DESKTOP_NOTIFY_CHANGE_EVENT, syncDesktop);
+    };
+  }, [open]);
+
+  async function handleEnableDesktopNotify() {
+    const perm = await requestDesktopNotificationPermission();
+    setDesktopPerm(perm);
+    setDesktopReason(getDesktopNotificationReason());
+    if (perm === "granted") {
+      setDesktopNotificationEnabled(true);
+      toast.success(t("notifications.desktopNotifyEnabledToast"));
+    } else if (perm === "denied") {
+      toast.info(t("notifications.desktopNotifyBlocked"));
+    } else if (perm === "unsupported") {
+      toast.info(t("notifications.desktopNotifyUnsupported"));
+    }
+  }
 
   // Re-read whenever the menu opens, or something new arrives while it is open.
   useEffect(() => {
@@ -270,6 +317,54 @@ export function NotificationBell() {
             <CheckCheck /> {t("notifications.markAllRead")}
           </Button>
         </div>
+
+        {!promptDismissed && desktopPerm === "default" ? (
+          <div className="border-border bg-surface-sunken/60 border-b px-3.5 py-2">
+            <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs">
+              <span className="text-foreground min-w-0 flex-1 leading-snug">
+                {t("notifications.desktopNotifyPrompt")}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void handleEnableDesktopNotify()}
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded-md px-2 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {t("notifications.desktopNotifyEnableBtn")}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("messages.close")}
+                  onClick={() => setPromptDismissed(true)}
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-full p-0.5 transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : !promptDismissed &&
+          (desktopPerm === "denied" ||
+            (desktopPerm === "unsupported" &&
+              desktopReason === "insecure_context")) ? (
+          <div className="border-border bg-surface-sunken/60 border-b px-3.5 py-2">
+            <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[11px]">
+              <span className="text-muted-foreground min-w-0 flex-1 leading-snug">
+                {desktopPerm === "denied"
+                  ? t("notifications.desktopNotifyBlocked")
+                  : t("notifications.desktopNotifyUnsupported")}
+              </span>
+              <button
+                type="button"
+                aria-label={t("messages.close")}
+                onClick={() => setPromptDismissed(true)}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Capped at MAX_VISIBLE_ROWS rows of *actual* rendered height (see the
          * ResizeObserver above) - rows are not a fixed height, since longer

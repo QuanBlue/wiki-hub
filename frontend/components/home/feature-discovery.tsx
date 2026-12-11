@@ -297,10 +297,10 @@ export function FeatureDiscovery() {
       {
         id: "search",
         image: img("search"),
-        imageSize: size(600, 570),
+        imageSize: size(576, 630),
         imageAlt: L(
-          "Search box with a space filter and matching pages with highlighted words",
-          "Hộp tìm kiếm có bộ lọc space và các trang khớp với từ khóa được tô sáng",
+          "Search box listing a person, a space and pages with the matching words highlighted",
+          "Hộp tìm kiếm liệt kê người, space và các trang với từ khớp được tô sáng",
         ),
         icon: <Search className="size-3.5" />,
         iconColor: "bg-primary/20 text-primary",
@@ -308,8 +308,8 @@ export function FeatureDiscovery() {
         badge: "Ctrl+K",
         title: L("Find anything, fast", "Tìm mọi thứ thật nhanh"),
         desc: L(
-          "Search page text and file contents from anywhere. Narrow it with space:KEY, author:, label:, type:pdf.",
-          "Tìm trong nội dung trang và tệp đính kèm từ bất kỳ đâu. Thu hẹp bằng space:KEY, author:, label:, type:pdf.",
+          "Search page text and file contents from anywhere. People, spaces and page titles come first.",
+          "Tìm trong nội dung trang và tệp đính kèm từ bất kỳ đâu. Người, space và tên trang được xếp lên đầu.",
         ),
         guideLabel: learn,
         actionLabel: L("Try Search (Ctrl+K)", "Thử tìm kiếm (Ctrl+K)"),
@@ -317,8 +317,8 @@ export function FeatureDiscovery() {
         steps: [
           L("Press `Ctrl + K` on any page.", "Nhấn `Ctrl + K` ở bất kỳ trang nào."),
           L(
-            "Type your words. Add `space:KEY` to search one space only.",
-            "Gõ từ khóa. Thêm `space:KEY` để chỉ tìm trong một space.",
+            "Type a person, a space, a page title or any words.",
+            "Gõ tên người, space, tên trang hoặc từ khóa bất kỳ.",
           ),
           L("Use `↑ ↓` to pick a result and `Enter` to open it.", "Dùng `↑ ↓` chọn kết quả, `Enter` để mở."),
         ],
@@ -364,7 +364,7 @@ export function FeatureDiscovery() {
       {
         id: "attachment-search",
         image: img("attachment-search"),
-        imageSize: size(576, 440),
+        imageSize: size(576, 305),
         imageAlt: L(
           "A search result showing a phrase found inside an attached PDF",
           "Kết quả tìm kiếm hiển thị một cụm từ nằm bên trong tệp PDF đính kèm",
@@ -386,10 +386,10 @@ export function FeatureDiscovery() {
           L("Open the result marked “In the attached file”.", "Mở kết quả có dòng “Trong tệp đính kèm”."),
         ],
         tip: L(
-          "Add `type:pdf` or `type:docx` to look only in files of that kind. A scanned PDF has no text to search.",
-          "Thêm `type:pdf` hoặc `type:docx` để chỉ tìm trong loại tệp đó. PDF dạng ảnh quét không có chữ để tìm.",
+          "A scanned PDF has no text to search.",
+          "PDF dạng ảnh quét không có chữ để tìm.",
         ),
-        shortcut: "type:pdf",
+        shortcut: "Ctrl + K",
         helpTopic: "ask-about-attachments",
       },
       {

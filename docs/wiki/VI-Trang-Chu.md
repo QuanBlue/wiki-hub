@@ -18,17 +18,18 @@
 
 ## Điểm nổi bật
 
-- **Tổ chức theo Spaces & Cây trang**: Space Công khai hoặc Hạn chế, cây trang đa cấp kéo thả di chuyển, 18 mẫu trang song ngữ EN/VI có sẵn, ghim trang, yêu thích và Thùng rác khôi phục được.
-- **Trình soạn thảo phong phú & Lịch sử bất biến**: Tiptap 3 WYSIWYG với lệnh `/`, khối mã nguồn tô màu cú pháp, sơ đồ Mermaid, chuyển qua lại chế độ Markdown/HTML, tự động lưu bản nháp và lưu toàn bộ lịch sử phiên bản kèm so sánh trực quan.
+- **Tổ chức theo Spaces & Cây trang**: Space Công khai hoặc Hạn chế, cây trang đa cấp kéo thả di chuyển, 18 mẫu trang song ngữ EN/VI có sẵn, ghim trang, yêu thích, chế độ trình chiếu `:present`, và Thùng rác khôi phục được.
+- **Trình soạn thảo phong phú & Lịch sử bất biến**: Tiptap 3 WYSIWYG với lệnh `/`, bảng nâng cao (chổi sao chép định dạng, cố định tiêu đề bảng, menu chuột phải), khối mã nguồn tô màu cú pháp, sơ đồ Mermaid, chuyển qua lại chế độ Markdown/HTML, tự động lưu bản nháp và lưu toàn bộ lịch sử phiên bản kèm so sánh trực quan.
+- **Nhắn tin nội bộ thời gian thực (Direct & Group Chat)**: Trò chuyện 1-1 và theo nhóm từ biểu tượng thanh đầu trang, khung chat nổi góc phải hoặc không gian 3 cột `/messages` — hỗ trợ bình chọn (polls), `@mention` xuyên tắt tiếng & mở nhanh hồ sơ, chia sẻ trang Wiki kiểm tra quyền, xem trước liên kết an toàn, ghim/chuyển tiếp tin nhắn, biệt danh và 14 chủ đề màu phẳng kèm họa tiết SVG.
 - **Tìm kiếm & Nhập/Xuất mạnh mẽ**: `Ctrl`/`⌘`+`K` tìm không phân biệt dấu (`tai khoan` tìm được *tài khoản*), nhập trực tiếp bản xuất XML/HTML từ Confluence, nhập hàng loạt Word/PDF/Excel/Markdown/Google Docs, và xuất ngoại tuyến ra ZIP, PDF hoặc Word (`.docx`).
 - **Trợ lý AI tùy chọn & Đồ thị tri thức**: Kết nối endpoint tương thích OpenAI hoặc Ollama tự host để hỏi đáp có trích dẫn theo đúng quyền người dùng, trò chuyện streaming, tóm tắt TL;DR, viết tiếp trong trình soạn thảo (`Ctrl`+`Space`) và tìm kiếm ngữ nghĩa kết hợp (`pgvector`).
-- **Bảo mật & Triển khai linh hoạt**: Mật khẩu Argon2id, JWT xoay vòng, TOTP 2FA, phân quyền chi tiết đến từng trang kèm màn hình *Quyền hiệu lực*, triển khai nhanh bằng Docker Compose hoặc Helm Chart trên Kubernetes (Artifact Hub).
+- **Bảo mật & Triển khai linh hoạt**: Mật khẩu Argon2id, JWT xoay vòng, TOTP 2FA kèm mã OTP email dự phòng, phân quyền chi tiết đến từng trang kèm màn hình *Quyền hiệu lực*, triển khai nhanh bằng Docker Compose hoặc Helm Chart trên Kubernetes (Artifact Hub).
 
 ## Điều hướng tài liệu Tiếng Việt
 
 | Chủ đề | Trang Wiki |
 |---|---|
-| Hướng dẫn sử dụng cho thành viên (Spaces, soạn thảo, AI, nhập tài liệu, tài khoản, hiệu ứng) | [VI: Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung) |
+| Hướng dẫn sử dụng cho thành viên (Spaces, soạn thảo, nhắn tin nội bộ, AI, nhập tài liệu, 2FA) | [VI: Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung) |
 | Quản trị hệ thống, phân quyền, sao lưu/di chuyển Confluence & triển khai Docker/Helm | [VI: Quản trị & Triển khai](VI-Quan-Tri-va-Trien-Khai) |
 | Cài đặt Kubernetes Helm Chart & biến môi trường chi tiết (tiếng Anh) | [Installation](Installation) · [Configuration](Configuration) |
 

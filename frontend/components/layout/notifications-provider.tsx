@@ -14,6 +14,10 @@ import { toast } from "sonner";
 
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import {
+  showAppDesktopNotification,
+  stripRichTextMarkers,
+} from "@/lib/messages/desktop-notify";
 import { describeNotification, notificationMeta } from "@/lib/notification-meta";
 import { openNotificationTarget } from "@/lib/notification-open";
 import { richText } from "@/lib/rich-text";
@@ -101,22 +105,37 @@ export function NotificationsProvider({
           .reverse();
         for (const item of fresh) {
           const link = item.link;
-          toast[notificationMeta(item.kind).tone](richText(describeNotification(t, item)), {
-            action: link
+          const described = describeNotification(t, item);
+          const openTarget = link
+            ? () => {
+                void openNotificationTarget(item.id).then((exists) => {
+                  if (exists) router.push(link);
+                  else {
+                    toast.warning(t("notifications.targetGone"));
+                    refresh();
+                  }
+                });
+              }
+            : undefined;
+          toast[notificationMeta(item.kind).tone](richText(described), {
+            action: openTarget
               ? {
                   label: t("notifications.openNotification"),
-                  onClick: () => {
-                    void openNotificationTarget(item.id).then((exists) => {
-                      if (exists) router.push(link);
-                      else {
-                        toast.warning(t("notifications.targetGone"));
-                        refresh();
-                      }
-                    });
-                  },
+                  onClick: openTarget,
                 }
               : undefined,
           });
+          if (
+            item.kind !== "chat_mention" &&
+            item.kind !== "chat_mention_direct"
+          ) {
+            showAppDesktopNotification({
+              notificationId: item.id,
+              title: t("notifications.desktopTitle"),
+              body: stripRichTextMarkers(described),
+              onClick: openTarget,
+            });
+          }
         }
       })
       .catch(() => undefined);

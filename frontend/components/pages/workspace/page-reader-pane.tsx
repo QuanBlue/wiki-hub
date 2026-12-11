@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Share2, Tag, ThumbsUp } from "lucide-react";
+import { Pencil, Plus, Share2, Tag, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { LikersPopover } from "@/components/comments/likers-popover";
 import { PageComments, type CommentsUser } from "@/components/comments/page-comments";
@@ -8,10 +8,12 @@ import { PagePresence } from "@/components/pages/page-presence";
 import { PagePropertiesInfoButton } from "@/components/pages/page-properties-bar";
 import { RichTextContent } from "@/components/pages/rich-text-editor";
 import { SelectionAssistant } from "@/components/pages/selection-assistant";
+import { Button } from "@/components/ui/button";
 import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
 import { useTranslation } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import type {
+  CollabStatus,
   PageLabel,
   PresenceUser,
   Space,
@@ -44,6 +46,10 @@ export type PageReaderPaneProps = {
   onOpenLabelsDialog: () => void;
   onOpenShareDialog: () => void;
   onPagePropertiesUpdated?: (updated: WikiPage) => void;
+  collabStatus?: CollabStatus | null;
+  onContinueCollabDraft?: () => void;
+  onOpenDiscardCollabDraft?: () => void;
+  discardCollabPending?: boolean;
 };
 
 export function PageReaderPane({
@@ -68,10 +74,20 @@ export function PageReaderPane({
   onOpenLabelsDialog,
   onOpenShareDialog,
   onPagePropertiesUpdated,
+  collabStatus,
+  onContinueCollabDraft,
+  onOpenDiscardCollabDraft,
+  discardCollabPending = false,
 }: PageReaderPaneProps) {
   const { t, locale } = useTranslation();
   const liked = likeStatus.liked_by_me;
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const contributorNames = Array.isArray(collabStatus?.contributors)
+    ? collabStatus.contributors
+        .map((c) => c.full_name || c.username)
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   return (
     <>
@@ -143,6 +159,47 @@ export function PageReaderPane({
           </button>
         </span>
       </div>
+
+      {collabStatus?.has_unpublished_changes && canEdit && space.status === "active" ? (
+        <div className="border-warning/30 bg-warning-bg text-warning mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {t("workspace.collabSharedDraftBannerTitle")}
+            </p>
+            {contributorNames ? (
+              <p className="mt-0.5 text-xs">
+                {t("workspace.collabSharedDraftContributors", {
+                  names: contributorNames,
+                })}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {onContinueCollabDraft ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={onContinueCollabDraft}
+              >
+                <Pencil />
+                {t("workspace.collabContinueEditing")}
+              </Button>
+            ) : null}
+            {onOpenDiscardCollabDraft ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={onOpenDiscardCollabDraft}
+                disabled={discardCollabPending}
+              >
+                {t("workspace.collabDiscardSharedDraft")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-8 min-h-64">
         <SelectionAssistant

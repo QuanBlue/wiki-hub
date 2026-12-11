@@ -18,11 +18,13 @@ export function ChatUserAvatar({
   size = "md",
   showOnline = true,
   className,
+  ringClassName = "ring-surface",
 }: {
   user: ChatUser;
   size?: keyof typeof SIZE_CLASSES;
   showOnline?: boolean;
   className?: string;
+  ringClassName?: string;
 }) {
   const dotSize =
     size === "sm"
@@ -47,7 +49,8 @@ export function ChatUserAvatar({
         <span
           aria-hidden
           className={cn(
-            "bg-success ring-surface absolute right-0 bottom-0 rounded-full ring-2",
+            "bg-success absolute right-0 bottom-0 rounded-full ring-[1.5px]",
+            ringClassName,
             dotSize,
           )}
         />
@@ -61,11 +64,13 @@ export function ConversationAvatar({
   currentUserId,
   size = "md",
   className,
+  ringClassName = "ring-surface",
 }: {
   conversation: ChatConversation;
   currentUserId: string | null | undefined;
   size?: keyof typeof SIZE_CLASSES;
   className?: string;
+  ringClassName?: string;
 }) {
   if (conversation.kind === "direct") {
     const other = getOtherDirectParticipant(conversation, currentUserId);
@@ -83,6 +88,7 @@ export function ConversationAvatar({
         size={size}
         showOnline
         className={className}
+        ringClassName={ringClassName}
       />
     );
   }
@@ -120,7 +126,7 @@ export function ConversationAvatar({
             src={versionedAvatarUrl(second.avatar_url, second.avatar_updated_at)}
             crop={second.avatar_crop}
             contentType={second.avatar_content_type}
-            className="ring-surface absolute top-0 right-0 size-[68%] ring-2"
+            className={cn("absolute top-0 right-0 size-[66%] ring-1", ringClassName)}
           />
           <Avatar
             name={first.full_name}
@@ -128,7 +134,7 @@ export function ConversationAvatar({
             src={versionedAvatarUrl(first.avatar_url, first.avatar_updated_at)}
             crop={first.avatar_crop}
             contentType={first.avatar_content_type}
-            className="ring-surface absolute bottom-0 left-0 size-[68%] ring-2"
+            className={cn("absolute bottom-0 left-0 z-10 size-[66%] ring-2", ringClassName)}
           />
         </>
       ) : (
@@ -141,7 +147,8 @@ export function ConversationAvatar({
         <span
           aria-hidden
           className={cn(
-            "bg-success ring-surface absolute right-0 bottom-0 rounded-full ring-2",
+            "bg-success absolute right-0 bottom-0 z-20 rounded-full ring-[1.5px]",
+            ringClassName,
             size === "2xl" ? "size-3.5" : "size-2.5",
           )}
         />

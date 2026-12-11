@@ -46,9 +46,21 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
-import type { PageRelated, Space, WikiPage } from "@/types/api";
+import type {
+  CollabConnectionStatus,
+  CollabRevokedReason,
+  PageRelated,
+  Space,
+  WikiPage,
+} from "@/types/api";
 import { pageHref } from "./content-transforms";
 import type { EditMode, PageAccess } from "./types";
 import { PageAccessIcon } from "./workspace-primitives";
@@ -108,6 +120,15 @@ export type WorkspaceHeaderProps = {
   onOpenAttachmentsDialog: () => void;
   onOpenSaveAsTemplate?: () => void;
   onOpenDeletePage: () => void;
+  useCollab?: boolean;
+  editMode?: EditMode;
+  collabConnectionStatus?: CollabConnectionStatus;
+  collabEditorsCount?: number;
+  collabOtherEditorsCount?: number;
+  collabHasUnpublished?: boolean;
+  collabRevokedReason?: CollabRevokedReason | null;
+  onSwitchCollabMode?: (mode: EditMode) => void;
+  onOpenDiscardCollabDraft?: () => void;
 };
 
 export function WorkspaceHeader({
@@ -165,8 +186,23 @@ export function WorkspaceHeader({
   onOpenAttachmentsDialog,
   onOpenSaveAsTemplate,
   onOpenDeletePage,
+  useCollab = false,
+  editMode = "normal",
+  collabConnectionStatus = "synced",
+  collabEditorsCount = 1,
+  collabOtherEditorsCount = 0,
+  collabHasUnpublished = false,
+  collabRevokedReason = null,
+  onSwitchCollabMode,
+  onOpenDiscardCollabDraft,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
+  const sourceModesLocked = useCollab && (collabEditorsCount >= 2 || collabOtherEditorsCount > 0);
+  const collabOffline =
+    useCollab &&
+    (collabConnectionStatus === "connecting" ||
+      collabConnectionStatus === "reconnecting" ||
+      collabRevokedReason !== null);
 
   return (
     <div
@@ -278,84 +314,225 @@ export function WorkspaceHeader({
                 ? t("workspace.hideLivePreview")
                 : t("workspace.livePreview")}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-pressed={autoSaveEnabled}
-              title={
-                autoSaveEnabled
-                  ? t("workspace.autoSaveOnTitle")
-                  : t("workspace.autoSaveOffTitle")
-              }
-              onClick={() => {
-                setAutoSaveEnabled((current) => !current);
-                markAutoSaveStatus("idle");
-              }}
-              disabled={savePending}
-              className={cn(
-                "bg-surface-hover text-muted-foreground hover:bg-surface-selected hover:text-foreground min-w-36",
-                autoSaveEnabled &&
-                  "border-primary/40 bg-surface-selected text-primary hover:bg-surface-hover hover:text-primary",
-              )}
-            >
-              {autoSaveStatus === "saving" ? (
-                <RefreshCw className="animate-spin [animation-duration:1s]" />
-              ) : autoSaveStatus === "saved" ? (
-                <Check />
-              ) : (
-                <RefreshCw />
-              )}
-              {autoSaveStatus === "saved"
-                ? t("workspace.autoSaveSaved")
-                : autoSaveEnabled
-                  ? t("workspace.autoSaveOn")
-                  : t("workspace.autoSave")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              title={t("workspace.saveDraftTitle")}
-              onClick={() => void saveDraftNow()}
-              disabled={savePending || draftNowPending || !draftDirty}
-              className="border-warning/50 bg-warning-bg text-warning [&:not(:disabled)]:hover:border-warning/70 [&:not(:disabled)]:hover:bg-[color:color-mix(in_oklab,var(--wh-warning)_12%,var(--surface))] active:bg-[color:color-mix(in_oklab,var(--wh-warning)_20%,var(--surface))] disabled:border-border disabled:bg-surface-hover disabled:text-muted-foreground"
-            >
-              <Save />
-              {draftNowPending
-                ? t("workspace.savingDraft")
-                : t("workspace.saveDraft")}
-            </Button>
-            <Button
-              type="submit"
-              form="page-editor-form"
-              variant="primary"
-              size="sm"
-              disabled={savePending}
-              aria-label={
-                pageEditDirty
-                  ? t("workspace.saveChanges")
-                  : t("common.save")
-              }
-            >
-              <Check />
-              {savePending
-                ? t("workspace.saving")
-                : pageEditDirty
-                  ? t("workspace.saveDirty")
-                  : t("common.save")}
-            </Button>
-            <span aria-hidden className="bg-border mx-1 h-5 w-px" />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={requestCancelEditing}
-              disabled={savePending}
-            >
-              <X />
-              {t("common.cancel")}
-            </Button>
+            {useCollab ? (
+              <>
+                <span
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium select-none",
+                    collabRevokedReason
+                      ? "border-danger/30 bg-danger-bg text-danger"
+                      : collabConnectionStatus === "synced"
+                        ? "border-success/30 bg-success-bg text-success"
+                        : "border-warning/40 bg-warning-bg text-warning",
+                  )}
+                  role="status"
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      collabRevokedReason
+                        ? "bg-danger"
+                        : collabConnectionStatus === "synced"
+                          ? "bg-success"
+                          : "bg-warning motion-safe:animate-pulse",
+                    )}
+                    aria-hidden
+                  />
+                  {collabRevokedReason
+                    ? t("workspace.collabReadOnly")
+                    : collabConnectionStatus === "synced"
+                      ? t("workspace.collabSynced")
+                      : collabConnectionStatus === "connecting"
+                        ? t("workspace.collabConnecting")
+                        : t("workspace.collabReconnecting")}
+                </span>
+                {onSwitchCollabMode && !collabRevokedReason ? (
+                  <DropdownMenu modal={false}>
+                    <TooltipProvider delayDuration={200}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={savePending}
+                            >
+                              {editMode === "markdown" ? (
+                                <FileText />
+                              ) : editMode === "html" ? (
+                                <CodeXml />
+                              ) : (
+                                <Pencil />
+                              )}
+                              {editMode === "markdown"
+                                ? t("workspace.markdownSource")
+                                : editMode === "html"
+                                  ? t("workspace.htmlSource")
+                                  : t("workspace.normalEditor")}
+                              <ChevronDown />
+                            </Button>
+                          </DropdownMenuTrigger>
+                        </TooltipTrigger>
+                        {sourceModesLocked ? (
+                          <TooltipContent>
+                            {t("workspace.collabSourceModeLocked")}
+                          </TooltipContent>
+                        ) : null}
+                      </Tooltip>
+                    </TooltipProvider>
+                    <DropdownMenuContent
+                      align="end"
+                      className="text-muted-foreground min-w-52 text-sm font-medium"
+                    >
+                      <DropdownMenuItem
+                        onSelect={() => onSwitchCollabMode("normal")}
+                      >
+                        <Pencil />
+                        {t("workspace.normalEditor")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={sourceModesLocked}
+                        onSelect={() => onSwitchCollabMode("markdown")}
+                      >
+                        <FileText />
+                        {t("workspace.markdownSource")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={sourceModesLocked}
+                        onSelect={() => onSwitchCollabMode("html")}
+                      >
+                        <CodeXml />
+                        {t("workspace.htmlSource")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+                {collabHasUnpublished &&
+                !collabRevokedReason &&
+                onOpenDiscardCollabDraft ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onOpenDiscardCollabDraft}
+                    disabled={savePending}
+                  >
+                    <Trash2 />
+                    {t("workspace.collabDiscardSharedDraft")}
+                  </Button>
+                ) : null}
+                <Button
+                  type="submit"
+                  form="page-editor-form"
+                  variant="primary"
+                  size="sm"
+                  disabled={savePending || collabOffline}
+                  title={
+                    collabOffline
+                      ? t("workspace.collabOfflinePublishDisabled")
+                      : undefined
+                  }
+                >
+                  <Check />
+                  {savePending
+                    ? t("workspace.collabPublishing")
+                    : t("workspace.collabPublish")}
+                </Button>
+                <span aria-hidden className="bg-border mx-1 h-5 w-px" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={requestCancelEditing}
+                  disabled={savePending}
+                >
+                  <X />
+                  {t("workspace.collabClose")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={autoSaveEnabled}
+                  title={
+                    autoSaveEnabled
+                      ? t("workspace.autoSaveOnTitle")
+                      : t("workspace.autoSaveOffTitle")
+                  }
+                  onClick={() => {
+                    setAutoSaveEnabled((current) => !current);
+                    markAutoSaveStatus("idle");
+                  }}
+                  disabled={savePending}
+                  className={cn(
+                    "bg-surface-hover text-muted-foreground hover:bg-surface-selected hover:text-foreground min-w-36",
+                    autoSaveEnabled &&
+                      "border-primary/40 bg-surface-selected text-primary hover:bg-surface-hover hover:text-primary",
+                  )}
+                >
+                  {autoSaveStatus === "saving" ? (
+                    <RefreshCw className="animate-spin [animation-duration:1s]" />
+                  ) : autoSaveStatus === "saved" ? (
+                    <Check />
+                  ) : (
+                    <RefreshCw />
+                  )}
+                  {autoSaveStatus === "saved"
+                    ? t("workspace.autoSaveSaved")
+                    : autoSaveEnabled
+                      ? t("workspace.autoSaveOn")
+                      : t("workspace.autoSave")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  title={t("workspace.saveDraftTitle")}
+                  onClick={() => void saveDraftNow()}
+                  disabled={savePending || draftNowPending || !draftDirty}
+                  className="border-warning/50 bg-warning-bg text-warning [&:not(:disabled)]:hover:border-warning/70 [&:not(:disabled)]:hover:bg-[color:color-mix(in_oklab,var(--wh-warning)_12%,var(--surface))] active:bg-[color:color-mix(in_oklab,var(--wh-warning)_20%,var(--surface))] disabled:border-border disabled:bg-surface-hover disabled:text-muted-foreground"
+                >
+                  <Save />
+                  {draftNowPending
+                    ? t("workspace.savingDraft")
+                    : t("workspace.saveDraft")}
+                </Button>
+                <Button
+                  type="submit"
+                  form="page-editor-form"
+                  variant="primary"
+                  size="sm"
+                  disabled={savePending}
+                  aria-label={
+                    pageEditDirty
+                      ? t("workspace.saveChanges")
+                      : t("common.save")
+                  }
+                >
+                  <Check />
+                  {savePending
+                    ? t("workspace.saving")
+                    : pageEditDirty
+                      ? t("workspace.saveDirty")
+                      : t("common.save")}
+                </Button>
+                <span aria-hidden className="bg-border mx-1 h-5 w-px" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={requestCancelEditing}
+                  disabled={savePending}
+                >
+                  <X />
+                  {t("common.cancel")}
+                </Button>
+              </>
+            )}
           </>
         ) : !currentPage && canEdit && space.status === "active" ? (
           <Button
@@ -406,12 +583,26 @@ export function WorkspaceHeader({
                   {t("workspace.normalEditor")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  disabled={sourceModesLocked}
+                  title={
+                    sourceModesLocked
+                      ? t("workspace.collabSourceModeLocked")
+                      : undefined
+                  }
                   onSelect={() => beginEditing("markdown")}
                 >
                   <FileText />
                   {t("workspace.markdownSource")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => beginEditing("html")}>
+                <DropdownMenuItem
+                  disabled={sourceModesLocked}
+                  title={
+                    sourceModesLocked
+                      ? t("workspace.collabSourceModeLocked")
+                      : undefined
+                  }
+                  onSelect={() => beginEditing("html")}
+                >
                   <CodeXml />
                   {t("workspace.htmlSource")}
                 </DropdownMenuItem>

@@ -20,7 +20,7 @@ export default defineConfig({
     // The default 5s is too tight for the longer form-filling tests once
     // coverage instrumentation slows every file down - they time out
     // intermittently rather than fail on anything real.
-    testTimeout: 15_000,
+    testTimeout: 30_000,
     include: ["tests/**/*.test.{ts,tsx}"],
     // Playwright specs live in e2e/ and are run by `npm run test:e2e`.
     exclude: ["e2e/**", "node_modules/**", ".next/**"],

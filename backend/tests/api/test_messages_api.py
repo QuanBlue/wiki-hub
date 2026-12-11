@@ -424,14 +424,29 @@ async def test_direct_and_group_chat_full_lifecycle(
     )
     assert react3.json() == []
 
-    # Invalid emoji rejected
-    assert (
-        await client.put(
-            f"/api/v1/messages/messages/{msg1_id}/reactions",
-            json={"emoji": "💩"},
-            headers=_auth(api_access_token),
-        )
-    ).status_code == 422
+    # Custom standard Unicode emoji accepted (mobile-style full picker)
+    custom_react = await client.put(
+        f"/api/v1/messages/messages/{msg1_id}/reactions",
+        json={"emoji": "💩"},
+        headers=_auth(api_access_token),
+    )
+    assert custom_react.status_code == 200
+    assert custom_react.json()[0]["emoji"] == "💩"
+    await client.put(
+        f"/api/v1/messages/messages/{msg1_id}/reactions",
+        json={"emoji": "💩"},
+        headers=_auth(api_access_token),
+    )
+
+    # Non-emoji / multi-emoji spam rejected
+    for bad_emoji in ("not-an-emoji", "👍👍"):
+        assert (
+            await client.put(
+                f"/api/v1/messages/messages/{msg1_id}/reactions",
+                json={"emoji": bad_emoji},
+                headers=_auth(api_access_token),
+            )
+        ).status_code == 422
 
     # React on m2 first so hydrating messages covers reaction rows, then unsend cleans up both
     await client.put(

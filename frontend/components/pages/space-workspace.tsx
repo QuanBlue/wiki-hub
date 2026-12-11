@@ -82,6 +82,7 @@ export function SpaceWorkspace({
   canManageRestrictions,
   isSystemAdmin = false,
   currentUser,
+  isImpersonating = false,
 }: SpaceWorkspaceProps) {
   const router = useRouter();
   const spaceSidebarScrollRef = useRef<HTMLDivElement>(null);
@@ -161,6 +162,7 @@ export function SpaceWorkspace({
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [publicShareDialogOpen, setPublicShareDialogOpen] = useState(false);
   const [publicSharesEnabled, setPublicSharesEnabled] = useState(true);
+  const [collabEnabled, setCollabEnabled] = useState(true);
   const [trashDays, setTrashDays] = useState(30);
 
   const editorSpacePageContext = useMemo(
@@ -190,6 +192,9 @@ export function SpaceWorkspace({
         if (active) {
           if (typeof meta.public_shares_enabled === "boolean") {
             setPublicSharesEnabled(meta.public_shares_enabled);
+          }
+          if (typeof meta.collab_enabled === "boolean") {
+            setCollabEnabled(meta.collab_enabled);
           }
           if (meta.trash_retention_days) {
             setTrashDays(meta.trash_retention_days);
@@ -255,6 +260,9 @@ export function SpaceWorkspace({
     space,
     currentPage,
     canEdit,
+    collabEnabled,
+    isImpersonating,
+    currentUser,
     onShareCurrentPage: shareCurrentPage,
     onOpenLabelsDialog: () => setLabelsDialogOpen(true),
   });
@@ -265,7 +273,7 @@ export function SpaceWorkspace({
     editing: editor.editing,
     currentUserId: currentUser?.id,
     onPageSaved: (savedEvent) => {
-      if (editor.editing) {
+      if (editor.editing && !editor.useCollab) {
         editor.setConflictNotice(savedEvent);
       }
     },
@@ -817,6 +825,15 @@ export function SpaceWorkspace({
             onOpenAttachmentsDialog={() => setAttachmentsDialogOpen(true)}
             onOpenSaveAsTemplate={() => setSaveAsTemplateOpen(true)}
             onOpenDeletePage={() => setDeletePageOpen(true)}
+            useCollab={editor.useCollab}
+            editMode={editor.editMode}
+            collabConnectionStatus={editor.collabConnectionStatus}
+            collabEditorsCount={editor.collabEditorsCount}
+            collabOtherEditorsCount={otherEditors.length}
+            collabHasUnpublished={editor.collabHasUnpublished}
+            collabRevokedReason={editor.collabRevokedReason}
+            onSwitchCollabMode={editor.switchCollabEditMode}
+            onOpenDiscardCollabDraft={() => editor.setDiscardCollabOpen(true)}
           />
 
           {editor.recoveryDraft && !editor.editing && !editor.overviewEditing ? (
@@ -920,6 +937,18 @@ export function SpaceWorkspace({
                 }
                 onOpenHistoryModal={() => setHistoryModalOpen(true)}
                 onOpenOverwriteConfirm={() => editor.setOverwriteConfirmOpen(true)}
+                collabSession={editor.collabSession}
+                collabSessionKey={
+                  editor.useCollab
+                    ? `collab-${currentPage.id}-${editor.collabSessionVersion}`
+                    : `local-${currentPage.id}`
+                }
+                collabRevokedReason={editor.collabRevokedReason}
+                collabUserSlots={editor.collabUserSlots}
+                isImpersonatingCollabDisabled={Boolean(
+                  collabEnabled && isImpersonating,
+                )}
+                onJumpToUser={editor.jumpToUser}
               />
             ) : (
               <PageReaderPane
@@ -944,6 +973,12 @@ export function SpaceWorkspace({
                 onOpenLabelsDialog={() => setLabelsDialogOpen(true)}
                 onOpenShareDialog={() => setShareDialogOpen(true)}
                 onPagePropertiesUpdated={() => router.refresh()}
+                collabStatus={editor.collabStatus}
+                onContinueCollabDraft={() => editor.beginEditing("normal")}
+                onOpenDiscardCollabDraft={() =>
+                  editor.setDiscardCollabOpen(true)
+                }
+                discardCollabPending={editor.discardCollabPending}
               />
             )}
           </article>
@@ -1034,6 +1069,11 @@ export function SpaceWorkspace({
             trashDays={trashDays}
             deletePagePending={deletePagePending}
             onDeletePage={deletePage}
+            discardCollabOpen={editor.discardCollabOpen}
+            setDiscardCollabOpen={editor.setDiscardCollabOpen}
+            discardCollabPending={editor.discardCollabPending}
+            collabOtherEditorsCount={otherEditors.length}
+            onDiscardCollabDraft={editor.discardSharedDraft}
           />
 
           {audience ? (

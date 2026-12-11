@@ -1,7 +1,7 @@
 "use client";
 
 import { BarChart3, Loader2, Plus, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,13 @@ export function CreatePollDialog({
   open,
   onOpenChange,
   onCreated,
+  themeCssVars,
 }: {
   conversationId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (message: ChatMessage) => void;
+  themeCssVars?: CSSProperties;
 }) {
   const { t } = useTranslation();
   const [question, setQuestion] = useState("");
@@ -75,14 +77,19 @@ export function CreatePollDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={t("messages.pollTitle")} headerCentered className="max-w-md">
+      <DialogContent
+        title={t("messages.pollTitle")}
+        headerCentered
+        style={themeCssVars}
+        className="max-w-md"
+      >
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="space-y-1.5">
             <label
               htmlFor="wh-poll-question"
               className="text-foreground flex items-center gap-1.5 text-xs font-semibold"
             >
-              <BarChart3 className="text-primary size-3.5" aria-hidden />
+              <BarChart3 className="wh-chat-accent-text size-3.5" aria-hidden />
               {t("messages.pollQuestionLabel")}
             </label>
             <input
@@ -93,7 +100,7 @@ export function CreatePollDialog({
               autoFocus
               placeholder={t("messages.pollQuestionPlaceholder")}
               onChange={(e) => setQuestion(e.target.value)}
-              className="border-border bg-surface-sunken placeholder:text-muted-foreground focus:border-border-strong h-10 w-full rounded-xl border px-3 text-sm outline-none transition-colors"
+              className="border-border bg-surface-sunken placeholder:text-muted-foreground focus:border-border-strong h-10 w-full rounded-md border px-3 text-sm outline-none transition-colors"
             />
           </div>
 
@@ -106,7 +113,7 @@ export function CreatePollDialog({
                 <button
                   type="button"
                   onClick={() => setOptions((prev) => [...prev, ""])}
-                  className="text-primary hover:bg-surface-hover focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <Plus className="size-3.5" aria-hidden />
                   {t("messages.pollAddOption")}
@@ -133,7 +140,7 @@ export function CreatePollDialog({
                         prev.map((item, i) => (i === idx ? nextVal : item)),
                       );
                     }}
-                    className="border-border bg-surface-sunken placeholder:text-muted-foreground focus:border-border-strong h-9 min-w-0 flex-1 rounded-xl border px-3 text-sm outline-none transition-colors"
+                    className="border-border bg-surface-sunken placeholder:text-muted-foreground focus:border-border-strong h-9 min-w-0 flex-1 rounded-md border px-3 text-sm outline-none transition-colors"
                   />
                   {options.length > 2 ? (
                     <button
@@ -142,7 +149,7 @@ export function CreatePollDialog({
                       onClick={() =>
                         setOptions((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                     >
                       <X className="size-3.5" aria-hidden />
                     </button>
@@ -153,21 +160,23 @@ export function CreatePollDialog({
           </div>
 
           <div className="border-border/70 space-y-2 border-t pt-3">
-            <label className="hover:bg-surface-hover flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs transition-colors">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-foreground/[0.05] dark:hover:bg-white/[0.07]">
               <input
                 type="checkbox"
                 checked={allowMultiple}
                 onChange={(e) => setAllowMultiple(e.target.checked)}
-                className="accent-primary size-4 cursor-pointer rounded"
+                style={{ accentColor: "var(--wh-chat-accent, var(--primary))" }}
+                className="size-4 cursor-pointer rounded"
               />
               <span className="font-medium">{t("messages.pollAllowMultiple")}</span>
             </label>
-            <label className="hover:bg-surface-hover flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs transition-colors">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-foreground/[0.05] dark:hover:bg-white/[0.07]">
               <input
                 type="checkbox"
                 checked={allowAddOptions}
                 onChange={(e) => setAllowAddOptions(e.target.checked)}
-                className="accent-primary size-4 cursor-pointer rounded"
+                style={{ accentColor: "var(--wh-chat-accent, var(--primary))" }}
+                className="size-4 cursor-pointer rounded"
               />
               <span className="font-medium">
                 {t("messages.pollAllowAddOptions")}
@@ -183,7 +192,12 @@ export function CreatePollDialog({
             >
               {t("messages.cancel")}
             </Button>
-            <Button type="submit" variant="primary" disabled={!canSubmit}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!canSubmit}
+              className="wh-chat-accent-bg border-transparent hover:opacity-90"
+            >
               {submitting ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden />
               ) : null}

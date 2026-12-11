@@ -385,6 +385,7 @@ class SiteSettingsOverrides(BaseModel):
     trash_retention_days: int | None = None
     public_shares_enabled: bool | None = None
     chat_enabled: bool | None = None
+    collab_enabled: bool | None = None
     require_2fa_mode: Require2FAMode | None = None
 
 
@@ -411,6 +412,7 @@ class EffectiveSettings(BaseModel):
     trash_retention_days: int
     public_shares_enabled: bool = True
     chat_enabled: bool = True
+    collab_enabled: bool = True
     require_2fa_mode: Require2FAMode = "off"
 
 
@@ -458,6 +460,7 @@ class SiteSettingsUpdate(BaseModel):
     trash_retention_days: int | None = Field(default=None, ge=1, le=3650)
     public_shares_enabled: bool | None = None
     chat_enabled: bool | None = None
+    collab_enabled: bool | None = None
     require_2fa_mode: Require2FAMode | None = None
 
     @field_validator("site_name")

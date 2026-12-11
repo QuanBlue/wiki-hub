@@ -30,6 +30,7 @@ import {
 import { useNotifications } from "@/components/layout/notifications-provider";
 import { useTranslation } from "@/lib/i18n/context";
 import {
+  DESKTOP_NOTIFY_CHANGE_EVENT,
   getDesktopNotificationEnabled,
   getDesktopNotificationPermission,
   requestDesktopNotificationPermission,
@@ -397,13 +398,16 @@ export function MessagesProvider({
     });
     const syncPermission = () => {
       setDesktopNotifyPermission(getDesktopNotificationPermission());
+      setDesktopNotifyEnabledState(getDesktopNotificationEnabled());
     };
     window.addEventListener("focus", syncPermission);
     document.addEventListener("visibilitychange", syncPermission);
+    window.addEventListener(DESKTOP_NOTIFY_CHANGE_EVENT, syncPermission);
     return () => {
       active = false;
       window.removeEventListener("focus", syncPermission);
       document.removeEventListener("visibilitychange", syncPermission);
+      window.removeEventListener(DESKTOP_NOTIFY_CHANGE_EVENT, syncPermission);
     };
   }, [
     chatEnabled,
