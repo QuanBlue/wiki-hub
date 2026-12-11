@@ -185,6 +185,7 @@ describe("WikiHubCollabProvider", () => {
     const seedRequests: unknown[] = [];
     const publishedEvents: unknown[] = [];
     const resetEvents: unknown[] = [];
+    const peerDiscardedEvents: unknown[] = [];
     const unpublishedFlags: boolean[] = [];
     const editorCounts: number[] = [];
     const seededCb = vi.fn();
@@ -207,6 +208,7 @@ describe("WikiHubCollabProvider", () => {
       onEditorsCountChange: (c) => editorCounts.push(c),
       onPublished: (e) => publishedEvents.push(e),
       onReset: (e) => resetEvents.push(e),
+      onPeerDiscarded: (e) => peerDiscardedEvents.push(e),
       onUnpublishedChange: (v) => unpublishedFlags.push(v),
     });
 
@@ -339,7 +341,27 @@ describe("WikiHubCollabProvider", () => {
     doc.getText("title").insert(0, "LocalEdit ");
     expect(provider.hasUnpublishedChanges).toBe(true);
 
-    // editors_count, published, reset control events
+    // editors_count, published, reset, peer_discarded, notifyLocalEditsDiscarded control events
+    const sentBeforeLocalDiscard = ws.sent.length;
+    provider.notifyLocalEditsDiscarded();
+    expect(ws.sent.length).toBe(sentBeforeLocalDiscard + 1);
+
+    ws.triggerMessage(
+      encodeFrame(COLLAB_MSG_CONTROL, (enc) => {
+        encoding.writeVarString(
+          enc,
+          JSON.stringify({
+            type: "peer_discarded",
+            actor_id: "u-bob",
+            actor_name: "Bob",
+          }),
+        );
+      }),
+    );
+    expect(peerDiscardedEvents).toEqual([
+      { type: "peer_discarded", actor_id: "u-bob", actor_name: "Bob" },
+    ]);
+
     ws.triggerMessage(
       encodeFrame(COLLAB_MSG_CONTROL, (enc) => {
         encoding.writeVarString(enc, JSON.stringify({ type: "editors_count", editors_count: 3 }));

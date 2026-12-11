@@ -31,6 +31,7 @@ const {
     latestDoc: null as Y.Doc | null,
     awareness: null as awarenessProtocol.Awareness | null,
     notifySeedComplete: vi.fn(),
+    notifyLocalEditsDiscarded: vi.fn(),
     destroy: vi.fn(),
   },
   presenceState: {
@@ -38,6 +39,7 @@ const {
   },
   editorCallbacks: {
     jumpFn: vi.fn(() => true),
+    discardLocalEditsFn: vi.fn(() => true),
   },
 }));
 
@@ -74,6 +76,7 @@ vi.mock("@/lib/collab/provider", () => ({
     readonly doc: Y.Doc;
     readonly awareness: awarenessProtocol.Awareness;
     notifySeedComplete = providerState.notifySeedComplete;
+    notifyLocalEditsDiscarded = providerState.notifyLocalEditsDiscarded;
     destroy = providerState.destroy;
     constructor(options: WikiHubCollabProviderOptions) {
       providerState.latestOptions = options;
@@ -100,9 +103,12 @@ vi.mock("@/components/pages/rich-text-editor", () => ({
       onHtmlApplied: (token: number) => void;
       editable?: boolean;
       onJumpToUserReady?: (fn: ((uid: string) => boolean) | null) => void;
+      onLocalEditsStateChange?: (hasLocalEdits: boolean) => void;
+      onDiscardLocalEditsReady?: (fn: (() => boolean) | null) => void;
     } | null;
   }) => {
     collaboration?.onJumpToUserReady?.(editorCallbacks.jumpFn);
+    collaboration?.onDiscardLocalEditsReady?.(editorCallbacks.discardLocalEditsFn);
     return (
       <div
         data-testid="collab-rich-editor"
@@ -114,6 +120,22 @@ vi.mock("@/components/pages/rich-text-editor", () => ({
           value={content}
           onChange={(e) => onChange(e.target.value)}
         />
+        {collaboration ? (
+          <>
+            <button
+              type="button"
+              onClick={() => collaboration.onLocalEditsStateChange?.(true)}
+            >
+              Mark local edits
+            </button>
+            <button
+              type="button"
+              onClick={() => collaboration.onLocalEditsStateChange?.(false)}
+            >
+              Clear local edits
+            </button>
+          </>
+        ) : null}
         {collaboration?.pendingSeed ? (
           <button
             type="button"
@@ -412,10 +434,69 @@ describe("SpaceWorkspace real-time collaboration flow", () => {
     });
     expect(toastInfo).toHaveBeenCalledWith("Bob published version 4.");
 
+    toastInfo.mockClear();
     act(() => {
       providerState.latestOptions!.onReset?.({ reason: "restored", actor_name: "Bob" });
       providerState.latestOptions!.onReset?.({ reason: "updated_externally", actor_name: "Bob" });
       providerState.latestOptions!.onReset?.({ reason: "discarded", actor_name: "Bob" });
+      // Self-initiated reset must not trigger a duplicate toast
+      providerState.latestOptions!.onReset?.({
+        reason: "discarded",
+        actor_id: "u-ann",
+        actor_name: "Ann Lee",
+      });
+    });
+    expect(toastInfo).toHaveBeenCalledTimes(3);
+
+    // Peer discarding their local edits informs collaborators; self event is ignored
+    act(() => {
+      providerState.latestOptions!.onPeerDiscarded?.({
+        actor_id: "u-bob",
+        actor_name: "Bob Editor",
+      });
+      providerState.latestOptions!.onPeerDiscarded?.({
+        actor_id: "u-ann",
+        actor_name: "Ann Lee",
+      });
+    });
+    expect(toastInfo).toHaveBeenCalledTimes(4);
+    expect(toastInfo).toHaveBeenCalledWith("Bob Editor discarded their unpublished edits.");
+
+    // Seed the fresh post-reset Y.Doc so local title edits undo cleanly back to seed
+    act(() => {
+      providerState.latestOptions!.onSeedRequest?.({
+        initial_title: "[Remote] Collaborative Title",
+        initial_content: "<p>Seeded after reset</p>",
+        content_format: "html",
+      });
+    });
+    await actor.click(screen.getByRole("button", { name: "Complete seed" }));
+
+    // Co-editing per-user discard flow (reverts local body + local title edits)
+    await actor.type(titleInput, " Temp");
+    await actor.click(screen.getByRole("button", { name: "Mark local edits" }));
+    act(() => {
+      providerState.latestOptions!.onStatusChange?.("synced");
+      providerState.latestOptions!.onUnpublishedChange?.(true);
+      providerState.latestOptions!.onEditorsCountChange?.(2);
+    });
+    await actor.click(screen.getByRole("button", { name: "Discard my edits" }));
+    expect(
+      screen.getByRole("heading", { name: "Discard your collaborative edits?" }),
+    ).toBeInTheDocument();
+    const discardMineConfirm = screen
+      .getAllByRole("button", { name: "Discard my edits" })
+      .pop()!;
+    await actor.click(discardMineConfirm);
+    expect(editorCallbacks.discardLocalEditsFn).toHaveBeenCalledTimes(1);
+    expect(providerState.notifyLocalEditsDiscarded).toHaveBeenCalledTimes(1);
+    expect(titleInput).toHaveValue("[Remote] Collaborative Title");
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Your edits in this session were discarded.",
+    );
+    await actor.click(screen.getByRole("button", { name: "Clear local edits" }));
+    act(() => {
+      providerState.latestOptions!.onEditorsCountChange?.(1);
     });
 
     // 5. Reconnecting offline close warning dialog path -> requestCancelEditing prompts

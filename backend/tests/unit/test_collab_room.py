@@ -298,6 +298,39 @@ async def test_frame_validation_and_redis_relay() -> None:
         )
         assert room.seeded is True
 
+        # Local discard from a participant broadcasts peer_discarded to others (not self)
+        peer_conn, peer_sent, _ = _make_conn(name="Peer")
+        room.connections[peer_conn.conn_id] = peer_conn
+        sent.clear()
+        await hub.handle_frame(room, conn, encode_control({"type": "local_discard"}))
+        assert sent == []
+        assert (
+            MSG_CONTROL,
+            {
+                "type": "peer_discarded",
+                "actor_id": str(conn.user_id),
+                "actor_name": "Alice",
+            },
+        ) in _parse_sent(peer_sent)
+        room.connections.pop(peer_conn.conn_id, None)
+
+        await hub._handle_redis_envelope(
+            room,
+            {
+                "instance_id": "other-worker",
+                "kind": "peer_discarded",
+                "meta": {"actor_id": "u-remote", "actor_name": "Remote"},
+            },
+        )
+        assert (
+            MSG_CONTROL,
+            {
+                "type": "peer_discarded",
+                "actor_id": "u-remote",
+                "actor_name": "Remote",
+            },
+        ) in _parse_sent(sent)
+
         await hub._handle_redis_envelope(
             room,
             {
@@ -349,12 +382,23 @@ async def test_frame_validation_and_redis_relay() -> None:
                 title="T",
                 session=MagicMock(scalar=AsyncMock(return_value=None)),
             )
+            sent.clear()
             await hub.reset_room(
                 page_id,
                 reason="discarded",
+                actor_id="u-alice",
                 actor_name="Alice",
                 session=MagicMock(execute=AsyncMock()),
             )
+            assert (
+                MSG_CONTROL,
+                {
+                    "type": "reset",
+                    "reason": "discarded",
+                    "actor_id": "u-alice",
+                    "actor_name": "Alice",
+                },
+            ) in _parse_sent(sent)
             await hub.revoke_all_rooms()
             assert fake_redis.publish.await_count >= 3
         hub.clear()

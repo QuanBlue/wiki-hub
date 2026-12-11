@@ -55,8 +55,8 @@ describe("PagePresence", () => {
     expect(editingGroup).toHaveTextContent("Editing(1)");
     expect(viewingGroup).toHaveTextContent("Viewing(1)");
 
-    // Bob has editing pencil indicator with unclipped container
-    expect(screen.getByTitle("Editing")).toBeInTheDocument();
+    // Bob has editing pencil indicator with unclipped container (aria-label, no native title tooltip)
+    expect(screen.getByLabelText("Editing")).toBeInTheDocument();
     expect(editingGroup?.querySelector("button")?.className).toContain("overflow-visible");
   });
 
@@ -70,7 +70,8 @@ describe("PagePresence", () => {
         ]}
       />,
     );
-    expect(container.querySelector("[title]")).toBeInTheDocument();
+    expect(container.querySelector("[title]")).toBeNull();
+    expect(screen.getByLabelText("Editing")).toBeInTheDocument();
     expect(screen.queryByText("Viewing")).not.toBeInTheDocument();
     expect(screen.queryByText("Editing")).not.toBeInTheDocument();
   });

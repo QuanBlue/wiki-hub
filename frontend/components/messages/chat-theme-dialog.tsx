@@ -31,13 +31,11 @@ export function ChatThemeDialog({
   open,
   onOpenChange,
   onUpdated,
-  onPreviewChange,
 }: {
   conversation: ChatConversation;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdated?: (updated: ChatConversation) => void;
-  onPreviewChange?: (themeKey: string | null | undefined) => void;
 }) {
   const { t } = useTranslation();
   const { upsertConversation } = useMessages();
@@ -63,18 +61,6 @@ export function ChatThemeDialog({
       ? CHAT_THEMES
       : CHAT_THEMES.filter((theme) => theme.category === category);
 
-  function selectTheme(nextKey: string | null) {
-    setSelected(nextKey);
-    onPreviewChange?.(nextKey);
-  }
-
-  function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) {
-      onPreviewChange?.(undefined);
-    }
-    onOpenChange(nextOpen);
-  }
-
   async function handleSave() {
     if (saving) return;
     setSaving(true);
@@ -82,7 +68,6 @@ export function ChatThemeDialog({
       const updated = await updateConversationTheme(conversation.id, selected);
       upsertConversation(updated);
       onUpdated?.(updated);
-      onPreviewChange?.(undefined);
       onOpenChange(false);
     } catch (err) {
       toast.error(describeApiError(err, t("messages.themeSaveError")));
@@ -92,7 +77,7 @@ export function ChatThemeDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={t("messages.changeThemeTitle")} className="max-w-3xl">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           {/* Left column: category tabs + swatch grid */}
@@ -128,9 +113,9 @@ export function ChatThemeDialog({
               {showDefault ? (
                 <button
                   type="button"
-                  onClick={() => selectTheme(null)}
+                  onClick={() => setSelected(null)}
                   className={cn(
-                    "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                     selected === null
                       ? "border-primary bg-primary-subtle/70 text-primary font-semibold"
                       : "border-border hover:bg-surface-hover active:bg-surface-selected text-foreground",
@@ -153,9 +138,9 @@ export function ChatThemeDialog({
                   <button
                     key={theme.key}
                     type="button"
-                    onClick={() => selectTheme(theme.key)}
+                    onClick={() => setSelected(theme.key)}
                     className={cn(
-                      "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                      "focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                       active
                         ? "border-primary bg-primary-subtle/70 text-primary font-semibold"
                         : "border-border hover:bg-surface-hover active:bg-surface-selected text-foreground",
@@ -197,7 +182,7 @@ export function ChatThemeDialog({
               data-testid="theme-preview-card"
               data-preview-theme={previewTheme?.key ?? "default"}
               style={previewTheme?.cssVars}
-              className="border-border bg-surface flex h-[306px] flex-col overflow-hidden rounded-xl border shadow-xs"
+              className="border-border bg-surface flex h-[306px] flex-col overflow-hidden rounded-2xl border shadow-xs"
             >
               {/* Preview header */}
               <div
@@ -310,7 +295,7 @@ export function ChatThemeDialog({
           <Button
             type="button"
             variant="secondary"
-            onClick={() => handleOpenChange(false)}
+            onClick={() => onOpenChange(false)}
           >
             {t("messages.cancel")}
           </Button>

@@ -537,6 +537,123 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
     docA.destroy();
     docB.destroy();
   });
+
+  it("tracks per-user Y.UndoManager local edits and discards only local edits while preserving peer edits", async () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    const awarenessA = new awarenessProtocol.Awareness(docA);
+    const awarenessB = new awarenessProtocol.Awareness(docB);
+
+    docA.on("update", (update, origin) => {
+      if (origin !== "remote") {
+        Y.applyUpdate(docB, update, "remote");
+      }
+    });
+    docB.on("update", (update, origin) => {
+      if (origin !== "remote") {
+        Y.applyUpdate(docA, update, "remote");
+      }
+    });
+
+    const onLocalEditsStateChange = vi.fn();
+    let discardLocalFn: (() => boolean) | null = null;
+
+    const viewA = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content=""
+          onChange={vi.fn()}
+          collaboration={{
+            config: {
+              document: docA,
+              provider: { awareness: awarenessA } as unknown as WikiHubCollabProvider,
+              user: { id: "u-a", name: "Alice", slot: 1, color: "#216fc0" },
+            },
+            pendingSeed: { html: "<p>Base</p>", token: 1 },
+            pendingApplyHtml: null,
+            onSeedApplied: vi.fn(),
+            onHtmlApplied: vi.fn(),
+            editable: true,
+            onLocalEditsStateChange,
+            onDiscardLocalEditsReady: (fn) => {
+              discardLocalFn = fn;
+            },
+          }}
+        />
+      </LocaleProvider>,
+    );
+
+    const viewB = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content=""
+          onChange={vi.fn()}
+          collaboration={{
+            config: {
+              document: docB,
+              provider: { awareness: awarenessB } as unknown as WikiHubCollabProvider,
+              user: { id: "u-b", name: "Bob", slot: 2, color: "#c2410c" },
+            },
+            pendingSeed: null,
+            pendingApplyHtml: null,
+            onSeedApplied: vi.fn(),
+            onHtmlApplied: vi.fn(),
+            editable: true,
+          }}
+        />
+      </LocaleProvider>,
+    );
+
+    const pmA = viewA.container.querySelector(".ProseMirror") as HTMLElement & {
+      editor?: import("@tiptap/core").Editor;
+    };
+    const pmB = viewB.container.querySelector(".ProseMirror") as HTMLElement & {
+      editor?: import("@tiptap/core").Editor;
+    };
+
+    await waitFor(() => {
+      expect(pmB.textContent).toContain("Base");
+      expect(discardLocalFn).not.toBeNull();
+    });
+
+    // Empty stacks -> no-op returns false
+    expect(discardLocalFn!()).toBe(false);
+
+    // Local body edit on A, and concurrent body edit on B
+    act(() => {
+      pmA.editor?.commands.setTextSelection(5);
+      pmA.editor?.commands.insertContent(" AliceEdit");
+    });
+    await waitFor(() => {
+      expect(onLocalEditsStateChange).toHaveBeenCalledWith(true);
+      expect(pmB.textContent).toContain("AliceEdit");
+    });
+
+    act(() => {
+      pmB.editor?.commands.setTextSelection(pmB.editor.state.doc.content.size - 1);
+      pmB.editor?.commands.insertContent(" BobKeep");
+    });
+    await waitFor(() => {
+      expect(pmA.textContent).toContain("BobKeep");
+    });
+
+    // Discarding Alice's local edits reverts Alice's body change while keeping Bob's edit
+    act(() => {
+      expect(discardLocalFn!()).toBe(true);
+    });
+    await waitFor(() => {
+      expect(pmA.textContent).not.toContain("AliceEdit");
+      expect(pmA.textContent).toContain("BobKeep");
+      expect(onLocalEditsStateChange).toHaveBeenLastCalledWith(false);
+    });
+
+    viewA.unmount();
+    viewB.unmount();
+    awarenessA.destroy();
+    awarenessB.destroy();
+    docA.destroy();
+    docB.destroy();
+  });
 });
 
 describe("PagePresence jump-to-cursor & slots", () => {
@@ -885,6 +1002,102 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
     expect(onDiscard).toHaveBeenCalledTimes(1);
     await actor.click(screen.getByRole("button", { name: "Cancel" }));
     expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("uses per-user Discard my edits confirmation when isCoEditingDiscard is true", async () => {
+    const actor = userEvent.setup();
+    const setOpen = vi.fn();
+    const onDiscard = vi.fn(async () => {});
+    const onDiscardMyEdits = vi.fn();
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <WorkspaceDialogs
+          space={space}
+          pages={[page]}
+          members={[]}
+          groups={[]}
+          currentPage={page}
+          canAdmin
+          canManageRestrictions
+          related={null}
+          leaveHref={null}
+          reloadPending={false}
+          cancelEditPending={false}
+          pageEditDirty={false}
+          savePending={false}
+          draftNowPending={false}
+          onDismissLeaveDialog={() => {}}
+          onLeaveWithoutSaving={() => {}}
+          onSaveDraftAndCancel={async () => {}}
+          onSaveBeforeLeave={async () => {}}
+          conversionMode={null}
+          onDismissConversion={() => {}}
+          onConfirmConversion={() => {}}
+          discardDraftOpen={false}
+          setDiscardDraftOpen={() => {}}
+          discardDraftPending={false}
+          onDiscardRecoveryDraft={async () => {}}
+          overwriteConfirmOpen={false}
+          setOverwriteConfirmOpen={() => {}}
+          onConfirmOverwrite={() => {}}
+          movePageOpen={false}
+          setMovePageOpen={() => {}}
+          pageAccessOpen={false}
+          setPageAccessOpen={() => {}}
+          presentOpen={false}
+          setPresentOpen={() => {}}
+          pageLabels={[]}
+          summaryOpen={false}
+          setSummaryOpen={() => {}}
+          shareDialogOpen={false}
+          setShareDialogOpen={() => {}}
+          onCopyLink={async () => {}}
+          onShared={() => {}}
+          publicShareDialogOpen={false}
+          setPublicShareDialogOpen={() => {}}
+          historyModalOpen={false}
+          setHistoryModalOpen={() => {}}
+          onRefresh={() => {}}
+          editSpaceModalOpen={false}
+          setEditSpaceModalOpen={() => {}}
+          trashOpen={false}
+          setTrashOpen={() => {}}
+          mapOpen={false}
+          setMapOpen={() => {}}
+          healthOpen={false}
+          setHealthOpen={() => {}}
+          relatedOpen={false}
+          setRelatedOpen={() => {}}
+          importDialogOpen={false}
+          setImportDialogOpen={() => {}}
+          attachmentsDialogOpen={false}
+          setAttachmentsDialogOpen={() => {}}
+          labelsDialogOpen={false}
+          setLabelsDialogOpen={() => {}}
+          onPageLabelsChange={() => {}}
+          deletePageOpen={false}
+          setDeletePageOpen={() => {}}
+          trashDays={30}
+          deletePagePending={false}
+          onDeletePage={async () => {}}
+          discardCollabOpen
+          setDiscardCollabOpen={setOpen}
+          discardCollabPending={false}
+          collabOtherEditorsCount={2}
+          isCoEditingDiscard
+          onDiscardCollabDraft={onDiscard}
+          onDiscardMyCollabEdits={onDiscardMyEdits}
+        />
+      </LocaleProvider>,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Discard your collaborative edits?" }),
+    ).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Discard my edits" }));
+    expect(onDiscardMyEdits).toHaveBeenCalledTimes(1);
+    expect(onDiscard).not.toHaveBeenCalled();
   });
 
   it("renders PageReaderPane unpublished collab banner without contributors or action callbacks", () => {

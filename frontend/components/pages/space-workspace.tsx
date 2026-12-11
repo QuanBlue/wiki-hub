@@ -831,6 +831,7 @@ export function SpaceWorkspace({
             collabEditorsCount={editor.collabEditorsCount}
             collabOtherEditorsCount={otherEditors.length}
             collabHasUnpublished={editor.collabHasUnpublished}
+            collabHasLocalEdits={editor.collabHasLocalEdits}
             collabRevokedReason={editor.collabRevokedReason}
             onSwitchCollabMode={editor.switchCollabEditMode}
             onOpenDiscardCollabDraft={() => editor.setDiscardCollabOpen(true)}
@@ -1073,7 +1074,12 @@ export function SpaceWorkspace({
             setDiscardCollabOpen={editor.setDiscardCollabOpen}
             discardCollabPending={editor.discardCollabPending}
             collabOtherEditorsCount={otherEditors.length}
+            isCoEditingDiscard={
+              editor.editing &&
+              Math.max(editor.collabEditorsCount, otherEditors.length + 1) >= 2
+            }
             onDiscardCollabDraft={editor.discardSharedDraft}
+            onDiscardMyCollabEdits={editor.discardMyCollabEdits}
           />
 
           {audience ? (

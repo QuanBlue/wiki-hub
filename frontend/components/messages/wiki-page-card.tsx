@@ -23,7 +23,7 @@ export function WikiPageCard({
     return (
       <div
         className={cn(
-          "border-border bg-surface-sunken text-muted-foreground flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
+          "border-border bg-surface-sunken text-muted-foreground flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs",
         )}
       >
         <Lock className="size-3.5 shrink-0" aria-hidden />
@@ -55,12 +55,12 @@ export function WikiPageCard({
         href={href}
         onClick={handleCardClick}
         className={cn(
-          "border-border bg-surface hover:bg-surface-hover hover:border-border-strong active:bg-surface-selected focus-visible:ring-ring group block rounded-lg border p-2.5 text-left transition-[color,background-color,border-color] duration-150 focus-visible:ring-2 focus-visible:outline-none",
+          "border-border bg-surface hover:bg-surface-hover hover:border-border-strong active:bg-surface-selected focus-visible:ring-ring group block rounded-2xl border p-2.5 text-left transition-[color,background-color,border-color] duration-150 focus-visible:ring-2 focus-visible:outline-none",
           isMine ? "text-foreground" : "",
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="bg-primary-subtle text-primary inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold">
+          <span className="bg-primary-subtle text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold">
             <FileText className="size-3" aria-hidden />
             {page.space_name || page.space_key}
           </span>

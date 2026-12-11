@@ -6,6 +6,7 @@ import type * as Y from "yjs";
 import { apiBaseUrl } from "@/lib/env";
 import type {
   CollabConnectionStatus,
+  CollabPeerDiscardedEvent,
   CollabPublishedEvent,
   CollabResetEvent,
   CollabRevokedReason,
@@ -58,6 +59,7 @@ export interface WikiHubCollabProviderOptions {
   onEditorsCountChange?: (count: number) => void;
   onPublished?: (event: CollabPublishedEvent) => void;
   onReset?: (event: CollabResetEvent) => void;
+  onPeerDiscarded?: (event: CollabPeerDiscardedEvent) => void;
   onRevoked?: (reason: CollabRevokedReason) => void;
   onUnpublishedChange?: (hasUnpublished: boolean) => void;
 }
@@ -123,6 +125,10 @@ export class WikiHubCollabProvider {
   public notifySeedComplete(): void {
     this.isSeeding = false;
     this.sendControl({ type: "seed_complete" });
+  }
+
+  public notifyLocalEditsDiscarded(): void {
+    this.sendControl({ type: "local_discard" });
   }
 
   private handleDocUpdate = (update: Uint8Array, origin: unknown): void => {
@@ -341,6 +347,10 @@ export class WikiHubCollabProvider {
       this.hasUnpublishedChanges = false;
       this.options.onUnpublishedChange?.(false);
       this.options.onReset?.(msg as unknown as CollabResetEvent);
+      return;
+    }
+    if (type === "peer_discarded") {
+      this.options.onPeerDiscarded?.(msg as unknown as CollabPeerDiscardedEvent);
       return;
     }
     if (type === "revoked") {

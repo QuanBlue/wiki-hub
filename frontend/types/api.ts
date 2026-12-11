@@ -137,7 +137,13 @@ export interface CollabPublishedEvent {
 
 export interface CollabResetEvent {
   reason: string;
+  actor_id?: string | null;
   actor_name?: string | null;
+}
+
+export interface CollabPeerDiscardedEvent {
+  actor_id: string;
+  actor_name: string;
 }
 
 export interface PageRevisionDiffChunk {

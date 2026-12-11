@@ -110,7 +110,9 @@ export type WorkspaceDialogsProps = {
   setDiscardCollabOpen?: (open: boolean) => void;
   discardCollabPending?: boolean;
   collabOtherEditorsCount?: number;
+  isCoEditingDiscard?: boolean;
   onDiscardCollabDraft?: () => Promise<void>;
+  onDiscardMyCollabEdits?: () => void;
 };
 
 export function WorkspaceDialogs({
@@ -193,7 +195,9 @@ export function WorkspaceDialogs({
   setDiscardCollabOpen,
   discardCollabPending = false,
   collabOtherEditorsCount = 0,
+  isCoEditingDiscard = false,
   onDiscardCollabDraft,
+  onDiscardMyCollabEdits,
 }: WorkspaceDialogsProps) {
   const { t, locale } = useTranslation();
 
@@ -270,22 +274,40 @@ export function WorkspaceDialogs({
         onConfirm={() => void onDiscardRecoveryDraft()}
       />
 
-      {setDiscardCollabOpen && onDiscardCollabDraft ? (
+      {setDiscardCollabOpen && (onDiscardCollabDraft || onDiscardMyCollabEdits) ? (
         <ConfirmDialog
           open={discardCollabOpen}
           onOpenChange={(open) => {
             if (!open) setDiscardCollabOpen(false);
           }}
-          title={t("workspace.collabDiscardConfirmTitle")}
-          description={
-            collabOtherEditorsCount > 0
-              ? `${t("workspace.collabDiscardConfirmBody")} ${t("workspace.collabDiscardActiveWarning", { count: collabOtherEditorsCount })}`
-              : t("workspace.collabDiscardConfirmBody")
+          title={
+            isCoEditingDiscard
+              ? t("workspace.collabDiscardMyEditsTitle")
+              : t("workspace.collabDiscardConfirmTitle")
           }
-          confirmLabel={t("workspace.collabDiscardSharedDraft")}
+          description={
+            isCoEditingDiscard
+              ? t("workspace.collabDiscardMyEditsBody")
+              : collabOtherEditorsCount > 0
+                ? `${t("workspace.collabDiscardConfirmBody")} ${t("workspace.collabDiscardActiveWarning", { count: collabOtherEditorsCount })}`
+                : t("workspace.collabDiscardConfirmBody")
+          }
+          confirmLabel={
+            isCoEditingDiscard
+              ? t("workspace.collabDiscardMyEdits")
+              : t("workspace.collabDiscardSharedDraft")
+          }
           destructive
           pending={discardCollabPending}
-          onConfirm={() => void onDiscardCollabDraft()}
+          onConfirm={() => {
+            if (isCoEditingDiscard && onDiscardMyCollabEdits) {
+              onDiscardMyCollabEdits();
+              return;
+            }
+            if (onDiscardCollabDraft) {
+              void onDiscardCollabDraft();
+            }
+          }}
         />
       ) : null}
 

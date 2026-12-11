@@ -321,7 +321,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-35"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="xMaxYMid slice"
         >
           <g fill="currentColor">
@@ -337,7 +337,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-30"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="xMaxYMid slice"
         >
           <g fill="currentColor">
@@ -352,7 +352,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-30"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="none"
         >
           <path
@@ -375,7 +375,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-35"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="xMaxYMid slice"
         >
           <g stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" fill="none">
@@ -391,7 +391,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-25"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="none"
         >
           <path
@@ -407,7 +407,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-30"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="xMaxYMid slice"
         >
           <g fill="currentColor">
@@ -426,7 +426,7 @@ function MotifSvg({ variant }: { variant: HeaderMotifVariant }) {
         <svg
           aria-hidden="true"
           viewBox="0 0 280 56"
-          className="pointer-events-none absolute inset-0 size-full opacity-35"
+          className="pointer-events-none absolute inset-0 size-full opacity-15"
           preserveAspectRatio="xMaxYMid slice"
         >
           <g fill="currentColor">
@@ -448,7 +448,11 @@ export function ChatHeaderWelcomeDecor({
   return (
     <div
       aria-hidden="true"
-      className={theme.isLight ? "pointer-events-none absolute inset-0 overflow-hidden text-rose-900 dark:text-pink-200/75" : "pointer-events-none absolute inset-0 overflow-hidden text-white"}
+      className={
+        theme.isLight
+          ? "pointer-events-none absolute inset-0 overflow-hidden text-rose-900 [mask-image:linear-gradient(90deg,transparent_0%,black_32%,black_64%,transparent_100%)] dark:text-pink-200/75"
+          : "pointer-events-none absolute inset-0 overflow-hidden text-white [mask-image:linear-gradient(90deg,transparent_0%,black_32%,black_64%,transparent_100%)]"
+      }
     >
       <div className={`absolute inset-0 ${theme.decorClass}`} />
       <MotifSvg variant={theme.motifVariant} />

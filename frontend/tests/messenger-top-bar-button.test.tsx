@@ -280,5 +280,15 @@ describe("MessengerTopBarButton", () => {
     );
     await user.click(await screen.findByRole("button", { name: /Chi Le/ }));
     expect(m.openDirectChat).toHaveBeenCalledWith("u-chi");
+
+    // Reopening the popover resets query, people results, and filter back to initial conversation list
+    await user.click(
+      screen.getByRole("button", { name: "2 unread conversations" }),
+    );
+    expect(
+      screen.getByPlaceholderText("Search conversations and people..."),
+    ).toHaveValue("");
+    expect(screen.getByText("Bob Tran")).toBeInTheDocument();
+    expect(screen.getByText("Platform Team")).toBeInTheDocument();
   });
 });

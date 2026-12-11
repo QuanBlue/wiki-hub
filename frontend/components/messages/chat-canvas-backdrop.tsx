@@ -647,8 +647,8 @@ export function ChatThemeHeaderDecor({
       aria-hidden="true"
       className={
         isLightHeader
-          ? "pointer-events-none absolute inset-0 overflow-hidden text-zinc-900/20 dark:text-zinc-100/20"
-          : "pointer-events-none absolute inset-0 overflow-hidden text-white/25"
+          ? "pointer-events-none absolute inset-0 overflow-hidden text-zinc-900/12 [mask-image:linear-gradient(90deg,transparent_0%,black_30%,black_66%,transparent_100%)] dark:text-zinc-100/12"
+          : "pointer-events-none absolute inset-0 overflow-hidden text-white/15 [mask-image:linear-gradient(90deg,transparent_0%,black_30%,black_66%,transparent_100%)]"
       }
     >
       <svg

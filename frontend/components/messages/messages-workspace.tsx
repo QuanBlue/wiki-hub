@@ -253,9 +253,6 @@ export function MessagesWorkspace({
   const [newChatTab, setNewChatTab] = useState<"direct" | "group">("direct");
   const [addMembersOpen, setAddMembersOpen] = useState(false);
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
-  const [previewThemeKey, setPreviewThemeKey] = useState<
-    string | null | undefined
-  >(undefined);
   const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
   const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
 
@@ -803,7 +800,7 @@ export function MessagesWorkspace({
   if (!chatEnabled) {
     return (
       <div className="flex h-full min-h-0 w-full flex-1 items-center justify-center p-8">
-        <div className="border-border bg-surface max-w-md rounded-lg border p-6 text-center shadow-sm">
+        <div className="border-border bg-surface max-w-md rounded-2xl border p-6 text-center shadow-sm">
           <MessageCircleMore
             className="text-muted-foreground mx-auto size-8"
             aria-hidden
@@ -827,9 +824,7 @@ export function MessagesWorkspace({
   const activeOther = activeConv
     ? getOtherDirectParticipant(activeConv, currentUser.id)
     : null;
-  const effectiveThemeKey =
-    previewThemeKey !== undefined ? previewThemeKey : activeConv?.theme_key;
-  const convTheme = getChatTheme(effectiveThemeKey);
+  const convTheme = getChatTheme(activeConv?.theme_key);
   const welcomeTheme =
     !convTheme && activeConv?.kind === "direct"
       ? getChatHeaderTheme(activeOther?.user.welcome_effect)
@@ -902,12 +897,12 @@ export function MessagesWorkspace({
 
   return (
     <TooltipProvider delayDuration={200} skipDelayDuration={300} disableHoverableContent>
-      <div className="bg-background flex h-full min-h-0 w-full flex-1 overflow-hidden md:gap-3 md:p-3">
+      <div className="bg-background flex h-full min-h-0 w-full flex-1 overflow-hidden">
         {/* LEFT CARD: Conversations & Global Search */}
         <aside
           data-workspace-card="list"
           className={cn(
-            "bg-surface-sunken/65 dark:bg-surface md:border-border flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-72 md:rounded-lg md:border md:shadow-xs xl:w-80",
+            "bg-surface md:border-border flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-72 md:border-r xl:w-80",
             mobilePanel !== "list" && "hidden md:flex",
           )}
         >
@@ -993,7 +988,7 @@ export function MessagesWorkspace({
 
           <div className="shrink-0 space-y-2.5 px-4 pb-2.5">
             {desktopNotifyPermission === "default" && !promptDismissed ? (
-              <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs">
+              <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs">
                 <span className="text-foreground min-w-0 flex-1 leading-snug">
                   {t("messages.desktopNotifyPrompt")}
                 </span>
@@ -1001,7 +996,7 @@ export function MessagesWorkspace({
                   <button
                     type="button"
                     onClick={() => void handleRequestDesktopNotify()}
-                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded-md px-2 py-0.5 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded-full px-2.5 py-0.5 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {t("messages.desktopNotifyEnableBtn")}
                   </button>
@@ -1024,7 +1019,7 @@ export function MessagesWorkspace({
               (desktopNotifyPermission === "denied" ||
                 (desktopNotifyPermission === "unsupported" &&
                   desktopReason === "insecure_context")) ? (
-              <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[11px]">
+              <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px]">
                 <span className="text-muted-foreground min-w-0 flex-1 leading-snug">
                   {desktopNotifyPermission === "denied"
                     ? t("messages.desktopNotifyBlocked")
@@ -1041,7 +1036,7 @@ export function MessagesWorkspace({
               </div>
             ) : null}
 
-            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-md border border-transparent px-3 transition-colors duration-150">
+            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-colors duration-150">
               <Search
                 className="text-muted-foreground size-4 shrink-0"
                 aria-hidden
@@ -1063,7 +1058,7 @@ export function MessagesWorkspace({
                   type="button"
                   onClick={() => setFilter(tabKey)}
                   className={cn(
-                    "focus-visible:ring-ring cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-ring cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                     filter === tabKey
                       ? "bg-primary-subtle text-primary"
                       : "text-foreground/80 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08]",
@@ -1140,7 +1135,7 @@ export function MessagesWorkspace({
                           );
                         }}
                         className={cn(
-                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
                           isSelected
                             ? "bg-primary-subtle/75"
                             : "hover:bg-foreground/[0.05] active:bg-foreground/[0.09] dark:hover:bg-white/[0.07]",
@@ -1227,7 +1222,7 @@ export function MessagesWorkspace({
                               hit.message.id,
                             )
                           }
-                          className="focus-visible:ring-ring w-full cursor-pointer rounded-md px-3 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
+                          className="focus-visible:ring-ring w-full cursor-pointer rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                         >
                           <p className="truncate text-xs font-semibold">
                             {hit.conversation_title}
@@ -1258,7 +1253,7 @@ export function MessagesWorkspace({
                               }
                             });
                           }}
-                          className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
+                          className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                         >
                           <ChatUserAvatar user={person} size="sm" />
                           <span className="min-w-0 flex-1">
@@ -1279,6 +1274,12 @@ export function MessagesWorkspace({
           </div>
         </aside>
 
+        <div
+          className={cn(
+            "min-h-0 min-w-0 flex-1 overflow-hidden md:flex md:gap-3 md:p-3",
+            mobilePanel === "list" ? "hidden" : "flex",
+          )}
+        >
         {/* CENTER CARD: Active Conversation */}
         <section
           data-workspace-card="chat"
@@ -1289,7 +1290,7 @@ export function MessagesWorkspace({
           onDragLeave={handleCenterDragLeave}
           onDrop={handleCenterDrop}
           className={cn(
-            "bg-surface dark:bg-surface-raised/75 md:border-border relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:rounded-lg md:border md:shadow-sm",
+            "bg-surface dark:bg-surface-raised/75 md:border-border relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-sm",
             mobilePanel !== "chat" && "hidden md:flex",
           )}
         >
@@ -1344,7 +1345,7 @@ export function MessagesWorkspace({
                     <Link
                       href={`/users/${encodeURIComponent(activeOther.user.username)}`}
                       className={cn(
-                        "group/header-user focus-visible:ring-ring -mx-1.5 inline-flex w-fit max-w-full min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        "group/header-user focus-visible:ring-ring -mx-1.5 inline-flex w-fit max-w-full min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                         hasStyledHeader
                           ? isLightHeader
                             ? "hover:bg-black/[0.06] active:bg-black/[0.11] dark:hover:bg-white/12 dark:active:bg-white/20"
@@ -1531,7 +1532,7 @@ export function MessagesWorkspace({
               </header>
 
               {draggingFiles ? (
-                <div className="wh-chat-accent-border bg-surface/92 pointer-events-none absolute inset-3 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center backdrop-blur-[2px]">
+                <div className="wh-chat-accent-border bg-surface/92 pointer-events-none absolute inset-3 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center backdrop-blur-[2px]">
                   <Upload className="wh-chat-accent-text size-7" aria-hidden />
                   <p className="wh-chat-accent-text text-sm font-semibold">
                     {t("messages.dropFilesHint")}
@@ -1559,7 +1560,7 @@ export function MessagesWorkspace({
                       onChange={(e) => setInChatSearchQuery(e.target.value)}
                       placeholder={t("messages.searchInChatPlaceholder")}
                       leadingIcon={<Search className="size-3.5" />}
-                      className="h-8 text-xs focus-visible:border-border focus-visible:ring-0"
+                      className="h-8 rounded-full text-xs focus-visible:border-border focus-visible:ring-0"
                       autoFocus
                     />
                     <Tooltip>
@@ -1590,7 +1591,7 @@ export function MessagesWorkspace({
                             onClick={() =>
                               void jumpToMessage(activeConv.id, hit.message.id)
                             }
-                            className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-xs focus-visible:ring-2 focus-visible:outline-none"
+                            className="hover:bg-surface-hover focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-1.5 text-left text-xs focus-visible:ring-2 focus-visible:outline-none"
                           >
                             <span className="truncate">{hit.message.body}</span>
                             <span className="text-muted-foreground shrink-0 text-[10px]">
@@ -1615,9 +1616,9 @@ export function MessagesWorkspace({
                 )}
               >
                 <ChatCanvasBackdrop
-                  themeKey={effectiveThemeKey}
+                  themeKey={activeConv.theme_key}
                   welcomeMotif={
-                    !effectiveThemeKey
+                    !activeConv.theme_key
                       ? (welcomeTheme?.motifVariant ?? null)
                       : null
                   }
@@ -1707,128 +1708,35 @@ export function MessagesWorkspace({
         {activeConv ? (
           <aside
             data-workspace-card="info"
-            data-chat-theme={convTheme?.key}
-            data-welcome-theme={welcomeTheme?.effect}
-            style={convTheme?.cssVars}
             className={cn(
-              convTheme
-                ? "bg-surface dark:bg-surface-raised/75"
-                : "bg-surface-sunken/65 dark:bg-surface",
-              "md:border-border flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:rounded-lg md:border md:shadow-xs lg:w-72 xl:w-80",
+              "bg-surface md:border-border flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:rounded-2xl md:border md:shadow-xs lg:w-72 xl:w-80",
               mobilePanel === "info" ? "flex" : "hidden lg:flex",
             )}
           >
-            <div
-              className={cn(
-                "border-border relative flex shrink-0 items-center justify-between overflow-hidden border-b px-4 py-3 lg:hidden",
-                convTheme
-                  ? cn(
-                      convTheme.headerBgClass,
-                      convTheme.headerTextLight
-                        ? "border-black/10 dark:border-white/10"
-                        : "border-white/15",
-                    )
-                  : welcomeTheme
-                    ? cn(
-                        welcomeTheme.headerBgClass,
-                        welcomeTheme.isLight
-                          ? "border-black/10 text-rose-950 dark:border-white/10 dark:text-pink-50"
-                          : "border-white/15 text-white",
-                      )
-                    : "",
-              )}
-            >
-              {convTheme ? (
-                <ChatThemeHeaderDecor
-                  themeKey={convTheme.key}
-                  isLightHeader={isLightHeader}
-                />
-              ) : welcomeTheme ? (
-                <ChatHeaderWelcomeDecor theme={welcomeTheme} />
-              ) : null}
+            <div className="border-border bg-surface relative flex shrink-0 items-center justify-between border-b px-4 py-3 lg:hidden">
               <button
                 type="button"
                 onClick={() => setMobilePanel("chat")}
-                className={cn(
-                  "relative z-10 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                  hasStyledHeader
-                    ? isLightHeader
-                      ? "text-zinc-900/80 hover:bg-black/[0.06] hover:text-zinc-950 active:bg-black/[0.11] focus-visible:ring-zinc-900/60 dark:text-white/90 dark:hover:bg-white/12 dark:hover:text-white dark:active:bg-white/20"
-                      : "text-white/90 hover:bg-white/12 hover:text-white active:bg-white/20 focus-visible:ring-white/80"
-                    : "text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring dark:hover:bg-white/[0.08]",
-                )}
+                className="text-foreground focus-visible:ring-ring inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
               >
                 <ArrowLeft className="size-4" aria-hidden />
                 {t("messages.back")}
               </button>
-              <span className="relative z-10 text-sm font-semibold">
+              <span className="text-sm font-semibold">
                 {t("messages.conversationInfo")}
               </span>
-              <span className="relative z-10 w-12" />
+              <span className="w-12" />
             </div>
 
-            <div
-              className={cn(
-                "min-h-0 flex-1 overflow-y-auto",
-                convTheme && "wh-chat-canvas",
-              )}
-            >
-              {hasStyledHeader ? (
-                <div
-                  className={cn(
-                    "relative h-16 w-full shrink-0 overflow-hidden border-b",
-                    convTheme
-                      ? cn(
-                          convTheme.headerBgClass,
-                          convTheme.headerTextLight
-                            ? "border-black/10 dark:border-white/10"
-                            : "border-white/15",
-                        )
-                      : welcomeTheme
-                        ? cn(
-                            welcomeTheme.headerBgClass,
-                            welcomeTheme.isLight
-                              ? "border-black/10 text-rose-950 dark:border-white/10 dark:text-pink-50"
-                              : "border-white/15 text-white",
-                          )
-                        : "",
-                  )}
-                  aria-hidden
-                >
-                  {convTheme ? (
-                    <ChatThemeHeaderDecor
-                      themeKey={convTheme.key}
-                      isLightHeader={isLightHeader}
-                    />
-                  ) : welcomeTheme ? (
-                    <ChatHeaderWelcomeDecor theme={welcomeTheme} />
-                  ) : null}
-                </div>
-              ) : null}
-
+            <div className="min-h-0 flex-1 overflow-y-auto">
               {/* Top Profile Header */}
-              <div
-                className={cn(
-                  "flex flex-col items-center px-4 pb-4 text-center",
-                  hasStyledHeader ? "relative z-10 pt-0" : "pt-5",
-                )}
-              >
-                <div
-                  className={cn(
-                    "relative",
-                    hasStyledHeader && "-mt-10",
-                  )}
-                >
+              <div className="flex flex-col items-center px-4 pt-6 pb-4 text-center">
+                <div className="relative">
                   <ConversationAvatar
                     conversation={activeConv}
                     currentUserId={currentUser.id}
                     size="2xl"
                     ringClassName="ring-surface"
-                    className={cn(
-                      hasStyledHeader &&
-                        !isStackedGroupAvatar &&
-                        "ring-surface rounded-full ring-2",
-                    )}
                   />
                   {canManageGroup ? (
                     <>
@@ -1877,12 +1785,7 @@ export function MessagesWorkspace({
                           type="button"
                           onClick={() => void handleRenameGroup()}
                           aria-label={t("messages.save")}
-                          className={cn(
-                            "focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                            convTheme
-                              ? "wh-chat-accent-bg hover:opacity-85 active:opacity-75"
-                              : "bg-primary text-primary-foreground hover:bg-primary-hover",
-                          )}
+                          className="focus-visible:ring-ring bg-primary text-primary-foreground hover:bg-primary-hover flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                         >
                           <Check className="size-3.5" aria-hidden />
                         </button>
@@ -1947,14 +1850,7 @@ export function MessagesWorkspace({
                       aria-label={t("messages.viewProfile")}
                       className="group/action flex w-16 flex-col items-center gap-1.5 text-center focus-visible:outline-none"
                     >
-                      <span
-                        className={cn(
-                          "group-focus-visible/action:ring-ring flex size-9 items-center justify-center rounded-full transition-all duration-150 group-focus-visible/action:ring-2",
-                          convTheme
-                            ? "wh-chat-accent-tint wh-chat-accent-text group-hover/action:opacity-85 group-active/action:opacity-75"
-                            : "text-foreground bg-foreground/[0.06] group-hover/action:bg-foreground/[0.10] group-active/action:bg-foreground/[0.14] dark:bg-white/[0.08] dark:group-hover/action:bg-white/[0.14] dark:group-active/action:bg-white/[0.18]",
-                        )}
-                      >
+                      <span className="group-focus-visible/action:ring-ring text-foreground flex size-9 items-center justify-center rounded-full bg-foreground/[0.06] transition-colors duration-150 group-hover/action:bg-foreground/[0.10] group-active/action:bg-foreground/[0.14] group-focus-visible/action:ring-2 dark:bg-white/[0.08] dark:group-hover/action:bg-white/[0.14] dark:group-active/action:bg-white/[0.18]">
                         <UserRound className="size-4" aria-hidden />
                       </span>
                       <span
@@ -1977,14 +1873,7 @@ export function MessagesWorkspace({
                         }
                         className="group/action flex w-16 cursor-pointer flex-col items-center gap-1.5 text-center focus-visible:outline-none"
                       >
-                        <span
-                          className={cn(
-                            "group-focus-visible/action:ring-ring flex size-9 items-center justify-center rounded-full transition-all duration-150 group-focus-visible/action:ring-2",
-                            convTheme
-                              ? "wh-chat-accent-tint wh-chat-accent-text group-hover/action:opacity-85 group-active/action:opacity-75"
-                              : "text-foreground bg-foreground/[0.06] group-hover/action:bg-foreground/[0.10] group-active/action:bg-foreground/[0.14] dark:bg-white/[0.08] dark:group-hover/action:bg-white/[0.14] dark:group-active/action:bg-white/[0.18]",
-                          )}
-                        >
+                        <span className="group-focus-visible/action:ring-ring text-foreground flex size-9 items-center justify-center rounded-full bg-foreground/[0.06] transition-colors duration-150 group-hover/action:bg-foreground/[0.10] group-active/action:bg-foreground/[0.14] group-focus-visible/action:ring-2 dark:bg-white/[0.08] dark:group-hover/action:bg-white/[0.14] dark:group-active/action:bg-white/[0.18]">
                           {activeConv.is_muted ? (
                             <Bell className="size-4" aria-hidden />
                           ) : (
@@ -2049,14 +1938,7 @@ export function MessagesWorkspace({
                     }}
                     className="group/action flex w-16 cursor-pointer flex-col items-center gap-1.5 text-center focus-visible:outline-none"
                   >
-                    <span
-                      className={cn(
-                        "group-focus-visible/action:ring-ring flex size-9 items-center justify-center rounded-full transition-all duration-150 group-focus-visible/action:ring-2",
-                        convTheme
-                          ? "wh-chat-accent-tint wh-chat-accent-text group-hover/action:opacity-85 group-active/action:opacity-75"
-                          : "text-foreground bg-foreground/[0.06] group-hover/action:bg-foreground/[0.10] group-active/action:bg-foreground/[0.14] dark:bg-white/[0.08] dark:group-hover/action:bg-white/[0.14] dark:group-active/action:bg-white/[0.18]",
-                      )}
-                    >
+                    <span className="group-focus-visible/action:ring-ring text-foreground flex size-9 items-center justify-center rounded-full bg-foreground/[0.06] transition-colors duration-150 group-hover/action:bg-foreground/[0.10] group-active/action:bg-foreground/[0.14] group-focus-visible/action:ring-2 dark:bg-white/[0.08] dark:group-hover/action:bg-white/[0.14] dark:group-active/action:bg-white/[0.18]">
                       <Search className="size-4" aria-hidden />
                     </span>
                     <span
@@ -2077,12 +1959,7 @@ export function MessagesWorkspace({
                     onClick={() =>
                       setOpenSections((s) => ({ ...s, info: !s.info }))
                     }
-                    className={cn(
-                      "focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                      convTheme
-                        ? "wh-chat-accent-hover"
-                        : "hover:bg-foreground/[0.05] dark:hover:bg-white/[0.07]",
-                    )}
+                    className="focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                   >
                     <span>{t("messages.chatInfoSection")}</span>
                     <ChevronDown
@@ -2098,35 +1975,16 @@ export function MessagesWorkspace({
                       <button
                         type="button"
                         onClick={() => setPinsDialogOpen(true)}
-                        className={cn(
-                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                          convTheme
-                            ? "wh-chat-accent-hover"
-                            : "hover:bg-foreground/[0.05] active:bg-foreground/[0.09] dark:hover:bg-white/[0.07]",
-                        )}
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                       >
-                        <span
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-full",
-                            convTheme
-                              ? "wh-chat-accent-tint wh-chat-accent-text"
-                              : "bg-surface-sunken",
-                          )}
-                        >
+                        <span className="bg-surface-sunken flex size-7 shrink-0 items-center justify-center rounded-full">
                           <Pin className="size-3.5" aria-hidden />
                         </span>
                         <span className="flex-1">
                           {t("messages.pinnedMessagesTitle")}
                         </span>
                         {pinnedCount > 0 ? (
-                          <span
-                            className={cn(
-                              "rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                              convTheme
-                                ? "wh-chat-accent-tint wh-chat-accent-text"
-                                : "bg-surface-sunken text-muted-foreground",
-                            )}
-                          >
+                          <span className="bg-surface-sunken text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-semibold">
                             {pinnedCount}
                           </span>
                         ) : null}
@@ -2145,12 +2003,7 @@ export function MessagesWorkspace({
                         customize: !s.customize,
                       }))
                     }
-                    className={cn(
-                      "focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                      convTheme
-                        ? "wh-chat-accent-hover"
-                        : "hover:bg-foreground/[0.05] dark:hover:bg-white/[0.07]",
-                    )}
+                    className="focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                   >
                     <span>{t("messages.customizeChatSection")}</span>
                     <ChevronDown
@@ -2166,21 +2019,9 @@ export function MessagesWorkspace({
                       <button
                         type="button"
                         onClick={() => setThemeDialogOpen(true)}
-                        className={cn(
-                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                          convTheme
-                            ? "wh-chat-accent-hover"
-                            : "hover:bg-foreground/[0.05] active:bg-foreground/[0.09] dark:hover:bg-white/[0.07]",
-                        )}
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                       >
-                        <span
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-full",
-                            convTheme
-                              ? "wh-chat-accent-tint wh-chat-accent-text"
-                              : "bg-surface-sunken",
-                          )}
-                        >
+                        <span className="bg-surface-sunken flex size-7 shrink-0 items-center justify-center rounded-full">
                           <Palette className="size-3.5" aria-hidden />
                         </span>
                         <span className="flex-1">
@@ -2199,21 +2040,9 @@ export function MessagesWorkspace({
                       <button
                         type="button"
                         onClick={() => setNicknamesDialogOpen(true)}
-                        className={cn(
-                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                          convTheme
-                            ? "wh-chat-accent-hover"
-                            : "hover:bg-foreground/[0.05] active:bg-foreground/[0.09] dark:hover:bg-white/[0.07]",
-                        )}
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                       >
-                        <span
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-full",
-                            convTheme
-                              ? "wh-chat-accent-tint wh-chat-accent-text"
-                              : "bg-surface-sunken",
-                          )}
-                        >
+                        <span className="bg-surface-sunken flex size-7 shrink-0 items-center justify-center rounded-full">
                           <UserPen className="size-3.5" aria-hidden />
                         </span>
                         <span className="flex-1">
@@ -2236,12 +2065,7 @@ export function MessagesWorkspace({
                             members: !s.members,
                           }))
                         }
-                        className={cn(
-                          "focus-visible:ring-ring flex flex-1 cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                          convTheme
-                            ? "wh-chat-accent-hover"
-                            : "hover:bg-foreground/[0.05] dark:hover:bg-white/[0.07]",
-                        )}
+                        className="focus-visible:ring-ring flex flex-1 cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                       >
                         <span>
                           {t("messages.membersHeading", {
@@ -2260,12 +2084,7 @@ export function MessagesWorkspace({
                         <button
                           type="button"
                           onClick={() => setAddMembersOpen(true)}
-                          className={cn(
-                            "focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                            convTheme
-                              ? "wh-chat-accent-text wh-chat-accent-hover"
-                              : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
-                          )}
+                          className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                         >
                           <UserPlus className="size-3.5" aria-hidden />
                           {t("messages.add")}
@@ -2286,18 +2105,13 @@ export function MessagesWorkspace({
                             return (
                               <li
                                 key={part.user.id}
-                                className="flex items-center gap-2 rounded-md px-1 py-1"
+                                className="flex items-center gap-2 rounded-xl px-1 py-1"
                               >
                                 <ChatUserAvatar user={part.user} size="sm" />
                                 <div className="min-w-0 flex-1">
                                   <Link
                                     href={`/users/${encodeURIComponent(part.user.username)}`}
-                                    className={cn(
-                                      "block truncate text-xs font-medium",
-                                      convTheme
-                                        ? "hover:underline"
-                                        : "hover:text-primary",
-                                    )}
+                                    className="hover:text-primary block truncate text-xs font-medium"
                                   >
                                     {name}
                                   </Link>
@@ -2369,12 +2183,7 @@ export function MessagesWorkspace({
                     onClick={() =>
                       setOpenSections((s) => ({ ...s, media: !s.media }))
                     }
-                    className={cn(
-                      "focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                      convTheme
-                        ? "wh-chat-accent-hover"
-                        : "hover:bg-foreground/[0.05] dark:hover:bg-white/[0.07]",
-                    )}
+                    className="focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                   >
                     <span>{t("messages.sharedMediaSection")}</span>
                     <ChevronDown
@@ -2398,14 +2207,10 @@ export function MessagesWorkspace({
                               void loadMedia(activeConv.id, kind);
                             }}
                             className={cn(
-                              "focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                              "focus-visible:ring-ring cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                               mediaTab === kind
-                                ? convTheme
-                                  ? "wh-chat-accent-tint wh-chat-accent-text"
-                                  : "bg-primary-subtle text-primary"
-                                : convTheme
-                                  ? "text-muted-foreground wh-chat-accent-hover hover:text-foreground"
-                                  : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                                ? "bg-primary-subtle text-primary"
+                                : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                             )}
                           >
                             {kind === "images"
@@ -2428,7 +2233,7 @@ export function MessagesWorkspace({
                               key={img.id}
                               type="button"
                               onClick={() => setLightboxIndex(index)}
-                              className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-xl transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <img
                                 src={img.content_url}
@@ -2445,20 +2250,10 @@ export function MessagesWorkspace({
                               <a
                                 href={file.content_url}
                                 download={file.filename}
-                                className={cn(
-                                  "border-border focus-visible:ring-ring flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                                  convTheme
-                                    ? "wh-chat-accent-hover"
-                                    : "hover:bg-surface-hover",
-                                )}
+                                className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                               >
                                 <FileIcon
-                                  className={cn(
-                                    "size-4 shrink-0",
-                                    convTheme
-                                      ? "wh-chat-accent-text"
-                                      : "text-primary",
-                                  )}
+                                  className="text-primary size-4 shrink-0"
                                   aria-hidden
                                 />
                                 <span className="min-w-0 flex-1 truncate font-medium">
@@ -2480,6 +2275,7 @@ export function MessagesWorkspace({
             </div>
           </aside>
         ) : null}
+        </div>
 
         <NewChatDialog
           open={newChatOpen}
@@ -2497,11 +2293,7 @@ export function MessagesWorkspace({
             <ChatThemeDialog
               conversation={activeConv}
               open={themeDialogOpen}
-              onOpenChange={(nextOpen) => {
-                setThemeDialogOpen(nextOpen);
-                if (!nextOpen) setPreviewThemeKey(undefined);
-              }}
-              onPreviewChange={setPreviewThemeKey}
+              onOpenChange={setThemeDialogOpen}
               onUpdated={(updated) => {
                 setSelectedConversation(updated);
                 upsertConversation(updated);

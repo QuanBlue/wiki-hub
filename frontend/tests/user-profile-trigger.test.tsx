@@ -1,8 +1,44 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
+
+const mockChatState = vi.hoisted(() => ({
+  enabled: false,
+  openDirectChat: vi.fn(),
+  currentUserId: "u-viewer",
+}));
+
+vi.mock("@/components/messages/messages-provider", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/components/messages/messages-provider")>();
+  return {
+    ...actual,
+    useMessages: () => {
+      const base = actual.useMessages();
+      if (!mockChatState.enabled) return base;
+      return {
+        ...base,
+        chatEnabled: true,
+        currentUser: {
+          id: mockChatState.currentUserId,
+          username: "viewer",
+          full_name: "Viewer",
+          avatar_url: null,
+          is_online: true,
+          last_active_at: null,
+        },
+        openDirectChat: mockChatState.openDirectChat,
+      };
+    },
+  };
+});
+
+afterEach(() => {
+  mockChatState.enabled = false;
+  mockChatState.openDirectChat.mockReset();
+});
 
 describe("UserProfileTrigger", () => {
   it("opens a member summary on click and links to the full profile", async () => {
@@ -173,6 +209,38 @@ describe("UserProfileTrigger", () => {
     expect(await screen.findByRole("link", { name: "View profile" })).toBeInTheDocument();
     const images = document.querySelectorAll("img");
     expect([...images].some((img) => img.getAttribute("src")?.includes("/img/cover.jpg"))).toBe(true);
+  });
+
+  it("opens the Message action without auto-focusing it so no initial focus outline appears", async () => {
+    mockChatState.enabled = true;
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: "u-target",
+          username: "target",
+          full_name: "Target User",
+          avatar_url: null,
+          bio: "",
+          pronouns: "",
+          profile_url: "",
+          social_links: [],
+          company: "",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+
+    render(<UserProfileTrigger username="target" fullName="Target User" />);
+    await user.click(screen.getByRole("button", { name: "Target User" }));
+
+    const msgBtn = await screen.findByRole("button", { name: "Message" });
+    expect(msgBtn).toBeInTheDocument();
+    expect(document.activeElement).not.toBe(msgBtn);
+
+    await user.click(msgBtn);
+    expect(mockChatState.openDirectChat).toHaveBeenCalledWith("u-target");
   });
 
   it("renders mention variant as span with or without children and handles hover", () => {

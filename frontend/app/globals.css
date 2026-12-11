@@ -1181,6 +1181,14 @@
     text-underline-offset: 2px;
   }
 
+  /* Reserve space above the editable table inside `.tableWrapper` (which
+     has `overflow-y: hidden`) so row-1 collaborator cursor labels floating
+     above the text never get sliced off at the top edge. */
+  .ProseMirror[contenteditable="true"] .tableWrapper {
+    padding-top: 22px;
+    margin-top: -10px;
+  }
+
   /* Editing uses fixed table layout: a cell's content must wrap inside the
      current column width, never reflow the columns. Column widths only change
      through the explicit drag affordance handled by TableColumnResize. */
@@ -3079,6 +3087,7 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 /* --- Real-time collaborative editing carets & selections --- */
 .collaboration-carets__caret {
   position: relative;
+  z-index: 30;
   display: inline-block;
   border-left: 2px solid var(--wh-collab-color, var(--primary));
   margin-left: -1px;
@@ -3091,9 +3100,9 @@ html[data-export="true"] .wikihub-reader td p:last-child {
 
 .collaboration-carets__label {
   position: absolute;
-  top: -1.35em;
+  top: -1.45em;
   left: -2px;
-  z-index: 20;
+  z-index: 30;
   padding: 1px 6px;
   border-radius: 4px 4px 4px 0;
   background-color: var(--wh-collab-color, var(--primary));
@@ -3105,6 +3114,7 @@ html[data-export="true"] .wikihub-reader td p:last-child {
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
   opacity: 0.96;
   transition: opacity 250ms ease, transform 200ms ease;
 }

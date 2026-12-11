@@ -66,11 +66,12 @@ export const DialogContent = React.forwardRef<
         {...props}
       >
         <div
-          className={
+          className={cn(
+            "shrink-0",
             headerCentered
               ? "border-border -mx-5 -mt-5 mb-3 flex flex-col items-center justify-center border-b px-12 py-3.5 text-center"
-              : "mb-4 pr-6"
-          }
+              : "mb-4 pr-6",
+          )}
         >
           <div
             className={

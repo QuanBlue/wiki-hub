@@ -163,6 +163,15 @@ export function MessengerTopBarButton() {
     });
   }, [conversations, currentUser?.id, filter, query]);
 
+  function handlePopoverOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setQuery("");
+      setPeopleResults([]);
+      setFilter("all");
+    }
+  }
+
   if (!chatEnabled) return null;
 
   const unread = summary.unread_conversations;
@@ -173,7 +182,7 @@ export function MessengerTopBarButton() {
 
   return (
     <TooltipProvider delayDuration={250}>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={handlePopoverOpenChange}>
         <Tooltip>
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>
@@ -200,7 +209,7 @@ export function MessengerTopBarButton() {
 
         <PopoverContent
           align="end"
-          className="w-[360px] max-w-[calc(100vw-1.5rem)] overflow-hidden p-0"
+          className="w-[360px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl p-0"
         >
           <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
             <h2 className="text-xl font-bold tracking-tight">
@@ -253,7 +262,7 @@ export function MessengerTopBarButton() {
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() => {
-                      setOpen(false);
+                      handlePopoverOpenChange(false);
                       setNewChatTab("group");
                       setNewChatOpen(true);
                     }}
@@ -268,7 +277,7 @@ export function MessengerTopBarButton() {
                 <TooltipTrigger asChild>
                   <Link
                     href="/messages"
-                    onClick={() => setOpen(false)}
+                    onClick={() => handlePopoverOpenChange(false)}
                     aria-label={t("messages.openFull")}
                     className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                   >
@@ -284,7 +293,7 @@ export function MessengerTopBarButton() {
                     type="button"
                     className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
                     onClick={() => {
-                      setOpen(false);
+                      handlePopoverOpenChange(false);
                       setNewChatTab("direct");
                       setNewChatOpen(true);
                     }}
@@ -299,7 +308,7 @@ export function MessengerTopBarButton() {
           </div>
 
           <div className="space-y-2.5 px-4 pb-2.5">
-            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-md border border-transparent px-3 transition-colors duration-150">
+            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-colors duration-150">
               <Search
                 className="text-muted-foreground size-4 shrink-0"
                 aria-hidden
@@ -321,7 +330,7 @@ export function MessengerTopBarButton() {
                   type="button"
                   onClick={() => setFilter(tabKey)}
                   className={cn(
-                    "focus-visible:ring-ring cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-ring cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                     filter === tabKey
                       ? "bg-primary-subtle text-primary"
                       : "text-foreground/80 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08]",
@@ -333,7 +342,7 @@ export function MessengerTopBarButton() {
             </div>
 
             {desktopNotifyPermission === "default" && !promptDismissed ? (
-              <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs">
+              <div className="bg-primary-subtle/70 border-primary/20 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-xs">
                 <span className="text-foreground min-w-0 flex-1 leading-snug">
                   {t("messages.desktopNotifyPrompt")}
                 </span>
@@ -341,7 +350,7 @@ export function MessengerTopBarButton() {
                   <button
                     type="button"
                     onClick={() => void handleRequestDesktopNotify()}
-                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded-md px-2 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-ring cursor-pointer rounded-full px-2.5 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {t("messages.desktopNotifyEnableBtn")}
                   </button>
@@ -359,7 +368,7 @@ export function MessengerTopBarButton() {
               (desktopNotifyPermission === "denied" ||
                 (desktopNotifyPermission === "unsupported" &&
                   desktopReason === "insecure_context")) ? (
-              <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[11px]">
+              <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px]">
                 <span className="text-muted-foreground min-w-0 flex-1 leading-snug">
                   {desktopNotifyPermission === "denied"
                     ? t("messages.desktopNotifyBlocked")
@@ -409,10 +418,10 @@ export function MessengerTopBarButton() {
                       <button
                         type="button"
                         onClick={() => {
-                          setOpen(false);
+                          handlePopoverOpenChange(false);
                           openConversation(conv.id);
                         }}
-                        className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 pr-9 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset dark:hover:bg-white/[0.07]"
+                        className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 pr-9 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset dark:hover:bg-white/[0.07]"
                       >
                         <ConversationAvatar
                           conversation={conv}
@@ -507,7 +516,7 @@ export function MessengerTopBarButton() {
                             <DropdownMenuItem asChild>
                               <Link
                                 href={`/messages?c=${encodeURIComponent(conv.id)}`}
-                                onClick={() => setOpen(false)}
+                                onClick={() => handlePopoverOpenChange(false)}
                               >
                                 <Maximize2 className="size-3.5" aria-hidden />
                                 {t("messages.openFull")}
@@ -531,10 +540,10 @@ export function MessengerTopBarButton() {
                     <button
                       type="button"
                       onClick={() => {
-                        setOpen(false);
+                        handlePopoverOpenChange(false);
                         void openDirectChat(person.id);
                       }}
-                      className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
+                      className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] active:bg-foreground/[0.09] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.07]"
                     >
                       <ChatUserAvatar user={person} size="md" />
                       <span className="min-w-0 flex-1">
@@ -554,7 +563,7 @@ export function MessengerTopBarButton() {
 
           <Link
             href="/messages"
-            onClick={() => setOpen(false)}
+            onClick={() => handlePopoverOpenChange(false)}
             className="border-border/70 text-primary hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex items-center justify-center border-t py-2.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
           >
             {t("messages.seeAllInMessages")}

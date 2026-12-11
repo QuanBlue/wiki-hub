@@ -126,6 +126,7 @@ export type WorkspaceHeaderProps = {
   collabEditorsCount?: number;
   collabOtherEditorsCount?: number;
   collabHasUnpublished?: boolean;
+  collabHasLocalEdits?: boolean;
   collabRevokedReason?: CollabRevokedReason | null;
   onSwitchCollabMode?: (mode: EditMode) => void;
   onOpenDiscardCollabDraft?: () => void;
@@ -192,12 +193,18 @@ export function WorkspaceHeader({
   collabEditorsCount = 1,
   collabOtherEditorsCount = 0,
   collabHasUnpublished = false,
+  collabHasLocalEdits = false,
   collabRevokedReason = null,
   onSwitchCollabMode,
   onOpenDiscardCollabDraft,
 }: WorkspaceHeaderProps) {
   const { t } = useTranslation();
-  const sourceModesLocked = useCollab && (collabEditorsCount >= 2 || collabOtherEditorsCount > 0);
+  const isCoEditing = Math.max(collabEditorsCount, collabOtherEditorsCount + 1) >= 2;
+  const sourceModesLocked = useCollab && isCoEditing;
+  const showDiscardButton =
+    !collabRevokedReason &&
+    Boolean(onOpenDiscardCollabDraft) &&
+    (isCoEditing ? collabHasLocalEdits : collabHasUnpublished || collabHasLocalEdits);
   const collabOffline =
     useCollab &&
     (collabConnectionStatus === "connecting" ||
@@ -318,12 +325,12 @@ export function WorkspaceHeader({
               <>
                 <span
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium select-none",
+                    "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium tracking-[-0.01em] select-none",
                     collabRevokedReason
-                      ? "border-danger/30 bg-danger-bg text-danger"
+                      ? "border-danger/25 bg-danger-bg/85 text-danger"
                       : collabConnectionStatus === "synced"
-                        ? "border-success/30 bg-success-bg text-success"
-                        : "border-warning/40 bg-warning-bg text-warning",
+                        ? "border-success/25 bg-success-bg/80 text-success"
+                        : "border-warning/30 bg-warning-bg/85 text-warning",
                   )}
                   role="status"
                 >
@@ -331,10 +338,10 @@ export function WorkspaceHeader({
                     className={cn(
                       "size-1.5 rounded-full",
                       collabRevokedReason
-                        ? "bg-danger"
+                        ? "bg-danger ring-danger/20 ring-2"
                         : collabConnectionStatus === "synced"
-                          ? "bg-success"
-                          : "bg-warning motion-safe:animate-pulse",
+                          ? "bg-success ring-success/20 ring-2"
+                          : "bg-warning ring-warning/25 ring-2 motion-safe:animate-pulse",
                     )}
                     aria-hidden
                   />
@@ -408,9 +415,7 @@ export function WorkspaceHeader({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
-                {collabHasUnpublished &&
-                !collabRevokedReason &&
-                onOpenDiscardCollabDraft ? (
+                {showDiscardButton ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -419,7 +424,9 @@ export function WorkspaceHeader({
                     disabled={savePending}
                   >
                     <Trash2 />
-                    {t("workspace.collabDiscardSharedDraft")}
+                    {isCoEditing
+                      ? t("workspace.collabDiscardMyEdits")
+                      : t("workspace.collabDiscardSharedDraft")}
                   </Button>
                 ) : null}
                 <Button

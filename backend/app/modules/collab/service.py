@@ -105,6 +105,7 @@ class CollabService:
         notified = await collab_hub.reset_room(
             page.id,
             reason="discarded",
+            actor_id=user.id,
             actor_name=actor_name,
             session=self.session,
         )

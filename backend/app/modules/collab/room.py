@@ -401,6 +401,8 @@ class CollabHub:
                 if isinstance(updated_iso, str):
                     room.base_updated_at = datetime.fromisoformat(updated_iso)
             await self._broadcast_local(room, encode_control({"type": "published", **meta}))
+        elif kind == "peer_discarded":
+            await self._broadcast_local(room, encode_control({"type": "peer_discarded", **meta}))
         elif kind == "reset":
             async with room.lock:
                 room.doc = pycrdt.Doc()
@@ -552,7 +554,8 @@ class CollabHub:
 
         if msg_type == MSG_CONTROL:
             ctrl = decode_control_payload(body)
-            if ctrl.get("type") == "seed_complete":
+            ctrl_type = ctrl.get("type")
+            if ctrl_type == "seed_complete":
                 snapshot = b""
                 async with room.lock:
                     if room.seeder_conn_id == conn.conn_id:
@@ -575,6 +578,22 @@ class CollabHub:
                         exclude_conn_id=conn.conn_id,
                     )
                     await self._publish_redis(room.page_id, "seeded", payload=snapshot)
+            elif ctrl_type == "local_discard":
+                meta = {
+                    "actor_id": str(conn.user_id),
+                    "actor_name": conn.full_name or conn.username,
+                }
+                await self._broadcast_local(
+                    room,
+                    encode_control({"type": "peer_discarded", **meta}),
+                    exclude_conn_id=conn.conn_id,
+                )
+                await self._publish_redis(
+                    room.page_id,
+                    "peer_discarded",
+                    meta=meta,
+                    origin_conn_id=conn.conn_id,
+                )
             return
 
         raise ValueError(f"Unsupported frame type: {msg_type}")
@@ -683,6 +702,7 @@ class CollabHub:
         page_id: uuid.UUID,
         *,
         reason: str,
+        actor_id: uuid.UUID | None = None,
         actor_name: str | None = None,
         session: AsyncSession | None = None,
     ) -> int:
@@ -713,7 +733,11 @@ class CollabHub:
                 )
                 await db.commit()
 
-        meta = {"reason": reason, "actor_name": actor_name}
+        meta = {
+            "reason": reason,
+            "actor_id": str(actor_id) if actor_id else None,
+            "actor_name": actor_name,
+        }
         if room is not None and room.connections:
             await self._broadcast_local(room, encode_control({"type": "reset", **meta}))
         await self._publish_redis(page_id, "reset", meta=meta)

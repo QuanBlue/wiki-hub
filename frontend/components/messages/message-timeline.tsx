@@ -23,7 +23,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type ReactNode,
 } from "react";
 import { toast } from "sonner";
 
@@ -35,6 +34,10 @@ import {
   recordRecentEmoji,
 } from "@/components/messages/chat-emoji-picker";
 import type { HeaderMotifVariant } from "@/components/messages/chat-header-theme";
+import {
+  ChatMessageMarkdown,
+  safeHttpUrl,
+} from "@/components/messages/chat-message-markdown";
 import { ChatPollCard } from "@/components/messages/chat-poll-card";
 import {
   formatSystemEvent,
@@ -44,7 +47,6 @@ import {
 import { MessageImageLightbox } from "@/components/messages/message-image-lightbox";
 import { WikiPageCard } from "@/components/messages/wiki-page-card";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
-import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -76,8 +78,6 @@ import type {
 export const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "😡"] as const;
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
-const MENTION_MATCH_RE = /(^|[^\w@.])(@[A-Za-z0-9][A-Za-z0-9_.-]{0,63})/g;
-const URL_IN_TEXT_RE = /https?:\/\/[^\s<>'"`]+/gi;
 const EMOJI_CHAR_RE = /\p{Extended_Pictographic}/u;
 const KEYCAP_EMOJI_RE = /^[0-9#*]\uFE0F?\u20E3$/u;
 
@@ -99,211 +99,6 @@ export function isEmojiOnlyMessage(body: string): boolean {
   return segments.every(
     (seg) => EMOJI_CHAR_RE.test(seg) || KEYCAP_EMOJI_RE.test(seg),
   );
-}
-
-function safeHttpUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.href;
-    }
-  } catch {
-    // invalid url
-  }
-  return null;
-}
-
-function splitUrlAndTrailingPunct(raw: string): { url: string; trailing: string } {
-  let url = raw.replace(/[.,;:!?]+$/, "");
-  const pairs: readonly [string, string][] = [
-    ["(", ")"],
-    ["[", "]"],
-    ["{", "}"],
-  ];
-  for (const [opener, closer] of pairs) {
-    while (
-      url.endsWith(closer) &&
-      url.split(closer).length > url.split(opener).length
-    ) {
-      url = url.slice(0, -1).replace(/[.,;:!?]+$/, "");
-    }
-  }
-  return { url, trailing: raw.slice(url.length) };
-}
-
-function renderMentionsSegment(
-  segment: string,
-  mentions: readonly string[] | undefined,
-  currentUsername: string | undefined,
-  participantsByUsername: ReadonlyMap<string, ChatUser> | undefined,
-  isMine: boolean,
-  keyPrefix: string,
-): ReactNode {
-  if (!mentions || mentions.length === 0 || !segment.includes("@")) {
-    return segment;
-  }
-  const valid = new Set(mentions.map((name) => name.toLowerCase()));
-  const parts: ReactNode[] = [];
-  let lastIndex = 0;
-  let idx = 0;
-
-  for (const match of segment.matchAll(MENTION_MATCH_RE)) {
-    const start = match.index ?? 0;
-    const prefix = match[1] ?? "";
-    const token = match[2] ?? "";
-    const rawName = token.slice(1);
-    const trimmedName = rawName.replace(/[.-]+$/, "");
-    const trailingPunct = rawName.slice(trimmedName.length);
-    const lower = trimmedName.toLowerCase();
-    if (!trimmedName || !valid.has(lower)) {
-      continue;
-    }
-    const tokenStart = start + prefix.length;
-    if (tokenStart > lastIndex) {
-      parts.push(segment.slice(lastIndex, tokenStart));
-    }
-    const isAllMention = lower === "all" || lower === "everyone";
-    if (isAllMention) {
-      parts.push(
-        <span
-          key={`${keyPrefix}-m-${idx}`}
-          data-mention={lower}
-          className={cn(
-            "inline-block rounded px-1 font-bold",
-            isMine
-              ? "bg-white/20 text-inherit"
-              : "wh-chat-accent-tint wh-chat-accent-text",
-          )}
-        >
-          @{trimmedName}
-        </span>,
-      );
-    } else {
-      const isMe = Boolean(currentUsername && lower === currentUsername);
-      const matchedUser = participantsByUsername?.get(lower);
-      parts.push(
-        <UserProfileTrigger
-          key={`${keyPrefix}-m-${idx}`}
-          variant="name"
-          openOnHover={false}
-          username={matchedUser?.username ?? trimmedName}
-          fullName={matchedUser?.full_name}
-          avatarUrl={matchedUser?.avatar_url}
-          avatarCrop={matchedUser?.avatar_crop}
-          avatarContentType={matchedUser?.avatar_content_type}
-          popoverAlign={isMine ? "end" : "start"}
-          className={cn(
-            "inline cursor-pointer rounded-none text-inherit underline-offset-2 hover:text-inherit hover:underline focus-visible:rounded-sm",
-            isMine ? "focus-visible:ring-white/80" : "focus-visible:ring-ring",
-          )}
-        >
-          <span
-            data-mention={lower}
-            className={cn(
-              isMine
-                ? "font-bold text-inherit"
-                : isMe
-                  ? "wh-chat-accent-text font-bold"
-                  : "wh-chat-accent-text font-semibold",
-            )}
-          >
-            @{trimmedName}
-          </span>
-        </UserProfileTrigger>,
-      );
-    }
-    idx += 1;
-    lastIndex = tokenStart + 1 + trimmedName.length;
-    if (trailingPunct) {
-      parts.push(trailingPunct);
-      lastIndex += trailingPunct.length;
-    }
-  }
-
-  if (parts.length === 0) return segment;
-  if (lastIndex < segment.length) {
-    parts.push(segment.slice(lastIndex));
-  }
-  return parts;
-}
-
-function renderMessageBody(
-  body: string,
-  mentions: readonly string[] | undefined,
-  currentUsername: string | undefined,
-  participantsByUsername: ReadonlyMap<string, ChatUser> | undefined,
-  isMine: boolean,
-): ReactNode {
-  if (!body) return body;
-  const parts: ReactNode[] = [];
-  let lastIndex = 0;
-  let idx = 0;
-
-  for (const match of body.matchAll(URL_IN_TEXT_RE)) {
-    const start = match.index ?? 0;
-    const rawToken = match[0] ?? "";
-    const { url, trailing } = splitUrlAndTrailingPunct(rawToken);
-    const safeHref = safeHttpUrl(url);
-    if (!safeHref) continue;
-
-    if (start > lastIndex) {
-      parts.push(
-        renderMentionsSegment(
-          body.slice(lastIndex, start),
-          mentions,
-          currentUsername,
-          participantsByUsername,
-          isMine,
-          `seg-${idx}`,
-        ),
-      );
-    }
-    parts.push(
-      <a
-        key={`url-${idx}`}
-        href={safeHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => e.stopPropagation()}
-        className={cn(
-          "underline underline-offset-2 break-all transition-opacity duration-150 hover:opacity-80",
-          isMine ? "text-inherit" : "wh-chat-accent-text",
-        )}
-      >
-        {url}
-      </a>,
-    );
-    if (trailing) {
-      parts.push(trailing);
-    }
-    idx += 1;
-    lastIndex = start + rawToken.length;
-  }
-
-  if (parts.length === 0) {
-    return renderMentionsSegment(
-      body,
-      mentions,
-      currentUsername,
-      participantsByUsername,
-      isMine,
-      "root",
-    );
-  }
-  if (lastIndex < body.length) {
-    parts.push(
-      renderMentionsSegment(
-        body.slice(lastIndex),
-        mentions,
-        currentUsername,
-        participantsByUsername,
-        isMine,
-        `tail-${idx}`,
-      ),
-    );
-  }
-  return parts;
 }
 
 function formatBytes(bytes: number): string {
@@ -736,7 +531,7 @@ export function MessageTimeline({
                   }
                   void onLoadOlder();
                 }}
-                className="wh-chat-accent-text focus-visible:ring-ring cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
+                className="wh-chat-accent-text focus-visible:ring-ring cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
               >
                 {t("messages.loadOlder")}
               </button>
@@ -844,14 +639,14 @@ export function MessageTimeline({
 
             const bubbleRadius = isMine
               ? cn(
-                  "rounded-lg",
-                  groupedWithPrev && "rounded-tr-[3px]",
-                  groupedWithNext && "rounded-br-[3px]",
+                  "rounded-[18px]",
+                  groupedWithPrev && "rounded-tr-[5px]",
+                  groupedWithNext && "rounded-br-[5px]",
                 )
               : cn(
-                  "rounded-lg",
-                  groupedWithPrev && "rounded-tl-[3px]",
-                  groupedWithNext && "rounded-bl-[3px]",
+                  "rounded-[18px]",
+                  groupedWithPrev && "rounded-tl-[5px]",
+                  groupedWithNext && "rounded-bl-[5px]",
                 );
 
             const reactionTotalCount = msg.reactions.reduce(
@@ -927,8 +722,8 @@ export function MessageTimeline({
                           name: replyTargetName,
                         })}: ${replyPreview}`}
                         className={cn(
-                          "bg-surface-hover/85 text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring max-w-[74%] cursor-pointer rounded-lg px-3 pt-1.5 pb-3.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none sm:max-w-[70%]",
-                          isMine ? "rounded-br-[3px]" : "rounded-bl-[3px]",
+                          "bg-surface-hover/85 text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring max-w-[74%] cursor-pointer rounded-2xl px-3 pt-1.5 pb-3.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none sm:max-w-[70%]",
+                          isMine ? "rounded-br-[5px]" : "rounded-bl-[5px]",
                         )}
                       >
                         <span className="line-clamp-2 break-words">
@@ -1091,7 +886,7 @@ export function MessageTimeline({
                             style={themeCssVars}
                             className={
                               expandedReactId === msg.id
-                                ? "w-[320px] max-w-[calc(100vw-2rem)] rounded-lg p-0 shadow-lg"
+                                ? "w-[320px] max-w-[calc(100vw-2rem)] rounded-2xl p-0 shadow-lg"
                                 : "flex w-auto items-center gap-1 rounded-full px-2 py-1 shadow-md"
                             }
                           >
@@ -1166,7 +961,7 @@ export function MessageTimeline({
                           data-emoji-only="true"
                           className={cn(
                             "select-text px-1 py-0.5 transition-shadow duration-300",
-                            isHighlighted && "ring-ring rounded-lg ring-2 ring-offset-2",
+                            isHighlighted && "ring-ring rounded-2xl ring-2 ring-offset-2",
                           )}
                         >
                           <span
@@ -1208,13 +1003,13 @@ export function MessageTimeline({
                             )}
                           >
                             <div>
-                              {renderMessageBody(
-                                msg.body,
-                                msg.mentions,
-                                currentUsername,
-                                participantsByUsername,
-                                isMine,
-                              )}
+                              <ChatMessageMarkdown
+                                body={msg.body}
+                                mentions={msg.mentions}
+                                currentUsername={currentUsername}
+                                participantsByUsername={participantsByUsername}
+                                isMine={isMine}
+                              />
                             </div>
                             {msg.edited_at ? (
                               <span
@@ -1243,13 +1038,13 @@ export function MessageTimeline({
                           )}
                         >
                           <div>
-                            {renderMessageBody(
-                              msg.body,
-                              msg.mentions,
-                              currentUsername,
-                              participantsByUsername,
-                              isMine,
-                            )}
+                            <ChatMessageMarkdown
+                              body={msg.body}
+                              mentions={msg.mentions}
+                              currentUsername={currentUsername}
+                              participantsByUsername={participantsByUsername}
+                              isMine={isMine}
+                            />
                           </div>
                           {msg.edited_at ? (
                             <span
@@ -1269,7 +1064,7 @@ export function MessageTimeline({
                         <div
                           className={cn(
                             msg.body && "mt-1",
-                            "grid gap-1 overflow-hidden rounded-lg",
+                            "grid gap-1 overflow-hidden rounded-2xl",
                             !msg.body &&
                               isHighlighted &&
                               "ring-ring ring-2 ring-offset-2",
@@ -1283,7 +1078,7 @@ export function MessageTimeline({
                               key={img.id}
                               type="button"
                               onClick={() => openImageLightbox(img)}
-                              className="hover:opacity-90 focus-visible:ring-ring block cursor-pointer overflow-hidden rounded-lg transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              className="hover:opacity-90 focus-visible:ring-ring block cursor-pointer overflow-hidden rounded-xl transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <img
                                 src={img.content_url}
@@ -1303,7 +1098,7 @@ export function MessageTimeline({
                             "w-full max-w-64 space-y-1",
                             !msg.body &&
                               isHighlighted &&
-                              "ring-ring rounded-lg ring-2 ring-offset-2",
+                              "ring-ring rounded-2xl ring-2 ring-offset-2",
                           )}
                         >
                           {files.map((file) => (
@@ -1311,7 +1106,7 @@ export function MessageTimeline({
                               key={file.id}
                               href={file.content_url}
                               download={file.filename}
-                              className="border-border bg-surface hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-xs shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              className="border-border bg-surface hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1.5 text-xs shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <FileIcon
                                 className="wh-chat-accent-text size-4 shrink-0"
@@ -1343,7 +1138,7 @@ export function MessageTimeline({
                             "w-full max-w-68",
                             !msg.body &&
                               isHighlighted &&
-                              "ring-ring rounded-lg ring-2 ring-offset-2",
+                              "ring-ring rounded-2xl ring-2 ring-offset-2",
                           )}
                         >
                           <WikiPageCard

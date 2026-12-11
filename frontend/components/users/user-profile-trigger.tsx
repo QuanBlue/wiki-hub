@@ -277,6 +277,7 @@ export function UserProfileTrigger({
       <PopoverContent
         align={popoverAlign}
         className="w-72 overflow-hidden p-0"
+        onOpenAutoFocus={(event) => event.preventDefault()}
         onMouseEnter={() => hoverTo(true)}
         onMouseLeave={() => hoverTo(false)}
       >

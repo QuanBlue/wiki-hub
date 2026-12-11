@@ -468,16 +468,16 @@ describe("Chatbox UI polish & interactive features", () => {
       'section[data-chat-window-id="conv-berry"]',
     ) as HTMLElement;
     expect(section).toHaveAttribute("data-active", "true");
-    expect(section.className).toContain("rounded-t-lg");
+    expect(section.className).toContain("rounded-t-2xl");
 
     const headerBtn = screen.getByRole("button", {
       name: "Conversation settings",
     });
     expect(headerBtn.className).toContain("w-fit");
     const titleEl = within(headerBtn).getByText("Bob Tran");
-    expect(titleEl.className).toContain("text-sm");
+    expect(titleEl.className).toContain("text-[13px]");
     expect(titleEl.className).toContain("font-semibold");
-    expect(headerBtn.querySelector(".size-10")).toBeInTheDocument();
+    expect(headerBtn.querySelector(".size-8")).toBeInTheDocument();
 
     // Open portaled "+" popover and verify active chat theme accent CSS var
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -591,7 +591,7 @@ describe("Chatbox UI polish & interactive features", () => {
     expect(openOriginal).toHaveAttribute("href", "/spaces/ENG/pages/runbook");
   });
 
-  it("applies the active chat theme to the Right Panel in MessagesWorkspace", async () => {
+  it("keeps the Right Panel neutral without theme styling in MessagesWorkspace", async () => {
     const oceanConv = makeConversation({
       id: "c-ocean-panel",
       theme_key: "ocean",
@@ -607,21 +607,20 @@ describe("Chatbox UI polish & interactive features", () => {
     const infoAside = container.querySelector(
       'aside[data-workspace-card="info"]',
     ) as HTMLElement;
-    expect(infoAside).toHaveAttribute("data-chat-theme", "ocean");
-    expect(infoAside.style.getPropertyValue("--wh-chat-accent")).toBe(
-      "#0284c7",
-    );
-    expect(infoAside.querySelector(".wh-chat-canvas")).not.toBeNull();
+    expect(infoAside).not.toHaveAttribute("data-chat-theme");
+    expect(infoAside.style.getPropertyValue("--wh-chat-accent")).toBe("");
+    expect(infoAside.querySelector(".wh-chat-canvas")).toBeNull();
+    expect(infoAside.className).toContain("bg-surface");
 
     const sharedImagesTab = within(infoAside).getByRole("button", {
       name: "Shared media",
     });
-    expect(sharedImagesTab.className).toContain("wh-chat-accent-tint");
-    expect(sharedImagesTab.className).toContain("wh-chat-accent-text");
+    expect(sharedImagesTab.className).not.toContain("wh-chat-accent-tint");
+    expect(sharedImagesTab.className).not.toContain("wh-chat-accent-text");
 
     const searchAction = within(infoAside).getByRole("button", {
       name: "Search",
     });
-    expect(searchAction.querySelector(".wh-chat-accent-tint")).not.toBeNull();
+    expect(searchAction.querySelector(".wh-chat-accent-tint")).toBeNull();
   });
 });

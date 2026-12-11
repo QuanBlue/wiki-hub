@@ -206,7 +206,7 @@ export function PagePresence({
                 ? "bg-[var(--wh-collab-color)] text-white dark:text-slate-950"
                 : "bg-warning text-white",
             )}
-            title={t("workspace.presenceEditing")}
+            aria-label={t("workspace.presenceEditing")}
           >
             <Pencil className="size-2" aria-hidden />
           </span>
@@ -256,7 +256,6 @@ export function PagePresence({
     <div
       className={cn("flex flex-wrap items-center gap-1.5", className)}
       role="group"
-      title={t("workspace.activeUsers")}
       aria-label={t("workspace.activeUsers")}
     >
       {editingUsers.length > 0 ? (

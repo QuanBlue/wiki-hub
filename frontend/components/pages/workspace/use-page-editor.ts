@@ -154,6 +154,8 @@ export function usePageEditor({
   } | null>(null);
   const [discardCollabOpen, setDiscardCollabOpen] = useState(false);
   const [discardCollabPending, setDiscardCollabPending] = useState(false);
+  const [hasLocalBodyEdits, setHasLocalBodyEdits] = useState(false);
+  const [hasLocalTitleEdits, setHasLocalTitleEdits] = useState(false);
   const [collabRuntime, setCollabRuntime] = useState<{
     instanceId: number;
     doc: Y.Doc;
@@ -164,6 +166,8 @@ export function usePageEditor({
   const applyCounterRef = useRef(0);
   const collabInstanceCounterRef = useRef(0);
   const jumpToUserFnRef = useRef<((userId: string) => boolean) | null>(null);
+  const discardLocalBodyEditsRef = useRef<(() => boolean) | null>(null);
+  const titleUndoManagerRef = useRef<Y.UndoManager | null>(null);
 
   const [leaveHref, setLeaveHref] = useState<string | null>(null);
   const [reloadPending, setReloadPending] = useState(false);
@@ -260,6 +264,21 @@ export function usePageEditor({
     setCollabConnectionStatus("connecting");
     setCollabEditorsCount(1);
     setPendingSeed(null);
+    setHasLocalBodyEdits(false);
+    setHasLocalTitleEdits(false);
+
+    const yTitle = doc.getText("title");
+    const titleUndoManager = new Y.UndoManager(yTitle, {
+      trackedOrigins: new Set(["wikihub-local-title"]),
+      captureTimeout: 0,
+    });
+    titleUndoManagerRef.current = titleUndoManager;
+    const syncHasLocalTitleEdits = () => {
+      setHasLocalTitleEdits(titleUndoManager.undoStack.length > 0);
+    };
+    titleUndoManager.on("stack-item-added", syncHasLocalTitleEdits);
+    titleUndoManager.on("stack-item-popped", syncHasLocalTitleEdits);
+    titleUndoManager.on("stack-cleared", syncHasLocalTitleEdits);
 
     const provider = new WikiHubCollabProvider({
       spaceKey: space.key,
@@ -294,7 +313,8 @@ export function usePageEditor({
         }
       },
       onSeedRequest: (seed) => {
-        applyTitleToYText(doc.getText("title"), seed.initial_title, "wikihub-seed");
+        applyTitleToYText(yTitle, seed.initial_title, "wikihub-seed");
+        titleUndoManager.clear();
         const html =
           seed.content_format === "markdown"
             ? markdownToHtml(seed.initial_content)
@@ -315,10 +335,23 @@ export function usePageEditor({
           markdown: latestPageDraft.current.markdownDraft,
           title: latestPageDraft.current.titleDraft,
         };
+        titleUndoManager.clear();
         setCollabHasUnpublished(false);
         router.refresh();
       },
+      onPeerDiscarded: (event) => {
+        if (event.actor_id !== currentUser.id) {
+          toast.info(
+            t("workspace.collabPeerDiscardedOwnEdits", {
+              name: event.actor_name,
+            }),
+          );
+        }
+      },
       onReset: (event) => {
+        if (event.reason === "discarded" && event.actor_id === currentUser.id) {
+          return;
+        }
         const msgKey =
           event.reason === "restored"
             ? "workspace.collabRestoredReset"
@@ -340,7 +373,6 @@ export function usePageEditor({
       },
     });
 
-    const yTitle = doc.getText("title");
     const handleRemoteTitle = (
       _event: Y.YTextEvent,
       transaction: Y.Transaction,
@@ -374,6 +406,13 @@ export function usePageEditor({
     });
 
     return () => {
+      titleUndoManager.off("stack-item-added", syncHasLocalTitleEdits);
+      titleUndoManager.off("stack-item-popped", syncHasLocalTitleEdits);
+      titleUndoManager.off("stack-cleared", syncHasLocalTitleEdits);
+      titleUndoManager.destroy();
+      if (titleUndoManagerRef.current === titleUndoManager) {
+        titleUndoManagerRef.current = null;
+      }
       yTitle.unobserve(handleRemoteTitle);
       provider.awareness.off("change", handleAwareness);
       provider.destroy();
@@ -993,6 +1032,30 @@ export function usePageEditor({
     }
   }
 
+  function discardMyCollabEdits() {
+    const revertedBody = discardLocalBodyEditsRef.current?.() ?? false;
+    let revertedTitle = false;
+    const titleUndoManager = titleUndoManagerRef.current;
+    if (titleUndoManager && titleUndoManager.undoStack.length > 0) {
+      while (titleUndoManager.undoStack.length > 0) {
+        titleUndoManager.undo();
+      }
+      titleUndoManager.clear();
+      if (collabRuntime) {
+        const nextTitle = collabRuntime.doc.getText("title").toString();
+        latestPageDraft.current.titleDraft = nextTitle;
+        setTitleDraft(nextTitle);
+      }
+      setHasLocalTitleEdits(false);
+      revertedTitle = true;
+    }
+    setDiscardCollabOpen(false);
+    if (revertedBody || revertedTitle) {
+      collabRuntime?.provider.notifyLocalEditsDiscarded();
+      toast.success(t("workspace.collabOwnEditsDiscarded"));
+    }
+  }
+
   const handleSeedApplied = useCallback(
     (token: number) => {
       setPendingSeed((current) => (current?.token === token ? null : current));
@@ -1010,6 +1073,13 @@ export function usePageEditor({
   const handleJumpToUserReady = useCallback(
     (jumpFn: ((userId: string) => boolean) | null) => {
       jumpToUserFnRef.current = jumpFn;
+    },
+    [],
+  );
+
+  const handleDiscardLocalEditsReady = useCallback(
+    (discardFn: (() => boolean) | null) => {
+      discardLocalBodyEditsRef.current = discardFn;
     },
     [],
   );
@@ -1046,6 +1116,8 @@ export function usePageEditor({
       onHtmlApplied: handleHtmlApplied,
       editable: !collabRevokedReason,
       onJumpToUserReady: handleJumpToUserReady,
+      onLocalEditsStateChange: setHasLocalBodyEdits,
+      onDiscardLocalEditsReady: handleDiscardLocalEditsReady,
     };
   }, [
     useCollab,
@@ -1056,6 +1128,7 @@ export function usePageEditor({
     handleHtmlApplied,
     collabRevokedReason,
     handleJumpToUserReady,
+    handleDiscardLocalEditsReady,
   ]);
 
   function cancelEditing() {
@@ -1281,6 +1354,7 @@ export function usePageEditor({
     collabConnectionStatus,
     collabEditorsCount,
     collabHasUnpublished,
+    collabHasLocalEdits: hasLocalBodyEdits || hasLocalTitleEdits,
     collabRevokedReason,
     collabUserSlots,
     collabSession,
@@ -1288,6 +1362,7 @@ export function usePageEditor({
     setDiscardCollabOpen,
     discardCollabPending,
     discardSharedDraft,
+    discardMyCollabEdits,
     switchCollabEditMode,
     jumpToUser,
   };

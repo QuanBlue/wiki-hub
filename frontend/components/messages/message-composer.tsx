@@ -551,7 +551,7 @@ export const MessageComposer = forwardRef<
         )}
       >
         {!disableDropZone && dragging ? (
-          <div className="wh-chat-accent-border wh-chat-accent-text bg-surface/92 pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium backdrop-blur-[1px]">
+          <div className="wh-chat-accent-border wh-chat-accent-text bg-surface/92 pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed text-xs font-medium backdrop-blur-[1px]">
             {t("messages.dropFilesHint")}
           </div>
         ) : null}
@@ -561,7 +561,7 @@ export const MessageComposer = forwardRef<
             role="listbox"
             aria-label={t("messages.mentionPickerAria")}
             className={cn(
-              "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-lg border p-1 shadow-lg",
+              "border-border bg-surface absolute bottom-full z-30 mb-1.5 max-h-52 w-64 overflow-y-auto rounded-2xl border p-1 shadow-lg",
               compact ? "left-2 max-w-[calc(100%-1rem)]" : "left-4 max-w-[calc(100%-2rem)]",
             )}
           >
@@ -583,7 +583,7 @@ export const MessageComposer = forwardRef<
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => pickMention(candidate)}
                         className={cn(
-                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                          "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                           index === activeMentionIndex
                             ? "bg-surface-selected text-foreground"
                             : "hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]",
@@ -618,7 +618,7 @@ export const MessageComposer = forwardRef<
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pickMention(candidate)}
                       className={cn(
-                        "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        "focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                         index === activeMentionIndex
                           ? "bg-surface-selected text-foreground"
                           : "hover:bg-foreground/[0.06] active:bg-foreground/[0.10] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]",
@@ -683,35 +683,45 @@ export const MessageComposer = forwardRef<
 
       {/* Pending attachments / shared Wiki page preview */}
       {!editingMessage && (files.length > 0 || sharedPage) ? (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          {files.map((item) => (
-            <div
-              key={item.id}
-              className="border-border bg-surface-sunken relative flex items-center gap-1.5 rounded-lg border p-1 pr-6 text-xs"
-            >
-              {item.previewUrl ? (
+        <div className="mb-2 flex flex-wrap items-center gap-2 pt-1 pl-1">
+          {files.map((item) =>
+            item.previewUrl ? (
+              <div key={item.id} className="relative inline-flex shrink-0">
                 <img
                   src={item.previewUrl}
                   alt={item.file.name}
-                  className="size-10 rounded object-cover"
+                  className="border-border/60 size-12 rounded-xl border object-cover"
                 />
-              ) : (
+                <button
+                  type="button"
+                  aria-label={t("messages.removeAttachment")}
+                  onClick={() => removeQueuedFile(item.id)}
+                  className="bg-surface/95 border-border text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring absolute -top-1.5 -left-1.5 flex size-4.5 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <X className="size-2.5" aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <div
+                key={item.id}
+                className="border-border bg-surface-sunken relative flex items-center gap-1.5 rounded-xl border p-1 pr-6 text-xs"
+              >
                 <span className="text-muted-foreground max-w-32 truncate px-1.5 py-1">
                   {item.file.name}
                 </span>
-              )}
-              <button
-                type="button"
-                aria-label={t("messages.removeAttachment")}
-                onClick={() => removeQueuedFile(item.id)}
-                className="bg-surface border-border text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1 right-1 cursor-pointer rounded-full border p-0.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <X className="size-3" aria-hidden />
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  aria-label={t("messages.removeAttachment")}
+                  onClick={() => removeQueuedFile(item.id)}
+                  className="bg-surface border-border text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring absolute top-1 right-1 cursor-pointer rounded-full border p-0.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              </div>
+            ),
+          )}
           {sharedPage ? (
-            <div className="wh-chat-accent-border wh-chat-accent-tint relative flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 pr-7 text-xs">
+            <div className="wh-chat-accent-border wh-chat-accent-tint relative flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 pr-7 text-xs">
               <FileText className="wh-chat-accent-text size-3.5 shrink-0" aria-hidden />
               <span className="max-w-44 truncate font-medium">
                 {sharedPage.title}
@@ -762,7 +772,7 @@ export const MessageComposer = forwardRef<
                 sideOffset={10}
                 style={themeCssVars}
                 className={cn(
-                  "rounded-lg shadow-lg",
+                  "rounded-2xl shadow-lg",
                   moreMode === "wiki" ? "w-72 p-2" : "w-60 p-1.5",
                 )}
               >
@@ -783,7 +793,7 @@ export const MessageComposer = forwardRef<
                           setMoreMode("closed");
                           onCreatePoll();
                         }}
-                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
                       >
                         <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
                           <BarChart3 className="size-3.5" aria-hidden />
@@ -794,7 +804,7 @@ export const MessageComposer = forwardRef<
                     <button
                       type="button"
                       onClick={() => setMoreMode("wiki")}
-                      className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
+                      className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
                     >
                       <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
                         <FileText className="size-3.5" aria-hidden />
@@ -937,7 +947,7 @@ export const MessageComposer = forwardRef<
                   }
                 }
               }}
-              className="w-[320px] max-w-[calc(100vw-2rem)] rounded-lg p-0 shadow-lg"
+              className="w-[320px] max-w-[calc(100vw-2rem)] rounded-2xl p-0 shadow-lg"
             >
               <ChatEmojiPicker onSelect={insertEmoji} />
             </PopoverContent>

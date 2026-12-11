@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -8,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ChatMessageMarkdown, safeHttpUrl } from "@/components/messages/chat-message-markdown";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import { api } from "@/lib/api-client";
@@ -661,6 +663,199 @@ describe("MessageTimeline & MessageComposer", () => {
         files: [],
       }),
     );
+  });
+
+  it("renders compact queued image thumbnails with top-left remove button and clears on click", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageComposer
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSaveEdit={vi.fn().mockResolvedValue(undefined)}
+          onCancelReplyOrEdit={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const imgFile = new File(["img"], "shot.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [imgFile] } });
+
+    const previewImg = await screen.findByAltText("shot.png");
+    expect(previewImg.className).toContain("size-12");
+    expect(previewImg.className).toContain("rounded-xl");
+
+    const removeBtn = previewImg.parentElement?.querySelector("button") as HTMLButtonElement;
+    expect(removeBtn).not.toBeNull();
+    expect(removeBtn.className).toContain("-top-1.5");
+    expect(removeBtn.className).toContain("-left-1.5");
+
+    await user.click(removeBtn);
+    expect(screen.queryByAltText("shot.png")).not.toBeInTheDocument();
+  });
+
+  it("renders ChatMessageMarkdown blocks, inline styles, code copy timer, snake_case preservation, and safe URLs", async () => {
+    expect(safeHttpUrl(null)).toBeNull();
+    expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpUrl("https://")).toBeNull();
+    expect(safeHttpUrl("https://example.com/a")).toBe("https://example.com/a");
+
+    const emptyView = render(
+      <LocaleProvider initialLocale="en">
+        <ChatMessageMarkdown body="" isMine={false} />
+      </LocaleProvider>,
+    );
+    expect(emptyView.container).toBeEmptyDOMElement();
+
+    const participants = new Map<string, ChatUser>([
+      [ALICE.username, ALICE],
+      [BOB.username, BOB],
+    ]);
+
+    const body = [
+      "# Main heading",
+      "## Section heading",
+      "### Subheading",
+      "",
+      "> Quote @bob. first line",
+      "> Quote second line",
+      ">",
+      "",
+      "- bullet **bold** item",
+      "* bullet _italic_ item",
+      "",
+      "1. first *star* step",
+      "2. second ~~old~~ step",
+      "",
+      "Check `inline_code` and **nested ~~_deep_~~ text** plus /tmp/app_feature_binlog.txt",
+      "Visit [Docs](https://example.com/docs) or [Unsafe](javascript:alert(1)) or https://example.com/a(b). or (https://example.com/foo) or https://",
+      "Ping @all and @alice and @unknown and user@example.com",
+      "",
+      "```ts",
+      "const x = 1;",
+      "```",
+      "",
+      "```",
+      "plain block",
+      "```",
+      "",
+      "```",
+      "unclosed fence stays paragraph",
+    ].join("\n");
+
+    const onBubbleClick = vi.fn();
+    const { container, rerender } = render(
+      <LocaleProvider initialLocale="en">
+        <div onClick={onBubbleClick}>
+          <ChatMessageMarkdown
+            body={body}
+            mentions={["all", "everyone", "alice", "bob"]}
+            currentUsername="alice"
+            participantsByUsername={participants}
+            isMine={false}
+          />
+        </div>
+      </LocaleProvider>,
+    );
+
+    expect(screen.getByText("Main heading")).toHaveClass("text-[15px]");
+    expect(screen.getByText("Section heading")).toHaveClass("text-sm");
+    expect(screen.getByText("Subheading")).toHaveClass("text-[13.5px]");
+    expect(container.querySelector("blockquote")).not.toBeNull();
+    expect(container.querySelector("ul")).not.toBeNull();
+    expect(container.querySelector("ol")).not.toBeNull();
+    expect(screen.getByText("inline_code").tagName).toBe("CODE");
+    expect(container.querySelector("strong")?.textContent).toContain("bold");
+    expect(container.querySelector("del")?.textContent).toContain("old");
+    expect(
+      [...container.querySelectorAll("em")].some((el) =>
+        el.textContent?.includes("feature"),
+      ),
+    ).toBe(false);
+
+    const docsLink = screen.getByRole("link", { name: "Docs" });
+    expect(docsLink).toHaveAttribute("href", "https://example.com/docs");
+    fireEvent.click(docsLink);
+    expect(onBubbleClick).not.toHaveBeenCalled();
+
+    const bareBalancedUrl = screen.getByRole("link", {
+      name: "https://example.com/a(b)",
+    });
+    expect(bareBalancedUrl).toHaveAttribute("href", "https://example.com/a(b)");
+    fireEvent.click(bareBalancedUrl);
+    expect(onBubbleClick).not.toHaveBeenCalled();
+
+    expect(
+      screen.getByRole("link", { name: "https://example.com/foo" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Unsafe" })).toBeNull();
+    expect(screen.getByText(/Unsafe/)).toBeInTheDocument();
+
+    expect(container.querySelector('[data-mention="all"]')).toHaveTextContent(
+      "@all",
+    );
+    expect(screen.getByText("ts")).toBeInTheDocument();
+    expect(screen.getByText("Code")).toBeInTheDocument();
+    expect(
+      screen.getByText(/unclosed fence stays paragraph/),
+    ).toBeInTheDocument();
+
+    const copyBtn = screen.getAllByRole("button", { name: "Copy" })[0]!;
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValueOnce(new Error("clipboard denied"))
+      .mockResolvedValue(undefined);
+
+    // Rejected clipboard write returns without flipping to Copied
+    await act(async () => {
+      fireEvent.click(copyBtn);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+
+    // Successful clipboard copy switches to Copied and resets after 1800ms
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(copyBtn);
+        await Promise.resolve();
+      });
+      expect(writeText).toHaveBeenLastCalledWith("const x = 1;");
+      expect(screen.getByText("Copied")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1850);
+      });
+      expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Outgoing (isMine: true) styling variant across mentions, links, quotes, inline code, and code blocks
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <ChatMessageMarkdown
+          body={[
+            "> Outgoing quote",
+            "",
+            "Ping @everyone & [Site](https://example.com) https://example.com/bare `cmd`",
+            "",
+            "```sh",
+            "ls -la",
+            "```",
+          ].join("\n")}
+          mentions={["everyone"]}
+          isMine
+        />
+      </LocaleProvider>,
+    );
+    expect(
+      container.querySelector('[data-mention="everyone"]')?.className,
+    ).toContain("bg-white/20");
+    expect(screen.getByRole("link", { name: "Site" }).className).toContain(
+      "text-inherit",
+    );
+    expect(screen.getByText("cmd").className).toContain("bg-black/20");
   });
 
   it("supports @all mentions in group chats, continuous themed composer, quick emoji, hideBackdrop, and non-blocking seen tooltips", async () => {

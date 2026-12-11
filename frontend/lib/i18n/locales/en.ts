@@ -1424,6 +1424,12 @@ export const en = {
       "This will discard all unpublished collaborative edits and revert the draft to the last published version.",
     collabDiscardActiveWarning:
       "{count} other people are currently editing this page — their editor will reset to the published version.",
+    collabDiscardMyEdits: "Discard my edits",
+    collabDiscardMyEditsTitle: "Discard your collaborative edits?",
+    collabDiscardMyEditsBody:
+      "Only your edits in this session will be reverted; changes made by other active editors will stay intact.",
+    collabOwnEditsDiscarded: "Your edits in this session were discarded.",
+    collabPeerDiscardedOwnEdits: "{name} discarded their unpublished edits.",
     collabSharedDraftBannerTitle: "Unpublished collaborative draft",
     collabSharedDraftContributors: "Edited by {names}",
     collabContinueEditing: "Continue editing",

@@ -70,6 +70,8 @@ export interface RichTextCollabSession {
   onHtmlApplied: (token: number) => void;
   editable?: boolean;
   onJumpToUserReady?: (jumpFn: ((userId: string) => boolean) | null) => void;
+  onLocalEditsStateChange?: (hasLocalEdits: boolean) => void;
+  onDiscardLocalEditsReady?: (discardFn: (() => boolean) | null) => void;
 }
 
 export function RichTextEditor({
@@ -337,6 +339,8 @@ export function RichTextEditor({
   const appliedSeedTokenRef = useRef<string | null>(null);
   const pendingSeed = collaboration?.pendingSeed ?? null;
   const onSeedApplied = collaboration?.onSeedApplied;
+  const onLocalEditsStateChange = collaboration?.onLocalEditsStateChange;
+  const onDiscardLocalEditsReady = collaboration?.onDiscardLocalEditsReady;
   useEffect(() => {
     if (!editor || editor.isDestroyed || !collabConfig || !pendingSeed) return;
     const seedKey = `${collabConfig.document.clientID}:${pendingSeed.token}`;
@@ -350,10 +354,18 @@ export function RichTextEditor({
       editor.commands.setContent(seedHtml, { emitUpdate: false });
       const undoState = yUndoPluginKey.getState(editor.state);
       undoState?.undoManager?.clear();
+      onLocalEditsStateChange?.(false);
     }
     emitEditorContent(editor);
     onSeedApplied?.(pendingSeed.token);
-  }, [editor, collabConfig, pendingSeed, onSeedApplied, emitEditorContent]);
+  }, [
+    editor,
+    collabConfig,
+    pendingSeed,
+    onSeedApplied,
+    onLocalEditsStateChange,
+    emitEditorContent,
+  ]);
 
   const appliedHtmlTokenRef = useRef<number | null>(null);
   const pendingApplyHtml = collaboration?.pendingApplyHtml ?? null;
@@ -389,6 +401,52 @@ export function RichTextEditor({
     onJumpToUserReady(jumpFn);
     return () => onJumpToUserReady(null);
   }, [editor, onJumpToUserReady]);
+
+  useEffect(() => {
+    const undoManager =
+      editor && !editor.isDestroyed && collabConfig
+        ? yUndoPluginKey.getState(editor.state)?.undoManager
+        : null;
+    if (!editor || editor.isDestroyed || !collabConfig || !undoManager) {
+      onLocalEditsStateChange?.(false);
+      onDiscardLocalEditsReady?.(null);
+      return;
+    }
+
+    const syncHasLocalEdits = () => {
+      onLocalEditsStateChange?.(undoManager.undoStack.length > 0);
+    };
+    undoManager.on("stack-item-added", syncHasLocalEdits);
+    undoManager.on("stack-item-popped", syncHasLocalEdits);
+    undoManager.on("stack-cleared", syncHasLocalEdits);
+    syncHasLocalEdits();
+
+    onDiscardLocalEditsReady?.(() => {
+      if (undoManager.undoStack.length === 0) {
+        return false;
+      }
+      while (undoManager.undoStack.length > 0) {
+        undoManager.undo();
+      }
+      undoManager.clear();
+      syncHasLocalEdits();
+      emitEditorContent(editor);
+      return true;
+    });
+
+    return () => {
+      undoManager.off("stack-item-added", syncHasLocalEdits);
+      undoManager.off("stack-item-popped", syncHasLocalEdits);
+      undoManager.off("stack-cleared", syncHasLocalEdits);
+      onDiscardLocalEditsReady?.(null);
+    };
+  }, [
+    editor,
+    collabConfig,
+    onLocalEditsStateChange,
+    onDiscardLocalEditsReady,
+    emitEditorContent,
+  ]);
 
   const handleDroppedFiles = useCallback(
     async (files: FileList) => {

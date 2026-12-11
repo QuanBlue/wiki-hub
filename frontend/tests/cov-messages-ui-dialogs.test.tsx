@@ -363,6 +363,7 @@ describe("NewChatDialog", () => {
     await user.click(screen.getByRole("tab", { name: "Group chat" }));
 
     const createBtn = screen.getByRole("button", { name: "Create group" });
+    expect(screen.getByRole("dialog").className).toContain("h-[520px]");
     expect(createBtn).toBeDisabled();
 
     // Select Bob and Charlie (both with and without full_name)
@@ -520,6 +521,7 @@ describe("GroupMembersDialog", () => {
     expect(screen.queryByText("Alice Nguyen")).not.toBeInTheDocument();
 
     const addBtn = screen.getByRole("button", { name: "Add selected" });
+    expect(screen.getByRole("dialog").className).toContain("h-[460px]");
     expect(addBtn).toBeDisabled();
 
     // Toggle on and off

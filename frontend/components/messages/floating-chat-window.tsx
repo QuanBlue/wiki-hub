@@ -155,9 +155,6 @@ export function FloatingChatWindow({
   const [searchHits, setSearchHits] = useState<ChatSearchHit[]>([]);
 
   const [themeDialogOpen, setThemeDialogOpen] = useState(false);
-  const [previewThemeKey, setPreviewThemeKey] = useState<
-    string | null | undefined
-  >(undefined);
   const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
   const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
@@ -538,9 +535,7 @@ export function FloatingChatWindow({
       ? formatPresenceLabel(other?.user, locale, t)
       : t("messages.memberCount", { count: conversation.participants.length });
 
-  const effectiveThemeKey =
-    previewThemeKey !== undefined ? previewThemeKey : conversation.theme_key;
-  const convTheme = getChatTheme(effectiveThemeKey);
+  const convTheme = getChatTheme(conversation.theme_key);
   const welcomeTheme =
     !convTheme && conversation.kind === "direct"
       ? getChatHeaderTheme(other?.user.welcome_effect)
@@ -625,7 +620,7 @@ export function FloatingChatWindow({
         onDragLeave={handleWindowDragLeave}
         onDrop={handleWindowDrop}
         className={cn(
-          "bg-surface pointer-events-auto relative flex w-[344px] flex-col overflow-hidden rounded-t-lg border border-b-0 transition-[height,box-shadow,border-color] duration-150",
+          "bg-surface pointer-events-auto relative flex w-[344px] flex-col overflow-hidden rounded-t-2xl border border-b-0 transition-[height,box-shadow,border-color] duration-150",
           isActive
             ? "wh-chat-window-active z-10 h-[min(468px,calc(100dvh-var(--wh-topbar-height)-1rem))] ring-2 shadow-[0_22px_50px_-6px_rgba(15,23,42,0.32),0_8px_20px_-4px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_56px_-4px_rgba(0,0,0,0.84)]"
             : "border-border-strong/80 ring-foreground/[0.06] h-[min(460px,calc(100dvh-var(--wh-topbar-height)-1rem))] ring-1 shadow-[0_8px_22px_-6px_rgba(15,23,42,0.16),0_2px_8px_-2px_rgba(15,23,42,0.08)] dark:ring-white/[0.08] dark:shadow-[0_12px_28px_-4px_rgba(0,0,0,0.55)]",
@@ -647,7 +642,7 @@ export function FloatingChatWindow({
         <header
           data-welcome-theme={welcomeTheme?.effect}
           className={cn(
-            "relative flex shrink-0 items-center gap-1.5 overflow-hidden border-b px-2.5 py-2",
+            "relative flex shrink-0 items-center gap-1 overflow-hidden border-b px-2 py-1.5",
             convTheme
               ? cn(
                   "border-black/10 shadow-xs dark:border-white/10",
@@ -683,7 +678,7 @@ export function FloatingChatWindow({
                       type="button"
                       aria-label={t("messages.chatSettingsMenu")}
                       className={cn(
-                        "inline-flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                        "inline-flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-1 py-0.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                         hasStyledHeader
                           ? isLightHeader
                             ? "hover:bg-black/[0.06] active:bg-black/[0.11] focus-visible:ring-zinc-900/60 dark:hover:bg-white/12 dark:active:bg-white/20"
@@ -694,7 +689,7 @@ export function FloatingChatWindow({
                       <ConversationAvatar
                         conversation={conversation}
                         currentUserId={currentUserId}
-                        size="md"
+                        size="sm"
                         ringClassName={avatarRingClass}
                         className={cn(
                           "shrink-0 rounded-full",
@@ -707,7 +702,7 @@ export function FloatingChatWindow({
                       />
                       <span className="min-w-0">
                         <span className="flex items-center gap-1">
-                          <span className="truncate text-sm leading-tight font-semibold">
+                          <span className="truncate text-[13px] leading-4 font-semibold">
                             {title}
                           </span>
                           {welcomeTheme && HeaderIcon ? (
@@ -729,7 +724,7 @@ export function FloatingChatWindow({
                         </span>
                         <span
                           className={cn(
-                            "block truncate text-[11px] leading-tight",
+                            "block truncate text-[11px] leading-3.5",
                             hasStyledHeader
                               ? isLightHeader
                                 ? "text-zinc-700 dark:text-white/75"
@@ -752,7 +747,7 @@ export function FloatingChatWindow({
                 sideOffset={12}
                 alignOffset={-6}
                 collisionPadding={12}
-                className="w-64 rounded-lg py-1.5 shadow-lg"
+                className="w-64 rounded-xl py-1.5 shadow-lg"
               >
               <DropdownMenuItem asChild>
                 <Link
@@ -887,7 +882,7 @@ export function FloatingChatWindow({
                   onClick={() => setSearchOpen((prev) => !prev)}
                   aria-label={t("messages.searchInChat")}
                 >
-                  <Search className="size-3.5" aria-hidden />
+                  <Search className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.searchInChat")}</TooltipContent>
@@ -901,7 +896,7 @@ export function FloatingChatWindow({
                   onClick={onMinimize}
                   aria-label={t("messages.minimize")}
                 >
-                  <Minus className="size-3.5" aria-hidden />
+                  <Minus className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.minimize")}</TooltipContent>
@@ -915,7 +910,7 @@ export function FloatingChatWindow({
                   onClick={onClose}
                   aria-label={t("messages.close")}
                 >
-                  <X className="size-3.5" aria-hidden />
+                  <X className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
               <TooltipContent>{t("messages.close")}</TooltipContent>
@@ -924,7 +919,7 @@ export function FloatingChatWindow({
         </header>
 
         {draggingFiles ? (
-          <div className="wh-chat-accent-border bg-surface/92 pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed p-4 text-center backdrop-blur-[2px]">
+          <div className="wh-chat-accent-border bg-surface/92 pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-4 text-center backdrop-blur-[2px]">
             <Upload className="wh-chat-accent-text size-6" aria-hidden />
             <p className="wh-chat-accent-text text-sm font-semibold">
               {t("messages.dropFilesHint")}
@@ -949,7 +944,7 @@ export function FloatingChatWindow({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t("messages.searchInChatPlaceholder")}
-              className="h-7 text-xs focus-visible:border-border focus-visible:ring-0"
+              className="h-7 rounded-full text-xs focus-visible:border-border focus-visible:ring-0"
               autoFocus
             />
             {activeSearchHits.length > 0 ? (
@@ -962,7 +957,7 @@ export function FloatingChatWindow({
                         setSearchOpen(false);
                         void jumpToMessage(hit.message.id);
                       }}
-                      className="hover:bg-surface-hover focus-visible:ring-ring w-full cursor-pointer truncate rounded px-2 py-1 text-left text-[11px] focus-visible:ring-2 focus-visible:outline-none"
+                      className="hover:bg-surface-hover focus-visible:ring-ring w-full cursor-pointer truncate rounded-lg px-2 py-1 text-left text-[11px] focus-visible:ring-2 focus-visible:outline-none"
                     >
                       {hit.message.body}
                     </button>
@@ -980,9 +975,9 @@ export function FloatingChatWindow({
           )}
         >
           <ChatCanvasBackdrop
-            themeKey={effectiveThemeKey}
+            themeKey={conversation.theme_key}
             welcomeMotif={
-              !effectiveThemeKey ? (welcomeTheme?.motifVariant ?? null) : null
+              !conversation.theme_key ? (welcomeTheme?.motifVariant ?? null) : null
             }
           />
           <MessageTimeline
@@ -1044,11 +1039,7 @@ export function FloatingChatWindow({
         <ChatThemeDialog
           conversation={conversation}
           open={themeDialogOpen}
-          onOpenChange={(nextOpen) => {
-            setThemeDialogOpen(nextOpen);
-            if (!nextOpen) setPreviewThemeKey(undefined);
-          }}
-          onPreviewChange={setPreviewThemeKey}
+          onOpenChange={setThemeDialogOpen}
           onUpdated={upsertConversation}
         />
 

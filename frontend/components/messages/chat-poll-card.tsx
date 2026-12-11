@@ -85,7 +85,7 @@ export function ChatPollCard({
     <div
       data-poll-card={poll.id}
       className={cn(
-        "border-border bg-surface text-foreground w-[276px] max-w-full rounded-lg border p-3.5 shadow-xs transition-shadow duration-300 sm:w-[304px]",
+        "border-border bg-surface text-foreground w-[276px] max-w-full rounded-2xl border p-3.5 shadow-xs transition-shadow duration-300 sm:w-[304px]",
         isHighlighted && "ring-ring ring-2 ring-offset-2",
       )}
     >
@@ -124,7 +124,7 @@ export function ChatPollCard({
               onClick={() => void handleVote(opt.id)}
               aria-pressed={opt.voted_by_me}
               className={cn(
-                "group focus-visible:ring-ring relative flex w-full items-center gap-2 overflow-hidden rounded-md border px-2.5 py-2 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                "group focus-visible:ring-ring relative flex w-full items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-2 text-left text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                 poll.is_closed
                   ? "border-border/70 bg-surface-sunken/50 cursor-default"
                   : opt.voted_by_me
@@ -207,7 +207,7 @@ export function ChatPollCard({
             placeholder={t("messages.pollAddOptionPlaceholder")}
             aria-label={t("messages.pollAddOptionPlaceholder")}
             onChange={(e) => setNewOptionText(e.target.value)}
-            className="bg-surface-sunken placeholder:text-muted-foreground h-8 min-w-0 flex-1 rounded-md px-3 text-xs outline-none"
+            className="bg-surface-sunken placeholder:text-muted-foreground h-8 min-w-0 flex-1 rounded-xl px-3 text-xs outline-none"
           />
           <button
             type="submit"

@@ -502,7 +502,6 @@ describe("Chat v2 new features & Messenger UI", () => {
     const themedConv = makeGroupConversation({ theme_key: "ocean" });
     m.updateConversationTheme.mockResolvedValue(themedConv);
 
-    const onPreviewChange = vi.fn();
     const onOpenChange = vi.fn();
     const { rerender } = render(
       <LocaleProvider initialLocale="en">
@@ -510,7 +509,6 @@ describe("Chat v2 new features & Messenger UI", () => {
           conversation={conv}
           open
           onOpenChange={onOpenChange}
-          onPreviewChange={onPreviewChange}
         />
       </LocaleProvider>,
     );
@@ -522,16 +520,14 @@ describe("Chat v2 new features & Messenger UI", () => {
       "berry",
     );
 
-    // Filter to Pride & Festive, preview Pride, then revert on Cancel
+    // Filter to Pride & Festive, preview Pride inside modal only, then revert on Cancel
     await user.click(screen.getByRole("tab", { name: "Pride & Festive" }));
     await user.click(screen.getByRole("button", { name: "Pride" }));
-    expect(onPreviewChange).toHaveBeenCalledWith("pride");
     expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
       "data-preview-theme",
       "pride",
     );
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(onPreviewChange).toHaveBeenCalledWith(undefined);
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
     // Switch to Tech & Minimal -> preview light-header Monochrome theme + test error toast
@@ -549,14 +545,20 @@ describe("Chat v2 new features & Messenger UI", () => {
     m.updateConversationTheme.mockResolvedValue(themedConv);
     await user.click(screen.getByRole("tab", { name: "All" }));
     await user.click(screen.getByRole("button", { name: "Ocean" }));
-    expect(onPreviewChange).toHaveBeenCalledWith("ocean");
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "ocean",
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", "ocean"),
     );
 
     await user.click(screen.getByRole("button", { name: "Default" }));
-    expect(onPreviewChange).toHaveBeenCalledWith(null);
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "default",
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", null),
@@ -569,7 +571,6 @@ describe("Chat v2 new features & Messenger UI", () => {
           conversation={conv}
           open={false}
           onOpenChange={onOpenChange}
-          onPreviewChange={onPreviewChange}
         />
       </LocaleProvider>,
     );
@@ -781,12 +782,19 @@ describe("Chat v2 new features & Messenger UI", () => {
       screen.getByRole("menuitem", { name: "View members" }),
     ).toBeInTheDocument();
 
-    // Opening Change theme from FloatingChatWindow previews live and reverts on Cancel
+    // Opening Change theme from FloatingChatWindow previews inside modal only without altering outer chatbox until Save
     await user.click(screen.getByRole("menuitem", { name: "Change theme" }));
     await user.click(screen.getByRole("button", { name: "Pride" }));
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "pride",
+    );
+    expect(
+      container.querySelector('[data-chat-theme="berry"]'),
+    ).not.toBeNull();
     expect(
       container.querySelector('[data-chat-theme="pride"]'),
-    ).not.toBeNull();
+    ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
       container.querySelector('[data-chat-theme="berry"]'),
@@ -821,8 +829,7 @@ describe("Chat v2 new features & Messenger UI", () => {
     await user.click(trigger);
     const popover = document.body.querySelector('[role="dialog"]') as HTMLElement;
     expect(popover).not.toBeNull();
-    expect(popover.className).toContain("rounded-lg");
-    expect(popover.className).not.toContain("rounded-2xl");
+    expect(popover.className).toContain("rounded-2xl");
   });
 
   it("renders 3-card /messages workspace layout and switches Shared media/files without extra fetches or flicker", async () => {
@@ -890,20 +897,38 @@ describe("Chat v2 new features & Messenger UI", () => {
     // App-matched bg-background workspace wrapper
     expect(container.firstElementChild?.className).toContain("bg-background");
 
-    // Live theme preview in MessagesWorkspace updates center card and reverts on Cancel
+    // Theme preview in MessagesWorkspace updates modal preview only, leaving center card unchanged until Save
     await user.click(screen.getByRole("button", { name: "Change theme" }));
     await user.click(screen.getByRole("button", { name: "Pride" }));
+    expect(screen.getByTestId("theme-preview-card")).toHaveAttribute(
+      "data-preview-theme",
+      "pride",
+    );
     expect(
       container
         .querySelector('[data-workspace-card="chat"]')
         ?.getAttribute("data-chat-theme"),
-    ).toBe("pride");
+    ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
       container
         .querySelector('[data-workspace-card="chat"]')
         ?.getAttribute("data-chat-theme"),
     ).toBeNull();
+
+    // Selecting Pride and clicking Save calls updateConversationTheme and upsertConversation
+    m.updateConversationTheme.mockResolvedValue({
+      ...makeGroupConversation({ id: "c-group", theme_key: "pride" }),
+    });
+    await user.click(screen.getByRole("button", { name: "Change theme" }));
+    await user.click(screen.getByRole("button", { name: "Pride" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(m.updateConversationTheme).toHaveBeenCalledWith("c-group", "pride"),
+    );
+    expect(m.upsertConversation).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "c-group", theme_key: "pride" }),
+    );
   });
 
   it("renders direct chat clickable profile header, 3 right-panel circular actions, and no desktop info toggle", async () => {
