@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.2 (2026-12-11)
+
+Patch release introducing `@all` / `@everyone` group chat mentions, expanding synced conversation themes to 26 presets (including Pride LGBT 🏳️‍🌈) with live canvas preview and a seamless themed composer bar, separating `Viewing` and `Editing` presence badges, polishing the co-editing banner, and fixing `E` shortcut collab editing & seen-by tooltip responsiveness:
+- **Group `@all` / `@everyone` Mentions & Snappy Seen-By Tooltips**: Resolve and deduplicate `@all`/`@everyone` across active group members (bypassing mute with in-app notifications while remaining literal in DMs), and eliminate tooltip lag when hovering across seen-by avatars in `MessageTimeline`.
+- **26 Conversation Themes (incl. Pride LGBT), Live Theme Preview & Themed Composer**: Expanded chat themes across 4 categorized groups with per-theme quick emojis, 2-column `ChatThemeDialog` live canvas preview before saving, and frosted themed composer styling across `/messages` and floating chat windows.
+- **Collab Presence Split, Co-Editing Banner & `E` Shortcut Fix**: Separated `Viewing` and `Editing` pills in `PagePresence`, added collaborator avatars + Jump-to-cursor buttons to the concurrent-editing banner, ensured `E` opens the collaborative Normal editor when collab is enabled, and switched chart/release Cosign signing to Rekor v2.
 
 ## v0.3.1 (2026-12-11)
 

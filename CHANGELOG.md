@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-11
+
+### Added
+- **Group `@all` / `@everyone` Chat Mentions**: Support `@all` and `@everyone` in group conversations (autocomplete picker, backend resolution and deduplication across message send and edit, mute-bypass alerts and in-app notifications for all active group members, non-expanding in 1-on-1 DMs).
+- **26 Conversation Themes (including Pride LGBT), Live Theme Preview & Seamless Themed Composer**: Expanded synced chat themes from 14 to 26 across 4 categories (Classic, Nature & Mood, Vibrant & Pride — including `pride` 🏳️‍🌈, Festivals & Seasons) with rich gradients, SVG backdrops, and per-theme quick emojis; redesigned `ChatThemeDialog` into a 2-column picker with category tabs, mini live preview card, and real-time canvas preview before saving (reverting on Cancel); styled the bottom chat composer bar (`.wh-chat-composer` / `.wh-chat-composer-input`) across both `/messages` and floating mini chat windows to match the active theme seamlessly.
+
+### Changed
+- **Separate `Viewing` & `Editing` Presence Badges + Polished Co-Editing Banner**: Split `PagePresence` into distinct `Viewing` and `Editing` indicators so readers are never mistaken for active editors, and upgraded `PageEditorPane`'s concurrent-editing notice with collaborator avatars and direct **Jump to cursor** actions.
+
+### Fixed
+- **`E` Shortcut Opens Normal Editor in Collab Mode**: Pressing `E` when real-time collaborative editing is active now always opens the Normal WYSIWYG editor rather than Markdown/HTML source mode.
+- **Seen-By Avatar Hover Tooltip Responsiveness**: Fixed tooltip lag/stickiness when sweeping the cursor across seen-by user avatars in `MessageTimeline` (`disableHoverableContent`, `skipDelayDuration={300}`, `pointer-events-none`).
+- **Cosign Rekor v2 Release Signing**: Updated `.github/workflows/release.yml` and `.github/workflows/chart.yml` to sign Helm charts with Cosign Rekor v2 signing config and retry loops.
+
 ## [0.3.1] - 2026-12-11
 
 ### Fixed
@@ -106,7 +120,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.2.2...v0.2.3
