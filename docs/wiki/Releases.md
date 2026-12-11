@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.5 (2026-12-12)
+
+Patch release adding a Shared Links tab in the chat info panel, redesigning team chat code blocks with semantic dark code tokens, and upgrading the chatbox image lightbox:
+- **Shared Links Tab**: Added `GET /api/v1/messages/conversations/{conversation_id}/links` and a **Shared links** tab alongside Shared media and Shared files in `MessagesWorkspace`, updating live as links are sent, edited, unsent, or received over SSE.
+- **Redesigned Chat Code Blocks**: Switched `ChatCodeBlock` to WikiHub's semantic `.wikihub-code` palette (`bg-code-bg`, `bg-code-inset`, `border-code-border`, `text-code-fg`, `text-code-muted`) and rendered code-only messages (`isCodeOnlyMarkdown`) standalone without an outer colored bubble wrapper.
+- **Chatbox Image Lightbox**: Sized small images up to `560x420` (up to `2x`), constrained large images within `max-h-[82vh] max-w-[84vw]`, enabled click-outside backdrop closing, and added zoom buttons, wheel zoom (`1x`-`4x`), double-click toggle (`1x`/`2x`), and drag-to-pan.
 
 ## v0.3.4 (2026-12-11)
 

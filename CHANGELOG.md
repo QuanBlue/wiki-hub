@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-12
+
+### Added
+- **Shared Links Tab in Conversation Info Panel**: Added `GET /api/v1/messages/conversations/{conversation_id}/links` (`extract_all_urls`, `MessageService.list_links`, `ChatSharedLinkRead`) and a third **Shared links** tab alongside Shared media and Shared files in `MessagesWorkspace`, refreshing automatically when links are sent, edited, unsent, or received over SSE.
+
+### Changed
+- **Redesigned Chat Code Blocks**: Updated `ChatCodeBlock` to use WikiHub's semantic `.wikihub-code` tokens (`bg-code-bg`, `bg-code-inset`, `border-code-border`, `text-code-fg`, `text-code-muted`) for crisp contrast across every chat theme, and rendered code-only messages (`isCodeOnlyMarkdown`) standalone (`rounded-2xl`) outside colored bubble wrappers.
+- **Improved Chatbox Image Lightbox**: Updated `MessageImageLightbox` to upscale small images up to `560x420` (capped at `2x`), constrain large images within `max-h-[82vh] max-w-[84vw]`, support click-outside backdrop dismissal, and provide toolbar zoom controls, mouse-wheel zoom (`1x`-`4x`), double-click toggle (`1x`/`2x`), and drag-to-pan.
+
 ## [0.3.4] - 2026-12-11
 
 ### Added
@@ -148,7 +157,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.1...v0.3.2
