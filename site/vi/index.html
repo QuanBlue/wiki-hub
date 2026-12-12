@@ -135,7 +135,7 @@
 <style>
 :root {
   --bg: #ffffff; --surface: #f6f7f9; --panel: #f3f5f8; --border: #e4e7ec; --border-strong: #cdd3dc;
-  --fg: #0f172a; --body: #374151; --muted: #5b6472; --faint: #7c8594;
+  --fg: #0f172a; --body: #374151; --muted: #5b6472; --faint: #596270;
   --primary: #216fc0; --primary-hover: #1a5a9e; --primary-subtle: #eaf2fb;
   --term: #111827; --max: 1180px; --ease: cubic-bezier(.22,.61,.36,1);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -380,15 +380,16 @@ section { padding: 104px 0; }
 .card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
 .js .fpanel:not([hidden]) .card { animation: fade .5s var(--ease) both; animation-delay: calc(var(--k, 0) * 40ms); }
 .fnote { margin: 22px 0 0; font-size: 14px; color: var(--muted); }
+.fnote a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* scrollytelling tour */
 .tour { display: grid; grid-template-columns: 360px 1fr; gap: 64px; }
 .steps { display: grid; gap: 40px; }
 .step { position: relative; min-height: 42vh; display: flex; flex-direction: column; justify-content: center; padding: 24px 0 24px 22px; border-left: 2px solid var(--border); transition: border-color .3s; }
 .step + .step::before { content: ""; position: absolute; left: 0; right: 0; top: -21px; height: 1px; background: var(--border); }
-.step { --dim: #c3cad5; }
+.step { --dim: #596270; }
 .step .label { color: var(--dim); transition: color .3s; }
-.step.active .label { color: var(--muted); }
+.step.active .label { color: var(--primary-hover); }
 .step h3 { font-size: 22px; margin: 10px 0 8px; transition: color .3s; color: var(--dim); }
 .step p { margin: 0; color: var(--dim); transition: color .3s; }
 .step.active { border-left-color: var(--primary); }
@@ -399,7 +400,7 @@ section { padding: 104px 0; }
 .step.active .pts li { color: var(--body); } .step.active .pts li::before { color: var(--primary); }
 .step .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .step .chips span { font: 500 11px var(--mono); border: 1px solid var(--border); border-radius: 5px; padding: 3px 7px; background: var(--bg); color: var(--dim); border-color: var(--border); transition: color .3s, border-color .3s; }
-.step.active .chips span { color: var(--muted); border-color: var(--border-strong); }
+.step.active .chips span { color: var(--fg); border-color: var(--border-strong); }
 @media (max-width: 900px) { .pts li, .step .chips span { color: var(--body); } .pts li::before { color: var(--primary); } .step .label { color: var(--muted); } }
 .step img { display: none; }
 .sticky { position: sticky; top: calc(50vh - 200px); height: fit-content; }
@@ -557,7 +558,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         <a href="/" lang="en">EN</a>
         <a href="/vi/" aria-current="page" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub trên GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub trên GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
