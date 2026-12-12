@@ -14,7 +14,7 @@
 
 </div>
 
-**WikiHub** là nền tảng tài liệu nội bộ tự host dành cho đội ngũ kỹ thuật và doanh nghiệp — không tính phí theo người dùng, toàn bộ dữ liệu và tri thức nằm trên hạ tầng do bạn kiểm soát. Xem thêm tổng quan sản phẩm tại [wikihub.thanhquan.dev/vi](https://wikihub.thanhquan.dev/vi/).
+**WikiHub** là nền tảng tài liệu nội bộ tự host dành cho đội ngũ kỹ thuật và doanh nghiệp — không tính phí theo người dùng, toàn bộ dữ liệu và tri thức nằm trên hạ tầng do bạn kiểm soát. Xem thêm tổng quan sản phẩm tại [wikihub.thanhquan.dev/vi](https://wikihub.thanhquan.dev/vi/), [So sánh 5 nền tảng](https://wikihub.thanhquan.dev/vi/so-sanh/), [Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/) và [Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/).
 
 ## Điểm nổi bật
 

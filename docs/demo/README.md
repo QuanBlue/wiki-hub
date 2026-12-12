@@ -101,27 +101,33 @@ there.
 
 ## Real-time collaborative editing
 
-<img src="assets/screenshot-collab.png" alt="Real-time collaborative editing on Q4 Release Runbook with live colour-coded cursors for Minh Tran and Linh Pham, Editing (2) presence avatars, green Synced status, and Publish button" width="720">
+<img src="assets/screenshot-collab.png" alt="Real-time collaborative editing on Q4 Release Runbook with live colour-coded cursor for Linh Pham, separate Editing and Viewing presence badges, green Synced status, Discard my edits, and Publish button" width="720">
 
 Joining a page in **Edit ▾ → Normal editor** connects via WebSockets to a shared
 Yjs CRDT session (`pycrdt`). Multiple teammates edit the title and rich-text body
-concurrently while readers continue seeing the latest published revision. Each
-active editor gets a persistent colour-coded cursor and name pill, and clicking any
-avatar in **Editing (2)** jumps directly to that teammate's cursor. Clicking
-**Publish** creates one immutable snapshot crediting all contributors since the
-last publish as co-authors without removing active editors.
+concurrently while readers continue seeing the latest published revision. Separate
+**Editing** and **Viewing** presence badges keep active co-editors distinct from
+passive readers, each peer gets a persistent colour-coded cursor and name pill
+with one-click **Jump to cursor**, and **Discard my edits** reverts only your
+unpublished changes in the session while notifying peers. Clicking **Publish**
+creates one immutable snapshot crediting all contributors since the last publish
+as co-authors without removing active editors.
 
 ## Real-time team messaging
 
-<img src="assets/screenshot-messages.png" alt="Full 3-card /messages workspace with the flat SVG Ocean theme applied across both the chat canvas and right info panel, showing online teammates, @mentions, a shared Q4 Release Runbook Wiki page card, emoji reactions, and a live poll" width="720">
+<img src="assets/screenshot-messages.png" alt="Full 3-card /messages workspace with the Ocean theme applied across header, canvas, bubbles and composer bar alongside a neutral right info panel with single-row Media, Files and Links tabs, shared Wiki page card, code block, and live poll" width="720">
 
 WikiHub's built-in real-time chat runs in the top-bar Messenger popover,
 floating mini dock, and the 3-card `/messages` workspace. Teammates can create
-1-on-1 or group conversations, inspect live presence dots, `@mention` members
-to highlight messages and share permission-checked Wiki page cards (with an
-in-chat **Quick View** modal), react using a searchable categorized emoji picker,
-vote in live single- or multi-choice polls, and customize conversations with 14
-flat SVG themes synced across both the chat pane and right info panel.
+1-on-1 or group conversations, inspect live presence dots, format messages with
+Markdown and syntax-highlighted code blocks, edit recent messages within 5 minutes
+using `ArrowUp`, mention individuals or groups (`@all` / `@everyone`), and browse
+shared content in the neutral 3-tab `Media` / `Files` / `Links` info panel.
+Sharing a Wiki page internally also delivers an automatic direct message with a
+permission-checked Wiki card (with an in-chat **Quick View** modal), alongside
+a searchable categorized emoji picker, live single- or multi-choice polls, and
+26 synced conversation themes across 4 categories with modal live preview and a
+themed composer bar.
 
 ## Code blocks
 

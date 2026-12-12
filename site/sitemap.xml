@@ -18,13 +18,43 @@
   <url>
     <loc>https://wikihub.thanhquan.dev/confluence-alternative/</loc>
     <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/confluence-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/thay-the-confluence/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/confluence-alternative/"/>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/vi/thay-the-confluence/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/confluence-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/thay-the-confluence/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/confluence-alternative/"/>
   </url>
   <url>
     <loc>https://wikihub.thanhquan.dev/notion-alternative/</loc>
     <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/notion-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/thay-the-notion/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/notion-alternative/"/>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/vi/thay-the-notion/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/notion-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/thay-the-notion/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/notion-alternative/"/>
   </url>
   <url>
     <loc>https://wikihub.thanhquan.dev/compare/</loc>
     <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/compare/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/so-sanh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/compare/"/>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/vi/so-sanh/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/compare/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/so-sanh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/compare/"/>
   </url>
 </urlset>

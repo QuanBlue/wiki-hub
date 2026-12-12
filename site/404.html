@@ -12,14 +12,22 @@
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
 <header class="bar">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
     <nav class="links" aria-label="Primary navigation">
-      <a href="/">Home</a>
-      <a href="/confluence-alternative/">Confluence Alternative</a>
-      <a href="/notion-alternative/">Notion Alternative</a>
+      <a href="/#features">Features</a>
+      <a href="/#tour">Tour</a>
+      <a href="/#start">Install</a>
       <a href="/compare/">Compare</a>
+      <a href="/#faq">FAQ</a>
       <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
     </nav>
     <div class="right">
@@ -27,7 +35,9 @@
         <a href="/" lang="en">EN</a>
         <a href="/vi/" lang="vi">VI</a>
       </nav>
-      <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub">GitHub</a>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub on GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
     </div>
   </div>
 </header>
@@ -51,22 +61,40 @@
     <div class="wrap">
       <div class="grid-3">
         <a class="card-link" href="/confluence-alternative/">
-          <span class="label">Migration</span>
+          <span class="label">Migration · EN</span>
           <h3>Confluence Alternative</h3>
           <p>1-step XML/HTML import, unsupported-macro reports, RBAC, ONLYOFFICE, and zero seat fees.</p>
           <span class="go">Read guide →</span>
         </a>
         <a class="card-link" href="/notion-alternative/">
-          <span class="label">Self-hosted</span>
+          <span class="label">Self-hosted · EN</span>
           <h3>Notion Alternative</h3>
           <p>Tiptap 3 slash editor, 18 EN/VI templates, Yjs co-editing, team chat, and offline exports.</p>
           <span class="go">Read guide →</span>
         </a>
         <a class="card-link" href="/compare/">
-          <span class="label">Comparison</span>
+          <span class="label">Comparison · EN</span>
           <h3>5-Way Wiki Comparison</h3>
           <p>Compare WikiHub vs Confluence, Notion, Outline, and BookStack side by side.</p>
           <span class="go">View comparison →</span>
+        </a>
+        <a class="card-link" href="/vi/thay-the-confluence/" lang="vi">
+          <span class="label">Di chuyển · VI</span>
+          <h3>Thay thế Confluence</h3>
+          <p>Nhập XML/HTML một bước, báo cáo macro, phân quyền RBAC, ONLYOFFICE và không phí theo đầu người.</p>
+          <span class="go">Xem hướng dẫn →</span>
+        </a>
+        <a class="card-link" href="/vi/thay-the-notion/" lang="vi">
+          <span class="label">Tự host · VI</span>
+          <h3>Thay thế Notion</h3>
+          <p>Trình soạn thảo Tiptap 3 <code>/</code>, 18 mẫu EN/VI, đồng chỉnh sửa Yjs, chat nội bộ và xuất ngoại tuyến.</p>
+          <span class="go">Xem hướng dẫn →</span>
+        </a>
+        <a class="card-link" href="/vi/so-sanh/" lang="vi">
+          <span class="label">So sánh · VI</span>
+          <h3>So sánh 5 nền tảng Wiki</h3>
+          <p>Đặt WikiHub cạnh Confluence, Notion, Outline và BookStack với đánh giá khách quan.</p>
+          <span class="go">Xem bảng so sánh →</span>
         </a>
       </div>
     </div>
@@ -82,10 +110,30 @@
       <a href="/confluence-alternative/">Confluence Alternative</a>
       <a href="/notion-alternative/">Notion Alternative</a>
       <a href="/compare/">Compare</a>
+      <a href="/vi/so-sanh/" lang="vi">So sánh (VI)</a>
       <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
       <a href="https://github.com/QuanBlue/wiki-hub">GitHub</a>
     </nav>
   </div>
 </footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " stars"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+})();
+</script>
 </body>
 </html>

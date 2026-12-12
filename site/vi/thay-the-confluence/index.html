@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Confluence | WikiHub</title>
+<meta name="description" content="Chuyển khỏi Atlassian Confluence sang WikiHub: wiki nội bộ tự host Apache-2.0 hỗ trợ nhập XML/HTML 1 bước, phân quyền RBAC, đồng sửa Yjs &amp; không phí seat.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/vi/thay-the-confluence/">
+<link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/confluence-alternative/">
+<link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/thay-the-confluence/">
+<link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/confluence-alternative/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/vi/thay-the-confluence/">
+<meta property="og:title" content="Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Confluence | WikiHub">
+<meta property="og:description" content="Chuyển khỏi Atlassian Confluence sang WikiHub: wiki nội bộ tự host Apache-2.0 hỗ trợ nhập XML/HTML 1 bước, phân quyền RBAC, đồng sửa Yjs &amp; không phí seat.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="WikiHub — giải pháp mã nguồn mở tự host thay thế Atlassian Confluence">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Confluence | WikiHub">
+<meta name="twitter:description" content="Chuyển khỏi Atlassian Confluence sang WikiHub: wiki nội bộ tự host Apache-2.0 hỗ trợ nhập XML/HTML 1 bước, phân quyền RBAC, đồng sửa Yjs &amp; không phí seat.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="WikiHub — giải pháp mã nguồn mở tự host thay thế Atlassian Confluence">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/seo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/thay-the-confluence/#webpage",
+      "url": "https://wikihub.thanhquan.dev/vi/thay-the-confluence/",
+      "name": "Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Confluence | WikiHub",
+      "description": "Chuyển khỏi Atlassian Confluence sang WikiHub: wiki nội bộ tự host Apache-2.0 hỗ trợ nhập XML/HTML 1 bước, phân quyền RBAC, đồng sửa Yjs & không phí seat.",
+      "inLanguage": "vi",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://wikihub.thanhquan.dev/vi/#website",
+        "url": "https://wikihub.thanhquan.dev/vi/",
+        "name": "WikiHub"
+      },
+      "breadcrumb": { "@id": "https://wikihub.thanhquan.dev/vi/thay-the-confluence/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://wikihub.thanhquan.dev/vi/thay-the-confluence/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Trang chủ",
+          "item": "https://wikihub.thanhquan.dev/vi/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Thay thế Confluence",
+          "item": "https://wikihub.thanhquan.dev/vi/thay-the-confluence/"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/vi/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Wiki Nội Bộ & Quản Trị Tri Thức",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.8",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://wikihub.thanhquan.dev/vi/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/vi/screenshot-backup.png",
+      "inLanguage": ["en", "vi"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/thay-the-confluence/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "WikiHub có nhập được gói xuất Space từ Confluence Server, Data Center và Cloud không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. WikiHub nhập trực tiếp các gói xuất Space định dạng XML và HTML tiêu chuẩn của Confluence ngay tại Quản trị -> Sao lưu với cơ chế tải lên phân mảnh nối tiếp, theo dõi tiến độ trực tiếp và tự động dựng lại cấu trúc Space cùng cây trang."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Các macro Confluence chưa có thành phần tương đương sẽ được xử lý ra sao?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub không bao giờ xóa âm thầm các macro lạ hoặc macro từ bên thứ ba trên Confluence. Mọi macro chưa hỗ trợ đều được chuyển thành khối thông báo hiển thị rõ ràng, bảo toàn tham số và nội dung bên trong, đồng thời xuất báo cáo minh bạch liệt kê từng trang cần rà soát."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "WikiHub có hỗ trợ phân quyền theo Space và theo từng trang giống Confluence không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. Mỗi Space có thể đặt Công khai hoặc Hạn chế với quyền Xem và Sửa cho từng cá nhân hoặc nhóm. Từng trang hỗ trợ danh sách cho phép (allow-list) kèm tùy chọn kế thừa cho trang con, và màn hình Quyền hiệu lực hiển thị chính xác một tài khoản thực sự làm được gì trên trang."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Đội ngũ có thể chỉnh sửa trực tiếp tệp Word, Excel và PowerPoint ngay trong WikiHub không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. WikiHub tích hợp máy chủ ONLYOFFICE Document Server nhúng giúp thành viên mở và chỉnh sửa trực tiếp tệp .docx, .xlsx và .pptx ngay trong trình duyệt mà không cần tải xuống rồi tải lên lại."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Nếu cần bàn giao dữ liệu, chúng tôi có xuất ngược ra Confluence XML hoặc định dạng ngoại tuyến được không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. WikiHub chống khóa nhà cung cấp bằng cách hỗ trợ xuất ngược sang định dạng Confluence Data Center XML cùng xuất ngoại tuyến Markdown, HTML, Word (.docx) và PDF cho từng trang, nhánh trang, cả Space hoặc toàn bộ hệ thống."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Chuyển tới nội dung chính</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/vi/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Điều hướng chính">
+      <a href="/vi/#features">Tính năng</a>
+      <a href="/vi/#tour">Trải nghiệm</a>
+      <a href="/vi/#start">Cài đặt</a>
+      <a href="/vi/so-sanh/">So sánh</a>
+      <a href="/vi/#faq">Hỏi đáp</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Ngôn ngữ">
+        <a href="/confluence-alternative/" lang="en">EN</a>
+        <a href="/vi/thay-the-confluence/" aria-current="page" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub trên GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Điều hướng phân cấp">
+        <a href="/vi/">Trang chủ</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span aria-current="page">Thay thế Confluence</span>
+      </nav>
+      <span class="label">Mã nguồn mở · Apache-2.0 · v0.3.8</span>
+      <h1>Giải pháp mã nguồn mở, tự host thay thế <em>Confluence.</em></h1>
+      <p class="lead">Giữ nguyên trải nghiệm Spaces, cây trang phân cấp, phân quyền chi tiết và đồng chỉnh sửa thời gian thực mà đội ngũ bạn quen thuộc — không còn áp lực Confluence Server ngừng hỗ trợ, bước nhảy gói Data Center hay chi phí tính theo từng tài khoản trên Cloud.</p>
+      <div class="actions">
+        <a class="btn primary" href="#quickstart">Triển khai với 3 lệnh <span class="arr">→</span></a>
+        <a class="btn" href="/vi/so-sanh/">So sánh 5 nền tảng wiki</a>
+        <a class="btn" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Quan-Tri-va-Trien-Khai">Tài liệu di chuyển</a>
+      </div>
+      <div class="meta">
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Nhập XML/HTML 1 bước</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Báo cáo macro chưa hỗ trợ</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>RBAC cấp Space &amp; trang</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Đồng sửa Yjs thời gian thực</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Chỉnh sửa ONLYOFFICE</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Vì sao các đội ngũ chuyển đổi</span>
+        <h2>Xây dựng cho tổ chức rời khỏi Confluence Server, Data Center hoặc Cloud.</h2>
+        <p>Đội ngũ hiếm khi rời Confluence vì không thích wiki có cấu trúc. Họ chuyển đi vì bậc bản quyền quá cao, lộ trình ép lên Cloud và sự phụ thuộc hạ tầng không còn phù hợp yêu cầu kỹ thuật hoặc tuân thủ nội bộ.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="n">01</span>
+          <h3>Làm chủ hạ tầng on-premise</h3>
+          <p>Chạy WikiHub bên trong VPC riêng, trung tâm dữ liệu nội bộ hoặc mạng cách ly (air-gapped) bằng Docker Compose hoặc Kubernetes Helm. PostgreSQL, Redis và S3/MinIO nằm trọn 100% trong vùng bảo mật của bạn.</p>
+        </div>
+        <div class="card">
+          <span class="n">02</span>
+          <h3>Không bất ngờ phí theo đầu người</h3>
+          <p>Giấy phép Apache-2.0 không giới hạn Space, trang hay tài khoản. Thêm cộng tác viên, kỹ sư vận hành và người chỉ đọc mà không lo hóa đơn gia hạn nhảy vọt lên bậc 500 người dùng của Data Center.</p>
+        </div>
+        <div class="card">
+          <span class="n">03</span>
+          <h3>Quy trình làm việc quen thuộc</h3>
+          <p>Cây trang cố định bên trái, điều hướng phân cấp, Spaces theo phòng ban, so sánh phiên bản, bình luận và Quyền hiệu lực giúp đội ngũ làm quen trong một ngày mà không phải đào tạo lại.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap split">
+      <div>
+        <span class="label">Di chuyển một bước</span>
+        <h2>Nhập gói xuất Confluence XML hoặc HTML mà không làm mất nội dung âm thầm.</h2>
+        <p>Tải lên tệp nén xuất Space từ Confluence tại <strong>Quản trị → Sao lưu</strong>. WikiHub hỗ trợ tải lên phân mảnh nối tiếp cho gói lớn, phân tích cấu trúc Space và dựng lại toàn bộ tài liệu gọn gàng.</p>
+        <ul class="check">
+          <li><strong>Spaces &amp; cây trang phân cấp:</strong> Bảo toàn cấu trúc cha-con, tiêu đề, bảng biểu, khối mã nguồn, callout và tệp đính kèm.</li>
+          <li><strong>Báo cáo minh bạch macro chưa hỗ trợ:</strong> Macro lạ hoặc từ Marketplace được chuyển thành hộp callout hiển thị rõ kèm tham số gốc, đi cùng báo cáo liệt kê mọi trang cần rà soát thủ công.</li>
+          <li><strong>Rà soát &amp; dịch khi nhập:</strong> Tùy chọn đối chiếu trang nhập với tệp gốc hoặc dịch nội dung giữa Tiếng Anh và Tiếng Việt mà vẫn giữ nguyên định dạng và liên kết.</li>
+          <li><strong>Bàn giao không ràng buộc:</strong> Cần gửi tài liệu cho đối tác dùng Atlassian? WikiHub cũng hỗ trợ xuất Confluence Data Center XML, ZIP Markdown/HTML, PDF và Word.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/admin/backup</span></div>
+          <img src="/img/vi/screenshot-backup.png" alt="Màn hình Quản trị Sao lưu WikiHub tiếng Việt với tính năng nhập Space Confluence XML/HTML và sao lưu định kỳ" width="1248" height="780" loading="lazy" decoding="async">
+        </div>
+        <figcaption>Nhập Confluence XML/HTML nối tiếp được kèm tiến độ trực tiếp và báo cáo macro.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Đầy đủ năng lực doanh nghiệp</span>
+        <h2>Mọi thứ đội ngũ Confluence tin dùng, cộng thêm chat nhóm tích hợp.</h2>
+        <p>WikiHub đáp ứng trọn vẹn nhu cầu quản trị tri thức hằng ngày ngay khi cài đặt mà không phải mua thêm hàng loạt add-on Marketplace.</p>
+      </div>
+
+      <div class="split" style="margin-bottom:44px">
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/spaces/ENG/permissions</span></div>
+            <img src="/img/vi/screenshot-permissions.png" alt="Màn hình phân quyền Space và trang tiếng Việt trên WikiHub hiển thị Quyền hiệu lực" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Phân quyền RBAC cấp Space/trang với tùy chọn kế thừa và tra cứu Quyền hiệu lực.</figcaption>
+        </figure>
+        <div>
+          <h3>Phân quyền RBAC cấp Space &amp; trang kèm Quyền hiệu lực</h3>
+          <p>Đặt Space ở chế độ Công khai hoặc Hạn chế với quyền Xem/Sửa theo từng người dùng và nhóm. Thu hẹp phạm vi trang nhạy cảm bằng danh sách cho phép — trang con mặc định kế thừa trừ khi bạn tách ra tùy chỉnh riêng.</p>
+          <ul class="check">
+            <li><strong>Màn hình Quyền hiệu lực:</strong> Kiểm tra tức thì tài khoản bất kỳ thực sự được đọc hay sửa trên một trang trước khi chia sẻ tài liệu vận hành quan trọng.</li>
+            <li><strong>Tăng cường bảo mật mặc định:</strong> Băm mật khẩu Argon2id, xoay vòng refresh token, 2FA TOTP kèm 10 mã khôi phục và mã OTP email dự phòng qua SMTP, cùng nhật ký kiểm toán quản trị.</li>
+            <li><strong>Chế độ hỗ trợ có kiểm toán:</strong> Quản trị viên có thể dùng chế độ Xem thay tài khoản để gỡ lỗi truy cập mà không cần mật khẩu, mọi thao tác đều ghi rõ người thực hiện.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="split">
+        <div>
+          <h3>Đồng chỉnh sửa Yjs thời gian thực &amp; ONLYOFFICE tại chỗ</h3>
+          <p>Nhiều kỹ sư có thể cùng viết báo cáo sự cố (post-mortem) hoặc tài liệu kiến trúc đồng thời qua FastAPI WebSockets và Redis Pub/Sub với Yjs CRDT.</p>
+          <ul class="check">
+            <li><strong>Huy hiệu <code>Đang xem</code> &amp; <code>Đang sửa</code> tách biệt:</strong> Không nhầm lẫn người đọc với người đang biên tập; bấm vào ảnh đại diện để nhảy thẳng tới con trỏ đồng nghiệp bền bỉ.</li>
+            <li><strong>Hủy chỉnh sửa của tôi theo từng người:</strong> Hoàn tác riêng phần thay đổi chưa xuất bản của bạn khi nhiều người cùng sửa mà vẫn giữ nguyên nội dung của đồng nghiệp kèm thông báo đồng bộ.</li>
+            <li><strong>Chỉnh sửa ONLYOFFICE tích hợp:</strong> Mở và sửa trực tiếp tệp đính kèm <code>.docx</code>, <code>.xlsx</code>, <code>.pptx</code> ngay trong trình duyệt wiki.</li>
+            <li><strong>Nhắn tin nhóm thời gian thực tích hợp:</strong> Trao đổi 1-1 hoặc theo nhóm với khối mã Markdown, cột thông tin trung tính 3 tab <code>Ảnh</code> / <code>Tệp</code> / <code>Liên kết</code>, tự động gửi tin nhắn trực tiếp kèm thẻ trang Wiki khi Chia sẻ nội bộ, nhắc nhóm <code>@all</code>, phím <code>ArrowUp</code> sửa nhanh 5 phút, bình chọn và 26 chủ đề hội thoại đồng bộ.</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/spaces/ENG/pages/release-plan</span></div>
+            <img src="/img/vi/screenshot-collab.png" alt="Đồng chỉnh sửa thời gian thực tiếng Việt trên WikiHub với con trỏ phân màu và huy hiệu Đang sửa" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Đồng chỉnh sửa Yjs CRDT trực tiếp với bản nháp dùng chung và Lịch sử phiên bản ghi nhận đồng tác giả.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Bài toán chi phí</span>
+        <h2>Chi phí hạ tầng minh bạch thay cho hóa đơn bản quyền theo đầu người.</h2>
+        <p>Với WikiHub, bạn chỉ chi trả cho máy chủ Linux VM hoặc node Kubernetes sẵn có — dù không gian làm việc có 25 hay 2.500 thành viên.</p>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th scope="col">Quy mô đội ngũ</th>
+              <th scope="col" class="us">WikiHub (Apache-2.0)</th>
+              <th scope="col">Confluence Cloud (Standard / Premium)</th>
+              <th scope="col">Confluence Data Center</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>25 người dùng</td>
+              <td class="us">$0 bản quyền + 1 VM Docker nhỏ</td>
+              <td>Trả phí theo seat, tính theo tháng/năm</td>
+              <td>Bắt buộc mua tối thiểu bậc 500 người dùng</td>
+            </tr>
+            <tr>
+              <td>100 người dùng</td>
+              <td class="us">$0 bản quyền + 1 VM / namespace K8s</td>
+              <td>Tăng tuyến tính theo người dùng + add-on</td>
+              <td>Bắt buộc mua tối thiểu bậc 500 người dùng</td>
+            </tr>
+            <tr>
+              <td>500+ người dùng</td>
+              <td class="us">$0 bản quyền + cụm HA Postgres/Redis/S3</td>
+              <td>Hợp đồng Enterprise theo từng tài khoản</td>
+              <td>Chi phí gia hạn hàng năm mức hàng chục nghìn USD</td>
+            </tr>
+            <tr>
+              <td>Chủ quyền dữ liệu &amp; air-gapped</td>
+              <td class="us">Toàn quyền tự host nội bộ</td>
+              <td>Chỉ chạy trên vùng cloud do Atlassian quản lý</td>
+              <td>Tự host, bản quyền độc quyền</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="quickstart">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Bắt đầu nhanh</span>
+        <h2>Triển khai trên Docker Compose hoặc Kubernetes trong vài phút.</h2>
+        <p>Dùng ngay image GHCR dựng sẵn hoặc OCI Helm chart chính thức trên Artifact Hub — không cần bước build trên production.</p>
+      </div>
+      <div class="grid-2">
+        <div class="code-box">
+          <div class="code-head">
+            <span>Docker Compose (dùng thử nhanh)</span>
+            <button class="copy-btn" type="button" data-copy="git clone https://github.com/QuanBlue/wiki-hub.git&#10;cd wiki-hub&#10;./scripts/run.sh">Sao chép</button>
+          </div>
+<pre><span class="c"># Tải mã nguồn và khởi chạy Postgres, Redis, MinIO, FastAPI &amp; Next.js</span>
+<span class="cmd">git</span> clone https://github.com/QuanBlue/wiki-hub.git
+<span class="cmd">cd</span> wiki-hub
+<span class="cmd">./scripts/run.sh</span></pre>
+        </div>
+        <div class="code-box">
+          <div class="code-head">
+            <span>Kubernetes Helm Chart (v0.3.8)</span>
+            <button class="copy-btn" type="button" data-copy="helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.8 -n wikihub --create-namespace">Sao chép</button>
+          </div>
+<pre><span class="c"># Chart OCI chính thức niêm yết trên Artifact Hub</span>
+<span class="cmd">helm</span> install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version 0.3.8 \
+  -n wikihub --create-namespace</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Hỏi đáp</span>
+        <h2>Câu hỏi về di chuyển từ Confluence.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>WikiHub có nhập được gói xuất Space từ Confluence Server, Data Center và Cloud không?</summary>
+          <div class="faq-body"><p>Có. WikiHub nhập trực tiếp các gói xuất Space định dạng XML và HTML tiêu chuẩn của Confluence ngay tại Quản trị -&gt; Sao lưu với cơ chế tải lên phân mảnh nối tiếp, theo dõi tiến độ trực tiếp và tự động dựng lại cấu trúc Space cùng cây trang.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Các macro Confluence chưa có thành phần tương đương sẽ được xử lý ra sao?</summary>
+          <div class="faq-body"><p>WikiHub không bao giờ xóa âm thầm các macro lạ hoặc macro từ bên thứ ba trên Confluence. Mọi macro chưa hỗ trợ đều được chuyển thành khối thông báo hiển thị rõ ràng, bảo toàn tham số và nội dung bên trong, đồng thời xuất báo cáo minh bạch liệt kê từng trang cần rà soát.</p></div>
+        </details>
+        <details class="faq">
+          <summary>WikiHub có hỗ trợ phân quyền theo Space và theo từng trang giống Confluence không?</summary>
+          <div class="faq-body"><p>Có. Mỗi Space có thể đặt Công khai hoặc Hạn chế với quyền Xem và Sửa cho từng cá nhân hoặc nhóm. Từng trang hỗ trợ danh sách cho phép (allow-list) kèm tùy chọn kế thừa cho trang con, và màn hình Quyền hiệu lực hiển thị chính xác một tài khoản thực sự làm được gì trên trang.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Đội ngũ có thể chỉnh sửa trực tiếp tệp Word, Excel và PowerPoint ngay trong WikiHub không?</summary>
+          <div class="faq-body"><p>Có. WikiHub tích hợp máy chủ ONLYOFFICE Document Server nhúng giúp thành viên mở và chỉnh sửa trực tiếp tệp .docx, .xlsx và .pptx ngay trong trình duyệt mà không cần tải xuống rồi tải lên lại.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Nếu cần bàn giao dữ liệu, chúng tôi có xuất ngược ra Confluence XML hoặc định dạng ngoại tuyến được không?</summary>
+          <div class="faq-body"><p>Có. WikiHub chống khóa nhà cung cấp bằng cách hỗ trợ xuất ngược sang định dạng Confluence Data Center XML cùng xuất ngoại tuyến Markdown, HTML, Word (.docx) và PDF cho từng trang, nhánh trang, cả Space hoặc toàn bộ hệ thống.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="grid-3" style="margin-bottom:36px">
+        <a class="card-link" href="/vi/thay-the-notion/">
+          <span class="label">Hướng dẫn</span>
+          <h3>Thay thế Notion tự host</h3>
+          <p>Khám phá cách WikiHub thay thế Notion SaaS với lệnh <code>/</code> Tiptap, 18 mẫu EN/VI và xuất ngoại tuyến.</p>
+          <span class="go">Đọc hướng dẫn Notion →</span>
+        </a>
+        <a class="card-link" href="/vi/so-sanh/">
+          <span class="label">So sánh</span>
+          <h3>WikiHub vs Confluence, Notion, Outline &amp; BookStack</h3>
+          <p>Bảng đối chiếu 5 nền tảng với phân tích khách quan khi nào nên chọn từng công cụ.</p>
+          <span class="go">Xem ma trận đầy đủ →</span>
+        </a>
+        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Quan-Tri-va-Trien-Khai">
+          <span class="label">Tài liệu</span>
+          <h3>Quản trị, Sao lưu &amp; Di chuyển</h3>
+          <p>Hướng dẫn chi tiết chuẩn bị gói xuất Confluence XML/HTML, cấu hình Docker/Helm và sao lưu tự động.</p>
+          <span class="go">Mở GitHub Wiki →</span>
+        </a>
+      </div>
+
+      <div class="panel dots-bg">
+        <h2>Làm chủ hoàn toàn kho tri thức của đội ngũ.</h2>
+        <p>Mã nguồn mở Apache-2.0, thiết kế cho đội ngũ kỹ thuật thực thụ. Xem mã nguồn hoặc gắn sao WikiHub trên GitHub.</p>
+        <div class="actions">
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="/vi/">Quay lại tổng quan WikiHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Liên kết chân trang">
+      <a href="/vi/">Trang chủ</a>
+      <a href="/confluence-alternative/" lang="en">English</a>
+      <a href="/vi/thay-the-confluence/" aria-current="page">Thay thế Confluence</a>
+      <a href="/vi/thay-the-notion/">Thay thế Notion</a>
+      <a href="/vi/so-sanh/">So sánh</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " sao"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var txt = btn.getAttribute("data-copy");
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+        .then(function () { btn.textContent = "Đã chép"; btn.classList.add("done"); }, function () { btn.textContent = "Lỗi sao chép"; })
+        .then(function () { setTimeout(function () { btn.textContent = "Sao chép"; btn.classList.remove("done"); }, 1600); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

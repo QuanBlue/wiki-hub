@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Notion Cho Đội Ngũ | WikiHub</title>
+<meta name="description" content="Thay thế Notion SaaS bằng WikiHub: wiki tự host với trình soạn Tiptap /, 18 mẫu trang, đồng chỉnh sửa Yjs, chat nhóm, Ollama AI và xuất ngoại tuyến.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/vi/thay-the-notion/">
+<link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/notion-alternative/">
+<link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/thay-the-notion/">
+<link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/notion-alternative/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/vi/thay-the-notion/">
+<meta property="og:title" content="Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Notion Cho Đội Ngũ | WikiHub">
+<meta property="og:description" content="Thay thế Notion SaaS bằng WikiHub: wiki tự host với trình soạn Tiptap /, 18 mẫu trang, đồng chỉnh sửa Yjs, chat nhóm, Ollama AI và xuất ngoại tuyến.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="WikiHub — giải pháp mã nguồn mở tự host thay thế Notion cho đội ngũ">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Notion Cho Đội Ngũ | WikiHub">
+<meta name="twitter:description" content="Thay thế Notion SaaS bằng WikiHub: wiki tự host với trình soạn Tiptap /, 18 mẫu trang, đồng chỉnh sửa Yjs, chat nhóm, Ollama AI và xuất ngoại tuyến.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="WikiHub — giải pháp mã nguồn mở tự host thay thế Notion cho đội ngũ">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/seo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/thay-the-notion/#webpage",
+      "url": "https://wikihub.thanhquan.dev/vi/thay-the-notion/",
+      "name": "Giải Pháp Mã Nguồn Mở Tự Host Thay Thế Notion Cho Đội Ngũ | WikiHub",
+      "description": "Thay thế Notion SaaS bằng WikiHub: wiki tự host với trình soạn Tiptap /, 18 mẫu trang, đồng chỉnh sửa Yjs, chat nhóm, Ollama AI và xuất ngoại tuyến.",
+      "inLanguage": "vi",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://wikihub.thanhquan.dev/vi/#website",
+        "url": "https://wikihub.thanhquan.dev/vi/",
+        "name": "WikiHub"
+      },
+      "breadcrumb": { "@id": "https://wikihub.thanhquan.dev/vi/thay-the-notion/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://wikihub.thanhquan.dev/vi/thay-the-notion/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Trang chủ",
+          "item": "https://wikihub.thanhquan.dev/vi/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Thay thế Notion",
+          "item": "https://wikihub.thanhquan.dev/vi/thay-the-notion/"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/vi/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Wiki Nội Bộ & Quản Trị Tri Thức",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.8",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://wikihub.thanhquan.dev/vi/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/vi/screenshot-page.png",
+      "inLanguage": ["en", "vi"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/thay-the-notion/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "WikiHub có trình soạn thảo lệnh gạch chéo (/) và trang lồng nhau giống Notion không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. WikiHub dùng trình soạn thảo WYSIWYG Tiptap 3 kèm menu lệnh / để chèn tiêu đề, bảng có hàng tiêu đề cố định, hộp callout, toggle thu gọn, danh sách việc cần làm, khối mã nguồn, sơ đồ Mermaid và Thuộc tính trang trong cây trang lồng sâu tùy ý."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Chuyển tài liệu sẵn có từ Notion sang WikiHub bằng cách nào?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Xuất các trang Notion của bạn sang định dạng Markdown hoặc HTML rồi nhập hàng loạt tới 20 tệp cùng lúc vào WikiHub. Bạn cũng có thể nhập Word, PDF, Excel, CSV, EPUB, ODT, RTF hoặc liên kết chia sẻ Google Docs và Sheets theo tiến trình nền."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "WikiHub có cơ sở dữ liệu quan hệ kiểu Notion Databases không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub tập trung có chủ đích vào tài liệu đội ngũ, Spaces có cấu trúc, wiki phân cấp, Thuộc tính trang, báo cáo Trang con, đồ thị tri thức và chat nội bộ tích hợp thay vì CRM hay bảng Kanban tùy biến. Nếu nhu cầu chính của bạn là kho tri thức nội bộ tự host, WikiHub luôn gọn nhẹ và nhanh nhạy."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Chúng tôi có thể xuất toàn bộ trang ngoại tuyến mà không bị khóa nhà cung cấp không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. Bạn có thể xuất bất kỳ trang, nhánh trang con, Space hoặc toàn bộ hệ thống WikiHub thành gói ZIP Markdown hoặc HTML ngoại tuyến, kèm xuất PDF, Word (.docx) từng trang và sao lưu toàn phần định kỳ."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Trợ lý AI của WikiHub khác gì so với Notion AI?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Thay vì thu phụ phí AI theo từng tài khoản gắn chặt vào một nhà cung cấp SaaS, WikiHub cho phép bạn tự nối khóa API tương thích OpenAI hoặc chạy Ollama tự host quản lý ngay trong giao diện quản trị để hỏi đáp Hỏi AI có trích dẫn, tóm tắt TL;DR, soạn trang nháp và tìm kiếm ngữ nghĩa kết hợp."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Chuyển tới nội dung chính</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/vi/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Điều hướng chính">
+      <a href="/vi/#features">Tính năng</a>
+      <a href="/vi/#tour">Trải nghiệm</a>
+      <a href="/vi/#start">Cài đặt</a>
+      <a href="/vi/so-sanh/">So sánh</a>
+      <a href="/vi/#faq">Hỏi đáp</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Ngôn ngữ">
+        <a href="/notion-alternative/" lang="en">EN</a>
+        <a href="/vi/thay-the-notion/" aria-current="page" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub trên GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Điều hướng phân cấp">
+        <a href="/vi/">Trang chủ</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span aria-current="page">Thay thế Notion</span>
+      </nav>
+      <span class="label">Mã nguồn mở · Apache-2.0 · v0.3.8</span>
+      <h1>Giải pháp mã nguồn mở, tự host thay thế <em>Notion</em> cho đội ngũ.</h1>
+      <p class="lead">Trải nghiệm trình soạn thảo lệnh <code>/</code> Tiptap 3 mượt mà, trang phân cấp không giới hạn, 18 mẫu trang song ngữ, đồng chỉnh sửa Yjs thời gian thực, chat nhóm tích hợp, xuất ngoại tuyến và trợ lý AI BYO/Ollama — chạy hoàn toàn trên máy chủ bạn làm chủ.</p>
+      <div class="actions">
+        <a class="btn primary" href="#quickstart">Tự host với Docker <span class="arr">→</span></a>
+        <a class="btn" href="/vi/so-sanh/">So sánh 5 nền tảng wiki</a>
+        <a class="btn" href="/vi/thay-the-confluence/">Hướng dẫn Confluence</a>
+      </div>
+      <div class="meta">
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Trình soạn Tiptap 3 <code>/</code></span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>18 mẫu EN/VI</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Đồng sửa Yjs thời gian thực</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Xuất ngoại tuyến MD/HTML/PDF/Word</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>BYO AI &amp; Ollama</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap split">
+      <div>
+        <span class="label">Trải nghiệm soạn thảo hiện đại</span>
+        <h2>Lệnh gạch chéo quen thuộc, Spaces có cấu trúc và 18 mẫu trang sẵn dùng.</h2>
+        <p>WikiHub kết hợp cảm giác viết mượt mà mà người dùng yêu thích ở Notion với cấu trúc Space và cây trang rõ ràng giúp kho tài liệu kỹ thuật và vận hành luôn ngăn nắp khi mở rộng.</p>
+        <ul class="check">
+          <li><strong>Tiptap 3 WYSIWYG với menu lệnh <code>/</code>:</strong> Chèn bảng (cố định hàng tiêu đề, tùy chỉnh viền, chổi sao chép định dạng), callout, khối toggle, danh sách việc cần làm, khối mã tô màu cú pháp, Thuộc tính trang, báo cáo Trang con và sơ đồ Mermaid <code>/diagram</code>.</li>
+          <li><strong>Cây trang lồng sâu tùy ý:</strong> Tổ chức tài liệu nhiều tầng theo đúng kiến trúc hệ thống, kéo thả giữa các nhánh hoặc sang Space khác và chuyển sang mã nguồn Markdown/HTML khi biên tập một mình.</li>
+          <li><strong>18 mẫu trang EN/VI dựng sẵn:</strong> Tạo nhanh PRD, Runbook, ADR, Post-mortem, API Spec, Sprint Retro và SOP trong vài giây — hoặc lưu bất kỳ trang nào thành mẫu dùng chung cho toàn hệ thống/Space.</li>
+          <li><strong>Trình chiếu chỉ với một lệnh:</strong> Gõ <code>:present</code> trên bất kỳ trang wiki nào để biến các tiêu đề và nội dung thành bộ slide toàn màn hình gọn gàng.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/spaces/ENG/pages/architecture</span></div>
+          <img src="/img/vi/screenshot-page.png" alt="Trang tài liệu tiếng Việt trên WikiHub với cây trang bên trái, đường dẫn nhánh, tiêu đề, bảng biểu và cột đọc" width="1248" height="780" loading="lazy" decoding="async">
+        </div>
+        <figcaption>Bố cục Wiki Workspace ưu tiên trải nghiệm đọc với cây điều hướng cố định và mục lục rõ ràng.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Cộng tác trực tiếp &amp; nhắn tin</span>
+        <h2>Đồng chỉnh sửa theo thời gian thực và trao đổi ngay cạnh tài liệu.</h2>
+        <p>Không cần trả phí tách rời cho một wiki SaaS và thêm ứng dụng chat bên ngoài chỉ để thảo luận một quy trình phát hành hay bản đề xuất RFC.</p>
+      </div>
+      <div class="grid-2" style="margin-bottom:28px">
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/spaces/ENG/pages/rfc-12</span></div>
+            <img src="/img/vi/screenshot-collab.png" alt="Đồng chỉnh sửa thời gian thực Yjs tiếng Việt trên WikiHub với con trỏ đồng nghiệp và huy hiệu hiện diện" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Đồng chỉnh sửa thời gian thực Yjs CRDT với huy hiệu <code>Đang xem</code> &amp; <code>Đang sửa</code> tách biệt, con trỏ đồng nghiệp bền bỉ, Nhảy tới con trỏ và <strong>Hủy chỉnh sửa của tôi</strong> theo từng người.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/messages</span></div>
+            <img src="/img/vi/screenshot-messages.png" alt="Không gian nhắn tin 3 cột /messages tiếng Việt trên WikiHub với khối mã nguồn tô màu cú pháp, cột thông tin trung tính 3 tab Ảnh/Tệp/Liên kết, thẻ trang Wiki và bình chọn" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Chat 1-1 &amp; nhóm thời gian thực với khối mã Markdown, cột thông tin trung tính 3 tab <code>Ảnh</code> / <code>Tệp</code> / <code>Liên kết</code>, tự động gửi tin nhắn trực tiếp kèm thẻ trang khi Chia sẻ nội bộ, <code>@all</code>, <code>ArrowUp</code> sửa nhanh 5 phút, bình chọn, Xem nhanh Wiki và 26 chủ đề hội thoại đồng bộ.</figcaption>
+        </figure>
+      </div>
+      <div class="callout">
+        <strong>Ghi chú thẳng thắn về phạm vi sản phẩm:</strong>
+        <p>WikiHub được thiết kế chuyên sâu cho tài liệu đội ngũ, Spaces có cấu trúc, đồ thị tri thức, phân quyền và nhắn tin nội bộ — không hướng tới làm bảng Kanban quan hệ hay cơ sở dữ liệu CRM. Nếu đội ngũ chủ yếu dùng Notion như một wiki doanh nghiệp và muốn toàn quyền tự host dữ liệu, WikiHub là lựa chọn khớp trực tiếp.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap split">
+      <div>
+        <span class="label">Không khóa nền tảng &amp; AI riêng tư</span>
+        <h2>Xuất ngoại tuyến sạch đẹp và AI BYO / Ollama trên hạ tầng của chính bạn.</h2>
+        <p>Tri thức công ty lưu trên PostgreSQL, Redis và S3/MinIO tiêu chuẩn — không bao giờ bị giam sau API SaaS độc quyền hay phụ phí AI bắt buộc.</p>
+        <ul class="check">
+          <li><strong>Xuất ngoại tuyến gọn gàng:</strong> Xuất bất kỳ trang, nhánh trang con, Space hoặc toàn hệ thống thành tệp ZIP Markdown hoặc HTML, kèm xuất PDF và Word (<code>.docx</code>).</li>
+          <li><strong>Nhập dễ dàng từ Notion &amp; tài liệu văn phòng:</strong> Nhập hàng loạt tới 20 tệp Markdown, HTML, Word, PDF, Excel, CSV, EPUB, ODT hoặc RTF cùng lúc, hay kéo thẳng từ liên kết Google Docs/Sheets chia sẻ.</li>
+          <li><strong>Tự nối AI hoặc dùng Ollama tự host:</strong> Kết nối bất kỳ endpoint tương thích OpenAI nào hoặc quản lý Ollama ngay trong Quản trị cho Hỏi AI có trích dẫn, chat nhiều lượt, tóm tắt TL;DR và tìm kiếm ngữ nghĩa kết hợp.</li>
+          <li><strong>Không tải nền khi tắt AI:</strong> Chạy 100% mạng cách ly khi tắt AI — không yêu cầu ra ngoài, không gọi CDN phông chữ, không telemetry.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal/search</span></div>
+          <img src="/img/screenshot-ask-ai.png" alt="Câu trả lời Hỏi AI của WikiHub kèm trích dẫn đánh số từ các trang tài liệu nội bộ" width="762" height="411" loading="lazy" decoding="async">
+        </div>
+        <figcaption>Hỏi AI tùy chọn chỉ trả lời dựa trên các trang người dùng có quyền đọc, kèm số trích dẫn nguồn mở thẳng tài liệu gốc.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec alt" id="quickstart">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Tự host trong vài phút</span>
+        <h2>Khởi chạy wiki nội bộ với Docker hoặc Kubernetes.</h2>
+        <p>Toàn bộ thành phần — cơ sở dữ liệu, cache, lưu trữ đối tượng, API, WebSockets và giao diện web — chạy lên chỉ bằng một lệnh.</p>
+      </div>
+      <div class="grid-2">
+        <div class="code-box">
+          <div class="code-head">
+            <span>Docker Compose (cục bộ / bắt đầu nhanh)</span>
+            <button class="copy-btn" type="button" data-copy="git clone https://github.com/QuanBlue/wiki-hub.git&#10;cd wiki-hub&#10;./scripts/run.sh">Sao chép</button>
+          </div>
+<pre><span class="c"># Yêu cầu Docker 24+ và Compose v2</span>
+<span class="cmd">git</span> clone https://github.com/QuanBlue/wiki-hub.git
+<span class="cmd">cd</span> wiki-hub
+<span class="cmd">./scripts/run.sh</span></pre>
+        </div>
+        <div class="code-box">
+          <div class="code-head">
+            <span>Kubernetes Helm Chart (v0.3.8)</span>
+            <button class="copy-btn" type="button" data-copy="helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.8 -n wikihub --create-namespace">Sao chép</button>
+          </div>
+<pre><span class="c"># Triển khai trực tiếp từ GHCR OCI chart</span>
+<span class="cmd">helm</span> install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version 0.3.8 \
+  -n wikihub --create-namespace</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Hỏi đáp</span>
+        <h2>Câu hỏi từ các đội ngũ chuyển từ Notion.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>WikiHub có trình soạn thảo lệnh gạch chéo (/) và trang lồng nhau giống Notion không?</summary>
+          <div class="faq-body"><p>Có. WikiHub dùng trình soạn thảo WYSIWYG Tiptap 3 kèm menu lệnh / để chèn tiêu đề, bảng có hàng tiêu đề cố định, hộp callout, toggle thu gọn, danh sách việc cần làm, khối mã nguồn, sơ đồ Mermaid và Thuộc tính trang trong cây trang lồng sâu tùy ý.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Chuyển tài liệu sẵn có từ Notion sang WikiHub bằng cách nào?</summary>
+          <div class="faq-body"><p>Xuất các trang Notion của bạn sang định dạng Markdown hoặc HTML rồi nhập hàng loạt tới 20 tệp cùng lúc vào WikiHub. Bạn cũng có thể nhập Word, PDF, Excel, CSV, EPUB, ODT, RTF hoặc liên kết chia sẻ Google Docs và Sheets theo tiến trình nền.</p></div>
+        </details>
+        <details class="faq">
+          <summary>WikiHub có cơ sở dữ liệu quan hệ kiểu Notion Databases không?</summary>
+          <div class="faq-body"><p>WikiHub tập trung có chủ đích vào tài liệu đội ngũ, Spaces có cấu trúc, wiki phân cấp, Thuộc tính trang, báo cáo Trang con, đồ thị tri thức và chat nội bộ tích hợp thay vì CRM hay bảng Kanban tùy biến. Nếu nhu cầu chính của bạn là kho tri thức nội bộ tự host, WikiHub luôn gọn nhẹ và nhanh nhạy.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Chúng tôi có thể xuất toàn bộ trang ngoại tuyến mà không bị khóa nhà cung cấp không?</summary>
+          <div class="faq-body"><p>Có. Bạn có thể xuất bất kỳ trang, nhánh trang con, Space hoặc toàn bộ hệ thống WikiHub thành gói ZIP Markdown hoặc HTML ngoại tuyến, kèm xuất PDF, Word (.docx) từng trang và sao lưu toàn phần định kỳ.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Trợ lý AI của WikiHub khác gì so với Notion AI?</summary>
+          <div class="faq-body"><p>Thay vì thu phụ phí AI theo từng tài khoản gắn chặt vào một nhà cung cấp SaaS, WikiHub cho phép bạn tự nối khóa API tương thích OpenAI hoặc chạy Ollama tự host quản lý ngay trong giao diện quản trị để hỏi đáp Hỏi AI có trích dẫn, tóm tắt TL;DR, soạn trang nháp và tìm kiếm ngữ nghĩa kết hợp.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="grid-3" style="margin-bottom:36px">
+        <a class="card-link" href="/vi/thay-the-confluence/">
+          <span class="label">Hướng dẫn</span>
+          <h3>Thay thế Confluence tự host</h3>
+          <p>Nhập Space XML/HTML một bước, báo cáo macro chưa hỗ trợ, RBAC và chỉnh sửa ONLYOFFICE.</p>
+          <span class="go">Đọc hướng dẫn Confluence →</span>
+        </a>
+        <a class="card-link" href="/vi/so-sanh/">
+          <span class="label">So sánh</span>
+          <h3>WikiHub vs Confluence, Notion, Outline &amp; BookStack</h3>
+          <p>So sánh khách quan 5 nền tảng về giấy phép, đồng chỉnh sửa, cấu trúc cây trang, chat và AI.</p>
+          <span class="go">Xem bảng so sánh 5 nền tảng →</span>
+        </a>
+        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Huong-Dan-Su-Dung#tr%E1%BB%A3-l%C3%BD-ai">
+          <span class="label">Tài liệu</span>
+          <h3>Trợ lý AI &amp; Ollama RAG</h3>
+          <p>Cấu hình endpoint tương thích OpenAI nội bộ hoặc chạy vector nhúng bằng Ollama tự host.</p>
+          <span class="go">Mở GitHub Wiki →</span>
+        </a>
+      </div>
+
+      <div class="panel dots-bg">
+        <h2>Đưa wiki của bạn rời khỏi SaaS bền vững.</h2>
+        <p>Mã nguồn mở Apache-2.0, không phí theo đầu người và kiểm soát trọn vẹn dữ liệu đội ngũ.</p>
+        <div class="actions">
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="/vi/">Quay lại tổng quan WikiHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Liên kết chân trang">
+      <a href="/vi/">Trang chủ</a>
+      <a href="/notion-alternative/" lang="en">English</a>
+      <a href="/vi/thay-the-confluence/">Thay thế Confluence</a>
+      <a href="/vi/thay-the-notion/" aria-current="page">Thay thế Notion</a>
+      <a href="/vi/so-sanh/">So sánh</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " sao"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var txt = btn.getAttribute("data-copy");
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+        .then(function () { btn.textContent = "Đã chép"; btn.classList.add("done"); }, function () { btn.textContent = "Lỗi sao chép"; })
+        .then(function () { setTimeout(function () { btn.textContent = "Sao chép"; btn.classList.remove("done"); }, 1600); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

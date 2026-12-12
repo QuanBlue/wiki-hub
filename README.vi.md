@@ -21,7 +21,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 [English](README.md) · **Tiếng Việt** · **[Website](https://wikihub.thanhquan.dev/vi/)** · **[Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)<br>
-[So sánh](https://wikihub.thanhquan.dev/compare/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/confluence-alternative/) · [Thay thế Notion](https://wikihub.thanhquan.dev/notion-alternative/)
+[So sánh](https://wikihub.thanhquan.dev/vi/so-sanh/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/) · [Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)
 
 <p align="center">
   <img src="docs/demo/assets/demo-editor.gif" alt="Demo WikiHub: đăng nhập, mở Space và trang, chỉnh sửa bằng slash menu và lưu" width="800">
@@ -111,7 +111,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 | AI tùy chọn / Ollama nội bộ | **Có (không tốn tài nguyên khi tắt)** | Gói AI Cloud trả phí | Gói AI Cloud trả phí | Không tích hợp RAG | Không |
 | Triển khai | **Docker Compose & K8s Helm** | Cloud / DC | Chỉ Cloud | Docker | Docker / PHP |
 
-Xem bảng so sánh đầy đủ tại **[wikihub.thanhquan.dev/compare](https://wikihub.thanhquan.dev/compare/)**, trang **[Thay thế Confluence](https://wikihub.thanhquan.dev/confluence-alternative/)**, **[Thay thế Notion](https://wikihub.thanhquan.dev/notion-alternative/)**, hoặc **[So sánh trên GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh)**.
+Xem bảng so sánh đầy đủ tại **[wikihub.thanhquan.dev/vi/so-sanh](https://wikihub.thanhquan.dev/vi/so-sanh/)**, trang **[Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/)**, **[Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)**, hoặc **[So sánh trên GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh)**.
 
 ## Câu hỏi thường gặp (FAQ)
 

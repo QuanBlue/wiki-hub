@@ -58,7 +58,7 @@
       },
       "url": "https://wikihub.thanhquan.dev/vi/",
       "codeRepository": "https://github.com/QuanBlue/wiki-hub",
-      "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
+      "screenshot": "https://wikihub.thanhquan.dev/img/vi/screenshot-page.png",
       "inLanguage": ["en", "vi"],
       "featureList": [
         "Spaces và cây trang phân cấp không giới hạn độ sâu",
@@ -148,53 +148,146 @@ code, kbd { font-family: var(--mono); font-size: .86em; }
 code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
 kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
+@media (max-width: 600px) { .wrap { padding: 0 18px; } }
 .label { display: inline-flex; align-items: center; gap: 8px; font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .label svg { width: 14px; height: 14px; color: var(--primary); }
 .dots-bg { background-image: radial-gradient(var(--border-strong) 1px, transparent 1.2px); background-size: 18px 18px; }
 
 /* top bar */
-header.bar { position: sticky; top: 0; z-index: 20; height: 60px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid transparent; transition: border-color .2s; }
-header.bar.scrolled { border-bottom-color: var(--border); }
-header.bar .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 100%; gap: 20px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--fg); font-size: 15px; justify-self: start; padding: 4px 6px 4px 0; border-radius: 6px; }
-.brand:hover { color: var(--primary); text-decoration: none; }
-.brand:active { opacity: .85; }
-.brand img { width: 24px; height: 24px; }
-nav.links { display: flex; gap: 2px; align-items: center; }
-nav.links a { color: var(--body); font-size: 14px; padding: 6px 11px; border-radius: 6px; transition: color .15s, background-color .15s; white-space: nowrap; }
+header.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 60px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--border);
+  transition: border-color .2s;
+  line-height: 1.5;
+}
+header.bar .wrap {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 60px;
+  gap: 20px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  color: var(--fg);
+  font-size: 15px;
+  justify-self: start;
+  padding: 4px 6px 4px 0;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: opacity .15s;
+}
+.brand:hover { color: var(--fg); opacity: .82; text-decoration: none; }
+.brand:active { opacity: .68; }
+.brand img { width: 24px; height: 24px; flex: none; }
+nav.links {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-self: center;
+}
+nav.links a {
+  color: var(--body);
+  font-size: 14px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color .15s, background-color .15s;
+}
 nav.links a:hover { color: var(--fg); background: var(--surface); text-decoration: none; }
 nav.links a:active { background: var(--border); }
-.right { justify-self: end; display: flex; gap: 8px; align-items: center; }
-.lang-switch { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 12.5px; font-weight: 500; }
-.lang-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 5px; color: var(--muted); text-decoration: none; transition: color .15s, background-color .15s; }
+nav.links a[aria-current="page"] {
+  color: var(--fg);
+  background: var(--surface);
+  font-weight: 600;
+}
+.right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: end;
+}
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.lang-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color .15s, background-color .15s;
+}
 .lang-switch a:hover { color: var(--fg); background: var(--bg); text-decoration: none; }
 .lang-switch a:active { background: var(--border); }
-.lang-switch a[aria-current="page"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(15 23 42 / .08); font-weight: 600; }
-@media (max-width: 960px) { nav.links { display: none; } header.bar .wrap { grid-template-columns: 1fr auto; } }
+.lang-switch a[aria-current="page"] {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .08);
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  header.bar .wrap {
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  nav.links {
+    grid-column: 1 / -1;
+    order: 3;
+    justify-self: stretch;
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 6px 0 2px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+  }
+}
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 7px; font-weight: 500; font-size: 14.5px;
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); cursor: pointer; white-space: nowrap;
   transition: background-color .15s, border-color .15s, color .15s; }
-.btn:hover { background: var(--surface); color: var(--fg); text-decoration: none; }
+.btn:hover { background: var(--surface); border-color: #b7c0ce; color: var(--fg); text-decoration: none; }
 .btn:active { background: var(--border); }
 .btn.primary { background: var(--fg); border-color: var(--fg); color: #fff; }
 .btn.primary:hover { background: #1e293b; border-color: #1e293b; color: #fff; }
 .btn.primary:active { background: #334155; }
 .btn.sm { height: 34px; padding: 0 12px; font-size: 13.5px; }
-.btn svg { width: 16px; height: 16px; }
+.btn svg { width: 16px; height: 16px; flex: none; }
 .btn .arr { transition: transform .2s var(--ease); }
 .btn:hover .arr { transform: translateX(3px); }
-.gh { gap: 12px; }
-.gh .gh-label { display: inline-flex; align-items: center; gap: 8px; }
-.gh .stars { display: inline-flex; align-items: center; gap: 5px; align-self: stretch; margin: 9px 0; padding-left: 12px; border-left: 1px solid var(--border-strong);
+.gh { gap: 10px; }
+.gh .gh-label { display: inline-flex; align-items: center; gap: 7px; }
+.gh .stars { display: inline-flex; align-items: center; gap: 5px; align-self: stretch; margin: 8px 0; padding-left: 10px; border-left: 1px solid var(--border-strong);
   color: var(--muted); font-size: .92em; font-variant-numeric: tabular-nums; transition: color .15s; }
-.gh.sm .stars { margin: 8px 0; }
 .gh:hover .stars { color: var(--fg); }
 .gh .stars svg { width: 13px; height: 13px; flex: none; }
 .gh .stars[hidden] { display: none; }
-.btn.primary .stars { border-left-color: rgb(255 255 255 / .28); color: rgb(255 255 255 / .78); }
+.btn.primary .stars { border-left-color: rgb(255 255 255 / .28); color: rgb(255 255 255 / .82); }
 .btn.primary:hover .stars { color: #fff; }
 
 /* hero */
@@ -446,11 +539,11 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
 <header class="bar" id="bar">
   <div class="wrap">
     <a class="brand" href="/vi/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
-    <nav class="links" aria-label="Điều hướng trang">
+    <nav class="links" aria-label="Điều hướng chính">
       <a href="#features">Tính năng</a>
       <a href="#tour">Trải nghiệm</a>
       <a href="#start">Cài đặt</a>
-      <a href="/compare/">So sánh</a>
+      <a href="/vi/so-sanh/">So sánh</a>
       <a href="#faq">Hỏi đáp</a>
       <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
     </nav>
@@ -556,7 +649,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:0"><span class="n">01</span><h3>Hiện diện trực tiếp &amp; đồng tác giả</h3><p>Huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt trên đầu trang, con trỏ đồng nghiệp bền bỉ kèm nhảy tới con trỏ một chạm, <strong>Hủy chỉnh sửa của tôi</strong> theo từng người và ghi nhận đồng tác giả trong lịch sử.</p></div>
           <div class="card" style="--k:1"><span class="n">02</span><h3>Bình luận theo luồng</h3><p>Trả lời lồng nhau, nhắc tên <code>@mention</code> có thông báo, sửa/xóa và lọc theo Mới nhất, Nhiều thích nhất hoặc Nhắc tới tôi.</p></div>
           <div class="card" style="--k:2"><span class="n">03</span><h3>Lượt thích</h3><p>Thích trang và bình luận; nhấp vào số lượt để xem danh sách người đã phản hồi.</p></div>
-          <div class="card" style="--k:3"><span class="n">04</span><h3>Chia sẻ nội bộ</h3><p>Sao chép liên kết hoặc gửi trực tiếp cho đồng nghiệp kèm thông báo tức thì.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Chia sẻ nội bộ</h3><p>Sao chép liên kết hoặc chọn đồng nghiệp để chia sẻ nội bộ: hệ thống vừa gửi thông báo tức thì vừa tự động gửi tin nhắn trực tiếp kèm thẻ trang Wiki trong khung chat.</p></div>
           <div class="card" style="--k:4"><span class="n">05</span><h3>Liên kết chia sẻ công khai</h3><p>Tạo liên kết chỉ đọc có thời hạn và tùy chọn mật khẩu cho đối tác ngoài không có tài khoản WikiHub.</p></div>
           <div class="card" style="--k:5"><span class="n">06</span><h3>Theo dõi trang</h3><p>Theo dõi một trang hoặc toàn bộ nhánh con để nhận thông báo ngay khi quy trình cập nhật.</p></div>
           <div class="card" style="--k:6"><span class="n">07</span><h3>Lưu, ghim và đánh dấu sao</h3><p>Lưu trang đọc sau, ghim tài liệu quan trọng và đánh dấu sao các Space dùng thường xuyên.</p></div>
@@ -661,18 +754,18 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       </div>
       <div class="tour">
         <div class="steps">
-          <div class="step" data-i="0"><span class="label">Đọc tài liệu</span><h3>Nội dung luôn là trung tâm</h3><p>Thanh điều hướng nhánh, cây trang bên trái và cột đọc tối ưu cho tài liệu kỹ thuật dài. Bình luận và lịch sử nằm gọn phía dưới.</p><ul class="pts"><li>Cây trang lồng sâu tùy ý và di chuyển linh hoạt</li><li>Bình luận theo luồng, nhắc tên và lượt thích ngay dưới trang</li><li>Tự động gợi ý các trang liên quan kèm lý do kết nối</li></ul><div class="chips"><span>Điều hướng</span><span>TL;DR</span><span>Lưu đọc sau</span><span>Ghim</span></div><img src="/img/screenshot-page.png" alt="Trang wiki hoàn chỉnh với tiêu đề, danh sách và bảng bên cạnh cây trang" width="1214" height="759" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="1"><span class="label">Đồng chỉnh sửa</span><h3>Cùng viết theo thời gian thực</h3><p>Đồng chỉnh sửa Yjs CRDT trên WebSockets với huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt, con trỏ đồng nghiệp bền bỉ, <strong>Hủy chỉnh sửa của tôi</strong> theo từng người và Xuất bản ghi nhận đồng tác giả.</p><ul class="pts"><li>Huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt giúp nhận rõ ai đang thao tác</li><li>Con trỏ đồng nghiệp bền bỉ giữ vị trí kể cả khi chuyển tab kèm nút Nhảy tới con trỏ</li><li><strong>Hủy chỉnh sửa của tôi</strong> chỉ hoàn tác phần của bạn mà vẫn giữ nguyên nội dung đồng nghiệp</li></ul><div class="chips"><span>Yjs CRDT</span><span>Đang xem / Đang sửa</span><span>Nhảy tới con trỏ</span><span>Hủy sửa cá nhân</span></div><img src="/img/screenshot-collab.png" alt="Màn hình đồng chỉnh sửa thời gian thực với con trỏ phân màu, ảnh đại diện đang sửa và nút Xuất bản" width="1248" height="780" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="2"><span class="label">Nhắn tin nhóm</span><h3>Trao đổi ngay cạnh tài liệu</h3><p>Chat 1-1 và nhóm trên thanh đầu trang, khung chat nổi và không gian <code>/messages</code> — hỗ trợ Markdown &amp; khối mã nguồn tô màu cú pháp, tab <code>Liên kết</code> cạnh Ảnh/Tệp, nhắc nhóm <code>@all</code>/<code>@everyone</code>, phím <code>ArrowUp</code> sửa nhanh trong 5 phút và 26 chủ đề hội thoại đồng bộ.</p><ul class="pts"><li>Markdown &amp; khối mã nguồn có nút sao chép, phím <code>ArrowUp</code> sửa nhanh trong 5 phút và 3 tab <code>Ảnh</code> / <code>Tệp</code> / <code>Liên kết</code></li><li>Chia sẻ thẻ trang Wiki có kiểm tra quyền kèm xem nhanh, tạo bình chọn và nhắc nhóm <code>@all</code>/<code>@everyone</code></li><li>26 chủ đề hội thoại đồng bộ qua 4 nhóm với xem trước trực tiếp trong hộp thoại và thanh nhập liệu đồng bộ màu</li></ul><div class="chips"><span>Markdown &amp; code</span><span>Liên kết đã chia sẻ</span><span>@all</span><span>26 chủ đề</span></div><img src="/img/screenshot-messages.png" alt="Không gian nhắn tin 3 cột /messages với chủ đề hội thoại, thẻ trang Wiki chia sẻ, @mention và bình chọn" width="1248" height="780" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="3"><span class="label">Tìm kiếm</span><h3>Một hộp tìm kiếm duy nhất</h3><p>Ưu tiên hiển thị người dùng, màn hình Đi tới, hướng dẫn Trợ giúp và tiêu đề trước nội dung. Hỗ trợ Tiếng Việt có dấu lẫn không dấu.</p><ul class="pts"><li>Kết quả tên người và tiêu đề luôn nổi bật trước đoạn trích nội dung</li><li>Nhóm <em>Đi tới</em> mở nhanh cài đặt: chỉ cần gõ <em>đổi mật khẩu</em></li><li>Gõ <code>:</code> cho các lệnh nhanh như <code>:messages</code>, <code>:present</code>, <code>:trash</code> hay <code>:ask</code></li></ul><div class="chips"><span><kbd>Ctrl</kbd> <kbd>K</kbd></span><span>Ưu tiên tiêu đề</span><span>VI + EN</span></div><img src="/img/screenshot-search.png" alt="Hộp tìm kiếm toàn cục với từ khóa khớp được tô sáng" width="1214" height="759" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="0"><span class="label">Đọc tài liệu</span><h3>Nội dung luôn là trung tâm</h3><p>Thanh điều hướng nhánh, cây trang bên trái và cột đọc tối ưu cho tài liệu kỹ thuật dài. Bình luận và lịch sử nằm gọn phía dưới.</p><ul class="pts"><li>Cây trang lồng sâu tùy ý và di chuyển linh hoạt</li><li>Bình luận theo luồng, nhắc tên và lượt thích ngay dưới trang</li><li>Tự động gợi ý các trang liên quan kèm lý do kết nối</li></ul><div class="chips"><span>Điều hướng</span><span>TL;DR</span><span>Lưu đọc sau</span><span>Ghim</span></div><img src="/img/vi/screenshot-page.png" alt="Trang wiki tiếng Việt hoàn chỉnh với tiêu đề, danh sách và bảng bên cạnh cây trang" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="1"><span class="label">Đồng chỉnh sửa</span><h3>Cùng viết theo thời gian thực</h3><p>Đồng chỉnh sửa Yjs CRDT trên WebSockets với huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt, con trỏ đồng nghiệp bền bỉ, <strong>Hủy chỉnh sửa của tôi</strong> theo từng người và Xuất bản ghi nhận đồng tác giả.</p><ul class="pts"><li>Huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt giúp nhận rõ ai đang thao tác</li><li>Con trỏ đồng nghiệp bền bỉ giữ vị trí kể cả khi chuyển tab kèm nút Nhảy tới con trỏ</li><li><strong>Hủy chỉnh sửa của tôi</strong> chỉ hoàn tác phần của bạn mà vẫn giữ nguyên nội dung đồng nghiệp</li></ul><div class="chips"><span>Yjs CRDT</span><span>Đang xem / Đang sửa</span><span>Nhảy tới con trỏ</span><span>Hủy sửa cá nhân</span></div><img src="/img/vi/screenshot-collab.png" alt="Màn hình đồng chỉnh sửa thời gian thực tiếng Việt với con trỏ phân màu, ảnh đại diện đang sửa và nút Xuất bản" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="2"><span class="label">Nhắn tin nhóm</span><h3>Trao đổi ngay cạnh tài liệu</h3><p>Chat 1-1 và nhóm trên thanh đầu trang, khung chat nổi và không gian 3 cột <code>/messages</code> — hỗ trợ Markdown &amp; khối mã nguồn tô màu cú pháp, cột thông tin trung tính 3 tab <code>Ảnh</code> / <code>Tệp</code> / <code>Liên kết</code>, tự động gửi tin nhắn trực tiếp kèm thẻ trang khi Chia sẻ nội bộ, nhắc nhóm <code>@all</code>/<code>@everyone</code>, phím <code>ArrowUp</code> sửa nhanh trong 5 phút và 26 chủ đề hội thoại đồng bộ.</p><ul class="pts"><li>Markdown &amp; khối mã nguồn có nút sao chép, phím <code>ArrowUp</code> sửa nhanh trong 5 phút và cột thông tin trung tính 3 tab <code>Ảnh</code> / <code>Tệp</code> / <code>Liên kết</code></li><li>Tự động gửi tin nhắn trực tiếp kèm thẻ trang Wiki có kiểm tra quyền khi Chia sẻ nội bộ, tạo bình chọn và nhắc nhóm <code>@all</code>/<code>@everyone</code></li><li>26 chủ đề hội thoại đồng bộ qua 4 nhóm với xem trước trực tiếp trong hộp thoại và thanh nhập liệu đồng bộ màu</li></ul><div class="chips"><span>Markdown &amp; code</span><span>Chia sẻ qua DM</span><span>@all</span><span>26 chủ đề</span></div><img src="/img/vi/screenshot-messages.png" alt="Không gian nhắn tin 3 cột /messages tiếng Việt với khối mã nguồn tô màu cú pháp, cột thông tin trung tính 3 tab Ảnh/Tệp/Liên kết, thẻ trang Wiki chia sẻ và bình chọn" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="3"><span class="label">Tìm kiếm</span><h3>Một hộp tìm kiếm duy nhất</h3><p>Ưu tiên hiển thị người dùng, màn hình Đi tới, hướng dẫn Trợ giúp và tiêu đề trước nội dung. Hỗ trợ Tiếng Việt có dấu lẫn không dấu.</p><ul class="pts"><li>Kết quả tên người và tiêu đề luôn nổi bật trước đoạn trích nội dung</li><li>Nhóm <em>Đi tới</em> mở nhanh cài đặt: chỉ cần gõ <em>đổi mật khẩu</em></li><li>Gõ <code>:</code> cho các lệnh nhanh như <code>:messages</code>, <code>:present</code>, <code>:trash</code> hay <code>:ask</code></li></ul><div class="chips"><span><kbd>Ctrl</kbd> <kbd>K</kbd></span><span>Ưu tiên tiêu đề</span><span>VI + EN</span></div><img src="/img/vi/screenshot-search.png" alt="Hộp tìm kiếm toàn cục tiếng Việt với từ khóa khớp được tô sáng" width="1248" height="780" loading="lazy" decoding="async"></div>
           <div class="step" data-i="4"><span class="label">Đồ thị tri thức</span><h3>Nhìn rõ mối liên kết tài liệu</h3><p>WikiHub tự động phân tích liên kết, nhắc tiêu đề và nội dung tương đồng để vẽ bản đồ tri thức cho một hoặc toàn bộ Spaces.</p><ul class="pts"><li>Kết nối tự động không cần gắn thẻ thủ công</li><li>Tô màu theo cụm chủ đề hoặc nhánh cây trang</li><li>Cảnh báo trang mồ côi để kịp thời liên kết hoặc sắp xếp lại</li></ul><div class="chips"><span>Cụm chủ đề</span><span>Nhánh cây</span><span>Toàn bộ Spaces</span></div><img src="/img/screenshot-graph.png" alt="Bản đồ tri thức của một Space với các nhóm trang nối bằng đường liên kết" width="1152" height="720" loading="lazy" decoding="async"></div>
           <div class="step" data-i="5"><span class="label">Trợ lý AI</span><h3>Trả lời từ chính tài liệu của bạn</h3><p>Đặt câu hỏi ngay trong ô tìm kiếm và nhận câu trả lời ngắn gọn kèm nguồn trích dẫn đánh số từ các trang bạn có quyền đọc.</p><ul class="pts"><li>Mỗi nhận định đều gắn số nguồn bấm mở thẳng trang gốc</li><li>Không bịa đặt khi tài liệu nội bộ chưa đề cập</li><li>Tiếp tục hỏi sâu trong chat hoặc tóm tắt TL;DR một chạm</li></ul><div class="chips"><span>Hỏi AI</span><span>TL;DR</span><span>Trích dẫn nguồn</span><span>Tùy chọn</span></div><img src="/img/screenshot-ask-ai.png" alt="Câu trả lời của trợ lý AI trong hộp tìm kiếm kèm danh sách nguồn trích dẫn" width="762" height="411" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="6"><span class="label">Phân quyền</span><h3>Kiểm soát rõ ai được đọc</h3><p>Phân quyền cấp Space và cấp trang, bật tắt kế thừa linh hoạt và màn hình Quyền hiệu lực giải đáp tức thì mọi thắc mắc truy cập.</p><ul class="pts"><li>Space Công khai hoặc Hạn chế theo cá nhân và nhóm</li><li>Trang con kế thừa quyền xem/sửa mặc định hoặc tùy chỉnh riêng</li><li>Chân mỗi trang hiển thị số lượng thành viên có quyền đọc</li></ul><div class="chips"><span>Allow-list</span><span>Quyền hiệu lực</span><span>Nhóm</span></div><img src="/img/screenshot-permissions.png" alt="Màn hình thiết lập phân quyền và kiểm tra Quyền hiệu lực" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="7"><span class="label">Mã nguồn</span><h3>Runbook rõ ràng dễ đọc</h3><p>Tô màu cú pháp, đánh số dòng và nút sao chép một chạm cho mọi tài liệu kỹ thuật kết hợp văn bản và cấu hình.</p><ul class="pts"><li>Tô màu cú pháp kèm nhãn ngôn ngữ rõ ràng</li><li>Đánh số từng dòng để trao đổi chính xác theo bước</li><li>Sao chép toàn bộ khối mã chỉ bằng một cú nhấp</li></ul><div class="chips"><span>Python</span><span>Bash</span><span>YAML</span><span>SQL</span></div><img src="/img/screenshot-architecture.png" alt="Khối mã Python có tô màu cú pháp và đánh số dòng" width="1214" height="759" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="8"><span class="label">Bản nháp &amp; đồng sửa</span><h3>Không bao giờ mất dữ liệu đang viết</h3><p>Bản nháp cá nhân tự lưu khi sửa một mình, còn phiên đồng chỉnh sửa chia sẻ một bản nháp dùng chung kèm nút <strong>Hủy chỉnh sửa của tôi</strong> tới khi Xuất bản.</p><ul class="pts"><li>Bản nháp tự động giúp tiếp tục ngay khi lỡ đóng trình duyệt</li><li>Nhiều biên tập viên đồng bộ con trỏ bền bỉ vào một bản nháp chung</li><li>Xuất bản tạo phiên bản sạch ghi nhận đủ đồng tác giả</li></ul><div class="chips"><span>Tự động lưu</span><span>Bản nháp chung</span><span>Hủy sửa cá nhân</span></div><img src="/img/screenshot-draft.png" alt="Trình soạn thảo gợi ý khôi phục bản nháp chưa xuất bản" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="9"><span class="label">Di chuyển</span><h3>Chuyển wiki cũ và sao lưu định kỳ</h3><p>Nhập bản xuất Confluence có tiến độ trực tiếp và thiết lập lịch sao lưu toàn hệ thống hỗ trợ nối tiếp.</p><ul class="pts"><li>Nhập Confluence XML hoặc HTML kèm báo cáo tiến độ</li><li>Liệt kê minh bạch mọi macro chưa hỗ trợ, không bỏ sót âm thầm</li><li>Sao lưu định kỳ bao gồm phân quyền, nhóm, bình luận và lịch sử</li></ul><div class="chips"><span>Confluence</span><span>Word</span><span>PDF</span><span>Markdown</span><span>Excel</span></div><img src="/img/screenshot-backup.png" alt="Màn hình quản trị sao lưu và nhập dữ liệu Confluence" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="10"><span class="label">Trợ giúp</span><h3>Tài liệu hướng dẫn ngay trong ứng dụng</h3><p>Trung tâm Trợ giúp song ngữ Việt - Anh tìm kiếm tức thì khi gõ và hỗ trợ hỏi đáp trực tiếp trên nội dung hướng dẫn.</p><ul class="pts"><li>Tìm nhanh hướng dẫn bằng cả Tiếng Việt có dấu lẫn không dấu</li><li>Đặt câu hỏi tự nhiên để nhận câu trả lời từ chính tài liệu Trợ giúp</li><li>Mỗi bài có nút Trước và Tiếp theo để đọc liền mạch</li></ul><div class="chips"><span>VI</span><span>EN</span><span>Tìm tức thì</span></div><img src="/img/screenshot-help.png" alt="Trung tâm Trợ giúp song ngữ tích hợp trong ứng dụng" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="11"><span class="label">Thương hiệu</span><h3>Mang dấu ấn doanh nghiệp</h3><p>Chọn bảng màu hoặc nhập mã màu hex thương hiệu, tải logo riêng và xem trước toàn bộ trước khi phát hành.</p><ul class="pts"><li>Bảng màu tinh chỉnh sẵn hoặc mã hex tùy chọn</li><li>Bộ logo có sẵn hoặc tải lên logo công ty</li><li>Xem trước trực tiếp không ảnh hưởng người dùng đang làm việc</li></ul><div class="chips"><span>Bảng màu</span><span>Logo</span><span>Xem trước</span></div><img src="/img/screenshot-theme.png" alt="Cài đặt chủ đề màu sắc và nhận diện thương hiệu" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="6"><span class="label">Phân quyền</span><h3>Kiểm soát rõ ai được đọc</h3><p>Phân quyền cấp Space và cấp trang, bật tắt kế thừa linh hoạt và màn hình Quyền hiệu lực giải đáp tức thì mọi thắc mắc truy cập.</p><ul class="pts"><li>Space Công khai hoặc Hạn chế theo cá nhân và nhóm</li><li>Trang con kế thừa quyền xem/sửa mặc định hoặc tùy chỉnh riêng</li><li>Chân mỗi trang hiển thị số lượng thành viên có quyền đọc</li></ul><div class="chips"><span>Allow-list</span><span>Quyền hiệu lực</span><span>Nhóm</span></div><img src="/img/vi/screenshot-permissions.png" alt="Màn hình thiết lập phân quyền và kiểm tra Quyền hiệu lực tiếng Việt" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="7"><span class="label">Mã nguồn</span><h3>Runbook rõ ràng dễ đọc</h3><p>Tô màu cú pháp, đánh số dòng và nút sao chép một chạm cho mọi tài liệu kỹ thuật kết hợp văn bản và cấu hình.</p><ul class="pts"><li>Tô màu cú pháp kèm nhãn ngôn ngữ rõ ràng</li><li>Đánh số từng dòng để trao đổi chính xác theo bước</li><li>Sao chép toàn bộ khối mã chỉ bằng một cú nhấp</li></ul><div class="chips"><span>Python</span><span>Bash</span><span>YAML</span><span>SQL</span></div><img src="/img/vi/screenshot-architecture.png" alt="Khối mã Python có tô màu cú pháp và đánh số dòng trên giao diện tiếng Việt" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="8"><span class="label">Bản nháp &amp; đồng sửa</span><h3>Không bao giờ mất dữ liệu đang viết</h3><p>Bản nháp cá nhân tự lưu khi sửa một mình, còn phiên đồng chỉnh sửa chia sẻ một bản nháp dùng chung kèm nút <strong>Hủy chỉnh sửa của tôi</strong> tới khi Xuất bản.</p><ul class="pts"><li>Bản nháp tự động giúp tiếp tục ngay khi lỡ đóng trình duyệt</li><li>Nhiều biên tập viên đồng bộ con trỏ bền bỉ vào một bản nháp chung</li><li>Xuất bản tạo phiên bản sạch ghi nhận đủ đồng tác giả</li></ul><div class="chips"><span>Tự động lưu</span><span>Bản nháp chung</span><span>Hủy sửa cá nhân</span></div><img src="/img/vi/screenshot-draft.png" alt="Trình soạn thảo tiếng Việt gợi ý khôi phục bản nháp chưa xuất bản" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="9"><span class="label">Di chuyển</span><h3>Chuyển wiki cũ và sao lưu định kỳ</h3><p>Nhập bản xuất Confluence có tiến độ trực tiếp và thiết lập lịch sao lưu toàn hệ thống hỗ trợ nối tiếp.</p><ul class="pts"><li>Nhập Confluence XML hoặc HTML kèm báo cáo tiến độ</li><li>Liệt kê minh bạch mọi macro chưa hỗ trợ, không bỏ sót âm thầm</li><li>Sao lưu định kỳ bao gồm phân quyền, nhóm, bình luận và lịch sử</li></ul><div class="chips"><span>Confluence</span><span>Word</span><span>PDF</span><span>Markdown</span><span>Excel</span></div><img src="/img/vi/screenshot-backup.png" alt="Màn hình quản trị sao lưu và nhập dữ liệu Confluence tiếng Việt" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="10"><span class="label">Trợ giúp</span><h3>Tài liệu hướng dẫn ngay trong ứng dụng</h3><p>Trung tâm Trợ giúp song ngữ Việt - Anh tìm kiếm tức thì khi gõ và hỗ trợ hỏi đáp trực tiếp trên nội dung hướng dẫn.</p><ul class="pts"><li>Tìm nhanh hướng dẫn bằng cả Tiếng Việt có dấu lẫn không dấu</li><li>Đặt câu hỏi tự nhiên để nhận câu trả lời từ chính tài liệu Trợ giúp</li><li>Mỗi bài có nút Trước và Tiếp theo để đọc liền mạch</li></ul><div class="chips"><span>VI</span><span>EN</span><span>Tìm tức thì</span></div><img src="/img/vi/screenshot-help.png" alt="Trung tâm Trợ giúp tiếng Việt tích hợp trong ứng dụng" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="11"><span class="label">Thương hiệu</span><h3>Mang dấu ấn doanh nghiệp</h3><p>Chọn bảng màu hoặc nhập mã màu hex thương hiệu, tải logo riêng và xem trước toàn bộ trước khi phát hành.</p><ul class="pts"><li>Bảng màu tinh chỉnh sẵn hoặc mã hex tùy chọn</li><li>Bộ logo có sẵn hoặc tải lên logo công ty</li><li>Xem trước trực tiếp không ảnh hưởng người dùng đang làm việc</li></ul><div class="chips"><span>Bảng màu</span><span>Logo</span><span>Xem trước</span></div><img src="/img/vi/screenshot-theme.png" alt="Cài đặt chủ đề màu sắc và nhận diện thương hiệu tiếng Việt" width="1248" height="780" loading="lazy" decoding="async"></div>
           <div class="step" data-i="12"><span class="label">Lễ hội</span><h3>Không khí theo từng dịp lễ</h3><p>Bật gói lễ hội theo lịch và Trang chủ sẽ phát hoạt cảnh riêng cùng lời chúc từ chú cú Hubby.</p><ul class="pts"><li>Tết Nguyên Đán, Ngày Nhà giáo 20/11, Halloween, Giáng sinh và hơn 35 dịp lễ</li><li>Minh họa vẽ tay trên thanh đầu trang, lề trang và màn hình đăng nhập</li><li>Tự tắt chuyển động với người dùng bật giảm chuyển động</li></ul><div class="chips"><span>Theo mùa</span><span>Lễ hội</span><span>Hubby</span></div><img src="/img/screenshot-festival-home.png" alt="Trang chủ WikiHub trong dịp lễ hội cùng chú cú Hubby" width="1440" height="900" loading="lazy" decoding="async"></div>
           <div class="step" data-i="13"><span class="label">Chào mừng</span><h3>Lời chào cho khách ghé thăm</h3><p>Chọn 1 trong 26 hiệu ứng chào mừng cho Trang chủ cá nhân để khách ghé thăm thấy lời chào vài giây và có thể bỏ qua bất cứ lúc nào.</p><ul class="pts"><li>Xem trước từng chủ đề rồi lưu trong một bước</li><li>Tùy chọn lời chào trong bong bóng thoại của Hubby</li><li>Hiển thị tĩnh gọn gàng khi bật giảm chuyển động</li></ul><div class="chips"><span>Hiệu ứng chào</span><span>26 chủ đề</span><span>Trạng thái</span></div><img src="/img/screenshot-welcome-effect.png" alt="Hộp chọn hiệu ứng chào mừng trên Trang chủ" width="1440" height="900" loading="lazy" decoding="async"></div>
         </div>
@@ -680,18 +773,18 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="frame">
             <div class="frame-bar"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal</span></div>
             <div class="stack" id="stack">
-              <img class="on" src="/img/screenshot-page.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
-              <img src="/img/screenshot-collab.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
-              <img src="/img/screenshot-messages.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
-              <img src="/img/screenshot-search.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
+              <img class="on" src="/img/vi/screenshot-page.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-collab.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-messages.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-search.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
               <img src="/img/screenshot-graph.png" alt="" width="1152" height="720" loading="lazy" decoding="async">
               <img src="/img/screenshot-ask-ai.png" alt="" width="762" height="411" loading="lazy" decoding="async">
-              <img src="/img/screenshot-permissions.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-architecture.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
-              <img src="/img/screenshot-draft.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-backup.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-help.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-theme.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-permissions.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-architecture.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-draft.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-backup.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-help.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/vi/screenshot-theme.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
               <img src="/img/screenshot-festival-home.png" alt="" width="1440" height="900" loading="lazy" decoding="async">
               <img src="/img/screenshot-welcome-effect.png" alt="" width="1440" height="900" loading="lazy" decoding="async">
             </div>
@@ -726,7 +819,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <span class="label"><svg><use href="#i-import"/></svg>Di chuyển</span>
           <h3>Mang toàn bộ Confluence theo bạn.</h3>
           <ul><li>Nhập gói xuất Space XML/HTML thành Spaces và trang phân cấp</li><li>Hỗ trợ thêm Word, PDF, Markdown, Excel và Google Docs</li><li>Báo cáo chi tiết mọi macro chưa hỗ trợ, không mất dữ liệu âm thầm</li></ul>
-          <a class="btn sm" href="/confluence-alternative/">Hướng dẫn Confluence <span class="arr">→</span></a>
+          <a class="btn sm" href="/vi/thay-the-confluence/">Hướng dẫn Confluence <span class="arr">→</span></a>
         </div>
       </div>
     </div>
@@ -788,18 +881,18 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         </table>
       </div>
       <div class="compare-links rv" style="--s:1">
-        <a class="guide-card" href="/confluence-alternative/">
-          <strong>Thay thế Confluence tự host (EN)</strong>
+        <a class="guide-card" href="/vi/thay-the-confluence/">
+          <strong>Thay thế Confluence tự host</strong>
           <span>Nhập XML/HTML một bước, báo cáo macro, RBAC, ONLYOFFICE và bài toán chi phí.</span>
           <em>Xem hướng dẫn Confluence →</em>
         </a>
-        <a class="guide-card" href="/notion-alternative/">
-          <strong>Thay thế Notion tự host (EN)</strong>
+        <a class="guide-card" href="/vi/thay-the-notion/">
+          <strong>Thay thế Notion tự host</strong>
           <span>Trình soạn Tiptap <code>/</code>, 18 mẫu EN/VI, xuất ngoại tuyến và Ollama AI.</span>
           <em>Xem hướng dẫn Notion →</em>
         </a>
-        <a class="guide-card" href="/compare/">
-          <strong>So sánh 5 nền tảng Wiki (EN)</strong>
+        <a class="guide-card" href="/vi/so-sanh/">
+          <strong>So sánh 5 nền tảng Wiki</strong>
           <span>WikiHub vs Confluence, Notion, Outline &amp; BookStack kèm gợi ý chọn công cụ khách quan.</span>
           <em>Xem bảng so sánh đầy đủ →</em>
         </a>
@@ -865,9 +958,9 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
     <span>WikiHub · Apache-2.0</span>
     <nav aria-label="Liên kết chân trang">
       <a href="/" lang="en">English</a>
-      <a href="/confluence-alternative/">Confluence Alternative</a>
-      <a href="/notion-alternative/">Notion Alternative</a>
-      <a href="/compare/">So sánh</a>
+      <a href="/vi/thay-the-confluence/">Thay thế Confluence</a>
+      <a href="/vi/thay-the-notion/">Thay thế Notion</a>
+      <a href="/vi/so-sanh/">So sánh</a>
       <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
       <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
       <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
@@ -896,10 +989,6 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});
   })();
-
-  var bar = $("#bar");
-  function onScroll() { bar.classList.toggle("scrolled", scrollY > 8); }
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
   $$("[data-loop]").forEach(function (t) {
     [].slice.call(t.children).forEach(function (c) { var k = c.cloneNode(true); k.setAttribute("aria-hidden", "true"); t.appendChild(k); });

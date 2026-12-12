@@ -148,54 +148,147 @@ code, kbd { font-family: var(--mono); font-size: .86em; }
 code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
 kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
+@media (max-width: 600px) { .wrap { padding: 0 18px; } }
 .label { display: inline-flex; align-items: center; gap: 8px; font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .label svg { width: 14px; height: 14px; color: var(--primary); }
 .dots-bg { background-image: radial-gradient(var(--border-strong) 1px, transparent 1.2px); background-size: 18px 18px; }
 
 /* top bar */
-header.bar { position: sticky; top: 0; z-index: 20; height: 60px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid transparent; transition: border-color .2s; }
-header.bar.scrolled { border-bottom-color: var(--border); }
-header.bar .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 100%; gap: 20px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--fg); font-size: 15px; justify-self: start; padding: 4px 6px 4px 0; border-radius: 6px; }
-.brand:hover { color: var(--primary); text-decoration: none; }
-.brand:active { opacity: .85; }
-.brand img { width: 24px; height: 24px; }
-nav.links { display: flex; gap: 2px; align-items: center; }
-nav.links a { color: var(--body); font-size: 14px; padding: 6px 11px; border-radius: 6px; transition: color .15s, background-color .15s; white-space: nowrap; }
+header.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 60px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--border);
+  transition: border-color .2s;
+  line-height: 1.5;
+}
+header.bar .wrap {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 60px;
+  gap: 20px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  color: var(--fg);
+  font-size: 15px;
+  justify-self: start;
+  padding: 4px 6px 4px 0;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: opacity .15s;
+}
+.brand:hover { color: var(--fg); opacity: .82; text-decoration: none; }
+.brand:active { opacity: .68; }
+.brand img { width: 24px; height: 24px; flex: none; }
+nav.links {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-self: center;
+}
+nav.links a {
+  color: var(--body);
+  font-size: 14px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color .15s, background-color .15s;
+}
 nav.links a:hover { color: var(--fg); background: var(--surface); text-decoration: none; }
 nav.links a:active { background: var(--border); }
-.right { justify-self: end; display: flex; gap: 8px; align-items: center; }
-.lang-switch { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 12.5px; font-weight: 500; }
-.lang-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 5px; color: var(--muted); text-decoration: none; transition: color .15s, background-color .15s; }
+nav.links a[aria-current="page"] {
+  color: var(--fg);
+  background: var(--surface);
+  font-weight: 600;
+}
+.right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: end;
+}
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.lang-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color .15s, background-color .15s;
+}
 .lang-switch a:hover { color: var(--fg); background: var(--bg); text-decoration: none; }
 .lang-switch a:active { background: var(--border); }
-.lang-switch a[aria-current="page"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(15 23 42 / .08); font-weight: 600; }
-@media (max-width: 900px) { nav.links { display: none; } header.bar .wrap { grid-template-columns: 1fr auto; } }
+.lang-switch a[aria-current="page"] {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .08);
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  header.bar .wrap {
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  nav.links {
+    grid-column: 1 / -1;
+    order: 3;
+    justify-self: stretch;
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 6px 0 2px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+  }
+}
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 7px; font-weight: 500; font-size: 14.5px;
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); cursor: pointer; white-space: nowrap;
   transition: background-color .15s, border-color .15s, color .15s; }
-.btn:hover { background: var(--surface); color: var(--fg); text-decoration: none; }
+.btn:hover { background: var(--surface); border-color: #b7c0ce; color: var(--fg); text-decoration: none; }
 .btn:active { background: var(--border); }
 .btn.primary { background: var(--fg); border-color: var(--fg); color: #fff; }
 .btn.primary:hover { background: #1e293b; border-color: #1e293b; color: #fff; }
 .btn.primary:active { background: #334155; }
 .btn.sm { height: 34px; padding: 0 12px; font-size: 13.5px; }
-.btn svg { width: 16px; height: 16px; }
+.btn svg { width: 16px; height: 16px; flex: none; }
 .btn .arr { transition: transform .2s var(--ease); }
 .btn:hover .arr { transform: translateX(3px); }
 /* GitHub button with live star count */
-.gh { gap: 12px; }
-.gh .gh-label { display: inline-flex; align-items: center; gap: 8px; }
-.gh .stars { display: inline-flex; align-items: center; gap: 5px; align-self: stretch; margin: 9px 0; padding-left: 12px; border-left: 1px solid var(--border-strong);
+.gh { gap: 10px; }
+.gh .gh-label { display: inline-flex; align-items: center; gap: 7px; }
+.gh .stars { display: inline-flex; align-items: center; gap: 5px; align-self: stretch; margin: 8px 0; padding-left: 10px; border-left: 1px solid var(--border-strong);
   color: var(--muted); font-size: .92em; font-variant-numeric: tabular-nums; transition: color .15s; }
-.gh.sm .stars { margin: 8px 0; }
 .gh:hover .stars { color: var(--fg); }
 .gh .stars svg { width: 13px; height: 13px; flex: none; }
 .gh .stars[hidden] { display: none; }
-.btn.primary .stars { border-left-color: rgb(255 255 255 / .28); color: rgb(255 255 255 / .78); }
+.btn.primary .stars { border-left-color: rgb(255 255 255 / .28); color: rgb(255 255 255 / .82); }
 .btn.primary:hover .stars { color: #fff; }
 
 /* hero */
@@ -455,7 +548,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
 <header class="bar" id="bar">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
-    <nav class="links" aria-label="Page sections">
+    <nav class="links" aria-label="Primary navigation">
       <a href="#features">Features</a>
       <a href="#tour">Tour</a>
       <a href="#start">Install</a>
@@ -565,7 +658,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:0"><span class="n">01</span><h3>Live presence &amp; co-author history</h3><p>Separate <code>Viewing</code> and <code>Editing</code> presence badges in the header, persistent last-known peer cursors with one-click Jump to cursor, per-user <strong>Discard my edits</strong>, and clean co-author attribution in Revision History.</p></div>
           <div class="card" style="--k:1"><span class="n">02</span><h3>Threaded comments</h3><p>Replies, <code>@mentions</code> with notifications, edit and delete. Sort or narrow by Newest, Most liked, Mentions me or My comments.</p></div>
           <div class="card" style="--k:2"><span class="n">03</span><h3>Likes</h3><p>Like pages and comments; click a count to see who. Appreciation without another comment.</p></div>
-          <div class="card" style="--k:3"><span class="n">04</span><h3>Share</h3><p>Copy a link for people who already have access, or share internally with colleagues picked from a list. Each person gets a notification.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Share</h3><p>Copy a link for people who already have access, or share internally with colleagues picked from a list. Each person gets a notification plus an automatic direct message with an interactive Wiki page card in chat.</p></div>
           <div class="card" style="--k:4"><span class="n">05</span><h3>Public share links</h3><p>An expiring, read-only link with an optional password, for external partners who have no WikiHub account.</p></div>
           <div class="card" style="--k:5"><span class="n">06</span><h3>Watch a page</h3><p>Watch a runbook or policy, or a page and all its children, and hear about changes without having to keep checking.</p></div>
           <div class="card" style="--k:6"><span class="n">07</span><h3>Save, pin and star</h3><p>Save pages for later, pin pages and star spaces, so the ones you use are one click away.</p></div>
@@ -670,18 +763,18 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       </div>
       <div class="tour">
         <div class="steps">
-          <div class="step" data-i="0"><span class="label">Reading</span><h3>Pages come first</h3><p>Breadcrumbs, the space's page tree and a reading column sized for long documents. Comments, reactions and history sit underneath, out of the way.</p><ul class="pts"><li>The page tree nests as deep as you need, and pages move anywhere</li><li>Threaded comments, mentions and likes sit under the page</li><li>Related pages are listed beneath, each with why it is related</li></ul><div class="chips"><span>Breadcrumbs</span><span>TL;DR</span><span>Save for later</span><span>Pin</span><span>Share</span></div><img src="/img/screenshot-page.png" alt="A page with headings, a list and a table, next to the page tree" width="1214" height="759" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="0"><span class="label">Reading</span><h3>Pages come first</h3><p>Breadcrumbs, the space's page tree and a reading column sized for long documents. Comments, reactions and history sit underneath, out of the way.</p><ul class="pts"><li>The page tree nests as deep as you need, and pages move anywhere</li><li>Threaded comments, mentions and likes sit under the page</li><li>Related pages are listed beneath, each with why it is related</li></ul><div class="chips"><span>Breadcrumbs</span><span>TL;DR</span><span>Save for later</span><span>Pin</span><span>Share</span></div><img src="/img/screenshot-page.png" alt="A page with headings, a list and a table, next to the page tree" width="1248" height="780" loading="lazy" decoding="async"></div>
           <div class="step" data-i="1"><span class="label">Co-editing</span><h3>Edit together in real time</h3><p>Yjs CRDT collaborative editing over WebSockets with separate <code>Viewing</code> and <code>Editing</code> presence badges, persistent last-known peer cursors, per-user <strong>Discard my edits</strong>, and one-click Publish with co-author attribution.</p><ul class="pts"><li>Separate <code>Viewing</code> and <code>Editing</code> badges keep readers distinct from active editors</li><li>Persistent last-known peer cursors stay visible across background tabs with one-click Jump to cursor</li><li>Per-user <strong>Discard my edits</strong> reverts only your unpublished changes while notifying peers</li></ul><div class="chips"><span>Yjs CRDT</span><span>Viewing / Editing</span><span>Jump to cursor</span><span>Discard my edits</span></div><img src="/img/screenshot-collab.png" alt="Real-time collaborative editing with live colour-coded cursors, Editing presence avatars, Synced status, and Publish button" width="1248" height="780" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="2"><span class="label">Team chat</span><h3>Chat right where the docs live</h3><p>1-on-1 and group messaging from the top bar, floating dock, or 3-card <code>/messages</code> workspace — with Markdown &amp; syntax-highlighted code blocks, <code>Shared links</code> tab alongside Media &amp; Files, <code>@all</code>/<code>@everyone</code> mentions, <code>ArrowUp</code> 5-minute quick-edit, polls, Wiki Quick View, and 26 synced conversation themes.</p><ul class="pts"><li>Markdown &amp; syntax-highlighted code blocks, <code>ArrowUp</code> 5-minute quick-edit, and <code>Media</code> / <code>Files</code> / <code>Shared links</code> tabs</li><li>Share permission-checked Wiki page cards, run live polls, and tag groups with <code>@all</code> / <code>@everyone</code></li><li>26 synced conversation themes across 4 categories (Classic, Nature &amp; Mood, Vibrant &amp; Pride, Festivals &amp; Seasons) with modal live preview and themed composer bar</li></ul><div class="chips"><span>Markdown &amp; code</span><span>Shared links</span><span>@all mentions</span><span>26 themes</span></div><img src="/img/screenshot-messages.png" alt="Full 3-card /messages workspace with conversation theme applied, shared Q4 Release Runbook card, @mentions, reactions, and live poll" width="1248" height="780" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="3"><span class="label">Search</span><h3>One box for everything</h3><p>People, Go to screens, Help guides and matching titles rank first ahead of body hits. Accents optional, EN and VI matched.</p><ul class="pts"><li>Name- and title-first results before <em>Found in page content</em> snippets</li><li>A <em>Go to</em> section jumps to settings: type <em>change password</em></li><li>Start with <code>:</code> for commands such as <code>:messages</code>, <code>:present</code>, <code>:trash</code> or <code>:ask</code></li></ul><div class="chips"><span><kbd>Ctrl</kbd> <kbd>K</kbd></span><span>Title-first</span><span>EN + VI</span></div><img src="/img/screenshot-search.png" alt="Search results with the matched word highlighted" width="1214" height="759" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="2"><span class="label">Team chat</span><h3>Chat right where the docs live</h3><p>1-on-1 and group messaging from the top bar, floating dock, or 3-card <code>/messages</code> workspace — with Markdown &amp; syntax-highlighted code blocks, a neutral 3-tab <code>Media</code> / <code>Files</code> / <code>Links</code> info panel, <code>@all</code>/<code>@everyone</code> mentions, <code>ArrowUp</code> 5-minute quick-edit, automatic direct messages on internal page share, polls, Wiki Quick View, and 26 synced conversation themes.</p><ul class="pts"><li>Markdown &amp; syntax-highlighted code blocks, <code>ArrowUp</code> 5-minute quick-edit, and neutral 3-tab <code>Media</code> / <code>Files</code> / <code>Links</code> panel</li><li>Sharing a page internally auto-delivers a direct message with an interactive Wiki page card; run live polls and tag groups with <code>@all</code> / <code>@everyone</code></li><li>26 synced conversation themes across 4 categories (Classic, Nature &amp; Mood, Vibrant &amp; Pride, Festivals &amp; Seasons) with modal live preview and themed composer bar</li></ul><div class="chips"><span>Markdown &amp; code</span><span>Auto-DM share</span><span>@all mentions</span><span>26 themes</span></div><img src="/img/screenshot-messages.png" alt="Full 3-card /messages workspace with syntax-highlighted code blocks, neutral 3-tab Media/Files/Links info panel, shared Wiki page card, @mentions, reactions, and live poll" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="3"><span class="label">Search</span><h3>One box for everything</h3><p>People, Go to screens, Help guides and matching titles rank first ahead of body hits. Accents optional, EN and VI matched.</p><ul class="pts"><li>Name- and title-first results before <em>Found in page content</em> snippets</li><li>A <em>Go to</em> section jumps to settings: type <em>change password</em></li><li>Start with <code>:</code> for commands such as <code>:messages</code>, <code>:present</code>, <code>:trash</code> or <code>:ask</code></li></ul><div class="chips"><span><kbd>Ctrl</kbd> <kbd>K</kbd></span><span>Title-first</span><span>EN + VI</span></div><img src="/img/screenshot-search.png" alt="Search results with the matched word highlighted" width="1248" height="780" loading="lazy" decoding="async"></div>
           <div class="step" data-i="4"><span class="label">Knowledge graph</span><h3>See how your pages connect</h3><p>WikiHub works out which pages belong together, with nobody linking them by hand, and draws the space as a map. Hover a page to light up its neighbours.</p><ul class="pts"><li>Ties come from links, titles named in the text, similar content and the page tree</li><li>Colour the map by group or branch, for one space or all of them</li><li>Insights point at pages tied to nothing, so you can link or move them</li></ul><div class="chips"><span>Group</span><span>Branch</span><span>All spaces</span><span>Insights</span></div><img src="/img/screenshot-graph.png" alt="The Page map of a space: coloured groups of pages joined by lines, with a legend and Insights beside it" width="1152" height="720" loading="lazy" decoding="async"></div>
           <div class="step" data-i="5"><span class="label">AI assistant</span><h3>Answers from your own pages</h3><p>Ask in the search box and get a short answer written only from pages you can open, with its sources numbered underneath.</p><ul class="pts"><li>Every statement carries a source mark that opens the page it came from</li><li>An answer that cannot be tied to a page is never shown</li><li>Continue in chat, or summarise any page with TL;DR</li></ul><div class="chips"><span>Ask AI</span><span>TL;DR</span><span>Chat</span><span>Optional</span></div><img src="/img/screenshot-ask-ai.png" alt="An AI answer in the search box with a numbered source and the pages it also read" width="762" height="411" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="6"><span class="label">Access</span><h3>Know who can read a page</h3><p>Grants at space and page level, inheritance you can turn off, and an effective-permissions view that settles arguments.</p><ul class="pts"><li>Open or Restricted spaces, with grants for people and groups</li><li>Child pages inherit View and Edit by default; switch it off to customise</li><li>The foot of every page says how many people can read it</li></ul><div class="chips"><span>Allow-lists</span><span>Effective permissions</span><span>Groups</span></div><img src="/img/screenshot-permissions.png" alt="Permissions and effective access screen" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="7"><span class="label">Code</span><h3>Runbooks that read well</h3><p>Syntax highlighting, line numbers and copy buttons for the pages that mix prose with config.</p><ul class="pts"><li>Syntax highlighting with a language label</li><li>Line numbers, so a runbook step can be referred to</li><li>One-click copy for every block</li></ul><div class="chips"><span>Python</span><span>Bash</span><span>YAML</span><span>SQL</span></div><img src="/img/screenshot-architecture.png" alt="A Python code block with line numbers" width="1214" height="759" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="8"><span class="label">Drafts &amp; Co-editing</span><h3>Never lose your place</h3><p>Personal server drafts survive closed tabs when writing solo, and real-time sessions share a persisted live draft with per-user <strong>Discard my edits</strong> until published.</p><ul class="pts"><li>Solo auto-saved drafts let you pick up right where you left off</li><li>Multi-editor Yjs sessions sync persistent peer cursors into one shared unpublished draft</li><li>Publish saves a snapshot with co-author badges without kicking teammates out</li></ul><div class="chips"><span>Auto-save</span><span>Shared live draft</span><span>Discard my edits</span></div><img src="/img/screenshot-draft.png" alt="The editor offering to restore an unsaved draft" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="9"><span class="label">Migrate</span><h3>Bring the old wiki, keep a backup</h3><p>Import a Confluence export with live progress, and schedule resumable backups of everything.</p><ul class="pts"><li>Confluence XML or HTML exports, with a live progress report</li><li>A report lists every unsupported macro, nothing is dropped silently</li><li>Scheduled, resumable backups that include permissions and comments</li></ul><div class="chips"><span>Confluence</span><span>Word</span><span>PDF</span><span>Markdown</span><span>Excel</span></div><img src="/img/screenshot-backup.png" alt="Backup and Confluence import administration" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="10"><span class="label">Help</span><h3>Answers inside the app</h3><p>A Help centre in both languages. Search it as you type, or ask a whole question.</p><ul class="pts"><li>Guides search as you type, in both languages, accents optional</li><li>Ask a whole question and the answer comes from the guides alone</li><li>Every guide has its own page with Previous and Next</li></ul><div class="chips"><span>EN</span><span>VI</span><span>Searchable</span></div><img src="/img/screenshot-help.png" alt="The in-app Help centre" width="1243" height="777" loading="lazy" decoding="async"></div>
-          <div class="step" data-i="11"><span class="label">Branding</span><h3>Make it yours</h3><p>Pick a palette or a hex colour, upload a logo, preview before it goes live.</p><ul class="pts"><li>Curated colour palettes, or a custom hex colour</li><li>Logo presets, or upload your own</li><li>A live preview before anything goes live</li></ul><div class="chips"><span>Palette</span><span>Logo</span><span>Preview</span></div><img src="/img/screenshot-theme.png" alt="Theme and branding settings" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="6"><span class="label">Access</span><h3>Know who can read a page</h3><p>Grants at space and page level, inheritance you can turn off, and an effective-permissions view that settles arguments.</p><ul class="pts"><li>Open or Restricted spaces, with grants for people and groups</li><li>Child pages inherit View and Edit by default; switch it off to customise</li><li>The foot of every page says how many people can read it</li></ul><div class="chips"><span>Allow-lists</span><span>Effective permissions</span><span>Groups</span></div><img src="/img/screenshot-permissions.png" alt="Permissions and effective access screen" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="7"><span class="label">Code</span><h3>Runbooks that read well</h3><p>Syntax highlighting, line numbers and copy buttons for the pages that mix prose with config.</p><ul class="pts"><li>Syntax highlighting with a language label</li><li>Line numbers, so a runbook step can be referred to</li><li>One-click copy for every block</li></ul><div class="chips"><span>Python</span><span>Bash</span><span>YAML</span><span>SQL</span></div><img src="/img/screenshot-architecture.png" alt="A Python code block with line numbers" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="8"><span class="label">Drafts &amp; Co-editing</span><h3>Never lose your place</h3><p>Personal server drafts survive closed tabs when writing solo, and real-time sessions share a persisted live draft with per-user <strong>Discard my edits</strong> until published.</p><ul class="pts"><li>Solo auto-saved drafts let you pick up right where you left off</li><li>Multi-editor Yjs sessions sync persistent peer cursors into one shared unpublished draft</li><li>Publish saves a snapshot with co-author badges without kicking teammates out</li></ul><div class="chips"><span>Auto-save</span><span>Shared live draft</span><span>Discard my edits</span></div><img src="/img/screenshot-draft.png" alt="The editor offering to restore an unsaved draft" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="9"><span class="label">Migrate</span><h3>Bring the old wiki, keep a backup</h3><p>Import a Confluence export with live progress, and schedule resumable backups of everything.</p><ul class="pts"><li>Confluence XML or HTML exports, with a live progress report</li><li>A report lists every unsupported macro, nothing is dropped silently</li><li>Scheduled, resumable backups that include permissions and comments</li></ul><div class="chips"><span>Confluence</span><span>Word</span><span>PDF</span><span>Markdown</span><span>Excel</span></div><img src="/img/screenshot-backup.png" alt="Backup and Confluence import administration" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="10"><span class="label">Help</span><h3>Answers inside the app</h3><p>A Help centre in both languages. Search it as you type, or ask a whole question.</p><ul class="pts"><li>Guides search as you type, in both languages, accents optional</li><li>Ask a whole question and the answer comes from the guides alone</li><li>Every guide has its own page with Previous and Next</li></ul><div class="chips"><span>EN</span><span>VI</span><span>Searchable</span></div><img src="/img/screenshot-help.png" alt="The in-app Help centre" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="11"><span class="label">Branding</span><h3>Make it yours</h3><p>Pick a palette or a hex colour, upload a logo, preview before it goes live.</p><ul class="pts"><li>Curated colour palettes, or a custom hex colour</li><li>Logo presets, or upload your own</li><li>A live preview before anything goes live</li></ul><div class="chips"><span>Palette</span><span>Logo</span><span>Preview</span></div><img src="/img/screenshot-theme.png" alt="Theme and branding settings" width="1248" height="780" loading="lazy" decoding="async"></div>
           <div class="step" data-i="12"><span class="label">Festivals</span><h3>Dressed for the occasion</h3><p>Switch on a holiday pack by date and Home plays that festival's own scene with a greeting from Hubby, the WikiHub owl.</p><ul class="pts"><li>Tết, Teachers' Day, Halloween, Christmas and 35+ more holidays</li><li>Hand-drawn art on the top bar, margins and sign-in page</li><li>Preview first; off for people who reduce motion</li></ul><div class="chips"><span>Seasonal</span><span>Holidays</span><span>Hubby</span></div><img src="/img/screenshot-festival-home.png" alt="Home during a seasonal festival with Hubby the owl" width="1440" height="900" loading="lazy" decoding="async"></div>
           <div class="step" data-i="13"><span class="label">Welcome</span><h3>A greeting for every visitor</h3><p>Pick one of 26 animated welcome effects for your Home. Visitors see it for a few seconds, and can skip it.</p><ul class="pts"><li>Preview any theme in a mock Home, then save in one step</li><li>An optional greeting in Hubby's speech bubble</li><li>A still greeting under reduced motion</li></ul><div class="chips"><span>Welcome effect</span><span>26 themes</span><span>Status</span></div><img src="/img/screenshot-welcome-effect.png" alt="The guest welcome effect picker" width="1440" height="900" loading="lazy" decoding="async"></div>
         </div>
@@ -689,18 +782,18 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="frame">
             <div class="frame-bar"><i></i><i></i><i></i><span class="url">wiki.your-company.internal</span></div>
             <div class="stack" id="stack">
-              <img class="on" src="/img/screenshot-page.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
+              <img class="on" src="/img/screenshot-page.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
               <img src="/img/screenshot-collab.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
               <img src="/img/screenshot-messages.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
-              <img src="/img/screenshot-search.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
+              <img src="/img/screenshot-search.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
               <img src="/img/screenshot-graph.png" alt="" width="1152" height="720" loading="lazy" decoding="async">
               <img src="/img/screenshot-ask-ai.png" alt="" width="762" height="411" loading="lazy" decoding="async">
-              <img src="/img/screenshot-permissions.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-architecture.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
-              <img src="/img/screenshot-draft.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-backup.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-help.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
-              <img src="/img/screenshot-theme.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/screenshot-permissions.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-architecture.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-draft.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-backup.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-help.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-theme.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
               <img src="/img/screenshot-festival-home.png" alt="" width="1440" height="900" loading="lazy" decoding="async">
               <img src="/img/screenshot-welcome-effect.png" alt="" width="1440" height="900" loading="lazy" decoding="async">
             </div>
@@ -906,11 +999,6 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});
   })();
-
-  /* header gets its border once the page scrolls */
-  var bar = $("#bar");
-  function onScroll() { bar.classList.toggle("scrolled", scrollY > 8); }
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
   /* marquees: duplicate content once so the -50% loop is seamless */
   $$("[data-loop]").forEach(function (t) {

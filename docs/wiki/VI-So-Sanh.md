@@ -2,7 +2,7 @@
 
 > Đánh giá khách quan, toàn diện giữa **WikiHub** (nền tảng **wiki nội bộ mã nguồn mở** tự host) với **Atlassian Confluence**, **Notion**, **Outline** và **BookStack** về chi phí, bảo mật on-premise, đồng chỉnh sửa thời gian thực, nhập dữ liệu Confluence, tích hợp Office, chat nội bộ, trợ lý AI/Ollama và vận hành Docker/Kubernetes.
 
-**Ngôn ngữ:** [English (Comparison)](Comparison) · **Tiếng Việt** · **Trang web:** [wikihub.thanhquan.dev/vi](https://wikihub.thanhquan.dev/vi/) · [Bảng so sánh web](https://wikihub.thanhquan.dev/compare/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/confluence-alternative/) · [Thay thế Notion](https://wikihub.thanhquan.dev/notion-alternative/)
+**Ngôn ngữ:** [English (Comparison)](Comparison) · **Tiếng Việt** · **Trang web:** [wikihub.thanhquan.dev/vi](https://wikihub.thanhquan.dev/vi/) · [Bảng so sánh web](https://wikihub.thanhquan.dev/vi/so-sanh/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/) · [Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)
 
 **Trên trang này:** [Bảng so sánh nhanh](#bảng-so-sánh-nhanh) · [Phân tích chuyên sâu theo tiêu chí](#phân-tích-chuyên-sâu-theo-tiêu-chí) · [Khi nào nên chọn công cụ nào?](#khi-nào-nên-chọn-công-cụ-nào) · [Lộ trình chuyển sang WikiHub](#lộ-trình-chuyển-sang-wikihub)
 

@@ -2,7 +2,7 @@
 
 > Giải đáp các thắc mắc phổ biến nhất về bản quyền WikiHub, cấu hình máy chủ, chuyển dữ liệu từ Confluence, đồng chỉnh sửa thời gian thực, chat nội bộ, trợ lý AI / Ollama nội bộ (air-gapped), bảo mật 2FA/RBAC và sao lưu nâng cấp.
 
-**Ngôn ngữ:** [English (FAQ)](FAQ) · **Tiếng Việt** · **Trang web:** [wikihub.thanhquan.dev/vi](https://wikihub.thanhquan.dev/vi/)
+**Ngôn ngữ:** [English (FAQ)](FAQ) · **Tiếng Việt** · **Trang web:** [wikihub.thanhquan.dev/vi](https://wikihub.thanhquan.dev/vi/) · [So sánh](https://wikihub.thanhquan.dev/vi/so-sanh/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/) · [Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)
 
 **Trên trang này:** [Giấy phép & Chi phí](#giấy-phép--chi-phí) · [Yêu cầu phần cứng & Hạ tầng](#yêu-cầu-phần-cứng--hạ-tầng) · [Chuyển dữ liệu từ Confluence, Office & Google Docs](#chuyển-dữ-liệu-từ-confluence-office--google-docs) · [Đồng chỉnh sửa thời gian thực](#đồng-chỉnh-sửa-thời-gian-thực) · [Nhắn tin nội bộ tích hợp](#nhắn-tin-nội-bộ-tích-hợp) · [Trợ lý AI tùy chọn & Ollama nội bộ (Air-Gapped)](#trợ-lý-ai-tùy-chọn--ollama-nội-bộ-air-gapped) · [Bảo mật, 2FA & Phân quyền RBAC](#bảo-mật-2fa--phân-quyền-rbac) · [Sao lưu, Khôi phục & Nâng cấp](#sao-lưu-khôi-phục--nâng-cấp)
 

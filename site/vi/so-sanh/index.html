@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So sánh WikiHub với Confluence, Notion, Outline &amp; BookStack</title>
+<meta name="description" content="So sánh khách quan WikiHub với Confluence, Notion, Outline và BookStack về giấy phép, tự host, đồng chỉnh sửa Yjs, RBAC, chat nội bộ, AI &amp; nhập dữ liệu.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/vi/so-sanh/">
+<link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/compare/">
+<link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/so-sanh/">
+<link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/compare/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/vi/so-sanh/">
+<meta property="og:title" content="So sánh WikiHub với Confluence, Notion, Outline &amp; BookStack">
+<meta property="og:description" content="So sánh khách quan WikiHub với Confluence, Notion, Outline và BookStack về giấy phép, tự host, đồng chỉnh sửa Yjs, RBAC, chat nội bộ, AI &amp; nhập dữ liệu.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="So sánh WikiHub với Confluence, Notion, Outline và BookStack">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="So sánh WikiHub với Confluence, Notion, Outline &amp; BookStack">
+<meta name="twitter:description" content="So sánh khách quan WikiHub với Confluence, Notion, Outline và BookStack về giấy phép, tự host, đồng chỉnh sửa Yjs, RBAC, chat nội bộ, AI &amp; nhập dữ liệu.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="So sánh WikiHub với Confluence, Notion, Outline và BookStack">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/seo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/so-sanh/#webpage",
+      "url": "https://wikihub.thanhquan.dev/vi/so-sanh/",
+      "name": "So sánh WikiHub với Confluence, Notion, Outline & BookStack",
+      "description": "So sánh khách quan WikiHub với Confluence, Notion, Outline và BookStack về giấy phép, tự host, đồng chỉnh sửa Yjs, RBAC, chat nội bộ, AI & nhập dữ liệu.",
+      "inLanguage": "vi",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://wikihub.thanhquan.dev/vi/#website",
+        "url": "https://wikihub.thanhquan.dev/vi/",
+        "name": "WikiHub"
+      },
+      "breadcrumb": { "@id": "https://wikihub.thanhquan.dev/vi/so-sanh/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://wikihub.thanhquan.dev/vi/so-sanh/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Trang chủ",
+          "item": "https://wikihub.thanhquan.dev/vi/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "So sánh",
+          "item": "https://wikihub.thanhquan.dev/vi/so-sanh/"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/vi/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Wiki Nội Bộ & Quản Trị Tri Thức",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.8",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://wikihub.thanhquan.dev/vi/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/vi/screenshot-page.png",
+      "inLanguage": ["en", "vi"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/so-sanh/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "WikiHub khác gì so với Outline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub sử dụng giấy phép mã nguồn mở Apache-2.0 chuẩn OSI thay vì BSL 1.1, không bắt buộc nhà cung cấp SSO bên ngoài để bắt đầu, và tích hợp sẵn nhập Confluence XML/HTML một bước kèm báo cáo macro, chỉnh sửa ONLYOFFICE, chat nhóm thời gian thực với 26 chủ đề đồng bộ, đồ thị tri thức cùng trợ lý AI BYO/Ollama tùy chọn."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "WikiHub khác gì so với BookStack?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "BookStack sử dụng cấu trúc cố định 3 cấp Kệ -> Sách -> Chương/Trang với cơ chế khóa từng người sửa. WikiHub hỗ trợ cây trang phân cấp không giới hạn độ sâu trong từng Space, đồng chỉnh sửa thời gian thực Yjs CRDT nhiều người với con trỏ trực tiếp, nhắn tin nội bộ tích hợp, nhập Confluence XML/HTML và tìm kiếm AI có trích dẫn nguồn."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Khi nào đội ngũ vẫn nên chọn Confluence hoặc Notion thay vì WikiHub?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Hãy chọn Confluence nếu quy trình của bạn phụ thuộc sâu vào các ứng dụng trả phí trên Atlassian Marketplace hoặc macro Jira Cloud. Hãy chọn Notion nếu bạn cần cơ sở dữ liệu quan hệ tùy biến, bảng Kanban no-code và ưu tiên dịch vụ Cloud SaaS quản lý sẵn thay vì tự vận hành Docker hoặc Kubernetes."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "WikiHub có khóa 2FA, phân quyền chi tiết hay nhật ký kiểm toán sau gói Enterprise trả phí không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Không. Mọi tính năng trong WikiHub — bao gồm phân quyền RBAC cấp Space/trang, Quyền hiệu lực, xác thực 2 bước TOTP kèm mã OTP email dự phòng, nhật ký kiểm toán, đồng chỉnh sửa Yjs, nhập Confluence, tích hợp ONLYOFFICE và nhắn tin nhóm — đều phát hành trọn vẹn trong duy nhất bản Apache-2.0."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Tôi có thể đọc phân tích kỹ thuật chi tiết hơn ở đâu?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Bạn có thể xem hướng dẫn thay thế Confluence và thay thế Notion ngay trên trang web này hoặc mở trang So sánh đối thủ trên WikiHub GitHub Wiki để đọc sâu hơn về kiến trúc và mô hình triển khai."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Chuyển tới nội dung chính</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/vi/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Điều hướng chính">
+      <a href="/vi/#features">Tính năng</a>
+      <a href="/vi/#tour">Trải nghiệm</a>
+      <a href="/vi/#start">Cài đặt</a>
+      <a href="/vi/so-sanh/" aria-current="page">So sánh</a>
+      <a href="/vi/#faq">Hỏi đáp</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Ngôn ngữ">
+        <a href="/compare/" lang="en">EN</a>
+        <a href="/vi/so-sanh/" aria-current="page" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub trên GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Điều hướng phân cấp">
+        <a href="/vi/">Trang chủ</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span aria-current="page">So sánh</span>
+      </nav>
+      <span class="label">So sánh khách quan · v0.3.8</span>
+      <h1>WikiHub vs <em>Confluence, Notion, Outline</em> &amp; BookStack.</h1>
+      <p class="lead">Mỗi công cụ tài liệu nội bộ đều có những đánh đổi kiến trúc riêng. Dưới đây là bảng đối chiếu minh bạch giữa 5 nền tảng phổ biến về giấy phép, tự host, đồng chỉnh sửa thời gian thực, phân quyền, chat nội bộ, di chuyển dữ liệu và thời điểm nên chọn từng nền tảng.</p>
+      <div class="actions">
+        <a class="btn primary" href="#matrix">Xem bảng so sánh <span class="arr">→</span></a>
+        <a class="btn" href="#choose">Khi nào nên chọn từng nền tảng</a>
+        <a class="btn" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh">So sánh trên GitHub Wiki</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="matrix">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Ma trận tính năng</span>
+        <h2>Đối chiếu trực diện trên 12 tiêu chí cốt lõi.</h2>
+        <p>Tập trung vào các năng lực quan trọng nhất khi vận hành kho tri thức nội bộ cho đội ngũ kỹ thuật và doanh nghiệp.</p>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl wide">
+          <thead>
+            <tr>
+              <th scope="col">Tiêu chí</th>
+              <th scope="col" class="us">WikiHub (v0.3.8)</th>
+              <th scope="col">Confluence</th>
+              <th scope="col">Notion</th>
+              <th scope="col">Outline</th>
+              <th scope="col">BookStack</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Giấy phép</td>
+              <td class="us">Apache-2.0 (chuẩn OSI)</td>
+              <td>Độc quyền thương mại</td>
+              <td>Độc quyền thương mại</td>
+              <td>BSL 1.1 (source-available)</td>
+              <td>MIT (chuẩn OSI)</td>
+            </tr>
+            <tr>
+              <td>Tự host (Self-hosted)</td>
+              <td class="us">Docker Compose &amp; K8s Helm</td>
+              <td>Chỉ Data Center (gói trả phí)</td>
+              <td>Chỉ Cloud SaaS</td>
+              <td>Docker (cần IdP SSO ngoài)</td>
+              <td>Docker / PHP &amp; MySQL</td>
+            </tr>
+            <tr>
+              <td>Phí theo tài khoản</td>
+              <td class="us">Không ($0)</td>
+              <td>Trả phí theo seat / bậc gói</td>
+              <td>Trả phí theo seat</td>
+              <td>Miễn phí tự host / Enterprise trả phí</td>
+              <td>Không ($0)</td>
+            </tr>
+            <tr>
+              <td>Đồng chỉnh sửa thời gian thực</td>
+              <td class="us">Yjs CRDT, huy hiệu Đang xem/Đang sửa, Hủy sửa cá nhân</td>
+              <td>Có</td>
+              <td>Có</td>
+              <td>Có</td>
+              <td>Không (khóa một người sửa)</td>
+            </tr>
+            <tr>
+              <td>Cấu trúc cây trang</td>
+              <td class="us">Spaces + cây trang lồng sâu tùy ý</td>
+              <td>Spaces + trang lồng nhau</td>
+              <td>Workspace + trang lồng nhau</td>
+              <td>Collections + tài liệu lồng nhau</td>
+              <td>Cố định Kệ → Sách → Chương/Trang</td>
+            </tr>
+            <tr>
+              <td>Nhập Confluence XML/HTML</td>
+              <td class="us">Tích hợp 1 bước + báo cáo macro</td>
+              <td>Gốc</td>
+              <td>Trình nhập Cloud</td>
+              <td>Markdown / nhập cơ bản</td>
+              <td>Không có trình nhập XML gốc</td>
+            </tr>
+            <tr>
+              <td>Chat nhóm &amp; bình chọn tích hợp</td>
+              <td class="us">Có (1-1, nhóm, khối mã Markdown, tab Liên kết, tự gửi DM khi chia sẻ, @all, 26 chủ đề)</td>
+              <td>Không</td>
+              <td>Không</td>
+              <td>Không</td>
+              <td>Không</td>
+            </tr>
+            <tr>
+              <td>Phân quyền &amp; RBAC</td>
+              <td class="us">Allow-list Space + trang + Quyền hiệu lực</td>
+              <td>Giới hạn cấp Space + trang</td>
+              <td>Thay đổi theo gói cước</td>
+              <td>Vai trò theo Collection &amp; nhóm</td>
+              <td>Phân quyền theo Role + mục</td>
+            </tr>
+            <tr>
+              <td>Chỉnh sửa tệp Office</td>
+              <td class="us">ONLYOFFICE tích hợp (.docx/.xlsx/.pptx)</td>
+              <td>Cần add-on Marketplace</td>
+              <td>Chỉ nhúng xem trước</td>
+              <td>Đính kèm / nhúng</td>
+              <td>Chỉ đính kèm</td>
+            </tr>
+            <tr>
+              <td>Trợ lý AI &amp; RAG</td>
+              <td class="us">Tùy chọn BYO tương thích OpenAI + Ollama</td>
+              <td>Atlassian AI / Rovo (trả phí)</td>
+              <td>Notion AI (add-on trả phí)</td>
+              <td>Bên ngoài / không tích hợp sẵn</td>
+              <td>Không tích hợp sẵn</td>
+            </tr>
+            <tr>
+              <td>Đồ thị tri thức &amp; sức khỏe nội dung</td>
+              <td class="us">Bản đồ trang tích hợp, phát hiện lỗi thời/mồ côi</td>
+              <td>Phân tích ở gói cao</td>
+              <td>Chỉ backlinks</td>
+              <td>Chỉ backlinks</td>
+              <td>Không</td>
+            </tr>
+            <tr>
+              <td>Xuất ngoại tuyến &amp; định dạng mở</td>
+              <td class="us">ZIP MD/HTML, PDF, Word, Confluence XML</td>
+              <td>XML / HTML / PDF / Word</td>
+              <td>MD / HTML / PDF</td>
+              <td>Markdown / HTML / JSON</td>
+              <td>HTML / PDF / Markdown</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="choose">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Gợi ý khách quan</span>
+        <h2>Khi nào nên chọn từng nền tảng.</h2>
+        <p>Không có công cụ duy nhất nào hoàn hảo cho mọi kịch bản. Hãy chọn nền tảng có thế mạnh khớp nhất với cách đội ngũ của bạn vận hành.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <span class="n">01 · WIKIHUB</span>
+          <h3>Chọn WikiHub khi…</h3>
+          <ul>
+            <li>Bạn cần một wiki nội bộ tự host chuẩn mã nguồn mở OSI (<strong>Apache-2.0</strong>), không phí theo đầu người và không khóa tính năng doanh nghiệp.</li>
+            <li>Bạn đang rời khỏi Confluence và cần nhập XML/HTML một bước kèm báo cáo minh bạch các macro chưa hỗ trợ.</li>
+            <li>Bạn muốn đồng chỉnh sửa Yjs, phân quyền RBAC kèm Quyền hiệu lực, chỉnh sửa ONLYOFFICE và chat nội bộ tích hợp trong một cụm Docker hoặc Kubernetes duy nhất.</li>
+            <li>Bạn cần giao diện Tiếng Việt &amp; English hoàn chỉnh, tìm kiếm không dấu hoặc trợ lý AI BYO/Ollama chạy mạng nội bộ cách ly.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="n">02 · CONFLUENCE</span>
+          <h3>Chọn Confluence khi…</h3>
+          <ul>
+            <li>Doanh nghiệp đã đầu tư sâu vào hệ sinh thái Atlassian Marketplace và phụ thuộc các macro Jira độc quyền hoặc plugin tuân thủ chuyên biệt.</li>
+            <li>Bạn muốn trả phí để Atlassian trực tiếp vận hành Confluence Cloud hoặc đã duy trì sẵn hạ tầng Data Center có bản quyền.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="n">03 · NOTION</span>
+          <h3>Chọn Notion khi…</h3>
+          <ul>
+            <li>Đội ngũ sử dụng nhiều cơ sở dữ liệu quan hệ tùy biến, bảng Kanban, theo dõi sprint và CRM gọn nhẹ bên cạnh tài liệu.</li>
+            <li>Bạn không có yêu cầu lưu trữ dữ liệu nội bộ (on-premise) và ưu tiên không gian làm việc Cloud SaaS quản lý sẵn.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="n">04 · OUTLINE</span>
+          <h3>Chọn Outline khi…</h3>
+          <ul>
+            <li>Bạn cần kho tri thức tự host tối giản thiên về Markdown và đã có sẵn nhà cung cấp định danh OIDC/SAML của công ty.</li>
+            <li>Giấy phép BSL 1.1 phù hợp chính sách pháp lý của bạn và bạn không cần nhập Confluence XML, ONLYOFFICE hay chat nội bộ tích hợp.</li>
+          </ul>
+        </div>
+        <div class="card" style="grid-column: 1 / -1">
+          <span class="n">05 · BOOKSTACK</span>
+          <h3>Chọn BookStack khi…</h3>
+          <ul>
+            <li>Bạn muốn một wiki PHP/MySQL siêu nhẹ, ổn định trên máy chủ cấu hình khiêm tốn với mô hình thư viện trực quan (Kệ → Sách → Chương → Trang).</li>
+            <li>Đội ngũ biên tập tài liệu tuần tự và không cần đồng chỉnh sửa thời gian thực nhiều người, chat nhóm tích hợp hay tìm kiếm AI RAG.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Hỏi đáp</span>
+        <h2>Câu hỏi thường gặp khi so sánh.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>WikiHub khác gì so với Outline?</summary>
+          <div class="faq-body"><p>WikiHub sử dụng giấy phép mã nguồn mở Apache-2.0 chuẩn OSI thay vì BSL 1.1, không bắt buộc nhà cung cấp SSO bên ngoài để bắt đầu, và tích hợp sẵn nhập Confluence XML/HTML một bước kèm báo cáo macro, chỉnh sửa ONLYOFFICE, chat nhóm thời gian thực với 26 chủ đề đồng bộ, đồ thị tri thức cùng trợ lý AI BYO/Ollama tùy chọn.</p></div>
+        </details>
+        <details class="faq">
+          <summary>WikiHub khác gì so với BookStack?</summary>
+          <div class="faq-body"><p>BookStack sử dụng cấu trúc cố định 3 cấp Kệ -&gt; Sách -&gt; Chương/Trang với cơ chế khóa từng người sửa. WikiHub hỗ trợ cây trang phân cấp không giới hạn độ sâu trong từng Space, đồng chỉnh sửa thời gian thực Yjs CRDT nhiều người với con trỏ trực tiếp, nhắn tin nội bộ tích hợp, nhập Confluence XML/HTML và tìm kiếm AI có trích dẫn nguồn.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Khi nào đội ngũ vẫn nên chọn Confluence hoặc Notion thay vì WikiHub?</summary>
+          <div class="faq-body"><p>Hãy chọn Confluence nếu quy trình của bạn phụ thuộc sâu vào các ứng dụng trả phí trên Atlassian Marketplace hoặc macro Jira Cloud. Hãy chọn Notion nếu bạn cần cơ sở dữ liệu quan hệ tùy biến, bảng Kanban no-code và ưu tiên dịch vụ Cloud SaaS quản lý sẵn thay vì tự vận hành Docker hoặc Kubernetes.</p></div>
+        </details>
+        <details class="faq">
+          <summary>WikiHub có khóa 2FA, phân quyền chi tiết hay nhật ký kiểm toán sau gói Enterprise trả phí không?</summary>
+          <div class="faq-body"><p>Không. Mọi tính năng trong WikiHub — bao gồm phân quyền RBAC cấp Space/trang, Quyền hiệu lực, xác thực 2 bước TOTP kèm mã OTP email dự phòng, nhật ký kiểm toán, đồng chỉnh sửa Yjs, nhập Confluence, tích hợp ONLYOFFICE và nhắn tin nhóm — đều phát hành trọn vẹn trong duy nhất bản Apache-2.0.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Tôi có thể đọc phân tích kỹ thuật chi tiết hơn ở đâu?</summary>
+          <div class="faq-body"><p>Bạn có thể xem hướng dẫn thay thế Confluence và thay thế Notion ngay trên trang web này hoặc mở trang So sánh đối thủ trên WikiHub GitHub Wiki để đọc sâu hơn về kiến trúc và mô hình triển khai.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="grid-3" style="margin-bottom:36px">
+        <a class="card-link" href="/vi/thay-the-confluence/">
+          <span class="label">Hướng dẫn chuyên sâu</span>
+          <h3>Thay thế Confluence tự host</h3>
+          <p>Quy trình nhập XML/HTML, báo cáo macro chưa hỗ trợ, phân quyền RBAC, ONLYOFFICE và bài toán chi phí.</p>
+          <span class="go">Đọc hướng dẫn Confluence →</span>
+        </a>
+        <a class="card-link" href="/vi/thay-the-notion/">
+          <span class="label">Hướng dẫn chuyên sâu</span>
+          <h3>Thay thế Notion tự host</h3>
+          <p>Trình soạn thảo lệnh <code>/</code> Tiptap 3, 18 mẫu EN/VI, đồng chỉnh sửa Yjs, xuất ngoại tuyến và Ollama AI.</p>
+          <span class="go">Đọc hướng dẫn Notion →</span>
+        </a>
+        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh">
+          <span class="label">GitHub Wiki</span>
+          <h3>Phân tích kỹ thuật mở rộng</h3>
+          <p>Chi tiết sâu hơn về kiến trúc, lưu trữ, mô hình triển khai và lộ trình chuyển đổi trên GitHub Wiki.</p>
+          <span class="go">Mở trang So sánh Wiki →</span>
+        </a>
+      </div>
+
+      <div class="panel dots-bg">
+        <h2>Dùng thử WikiHub cục bộ chỉ với 3 dòng lệnh.</h2>
+        <p>Miễn phí, mã nguồn mở Apache-2.0 và sẵn sàng triển khai trên Docker Compose hoặc Kubernetes Helm.</p>
+        <div class="actions">
+          <a class="btn primary" href="/vi/#start">Cài nhanh với Docker <span class="arr">→</span></a>
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Liên kết chân trang">
+      <a href="/vi/">Trang chủ</a>
+      <a href="/compare/" lang="en">English</a>
+      <a href="/vi/thay-the-confluence/">Thay thế Confluence</a>
+      <a href="/vi/thay-the-notion/">Thay thế Notion</a>
+      <a href="/vi/so-sanh/" aria-current="page">So sánh</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " sao"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+})();
+</script>
+</body>
+</html>
