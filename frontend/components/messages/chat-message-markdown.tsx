@@ -369,11 +369,11 @@ function ChatCodeBlock({
   return (
     <div
       className={cn(
-        "wikihub-code border-code-border bg-code-bg text-code-fg min-w-[210px] max-w-full overflow-hidden border text-left shadow-xs sm:min-w-[260px]",
+        "wikihub-code border-code-border bg-code-bg text-code-fg min-w-0 max-w-full overflow-hidden border text-left shadow-xs",
         standalone ? "rounded-2xl" : "rounded-xl",
       )}
     >
-      <div className="border-code-border bg-code-inset text-code-muted flex items-center justify-between gap-4 border-b px-3 py-1.5 text-[11px]">
+      <div className="border-code-border bg-code-inset text-code-muted flex items-center justify-between gap-6 border-b px-3 py-1.5 text-[11px]">
         <span className="truncate font-mono font-medium">
           {language || t("chat.code")}
         </span>
@@ -393,7 +393,7 @@ function ChatCodeBlock({
           {copied ? t("chat.copied") : t("chat.copy")}
         </button>
       </div>
-      <pre className="text-code-fg overflow-x-auto px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre">
+      <pre className="text-code-fg max-w-full overflow-x-auto px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre">
         <code>{code}</code>
       </pre>
     </div>
@@ -559,7 +559,7 @@ export function ChatMessageMarkdown({
   }
 
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div className="min-w-0 max-w-full space-y-1.5">
       {blocks.map((block, bIdx) => {
         const key = `b-${bIdx}`;
         switch (block.kind) {

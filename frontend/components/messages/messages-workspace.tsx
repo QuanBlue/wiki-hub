@@ -2240,7 +2240,7 @@ export function MessagesWorkspace({
 
                   {openSections.media ? (
                     <div className="px-1.5 pt-1.5">
-                      <div className="mb-2.5 flex flex-wrap items-center gap-1">
+                      <div className="mb-2.5 grid grid-cols-3 items-center gap-1">
                         {(["images", "files", "links"] as const).map((kind) => (
                           <button
                             key={kind}
@@ -2254,7 +2254,7 @@ export function MessagesWorkspace({
                               }
                             }}
                             className={cn(
-                              "focus-visible:ring-ring cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                              "focus-visible:ring-ring cursor-pointer truncate whitespace-nowrap rounded-full px-2 py-1 text-center text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
                               mediaTab === kind
                                 ? "bg-primary-subtle text-primary"
                                 : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",

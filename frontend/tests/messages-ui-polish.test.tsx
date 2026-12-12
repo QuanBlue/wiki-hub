@@ -613,7 +613,7 @@ describe("Chatbox UI polish & interactive features", () => {
     expect(infoAside.className).toContain("bg-surface");
 
     const sharedImagesTab = within(infoAside).getByRole("button", {
-      name: "Shared media",
+      name: "Media",
     });
     expect(sharedImagesTab.className).not.toContain("wh-chat-accent-tint");
     expect(sharedImagesTab.className).not.toContain("wh-chat-accent-text");

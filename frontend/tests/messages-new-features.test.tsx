@@ -889,9 +889,9 @@ describe("Chat v2 new features & Messenger UI", () => {
 
     // Even while background silent refresh stays pending, switching tabs shows cached items immediately without flicker or message refetch
     m.listConversationMedia.mockImplementation(() => new Promise(() => {}));
-    await user.click(screen.getByRole("button", { name: "Shared files" }));
+    await user.click(screen.getByRole("button", { name: "Files" }));
     expect(screen.getByText("budget.xlsx")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Shared media" }));
+    await user.click(screen.getByRole("button", { name: "Media" }));
     expect(screen.getByAltText("mockup.png")).toBeInTheDocument();
 
     expect(m.listMessages).toHaveBeenCalledTimes(listMsgsBefore);
@@ -1061,9 +1061,11 @@ describe("Chat v2 new features & Messenger UI", () => {
     const infoAside = container.querySelector(
       'aside[data-workspace-card="info"]',
     ) as HTMLElement;
-    await user.click(
-      within(infoAside).getByRole("button", { name: "Shared links" }),
-    );
+    const linksTab = within(infoAside).getByRole("button", { name: "Links" });
+    const tabsRow = linksTab.parentElement as HTMLElement;
+    expect(tabsRow.className).toContain("grid-cols-3");
+    expect(tabsRow.className).not.toContain("flex-wrap");
+    await user.click(linksTab);
 
     const reelLink = await within(infoAside).findByRole("link", {
       name: /Reel Video/,

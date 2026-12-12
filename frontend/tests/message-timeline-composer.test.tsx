@@ -864,6 +864,10 @@ describe("MessageTimeline & MessageComposer", () => {
     expect(codeCard).not.toBeNull();
     expect(codeCard.className).toContain("bg-code-bg");
     expect(codeCard.className).toContain("text-code-fg");
+    expect(codeCard.className).toContain("min-w-0");
+    expect(codeCard.className).toContain("max-w-full");
+    expect(codeCard.className).not.toContain("min-w-[210px]");
+    expect(codeCard.className).not.toContain("sm:min-w-[260px]");
   });
 
   it("renders standalone code-only messages outside colored bubbles and keeps mixed text+code inside bubbles", () => {
@@ -937,6 +941,7 @@ describe("MessageTimeline & MessageComposer", () => {
       '[data-message-id="m-code-only"] [data-code-only-message="true"]',
     ) as HTMLElement;
     expect(codeOnlyNode).not.toBeNull();
+    expect(codeOnlyNode.className).toContain("min-w-0");
     expect(codeOnlyNode.className).toContain("ring-2");
     expect(
       container.querySelector(

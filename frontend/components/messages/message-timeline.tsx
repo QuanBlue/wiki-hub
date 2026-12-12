@@ -992,7 +992,7 @@ export function MessageTimeline({
                         <div
                           data-code-only-message="true"
                           className={cn(
-                            "max-w-full transition-shadow duration-300",
+                            "min-w-0 max-w-full transition-shadow duration-300",
                             isHighlighted &&
                               "ring-ring rounded-2xl ring-2 ring-offset-2",
                           )}
@@ -1033,7 +1033,7 @@ export function MessageTimeline({
                                 : "bg-surface-hover text-foreground",
                             )}
                           >
-                            <div>
+                            <div className="min-w-0 max-w-full">
                               <ChatMessageMarkdown
                                 body={msg.body}
                                 mentions={msg.mentions}
@@ -1060,7 +1060,7 @@ export function MessageTimeline({
                       ) : msg.body ? (
                         <div
                           className={cn(
-                            "max-w-full px-3.5 py-2 text-[13.5px] leading-[1.4] break-words whitespace-pre-wrap transition-shadow duration-300",
+                            "min-w-0 max-w-full px-3.5 py-2 text-[13.5px] leading-[1.4] break-words whitespace-pre-wrap transition-shadow duration-300",
                             isHighlighted && "ring-ring ring-2 ring-offset-2",
                             isMine
                               ? "wh-chat-bubble-mine shadow-xs"
@@ -1068,7 +1068,7 @@ export function MessageTimeline({
                             bubbleRadius,
                           )}
                         >
-                          <div>
+                          <div className="min-w-0 max-w-full">
                             <ChatMessageMarkdown
                               body={msg.body}
                               mentions={msg.mentions}

@@ -557,12 +557,12 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
 
-    // Shared files tab: non-empty list, then empty state
-    await user.click(screen.getByRole("button", { name: "Shared files" }));
+    // Files tab: non-empty list, then empty state
+    await user.click(screen.getByRole("button", { name: "Files" }));
     expect(await screen.findByText("report.pdf")).toBeInTheDocument();
     m.listConversationMedia.mockResolvedValue([]);
-    await user.click(screen.getByRole("button", { name: "Shared media" }));
-    await user.click(screen.getByRole("button", { name: "Shared files" }));
+    await user.click(screen.getByRole("button", { name: "Media" }));
+    await user.click(screen.getByRole("button", { name: "Files" }));
     expect(await screen.findByText("No shared files yet")).toBeInTheDocument();
     m.listConversationMedia.mockImplementation(
       async (_convId: string, kind: "images" | "files") =>
