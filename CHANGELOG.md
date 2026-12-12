@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-12
+
+### Fixed
+- **Chatbox Code Block Right-Edge Overflow**: Removed the fixed `min-w-[210px] sm:min-w-[260px]` constraint from `ChatCodeBlock` and ensured `min-w-0 max-w-full` across `ChatCodeBlock`, `ChatMessageMarkdown`, and `MessageTimeline` bubble wrappers so code blocks fit inside narrow `344px` `FloatingChatWindow` panels and scroll cleanly inside `<pre>` without clipping the **Copy** button.
+- **Single-Row Right Panel Media / Files / Links Tabs**: Replaced the wrapping flex tab row in `MessagesWorkspace` with a 3-column grid (`grid-cols-3`) and concise localized labels (`Media` / `Files` / `Links` and `Ảnh` / `Tệp` / `Liên kết`) so all three tabs stay aligned on a single row.
+
 ## [0.3.5] - 2026-12-12
 
 ### Added
@@ -157,7 +163,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.2...v0.3.3
