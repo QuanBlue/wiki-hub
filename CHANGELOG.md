@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-12
+
+### Added
+- **Auto-DM on Internal Page Share**: Sharing a page internally (`POST /api/v1/spaces/{key}/pages/{slug}/shares`) now accepts an optional `message` note (up to 2000 characters), returns `messaged`, and automatically sends each authorized recipient a 1-on-1 direct chat message with the shared Wiki page card (`shared_page_id`) via `MessageService` when `chat_enabled` is on and not impersonating. Updated `SharePageDialog` with an optional chat note input, EN/VI localization, and rebuilt in-app Help / AI help knowledge JSON.
+- **Bilingual Multi-Page SEO Hub & Community Health Files**: Launched bilingual static SEO landing pages (`/`, `/vi/` with bidirectional `hreflang`, `/confluence-alternative/`, `/notion-alternative/`, `/compare/`, custom `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, JSON-LD `WebSite`/`SoftwareApplication`/`FAQPage`/`BreadcrumbList`), added GitHub Wiki comparison & FAQ guides (`Comparison`, `FAQ`, `VI-So-Sanh`, `VI-Cau-Hoi-Thuong-Gap`), and added `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, Issue Forms, and PR template.
+
+### Changed
+- **Canonical URL Consolidation & Helm SEO**: Consolidated all Website references across `site/`, `README.md`, `README.vi.md`, `docs/wiki/`, and `deploy/helm/wiki-hub/` to `https://wikihub.thanhquan.dev/`, enriched `Chart.yaml` metadata/keywords for Artifact Hub, and synced landing/README/Wiki feature descriptions.
+
 ## [0.3.7] - 2026-12-12
 
 ### Added

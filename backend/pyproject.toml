@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wikihub"
-version = "0.3.7"
+version = "0.3.8"
 description = "WikiHub - self-hosted internal documentation platform"
 requires-python = ">=3.12"
 readme = "README.md"

@@ -1,6 +1,6 @@
 {
   "name": "wikihub-frontend",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "private": true,
   "scripts": {
     "postinstall": "node node_modules/@lamberl-lee/file-preview/scripts/copy-pdf-worker.mjs && node -e \"require('node:fs').existsSync('scripts/copy-pdfjs-module.mjs')&&require('node:child_process').execFileSync(process.execPath,['scripts/copy-pdfjs-module.mjs'],{stdio:'inherit'})\"",

@@ -1,6 +1,6 @@
 # WikiHub
 
-> Open-source, self-hosted alternative to Confluence and Notion (Apache-2.0, v0.3.7). Spaces, nested page trees, real-time Yjs collaborative editing, 1-step Confluence migration, granular RBAC, built-in team messaging, offline exports, and an optional BYO/Ollama AI assistant on Docker Compose or Kubernetes.
+> Open-source, self-hosted alternative to Confluence and Notion (Apache-2.0, v0.3.8). Spaces, nested page trees, real-time Yjs collaborative editing, 1-step Confluence migration, granular RBAC, built-in team messaging, offline exports, and an optional BYO/Ollama AI assistant on Docker Compose or Kubernetes.
 
 WikiHub is built with Python 3.12 (FastAPI, WebSockets, pycrdt), Next.js 16 (React 19, Tiptap 3, Yjs), PostgreSQL 16 (pgvector), Redis 7, and S3/MinIO. It has no per-seat pricing, no vendor lock-in, and zero runtime telemetry.
 
@@ -12,7 +12,7 @@ WikiHub is built with Python 3.12 (FastAPI, WebSockets, pycrdt), Next.js 16 (Rea
 - [Notion Alternative](https://wikihub.thanhquan.dev/notion-alternative/): Guide for teams moving off Notion SaaS to a self-hosted workspace with Tiptap 3 `/` slash commands, 18 EN/VI templates, Yjs co-editing, offline Markdown/HTML/PDF/Word exports, and optional Ollama AI.
 - [Wiki Comparison](https://wikihub.thanhquan.dev/compare/): Objective 5-way comparison of WikiHub vs Confluence, Notion, Outline, and BookStack with transparent "When to choose each" guidance.
 
-## Key Capabilities (v0.3.7)
+## Key Capabilities (v0.3.8)
 
 - **Real-time collaborative editing**: Yjs CRDT over WebSockets and Redis Pub/Sub with synced titles and rich-text bodies, separate `Viewing` and `Editing` presence badges, persistent last-known peer cursors, Jump to cursor, per-user **Discard my edits**, and shared live drafts published with co-author attribution.
 - **Rich writing & organization**: Open or Restricted Spaces, arbitrarily nested page trees, Tiptap 3 WYSIWYG with `/` slash commands, tables with sticky headers and format painter, Mermaid `/diagram`, 18 built-in EN/VI templates, `:present` slide decks, embedded ONLYOFFICE `.docx`/`.xlsx`/`.pptx` editing, and immutable revision history with visual diffs.
@@ -26,9 +26,9 @@ WikiHub is built with Python 3.12 (FastAPI, WebSockets, pycrdt), Next.js 16 (Rea
 - **Docker Compose (local / quick start)**:
   `git clone https://github.com/QuanBlue/wiki-hub.git && cd wiki-hub && ./scripts/run.sh`
 - **Production Docker images (GHCR)**:
-  `ghcr.io/quanblue/wiki-hub-backend:0.3.7` and `ghcr.io/quanblue/wiki-hub-frontend:0.3.7` via `docker-compose.release.yml`.
+  `ghcr.io/quanblue/wiki-hub-backend:0.3.8` and `ghcr.io/quanblue/wiki-hub-frontend:0.3.8` via `docker-compose.release.yml`.
 - **Kubernetes Helm Chart**:
-  `helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.7 -n wikihub --create-namespace`
+  `helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.8 -n wikihub --create-namespace`
 
 ## Documentation & Links
 
