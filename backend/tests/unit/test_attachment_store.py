@@ -23,6 +23,7 @@ from app.modules.attachments.store import (
     prepare_attachment,
     reject_svg,
     safe_attachment_filename,
+    safe_storage_filename,
     store_attachment,
 )
 
@@ -228,3 +229,11 @@ def test_object_key_shape_is_stable():
     assert build_object_key(page_id, attachment_id, "a.png") == (
         f"attachments/{page_id}/{attachment_id}/a.png"
     )
+    assert safe_storage_filename("photo-1.png") == "photo-1.png"
+    assert safe_storage_filename("Ảnh chụp màn hình.png") == "Anh_chup_man_hinh.png"
+    long_name = safe_storage_filename("báo cáo tổng hợp " + "a" * 200 + ".PNG")
+    assert len(long_name) <= 120
+    assert long_name.endswith(".png")
+    assert safe_storage_filename("???") == "file"
+    assert safe_storage_filename(".hidden") == "hidden"
+    assert build_object_key(page_id, attachment_id, "Ảnh đẹp.png").endswith("/Anh_ep.png")

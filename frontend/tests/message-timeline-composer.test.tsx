@@ -1133,4 +1133,60 @@ describe("MessageTimeline & MessageComposer", () => {
     expect(within(dmListbox).queryByText("All members")).toBeNull();
     expect(within(dmListbox).getByText("No matching member")).toBeInTheDocument();
   });
+
+  it("triggers onEditLastMessage on empty ArrowUp and places caret at end when editing", async () => {
+    const user = userEvent.setup();
+    const onEditLastMessage = vi.fn();
+
+    const { rerender } = render(
+      <LocaleProvider initialLocale="en">
+        <MessageComposer
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSaveEdit={vi.fn().mockResolvedValue(undefined)}
+          onCancelReplyOrEdit={vi.fn()}
+          onEditLastMessage={onEditLastMessage}
+        />
+      </LocaleProvider>,
+    );
+
+    const input = screen.getByLabelText("Aa") as HTMLTextAreaElement;
+    input.focus();
+
+    // Modified ArrowUp does not trigger
+    fireEvent.keyDown(input, { key: "ArrowUp", shiftKey: true });
+    expect(onEditLastMessage).not.toHaveBeenCalled();
+
+    // Bare ArrowUp when empty triggers quick-edit
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onEditLastMessage).toHaveBeenCalledTimes(1);
+
+    // Non-empty composer does not trigger
+    await user.type(input, "Draft line");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onEditLastMessage).toHaveBeenCalledTimes(1);
+
+    // Entering edit mode puts caret at the end of the text
+    const editMsg: ChatMessage = {
+      ...MESSAGES[2]!,
+      id: "m-edit-caret",
+      body: "Hello world",
+    };
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <MessageComposer
+          editingMessage={editMsg}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSaveEdit={vi.fn().mockResolvedValue(undefined)}
+          onCancelReplyOrEdit={vi.fn()}
+          onEditLastMessage={onEditLastMessage}
+        />
+      </LocaleProvider>,
+    );
+    const editInput = screen.getByLabelText("Aa") as HTMLTextAreaElement;
+    expect(editInput).toHaveValue("Hello world");
+    expect(editInput.selectionStart).toBe("Hello world".length);
+    expect(editInput.selectionEnd).toBe("Hello world".length);
+    fireEvent.keyDown(editInput, { key: "ArrowUp" });
+    expect(onEditLastMessage).toHaveBeenCalledTimes(1);
+  });
 });

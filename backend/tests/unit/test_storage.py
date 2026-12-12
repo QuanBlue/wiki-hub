@@ -454,3 +454,59 @@ def test_range_reader_raw_methods_used_directly(storage: S3ObjectStorage) -> Non
         # No size at all - reads everything remaining, the branch a
         # BufferedReader never triggers (it always requests a fixed size).
         assert raw.read() == payload[15:]
+
+
+@pytest.mark.asyncio
+async def test_storage_checksum_config_error_messages_and_bucket_retry(
+    storage: S3ObjectStorage, tmp_path
+) -> None:
+    real_client = storage._build_client("http://localhost:9000")
+    assert real_client._client_config.request_checksum_calculation == "when_required"
+    assert real_client._client_config.response_checksum_validation == "when_required"
+
+    # Specific S3/MinIO error codes translate to actionable ServiceUnavailableError messages
+    storage._client = Mock()
+    storage._client.put_object.side_effect = _client_error("XMinioStorageFull")
+    with pytest.raises(ServiceUnavailableError, match="full"):
+        await storage.put("k", b"1")
+
+    storage._client.put_object.side_effect = _client_error("InvalidAccessKeyId")
+    with pytest.raises(ServiceUnavailableError, match="credentials"):
+        await storage.put("k", b"1")
+
+    storage._client.put_object.side_effect = _client_error("MalformedXML")
+    with pytest.raises(ServiceUnavailableError, match=r"\(MalformedXML\)"):
+        await storage.put("k", b"1")
+
+    storage._client.put_object.side_effect = _client_error("")
+    with pytest.raises(ServiceUnavailableError, match=r"^Object storage request failed\.$"):
+        await storage.put("k", b"1")
+
+    # Transport error in _call_with_bucket_retry
+    storage._client.put_object.side_effect = BotoCoreError()
+    with pytest.raises(ServiceUnavailableError, match="unreachable"):
+        await storage.put("k", b"1")
+
+    # Missing bucket triggers ensure_bucket() and retries put once cleanly
+    storage._client.head_bucket.side_effect = _client_error("404")
+    storage._client.create_bucket.return_value = {}
+    storage._client.put_object.side_effect = [
+        _client_error("NoSuchBucket"),
+        {"ETag": '"ok"'},
+    ]
+    stored = await storage.put("retry.png", b"img", content_type="image/png")
+    assert stored.etag == '"ok"'
+    storage._client.create_bucket.assert_called_once_with(Bucket="test-bucket")
+
+    # upload_file & start_multipart_upload also retry once on NoSuchBucket
+    sample = tmp_path / "f.bin"
+    sample.write_bytes(b"abc")
+    storage._client.upload_file.side_effect = [_client_error("NoSuchBucket"), None]
+    await storage.upload_file("u.bin", str(sample))
+    assert storage._client.upload_file.call_count == 2
+
+    storage._client.create_multipart_upload.side_effect = [
+        _client_error("NoSuchBucket"),
+        {"UploadId": "up-1"},
+    ]
+    assert await storage.start_multipart_upload("m.bin", content_type="application/octet-stream") == "up-1"

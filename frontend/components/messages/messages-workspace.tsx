@@ -122,6 +122,7 @@ import {
   type DesktopNotificationSupportReason,
 } from "@/lib/messages/desktop-notify";
 import {
+  findRecentEditableMessage,
   formatConversationPreview,
   formatPresenceLabel,
 } from "@/lib/messages/format";
@@ -1062,8 +1063,9 @@ export function MessagesWorkspace({
               (desktopNotifyPermission === "denied" ||
                 (desktopNotifyPermission === "unsupported" &&
                   desktopReason === "insecure_context")) ? (
-              <div className="bg-surface-sunken border-border/70 flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px]">
-                <span className="text-muted-foreground min-w-0 flex-1 leading-snug">
+              <div className="bg-warning-bg border-warning/30 text-warning flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[11px]">
+                <Info className="size-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 leading-snug">
                   {desktopNotifyPermission === "denied"
                     ? t("messages.desktopNotifyBlocked")
                     : t("messages.desktopNotifyUnsupported")}
@@ -1072,14 +1074,14 @@ export function MessagesWorkspace({
                   type="button"
                   aria-label={t("messages.close")}
                   onClick={() => setPromptDismissed(true)}
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08]"
+                  className="text-warning/80 hover:text-warning hover:bg-warning/15 focus-visible:ring-ring shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
               </div>
             ) : null}
 
-            <div className="bg-surface-hover/85 focus-within:bg-surface-hover flex h-9 items-center gap-2 rounded-full border border-transparent px-3 transition-colors duration-150">
+            <div className="bg-surface-sunken/70 border-border hover:border-border-strong focus-within:bg-surface focus-within:border-primary/45 focus-within:ring-ring/25 flex h-9 items-center gap-2 rounded-full border px-3 transition-colors duration-150 focus-within:ring-2 dark:bg-surface-hover/60 dark:focus-within:bg-surface-raised">
               <Search
                 className="text-muted-foreground size-4 shrink-0"
                 aria-hidden
@@ -1715,6 +1717,16 @@ export function MessagesWorkspace({
                   }}
                   onSend={handleSend}
                   onSaveEdit={handleSaveEdit}
+                  onEditLastMessage={() => {
+                    const target = findRecentEditableMessage(
+                      messages,
+                      currentUser.id,
+                    );
+                    if (target) {
+                      setReplyTo(null);
+                      setEditingMsg(target);
+                    }
+                  }}
                   onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
                   onCreatePoll={() => setPollDialogOpen(true)}
                 />

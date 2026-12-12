@@ -1135,4 +1135,112 @@ describe("Chat v2 new features & Messenger UI", () => {
     ).toBeInTheDocument();
     expect(m.listConversationMedia.mock.calls.length).toBe(mediaCallsBefore);
   });
+
+  it("supports ArrowUp quick-editing of own messages within 5 minutes in workspace and floating chat window", async () => {
+    const user = userEvent.setup();
+    const conv = makeGroupConversation({ id: "c-quick-edit" });
+    m.conversations = [conv];
+    const recentMsg = makeMessage({
+      id: "m-recent-own",
+      conversation_id: conv.id,
+      sender_id: ALICE.id,
+      body: "Initial typo",
+      created_at: new Date(Date.now() - 60_000).toISOString(),
+    });
+    const oldMsg = makeMessage({
+      id: "m-old-own",
+      conversation_id: conv.id,
+      sender_id: ALICE.id,
+      body: "Too old to quick edit",
+      created_at: new Date(Date.now() - 10 * 60_000).toISOString(),
+    });
+
+    // 1. MessagesWorkspace: ArrowUp loads recent (<5m) own message into edit mode
+    m.listMessages.mockResolvedValue({ items: [recentMsg], has_more: false });
+    m.editMessage.mockResolvedValue({
+      ...recentMsg,
+      body: "Fixed in workspace",
+      edited_at: new Date().toISOString(),
+    });
+    const { container, unmount } = render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId={conv.id} />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByText("Initial typo")).toBeInTheDocument();
+    const chatCard = container.querySelector('[data-workspace-card="chat"]') as HTMLElement;
+    const wsInput = within(chatCard).getByLabelText("Aa") as HTMLTextAreaElement;
+    wsInput.focus();
+    fireEvent.keyDown(wsInput, { key: "ArrowUp" });
+    expect(wsInput).toHaveValue("Initial typo");
+    await user.clear(wsInput);
+    await user.type(wsInput, "Fixed in workspace{Enter}");
+    await waitFor(() =>
+      expect(m.editMessage).toHaveBeenCalledWith("m-recent-own", "Fixed in workspace"),
+    );
+
+    // 2. When newest own message is > 5 minutes old, ArrowUp does nothing
+    m.listMessages.mockResolvedValue({ items: [oldMsg], has_more: false });
+    unmount();
+    const wsExpired = render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId={conv.id} />
+      </LocaleProvider>,
+    );
+    expect(await wsExpired.findByText("Too old to quick edit")).toBeInTheDocument();
+    const wsExpiredInput = within(
+      wsExpired.container.querySelector('[data-workspace-card="chat"]') as HTMLElement,
+    ).getByLabelText("Aa") as HTMLTextAreaElement;
+    wsExpiredInput.focus();
+    fireEvent.keyDown(wsExpiredInput, { key: "ArrowUp" });
+    expect(wsExpiredInput).toHaveValue("");
+    wsExpired.unmount();
+
+    // 3. FloatingChatWindow: ArrowUp quick-edits recent (<5m) own message and skips expired
+    m.listMessages.mockResolvedValue({ items: [recentMsg], has_more: false });
+    m.editMessage.mockResolvedValue({
+      ...recentMsg,
+      body: "Fixed in floating",
+      edited_at: new Date().toISOString(),
+    });
+    const floatView = render(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatWindow
+          conversation={conv}
+          currentUserId={ALICE.id}
+          onMinimize={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByText("Initial typo")).toBeInTheDocument();
+    const floatInput = screen.getByLabelText("Aa") as HTMLTextAreaElement;
+    floatInput.focus();
+    fireEvent.keyDown(floatInput, { key: "ArrowUp" });
+    expect(floatInput).toHaveValue("Initial typo");
+    await user.clear(floatInput);
+    await user.type(floatInput, "Fixed in floating{Enter}");
+    await waitFor(() =>
+      expect(m.editMessage).toHaveBeenCalledWith("m-recent-own", "Fixed in floating"),
+    );
+
+    // Expired in FloatingChatWindow also leaves input empty cleanly
+    m.listMessages.mockResolvedValue({ items: [oldMsg], has_more: false });
+    floatView.unmount();
+    render(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatWindow
+          conversation={conv}
+          currentUserId={ALICE.id}
+          onMinimize={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByText("Too old to quick edit")).toBeInTheDocument();
+    const floatOldInput = screen.getByLabelText("Aa") as HTMLTextAreaElement;
+    floatOldInput.focus();
+    fireEvent.keyDown(floatOldInput, { key: "ArrowUp" });
+    expect(floatOldInput).toHaveValue("");
+  });
 });

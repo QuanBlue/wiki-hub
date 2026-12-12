@@ -80,6 +80,7 @@ export interface MessageComposerProps {
     files: File[];
   }) => Promise<void>;
   onSaveEdit: (messageId: string, body: string) => Promise<void>;
+  onEditLastMessage?: () => void;
   onTypingChange?: (isTyping: boolean) => void;
   onCreatePoll?: () => void;
   compact?: boolean;
@@ -115,6 +116,7 @@ export const MessageComposer = forwardRef<
     onCancelReplyOrEdit,
     onSend,
     onSaveEdit,
+    onEditLastMessage,
     onTypingChange,
     onCreatePoll,
     compact = false,
@@ -218,7 +220,12 @@ export const MessageComposer = forwardRef<
 
   useEffect(() => {
     if (editingMessage) {
-      textareaRef.current?.focus();
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        const end = el.value.length;
+        el.setSelectionRange(end, end);
+      }
     }
   }, [editingMessage]);
 
@@ -487,6 +494,23 @@ export const MessageComposer = forwardRef<
       event.preventDefault();
       if (editingMessage) setBody("");
       onCancelReplyOrEdit();
+      return;
+    }
+    if (
+      event.key === "ArrowUp" &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !editingMessage &&
+      !replyTo &&
+      body.length === 0 &&
+      files.length === 0 &&
+      sharedPage === null &&
+      onEditLastMessage
+    ) {
+      event.preventDefault();
+      onEditLastMessage();
       return;
     }
     if (event.key === "Enter" && !event.shiftKey) {

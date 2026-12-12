@@ -1360,3 +1360,58 @@ async def test_list_links_and_router_handler(monkeypatch: pytest.MonkeyPatch) ->
     )
     assert routed == links
     fake_svc.list_links.assert_awaited_once_with(alice, conv_id, limit=20, offset=0)
+
+
+async def test_chat_attachment_object_key_sanitized_for_unicode_and_long_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor = _user(name="Alice")
+    conv_id = uuid.uuid4()
+    conv = ChatConversation(id=conv_id, kind="direct", created_by_id=actor.id)
+    part = ChatParticipant(conversation_id=conv_id, user_id=actor.id, role="member")
+
+    session = AsyncMock()
+    session.add = Mock()
+    svc = MessageService(session)
+    monkeypatch.setattr(svc, "require_enabled", AsyncMock())
+    monkeypatch.setattr(svc, "_get_active_participant", AsyncMock(return_value=(conv, part)))
+    monkeypatch.setattr(svc, "_active_member_users", AsyncMock(return_value=[actor]))
+    monkeypatch.setattr(svc, "_broadcast_message_event", AsyncMock())
+    monkeypatch.setattr(
+        "app.modules.messages.service.SiteSettingsService.get_effective",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                allowed_attachment_types=["*"],
+                max_upload_size_bytes=5_000_000,
+                max_upload_size_mb=5,
+            )
+        ),
+    )
+
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+    original_name = "Ảnh chụp màn hình dài " + ("a" * 160) + ".png"
+
+    monkeypatch.setattr(
+        svc,
+        "_hydrate_messages",
+        AsyncMock(return_value=[SimpleNamespace(id=uuid.uuid4())]),
+    )
+    storage = AsyncMock()
+    storage.put = AsyncMock()
+
+    await svc.send_message(
+        actor,
+        conv_id,
+        files=[UploadedChatFile(original_name, "image/png", png_bytes)],
+        storage=storage,
+    )
+    added_attachments = [
+        call.args[0] for call in session.add.call_args_list if isinstance(call.args[0], ChatAttachment)
+    ]
+    assert len(added_attachments) == 1
+    assert added_attachments[0].filename == original_name
+    put_key = storage.put.await_args.args[0]
+    filename_segment = put_key.rsplit("/", 1)[-1]
+    assert filename_segment.isascii()
+    assert filename_segment.endswith(".png")
+    assert len(filename_segment) <= 120

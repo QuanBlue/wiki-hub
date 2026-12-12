@@ -43,6 +43,7 @@ from app.modules.attachments.store import (
     attachment_extension_allowed,
     reject_svg,
     safe_attachment_filename,
+    safe_storage_filename,
 )
 from app.modules.comments.service import extract_mention_names
 from app.modules.messages.broker import publish_to_users
@@ -1285,7 +1286,7 @@ class MessageService:
                     detected_img if is_image and detected_img is not None else normalized_type
                 )
                 att_id = uuid.uuid4()
-                key = f"chat-attachments/{conv.id}/{att_id}/{safe_name}"
+                key = f"chat-attachments/{conv.id}/{att_id}/{safe_storage_filename(safe_name)}"
                 prepared.append(
                     (
                         ChatAttachment(
@@ -1428,7 +1429,10 @@ class MessageService:
 
                 for att, raw_bytes in src_blobs:
                     att_id = uuid.uuid4()
-                    new_key = f"chat-attachments/{target_conv.id}/{att_id}/{att.filename}"
+                    new_key = (
+                        f"chat-attachments/{target_conv.id}/{att_id}/"
+                        f"{safe_storage_filename(att.filename)}"
+                    )
                     await storage.put(new_key, raw_bytes, content_type=att.content_type)
                     stored_keys.append(new_key)
                     self.session.add(

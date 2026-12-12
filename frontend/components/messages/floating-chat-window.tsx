@@ -98,7 +98,10 @@ import {
   uploadGroupAvatar,
 } from "@/lib/messages/api";
 import { getChatTheme } from "@/lib/messages/chat-themes";
-import { formatPresenceLabel } from "@/lib/messages/format";
+import {
+  findRecentEditableMessage,
+  formatPresenceLabel,
+} from "@/lib/messages/format";
 import { cn } from "@/lib/utils";
 import type {
   ChatConversation,
@@ -1030,6 +1033,16 @@ export function FloatingChatWindow({
             }}
             onSend={handleSend}
             onSaveEdit={handleSaveEdit}
+            onEditLastMessage={() => {
+              const target = findRecentEditableMessage(
+                messages,
+                currentUserId,
+              );
+              if (target) {
+                setReplyTo(null);
+                setEditingMsg(target);
+              }
+            }}
             onTypingChange={(typing) => sendTyping(conversation.id, typing)}
             onCreatePoll={() => setPollDialogOpen(true)}
             compact

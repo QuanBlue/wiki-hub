@@ -361,4 +361,24 @@ describe("MessagesWorkspace", () => {
     );
     expect(m.toggleDesktopNotify).toHaveBeenCalledTimes(1);
   });
+
+  it("styles denied desktop notification banner as soft warning and keeps left search input crisp", async () => {
+    m.desktopNotifyPermission = "denied";
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-group" />
+      </LocaleProvider>,
+    );
+
+    const bannerText = await screen.findByText(/Desktop notifications are blocked/i);
+    const banner = bannerText.closest("div") as HTMLElement;
+    expect(banner.className).toContain("bg-warning-bg");
+    expect(banner.className).toContain("text-warning");
+
+    const searchInput = screen.getByPlaceholderText(/Search conversations/i);
+    const searchWrapper = searchInput.parentElement as HTMLElement;
+    expect(searchWrapper.className).toContain("bg-surface-sunken/70");
+    expect(searchWrapper.className).toContain("border-border");
+    expect(searchWrapper.className).not.toContain("bg-surface-hover/85");
+  });
 });

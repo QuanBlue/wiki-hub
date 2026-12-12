@@ -11,6 +11,7 @@ exactly how one of the two ends up weaker than the other.
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -62,8 +63,31 @@ def reject_svg(filename: str, content_type: str) -> None:
         raise UnsupportedMediaTypeError("SVG files cannot be uploaded as page attachments.")
 
 
+_STORAGE_EXT_RE = re.compile(r"^\.[a-z0-9]{1,16}$")
+_STORAGE_UNSAFE_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_STORAGE_SEP_RE = re.compile(r"_+")
+
+
+def safe_storage_filename(filename: str) -> str:
+    """Return a compact, ASCII-safe filename for S3/MinIO object keys.
+
+    Display names in the database keep the full UTF-8 filename returned by
+    :func:`safe_attachment_filename`, while object keys stay short ASCII to avoid
+    S3/MinIO key encoding or segment-length rejections on Unicode/long names.
+    """
+    base = Path(filename)
+    raw_ext = base.suffix.lower()
+    ext = raw_ext if _STORAGE_EXT_RE.match(raw_ext) else ""
+    stem = base.stem if ext else filename
+    ascii_stem = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode("ascii")
+    cleaned = _STORAGE_SEP_RE.sub("_", _STORAGE_UNSAFE_RE.sub("_", ascii_stem)).strip("._-")
+    max_stem = max(1, 120 - len(ext))
+    cleaned = cleaned[:max_stem].rstrip("._-") or "file"
+    return f"{cleaned}{ext}"
+
+
 def build_object_key(page_id: uuid.UUID, attachment_id: uuid.UUID, filename: str) -> str:
-    return f"attachments/{page_id}/{attachment_id}/{filename}"
+    return f"attachments/{page_id}/{attachment_id}/{safe_storage_filename(filename)}"
 
 
 def prepare_attachment(

@@ -15,7 +15,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from io import BufferedReader, RawIOBase
-from typing import IO, Any, cast
+from typing import IO, Any, NoReturn, cast
 
 import anyio
 import boto3
@@ -281,6 +281,8 @@ class S3ObjectStorage(ObjectStorage):
             config=Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path" if self._path_style else "auto"},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
                 retries={"max_attempts": 3, "mode": "standard"},
                 connect_timeout=5,
                 read_timeout=30,
@@ -308,6 +310,34 @@ class S3ObjectStorage(ObjectStorage):
         return self._signing_client
 
     # -- operations ---------------------------------------------------------
+    def _translate_client_error(self, exc: ClientError, operation: str) -> NoReturn:
+        error = exc.response.get("Error", {})
+        error_code = str(error.get("Code", ""))
+        error_message = str(error.get("Message", ""))
+        if error_code in {"NoSuchKey", "NoSuchUpload", "404", "NotFound"}:
+            raise NotFoundError("Object not found in storage.") from exc
+        logger.error(
+            "s3_client_error",
+            code=error_code,
+            message=error_message,
+            bucket=self.bucket,
+            operation=operation,
+        )
+        if error_code in {"XMinioStorageFull", "InsufficientStorage"}:
+            raise ServiceUnavailableError(
+                "Object storage is full. Free disk space on the storage server and try again."
+            ) from exc
+        if error_code in {"InvalidAccessKeyId", "SignatureDoesNotMatch", "AccessDenied"}:
+            raise ServiceUnavailableError(
+                "Object storage authentication failed. Check S3/MinIO credentials."
+            ) from exc
+        detail = f" ({error_code})" if error_code else ""
+        raise ServiceUnavailableError(f"Object storage request failed{detail}.") from exc
+
+    def _translate_transport_error(self, exc: BotoCoreError) -> NoReturn:
+        logger.error("s3_transport_error", error=str(exc))
+        raise ServiceUnavailableError("Object storage is unreachable.") from exc
+
     def _call_sync(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
         """Invoke boto3 directly, mapping its errors the way `_call` does.
 
@@ -318,27 +348,29 @@ class S3ObjectStorage(ObjectStorage):
         try:
             return fn(*args, **kwargs)
         except ClientError as exc:
-            error_code = exc.response.get("Error", {}).get("Code", "")
-            if error_code in {"NoSuchKey", "NoSuchUpload", "404", "NotFound"}:
-                raise NotFoundError("Object not found in storage.") from exc
-            logger.error("s3_client_error", code=error_code)
-            raise ServiceUnavailableError("Object storage request failed.") from exc
+            self._translate_client_error(exc, getattr(fn, "__name__", "s3_call"))
         except BotoCoreError as exc:
-            logger.error("s3_transport_error", error=str(exc))
-            raise ServiceUnavailableError("Object storage is unreachable.") from exc
+            self._translate_transport_error(exc)
 
     async def _call(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
         try:
             return await anyio.to_thread.run_sync(lambda: fn(*args, **kwargs))
         except ClientError as exc:
-            error_code = exc.response.get("Error", {}).get("Code", "")
-            if error_code in {"NoSuchKey", "NoSuchUpload", "404", "NotFound"}:
-                raise NotFoundError("Object not found in storage.") from exc
-            logger.error("s3_client_error", code=error_code)
-            raise ServiceUnavailableError("Object storage request failed.") from exc
+            self._translate_client_error(exc, getattr(fn, "__name__", "s3_call"))
         except BotoCoreError as exc:
-            logger.error("s3_transport_error", error=str(exc))
-            raise ServiceUnavailableError("Object storage is unreachable.") from exc
+            self._translate_transport_error(exc)
+
+    async def _call_with_bucket_retry(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return await anyio.to_thread.run_sync(lambda: fn(*args, **kwargs))
+        except ClientError as exc:
+            error_code = str(exc.response.get("Error", {}).get("Code", ""))
+            if error_code == "NoSuchBucket":
+                await self.ensure_bucket()
+                return await self._call(fn, *args, **kwargs)
+            self._translate_client_error(exc, getattr(fn, "__name__", "s3_call"))
+        except BotoCoreError as exc:
+            self._translate_transport_error(exc)
 
     async def put(
         self,
@@ -356,7 +388,7 @@ class S3ObjectStorage(ObjectStorage):
         }
         if metadata:
             kwargs["Metadata"] = metadata
-        result = await self._call(self.client.put_object, **kwargs)
+        result = await self._call_with_bucket_retry(self.client.put_object, **kwargs)
         size = len(data) if isinstance(data, bytes) else 0
         return StoredObject(key=key, size=size, content_type=content_type, etag=result.get("ETag"))
 
@@ -507,7 +539,7 @@ class S3ObjectStorage(ObjectStorage):
     async def upload_file(
         self, key: str, path: str, *, content_type: str = "application/octet-stream"
     ) -> None:
-        await self._call(
+        await self._call_with_bucket_retry(
             self.client.upload_file,
             path,
             self.bucket,
@@ -578,7 +610,7 @@ class S3ObjectStorage(ObjectStorage):
         return str(url)
 
     async def start_multipart_upload(self, key: str, *, content_type: str) -> str:
-        result = await self._call(
+        result = await self._call_with_bucket_retry(
             self.client.create_multipart_upload,
             Bucket=self.bucket,
             Key=key,

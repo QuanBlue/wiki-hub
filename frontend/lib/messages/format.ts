@@ -1,6 +1,37 @@
 import { formatSystemEvent } from "@/components/messages/messages-provider";
 import { formatRelative } from "@/lib/relative-time";
-import type { ChatConversation, ChatUser } from "@/types/api";
+import type { ChatConversation, ChatMessage, ChatUser } from "@/types/api";
+
+export const QUICK_EDIT_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Return the caller's newest non-deleted text message created within 5 minutes,
+ * or null when no recent editable message exists.
+ */
+export function findRecentEditableMessage(
+  messages: readonly ChatMessage[],
+  currentUserId: string | null | undefined,
+  nowMs = Date.now(),
+): ChatMessage | null {
+  if (!currentUserId) return null;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i]!;
+    if (
+      msg.sender_id !== currentUserId ||
+      msg.kind !== "text" ||
+      msg.deleted_at !== null ||
+      msg.poll ||
+      msg.body.trim().length === 0
+    ) {
+      continue;
+    }
+    const createdMs = new Date(msg.created_at).getTime();
+    return Number.isFinite(createdMs) && nowMs - createdMs <= QUICK_EDIT_WINDOW_MS
+      ? msg
+      : null;
+  }
+  return null;
+}
 
 export function formatPresenceLabel(
   user: ChatUser | null | undefined,

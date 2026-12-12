@@ -25,6 +25,8 @@ import {
   uploadGroupAvatar,
 } from "@/lib/messages/api";
 import {
+  QUICK_EDIT_WINDOW_MS,
+  findRecentEditableMessage,
   formatConversationPreview,
   formatPresenceLabel,
 } from "@/lib/messages/format";
@@ -432,6 +434,99 @@ describe("lib/messages/format.ts", () => {
     } finally {
       splitSpy.mockRestore();
     }
+  });
+
+  it("finds the most recent editable own text message within the 5-minute window", () => {
+    const nowMs = new Date("2026-12-12T10:10:00Z").getTime();
+    const within = new Date(nowMs - QUICK_EDIT_WINDOW_MS).toISOString();
+    const expired = new Date(nowMs - QUICK_EDIT_WINDOW_MS - 1).toISOString();
+
+    expect(findRecentEditableMessage([], null, nowMs)).toBeNull();
+    expect(findRecentEditableMessage([], "u1", nowMs)).toBeNull();
+
+    const target = makeMessage({
+      id: "m-own-ok",
+      sender_id: "u1",
+      body: "First draft",
+      created_at: within,
+    });
+    const skipped = [
+      target,
+      makeMessage({
+        id: "m-blank-img",
+        sender_id: "u1",
+        body: "   ",
+        created_at: new Date(nowMs - 5_000).toISOString(),
+      }),
+      makeMessage({
+        id: "m-poll",
+        sender_id: "u1",
+        body: "Vote",
+        poll: {
+          id: "poll-1",
+          question: "Q",
+          allow_multiple: false,
+          allow_add_options: false,
+          is_closed: false,
+          closed_at: null,
+          total_votes: 0,
+          total_voters: 0,
+          options: [],
+        },
+        created_at: new Date(nowMs - 4_000).toISOString(),
+      }),
+      makeMessage({
+        id: "m-del",
+        sender_id: "u1",
+        body: "Removed",
+        deleted_at: within,
+        created_at: new Date(nowMs - 3_000).toISOString(),
+      }),
+      makeMessage({
+        id: "m-sys",
+        sender_id: "u1",
+        kind: "system",
+        body: "sys",
+        created_at: new Date(nowMs - 2_000).toISOString(),
+      }),
+      makeMessage({
+        id: "m-other",
+        sender_id: "u2",
+        body: "Other user",
+        created_at: new Date(nowMs - 1_000).toISOString(),
+      }),
+    ];
+    expect(findRecentEditableMessage(skipped, "u1", nowMs)?.id).toBe("m-own-ok");
+
+    expect(
+      findRecentEditableMessage(
+        [
+          makeMessage({
+            id: "m-old",
+            sender_id: "u1",
+            body: "Too old",
+            created_at: expired,
+          }),
+        ],
+        "u1",
+        nowMs,
+      ),
+    ).toBeNull();
+
+    expect(
+      findRecentEditableMessage(
+        [
+          makeMessage({
+            id: "m-bad-date",
+            sender_id: "u1",
+            body: "Bad date",
+            created_at: "not-a-date",
+          }),
+        ],
+        "u1",
+        nowMs,
+      ),
+    ).toBeNull();
   });
 });
 
