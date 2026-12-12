@@ -1,0 +1,39 @@
+# WikiHub
+
+> Open-source, self-hosted alternative to Confluence and Notion (Apache-2.0, v0.3.7). Spaces, nested page trees, real-time Yjs collaborative editing, 1-step Confluence migration, granular RBAC, built-in team messaging, offline exports, and an optional BYO/Ollama AI assistant on Docker Compose or Kubernetes.
+
+WikiHub is built with Python 3.12 (FastAPI, WebSockets, pycrdt), Next.js 16 (React 19, Tiptap 3, Yjs), PostgreSQL 16 (pgvector), Redis 7, and S3/MinIO. It has no per-seat pricing, no vendor lock-in, and zero runtime telemetry.
+
+## Website Pages
+
+- [WikiHub Home (English)](https://wikihub.thanhquan.dev/): Product overview, interactive feature tour, Docker quick start, comparison summary, and FAQ.
+- [WikiHub Trang Chủ (Tiếng Việt)](https://wikihub.thanhquan.dev/vi/): Full Vietnamese product overview, feature tour, installation guide, and FAQ.
+- [Confluence Alternative](https://wikihub.thanhquan.dev/confluence-alternative/): Guide to migrating off Atlassian Confluence Server, Data Center, or Cloud with 1-step XML/HTML space import, unsupported-macro reports, RBAC, ONLYOFFICE editing, and cost comparison.
+- [Notion Alternative](https://wikihub.thanhquan.dev/notion-alternative/): Guide for teams moving off Notion SaaS to a self-hosted workspace with Tiptap 3 `/` slash commands, 18 EN/VI templates, Yjs co-editing, offline Markdown/HTML/PDF/Word exports, and optional Ollama AI.
+- [Wiki Comparison](https://wikihub.thanhquan.dev/compare/): Objective 5-way comparison of WikiHub vs Confluence, Notion, Outline, and BookStack with transparent "When to choose each" guidance.
+
+## Key Capabilities (v0.3.7)
+
+- **Real-time collaborative editing**: Yjs CRDT over WebSockets and Redis Pub/Sub with synced titles and rich-text bodies, separate `Viewing` and `Editing` presence badges, persistent last-known peer cursors, Jump to cursor, per-user **Discard my edits**, and shared live drafts published with co-author attribution.
+- **Rich writing & organization**: Open or Restricted Spaces, arbitrarily nested page trees, Tiptap 3 WYSIWYG with `/` slash commands, tables with sticky headers and format painter, Mermaid `/diagram`, 18 built-in EN/VI templates, `:present` slide decks, embedded ONLYOFFICE `.docx`/`.xlsx`/`.pptx` editing, and immutable revision history with visual diffs.
+- **Confluence migration & document portability**: 1-step Confluence XML/HTML space import with live progress and an unsupported-macro transparency report; batch import for Word, PDF, Excel, CSV, HTML, Markdown, EPUB, ODT, RTF, and shared Google Docs/Sheets; offline export to Markdown/HTML ZIP, PDF, Word, or Confluence Data Center XML.
+- **Built-in real-time team chat**: 1-on-1 and group rooms across top-bar popover, floating mini dock, and `/messages` workspace — with Markdown & syntax-highlighted code blocks, `Media` / `Files` / `Shared links` tabs, `@all`/`@everyone` group mentions, `ArrowUp` 5-minute quick-edit, polls, searchable emoji picker, Wiki page Quick View, and 26 synced conversation themes across 4 categories (Classic, Nature & Mood, Vibrant & Pride, Festivals & Seasons) with modal live preview and themed composer bar.
+- **Access control & security**: Space/page RBAC with inheritance toggles and Effective Permissions view, Argon2id passwords, rotating refresh JWTs, TOTP 2FA with recovery codes and SMTP email OTP fallback, audit logs, audited admin impersonation, magic-byte upload validation, and hardened WebSocket/SSE security.
+- **Optional AI assistant & RAG**: Connect any OpenAI-compatible endpoint or UI-managed self-hosted Ollama for cited Ask AI, streaming multi-turn chat, TL;DR summaries, Create page with AI, hybrid semantic search, and knowledge graph health checks. Works 100% air-gapped with zero overhead when disabled.
+
+## Deployment
+
+- **Docker Compose (local / quick start)**:
+  `git clone https://github.com/QuanBlue/wiki-hub.git && cd wiki-hub && ./scripts/run.sh`
+- **Production Docker images (GHCR)**:
+  `ghcr.io/quanblue/wiki-hub-backend:0.3.7` and `ghcr.io/quanblue/wiki-hub-frontend:0.3.7` via `docker-compose.release.yml`.
+- **Kubernetes Helm Chart**:
+  `helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.7 -n wikihub --create-namespace`
+
+## Documentation & Links
+
+- [GitHub Repository](https://github.com/QuanBlue/wiki-hub): Source code, releases, and issue tracker (Apache-2.0).
+- [GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki): Installation, Backup & Migration, Permissions, AI Assistant & RAG, and Comparison docs.
+- [Vietnamese Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu): Hướng dẫn sử dụng và triển khai bằng Tiếng Việt.
+- [Artifact Hub Helm Chart](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub): Official Kubernetes Helm chart package.
+- [Demo & Screenshots](https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo): Live production screenshots and feature walkthrough.

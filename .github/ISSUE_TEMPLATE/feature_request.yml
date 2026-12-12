@@ -1,0 +1,37 @@
+name: Feature Request
+description: Suggest a new feature or improvement for WikiHub
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / Problem
+      description: Describe the workflow or problem you are trying to solve.
+      placeholder: As a team admin / editor, I want to...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working in WikiHub.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative approaches you have considered.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Add mockups, links, or examples from your documentation workflow.
+    validations:
+      required: false

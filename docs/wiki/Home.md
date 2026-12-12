@@ -13,15 +13,15 @@
 <a href="https://github.com/QuanBlue/wiki-hub/actions/workflows/release-images.yml"><img src="https://github.com/QuanBlue/wiki-hub/actions/workflows/release-images.yml/badge.svg?branch=master" alt="Release images workflow"></a>
 </p>
 
-<p><b>English</b> &nbsp;·&nbsp; <a href="VI-Trang-Chu"><b>Tiếng Việt</b></a></p>
+<p><b>English</b> &nbsp;·&nbsp; <a href="VI-Trang-Chu"><b>Tiếng Việt</b></a> &nbsp;·&nbsp; <a href="https://wikihub.thanhquan.dev/"><b>Website</b></a></p>
 
-<p><a href="Features"><b>Features</b></a> &nbsp;·&nbsp; <a href="Getting-Started"><b>Quick Start</b></a> &nbsp;·&nbsp; <a href="Installation"><b>Install (Docker &amp; Helm)</b></a> &nbsp;·&nbsp; <a href="Configuration"><b>Configure</b></a> &nbsp;·&nbsp; <a href="AI-Assistant-and-RAG"><b>AI &amp; RAG</b></a> &nbsp;·&nbsp; <a href="Permissions-and-Security"><b>Security</b></a></p>
+<p><a href="Features"><b>Features</b></a> &nbsp;·&nbsp; <a href="Comparison"><b>Comparison</b></a> &nbsp;·&nbsp; <a href="FAQ"><b>FAQ</b></a> &nbsp;·&nbsp; <a href="Getting-Started"><b>Quick Start</b></a> &nbsp;·&nbsp; <a href="Installation"><b>Install (Docker &amp; Helm)</b></a> &nbsp;·&nbsp; <a href="Configuration"><b>Configure</b></a> &nbsp;·&nbsp; <a href="AI-Assistant-and-RAG"><b>AI &amp; RAG</b></a> &nbsp;·&nbsp; <a href="Permissions-and-Security"><b>Security</b></a></p>
 
 <img src="images/demo-editor.gif" alt="WikiHub demo: sign in, open a space and page, edit with the slash menu, and save" width="800">
 
 </div>
 
-WikiHub is a modular, self-hosted documentation platform built with Python (FastAPI, WebSockets, `pycrdt`), Next.js 16 (`Yjs`), PostgreSQL (`pgvector`), Redis (`arq`), and S3/MinIO. Your team's knowledge stays on your own infrastructure with no per-seat licensing or vendor lock-in.
+WikiHub is a modular, self-hosted documentation platform built with Python (FastAPI, WebSockets, `pycrdt`), Next.js 16 (`Yjs`), PostgreSQL (`pgvector`), Redis (`arq`), and S3/MinIO. Your team's knowledge stays on your own infrastructure with no per-seat licensing or vendor lock-in. Visit the [WikiHub website](https://wikihub.thanhquan.dev/) or explore the [Confluence alternative](https://wikihub.thanhquan.dev/confluence-alternative/) and [Notion alternative](https://wikihub.thanhquan.dev/notion-alternative/) overviews to see how teams deploy it.
 
 ## Why WikiHub
 
@@ -33,7 +33,7 @@ Nested page trees with drag-and-drop moves, 18 built-in EN/VI templates, favorit
 </td>
 <td width="33%" valign="top">
 <h4>Real-Time Co-Editing &amp; History</h4>
-Yjs CRDT collaborative editing with live colour-coded cursors, Jump to cursor, shared live drafts → Publish with co-author tracking, Tiptap 3 WYSIWYG, and append-only revisions.
+Yjs CRDT collaborative editing with separate <code>Viewing</code> &amp; <code>Editing</code> presence badges, persistent last-known peer cursors, Jump to cursor, per-user <strong>Discard my edits</strong>, shared live drafts → Publish with co-author tracking, Tiptap 3 WYSIWYG, and append-only revisions.
 </td>
 <td width="33%" valign="top">
 <h4>First-class Confluence Migration</h4>
@@ -57,7 +57,7 @@ One-command Docker Compose, prebuilt GHCR images, or the Kubernetes Helm chart o
 <tr>
 <td width="33%" valign="top">
 <h4>Real-Time Team Messaging</h4>
-1-on-1 and group chat from the top bar, floating dock, or <code>/messages</code> — with polls, full searchable emoji picker, in-chat Wiki quick view, <code>@mentions</code>, OS desktop alerts, and 14 flat SVG themes.
+1-on-1 and group chat from the top bar, floating dock, or <code>/messages</code> — with Markdown &amp; syntax-highlighted code blocks, polls, <strong>Shared links</strong> tab alongside Media and Files, <code>@all</code> / <code>@everyone</code> mentions, <code>ArrowUp</code> quick edit (5-min window), in-chat Wiki quick view, and <strong>26 synced conversation themes</strong>.
 </td>
 <td width="33%" valign="top">
 <h4>Search, Knowledge Graph &amp; Slides</h4>
@@ -90,7 +90,7 @@ Instant EN/VI switching, custom colour palettes &amp; logos, editable sign-in pa
 </td>
 <td width="50%" align="center" valign="top">
 <img src="images/screenshot-messages.png" alt="Real-time team messaging workspace"><br>
-<em>Team messaging with polls, Wiki cards &amp; flat SVG themes</em>
+<em>Team messaging with polls, Markdown code blocks, Wiki cards &amp; 26 synced themes</em>
 </td>
 </tr>
 <tr>
@@ -110,6 +110,8 @@ Instant EN/VI switching, custom colour palettes &amp; logos, editable sign-in pa
 | I want to | English | Tiếng Việt |
 |---|---|---|
 | Explore every feature | [Features](Features) | [Trang chủ](VI-Trang-Chu) |
+| Compare WikiHub vs Confluence, Notion, Outline &amp; BookStack | [Comparison](Comparison) · [Web guide](https://wikihub.thanhquan.dev/compare/) | [So sánh đối thủ](VI-So-Sanh) |
+| Read common deployment, migration &amp; security answers | [FAQ](FAQ) | [Câu hỏi thường gặp](VI-Cau-Hoi-Thuong-Gap) |
 | Collaborate in real time on Wiki pages | [Real-Time Collaborative Editing](Features#real-time-collaborative-editing) | [Spaces &amp; Cộng tác trên trang](VI-Huong-Dan-Su-Dung#spaces--cộng-tác-trên-trang) |
 | Use real-time 1-on-1 &amp; group messaging | [Real-Time Team Messaging](Features#real-time-team-messaging) | [Nhắn tin trực tiếp &amp; Nhóm chat](VI-Huong-Dan-Su-Dung#nhắn-tin-trực-tiếp--nhóm-chat) |
 | Run WikiHub locally in 2 minutes | [Getting Started](Getting-Started) | [Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung) |

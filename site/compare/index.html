@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WikiHub vs Confluence, Notion, Outline &amp; BookStack | Compare</title>
+<meta name="description" content="Objective comparison of WikiHub vs Confluence, Notion, Outline &amp; BookStack across license, self-hosting, Yjs co-editing, RBAC, team chat, AI &amp; migration.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/compare/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/compare/">
+<meta property="og:title" content="WikiHub vs Confluence, Notion, Outline &amp; BookStack | Compare">
+<meta property="og:description" content="Objective comparison of WikiHub vs Confluence, Notion, Outline &amp; BookStack across license, self-hosting, Yjs co-editing, RBAC, team chat, AI &amp; migration.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="WikiHub vs Confluence, Notion, Outline and BookStack comparison">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="WikiHub vs Confluence, Notion, Outline &amp; BookStack | Compare">
+<meta name="twitter:description" content="Objective comparison of WikiHub vs Confluence, Notion, Outline &amp; BookStack across license, self-hosting, Yjs co-editing, RBAC, team chat, AI &amp; migration.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="WikiHub vs Confluence, Notion, Outline and BookStack comparison">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/seo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://wikihub.thanhquan.dev/compare/#webpage",
+      "url": "https://wikihub.thanhquan.dev/compare/",
+      "name": "WikiHub vs Confluence, Notion, Outline & BookStack | Compare",
+      "description": "Objective comparison of WikiHub vs Confluence, Notion, Outline & BookStack across license, self-hosting, Yjs co-editing, RBAC, team chat, AI & migration.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://wikihub.thanhquan.dev/#website",
+        "url": "https://wikihub.thanhquan.dev/",
+        "name": "WikiHub"
+      },
+      "breadcrumb": { "@id": "https://wikihub.thanhquan.dev/compare/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://wikihub.thanhquan.dev/compare/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://wikihub.thanhquan.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Compare",
+          "item": "https://wikihub.thanhquan.dev/compare/"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Self-Hosted Team Wiki",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.7",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://wikihub.thanhquan.dev/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
+      "inLanguage": ["en", "vi"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/compare/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How is WikiHub different from Outline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub is permissively licensed under Apache-2.0 rather than BSL 1.1, and includes built-in 1-step Confluence XML/HTML migration with macro reports, embedded ONLYOFFICE editing, real-time team chat with 26 synced themes, a knowledge graph, and optional BYO/Ollama AI out of the box."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How is WikiHub different from BookStack?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "BookStack uses a fixed three-level Shelf -> Book -> Chapter/Page structure with single-editor locking. WikiHub supports arbitrarily nested page trees inside Spaces, simultaneous multi-user Yjs CRDT co-editing with live cursors, built-in real-time team chat, Confluence XML/HTML import, and optional cited AI search."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "When should a team still choose Confluence or Notion over WikiHub?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Choose Confluence if your workflows rely heavily on paid Atlassian Marketplace apps or deep Jira Cloud macros. Choose Notion if you need customizable relational databases, Kanban boards, and prefer managed cloud SaaS over operating your own Docker or Kubernetes stack."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does WikiHub gate SSO, 2FA, permissions, or audit logs behind an enterprise tier?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Every feature in WikiHub — including space and page RBAC, Effective Permissions, TOTP 2FA with email OTP fallback, audit logs, Yjs collaborative editing, Confluence migration, ONLYOFFICE integration, and team chat — ships in the single Apache-2.0 release."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where can I read an even deeper technical comparison?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "You can read the Confluence and Notion migration guides on this site or open the detailed Comparison page on the WikiHub GitHub Wiki for architecture and deployment specifics."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Primary navigation">
+      <a href="/">Home</a>
+      <a href="/confluence-alternative/">Confluence Alternative</a>
+      <a href="/notion-alternative/">Notion Alternative</a>
+      <a href="/compare/" aria-current="page">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Language">
+        <a href="/" lang="en">EN</a>
+        <a href="/vi/" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub on GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span aria-current="page">Compare</span>
+      </nav>
+      <span class="label">Objective comparison · v0.3.7</span>
+      <h1>WikiHub vs <em>Confluence, Notion, Outline</em> &amp; BookStack.</h1>
+      <p class="lead">Every team documentation tool makes different architectural trade-offs. Here is a transparent 5-way breakdown covering licensing, self-hosting, real-time co-editing, permissions, team chat, migration, and when each option is genuinely the best choice.</p>
+      <div class="actions">
+        <a class="btn primary" href="#matrix">Jump to comparison table <span class="arr">→</span></a>
+        <a class="btn" href="#choose">When to choose each</a>
+        <a class="btn" href="https://github.com/QuanBlue/wiki-hub/wiki/Comparison">GitHub Wiki comparison</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="matrix">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Feature matrix</span>
+        <h2>Side-by-side comparison across 12 key dimensions.</h2>
+        <p>Focused on capabilities that matter most when running an internal engineering or company knowledge base.</p>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl wide">
+          <thead>
+            <tr>
+              <th scope="col">Capability</th>
+              <th scope="col" class="us">WikiHub (v0.3.7)</th>
+              <th scope="col">Confluence</th>
+              <th scope="col">Notion</th>
+              <th scope="col">Outline</th>
+              <th scope="col">BookStack</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>License</td>
+              <td class="us">Apache-2.0 (OSI)</td>
+              <td>Proprietary</td>
+              <td>Proprietary</td>
+              <td>BSL 1.1 (source-available)</td>
+              <td>MIT (OSI)</td>
+            </tr>
+            <tr>
+              <td>Self-hosting</td>
+              <td class="us">Docker Compose &amp; K8s Helm</td>
+              <td>Data Center only (paid tier)</td>
+              <td>Cloud SaaS only</td>
+              <td>Docker (requires external IdP)</td>
+              <td>Docker / PHP &amp; MySQL</td>
+            </tr>
+            <tr>
+              <td>Per-seat pricing</td>
+              <td class="us">None ($0)</td>
+              <td>Paid per seat / tier</td>
+              <td>Paid per seat</td>
+              <td>Free self-host / Enterprise paid</td>
+              <td>None ($0)</td>
+            </tr>
+            <tr>
+              <td>Real-time co-editing</td>
+              <td class="us">Yjs CRDT, Viewing/Editing badges, per-user Discard</td>
+              <td>Yes</td>
+              <td>Yes</td>
+              <td>Yes</td>
+              <td>No (single-editor lock)</td>
+            </tr>
+            <tr>
+              <td>Page hierarchy</td>
+              <td class="us">Spaces + arbitrarily nested trees</td>
+              <td>Spaces + nested pages</td>
+              <td>Workspace + nested pages</td>
+              <td>Collections + nested docs</td>
+              <td>Fixed Shelf → Book → Chapter/Page</td>
+            </tr>
+            <tr>
+              <td>Confluence XML/HTML import</td>
+              <td class="us">Built-in 1-step + macro report</td>
+              <td>Native</td>
+              <td>Cloud importer</td>
+              <td>Markdown / basic imports</td>
+              <td>No native XML importer</td>
+            </tr>
+            <tr>
+              <td>Built-in team chat &amp; polls</td>
+              <td class="us">Yes (1-on-1, groups, Markdown code, Shared links, @all, 26 themes)</td>
+              <td>No</td>
+              <td>No</td>
+              <td>No</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>Permissions &amp; RBAC</td>
+              <td class="us">Space + page allow-lists + Effective Permissions</td>
+              <td>Space + page restrictions</td>
+              <td>Varies by plan</td>
+              <td>Collection &amp; group roles</td>
+              <td>Role + item permissions</td>
+            </tr>
+            <tr>
+              <td>Office file editing</td>
+              <td class="us">Embedded ONLYOFFICE (.docx/.xlsx/.pptx)</td>
+              <td>Marketplace apps</td>
+              <td>Embeds only</td>
+              <td>Attachments / embeds</td>
+              <td>Attachments only</td>
+            </tr>
+            <tr>
+              <td>AI &amp; RAG assistant</td>
+              <td class="us">Optional BYO OpenAI-compatible + Ollama</td>
+              <td>Atlassian AI / Rovo (paid)</td>
+              <td>Notion AI (paid add-on)</td>
+              <td>External / none built-in</td>
+              <td>None built-in</td>
+            </tr>
+            <tr>
+              <td>Knowledge graph &amp; content health</td>
+              <td class="us">Built-in Page map, stale/orphan checks</td>
+              <td>Analytics on higher plans</td>
+              <td>Backlinks only</td>
+              <td>Backlinks only</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>Offline &amp; open export</td>
+              <td class="us">MD/HTML ZIP, PDF, Word, Confluence XML</td>
+              <td>XML / HTML / PDF / Word</td>
+              <td>MD / HTML / PDF</td>
+              <td>Markdown / HTML / JSON</td>
+              <td>HTML / PDF / Markdown</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="choose">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Honest guidance</span>
+        <h2>When to choose each platform.</h2>
+        <p>No single tool wins every scenario. Pick the tool whose strengths match how your team actually works.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <span class="n">01 · WIKIHUB</span>
+          <h3>Choose WikiHub when…</h3>
+          <ul>
+            <li>You want a true OSI open-source (<strong>Apache-2.0</strong>) self-hosted wiki with zero per-seat fees or gated enterprise tiers.</li>
+            <li>You are migrating off Confluence and need 1-step XML/HTML import with transparent unsupported-macro reporting.</li>
+            <li>You want real-time Yjs co-editing, granular RBAC with Effective Permissions, embedded ONLYOFFICE editing, and built-in team chat in one Docker or Kubernetes deployment.</li>
+            <li>You need English &amp; Tiếng Việt support or optional air-gapped BYO/Ollama AI.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="n">02 · CONFLUENCE</span>
+          <h3>Choose Confluence when…</h3>
+          <ul>
+            <li>Your organization is deeply invested in the Atlassian Marketplace ecosystem and depends on proprietary Jira macros or compliance plugins.</li>
+            <li>You prefer paying Atlassian to operate Confluence Cloud or already maintain a licensed Data Center footprint.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="n">03 · NOTION</span>
+          <h3>Choose Notion when…</h3>
+          <ul>
+            <li>Your team relies heavily on customizable relational databases, Kanban boards, sprint trackers, and lightweight CRM views alongside docs.</li>
+            <li>You have no data-residency or self-hosting requirement and prefer a managed multi-tenant SaaS workspace.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="n">04 · OUTLINE</span>
+          <h3>Choose Outline when…</h3>
+          <ul>
+            <li>You want a minimalist, Markdown-first self-hosted knowledge base integrated with an existing OIDC/SAML identity provider.</li>
+            <li>BSL 1.1 licensing fits your legal policy and you do not need Confluence XML migration, embedded ONLYOFFICE, or built-in team chat.</li>
+          </ul>
+        </div>
+        <div class="card" style="grid-column: 1 / -1">
+          <span class="n">05 · BOOKSTACK</span>
+          <h3>Choose BookStack when…</h3>
+          <ul>
+            <li>You want a super lightweight, battle-tested PHP/MySQL wiki on modest hardware with an intuitive physical-library metaphor (Shelves → Books → Chapters → Pages).</li>
+            <li>Your team edits pages sequentially and does not need simultaneous real-time multi-user co-editing, built-in team chat, or AI RAG search.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">FAQ</span>
+        <h2>Common comparison questions.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>How is WikiHub different from Outline?</summary>
+          <div class="faq-body"><p>WikiHub is permissively licensed under Apache-2.0 rather than BSL 1.1, and includes built-in 1-step Confluence XML/HTML migration with macro reports, embedded ONLYOFFICE editing, real-time team chat with 26 synced themes, a knowledge graph, and optional BYO/Ollama AI out of the box.</p></div>
+        </details>
+        <details class="faq">
+          <summary>How is WikiHub different from BookStack?</summary>
+          <div class="faq-body"><p>BookStack uses a fixed three-level Shelf -&gt; Book -&gt; Chapter/Page structure with single-editor locking. WikiHub supports arbitrarily nested page trees inside Spaces, simultaneous multi-user Yjs CRDT co-editing with live cursors, built-in real-time team chat, Confluence XML/HTML import, and optional cited AI search.</p></div>
+        </details>
+        <details class="faq">
+          <summary>When should a team still choose Confluence or Notion over WikiHub?</summary>
+          <div class="faq-body"><p>Choose Confluence if your workflows rely heavily on paid Atlassian Marketplace apps or deep Jira Cloud macros. Choose Notion if you need customizable relational databases, Kanban boards, and prefer managed cloud SaaS over operating your own Docker or Kubernetes stack.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Does WikiHub gate SSO, 2FA, permissions, or audit logs behind an enterprise tier?</summary>
+          <div class="faq-body"><p>No. Every feature in WikiHub — including space and page RBAC, Effective Permissions, TOTP 2FA with email OTP fallback, audit logs, Yjs collaborative editing, Confluence migration, ONLYOFFICE integration, and team chat — ships in the single Apache-2.0 release.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Where can I read an even deeper technical comparison?</summary>
+          <div class="faq-body"><p>You can read the Confluence and Notion migration guides on this site or open the detailed Comparison page on the WikiHub GitHub Wiki for architecture and deployment specifics.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="grid-3" style="margin-bottom:36px">
+        <a class="card-link" href="/confluence-alternative/">
+          <span class="label">Deep dive</span>
+          <h3>Confluence Alternative Guide</h3>
+          <p>Migration workflow, unsupported-macro report, RBAC parity, ONLYOFFICE, and cost breakdown.</p>
+          <span class="go">Read Confluence guide →</span>
+        </a>
+        <a class="card-link" href="/notion-alternative/">
+          <span class="label">Deep dive</span>
+          <h3>Notion Alternative Guide</h3>
+          <p>Tiptap 3 slash commands, 18 EN/VI templates, Yjs co-editing, offline export, and Ollama AI.</p>
+          <span class="go">Read Notion guide →</span>
+        </a>
+        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/Comparison">
+          <span class="label">GitHub Wiki</span>
+          <h3>Extended Technical Comparison</h3>
+          <p>Detailed notes on architecture, storage, deployment topologies, and community feedback.</p>
+          <span class="go">Open Wiki Comparison →</span>
+        </a>
+      </div>
+
+      <div class="panel dots-bg">
+        <h2>Try WikiHub locally in 3 commands.</h2>
+        <p>Free, Apache-2.0 open source, and ready to test on Docker Compose or Kubernetes Helm.</p>
+        <div class="actions">
+          <a class="btn primary" href="/#start">Docker quick start <span class="arr">→</span></a>
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/vi/" lang="vi">Tiếng Việt</a>
+      <a href="/confluence-alternative/">Confluence Alternative</a>
+      <a href="/notion-alternative/">Notion Alternative</a>
+      <a href="/compare/" aria-current="page">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " stars"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+})();
+</script>
+</body>
+</html>

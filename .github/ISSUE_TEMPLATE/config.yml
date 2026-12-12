@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Wiki (Documentation & FAQ)
+    url: https://github.com/QuanBlue/wiki-hub/wiki
+    about: Browse setup guides, feature walkthroughs, and frequently asked questions.
+  - name: Website, Comparison & Docs
+    url: https://wikihub.thanhquan.dev/
+    about: Explore WikiHub features, Confluence/Notion comparisons, and deployment guides.
+  - name: Report a Security Vulnerability
+    url: https://github.com/QuanBlue/wiki-hub/security/advisories/new
+    about: Privately report security issues instead of opening a public issue.

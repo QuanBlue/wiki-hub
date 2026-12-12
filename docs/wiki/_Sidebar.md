@@ -3,6 +3,8 @@
 **Overview**
 
 - [Features](Features)
+- [Comparison](Comparison)
+- [FAQ](FAQ)
 
 **Start**
 
@@ -21,12 +23,15 @@
 
 - [Development](Development)
 - [Releases](Releases)
+- [Website](https://wikihub.thanhquan.dev/)
 
 **Tiếng Việt**
 
 - [Trang chủ](VI-Trang-Chu)
 - [Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung)
 - [Quản trị & Triển khai](VI-Quan-Tri-va-Trien-Khai)
+- [So sánh đối thủ](VI-So-Sanh)
+- [Câu hỏi thường gặp](VI-Cau-Hoi-Thuong-Gap)
 
 ---
 

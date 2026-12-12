@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WikiHub — Wiki Nội Bộ Mã Nguồn Mở Thay Thế Confluence &amp; Notion</title>
+<meta name="description" content="Giải pháp wiki nội bộ mã nguồn mở tự host thay thế Confluence &amp; Notion (Apache-2.0). Đồng chỉnh sửa thời gian thực, nhập Confluence, chat nhóm &amp; AI.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/vi/">
+<link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/">
+<link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/">
+<link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/vi/">
+<meta property="og:title" content="WikiHub — Wiki Nội Bộ Mã Nguồn Mở Thay Thế Confluence &amp; Notion">
+<meta property="og:description" content="Giải pháp wiki nội bộ mã nguồn mở tự host thay thế Confluence &amp; Notion (Apache-2.0). Đồng chỉnh sửa thời gian thực, nhập Confluence, chat nhóm &amp; AI.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="WikiHub — giải pháp wiki nội bộ mã nguồn mở tự host thay thế Confluence và Notion">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="WikiHub — Wiki Nội Bộ Mã Nguồn Mở Thay Thế Confluence &amp; Notion">
+<meta name="twitter:description" content="Giải pháp wiki nội bộ mã nguồn mở tự host thay thế Confluence &amp; Notion (Apache-2.0). Đồng chỉnh sửa thời gian thực, nhập Confluence, chat nhóm &amp; AI.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="WikiHub — giải pháp wiki nội bộ mã nguồn mở tự host thay thế Confluence và Notion">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://wikihub.thanhquan.dev/vi/#website",
+      "url": "https://wikihub.thanhquan.dev/vi/",
+      "name": "WikiHub",
+      "description": "Giải pháp wiki nội bộ mã nguồn mở tự host thay thế Confluence & Notion (Apache-2.0). Đồng chỉnh sửa thời gian thực, nhập Confluence, chat nhóm & AI.",
+      "inLanguage": ["vi", "en"]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/vi/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Wiki Nội Bộ & Quản Trị Tri Thức",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.7",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "url": "https://wikihub.thanhquan.dev/vi/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
+      "inLanguage": ["en", "vi"],
+      "featureList": [
+        "Spaces và cây trang phân cấp không giới hạn độ sâu",
+        "Đồng chỉnh sửa thời gian thực Yjs CRDT với huy hiệu Đang xem/Đang sửa tách biệt và Hủy chỉnh sửa của tôi theo từng người",
+        "Nhập Space từ Confluence XML/HTML một bước kèm báo cáo macro chưa hỗ trợ",
+        "Nhắn tin nhóm thời gian thực tích hợp Markdown, khối mã nguồn, tab Liên kết đã chia sẻ, @all và 26 chủ đề đồng bộ",
+        "Phân quyền RBAC tới từng Space/trang kèm Quyền hiệu lực và bảo mật 2FA TOTP",
+        "Chỉnh sửa Office trực tiếp qua ONLYOFFICE và xuất ngoại tuyến Markdown, HTML, PDF, Word",
+        "Trợ lý AI tùy chọn kết nối API tương thích OpenAI hoặc Ollama tự host"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/vi/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "WikiHub có miễn phí và dùng được cho doanh nghiệp không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Có. WikiHub phát hành theo giấy phép mã nguồn mở Apache-2.0, hoàn toàn không tính phí theo người dùng, không giới hạn tài khoản và không khóa tính năng doanh nghiệp. Bạn có thể tự triển khai cho đội ngũ thương mại mọi quy mô trên máy chủ Docker hoặc cụm Kubernetes riêng."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Di chuyển dữ liệu từ Confluence sang WikiHub như thế nào?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Tải bản xuất Space định dạng XML hoặc HTML từ Confluence tại Quản trị -> Sao lưu. WikiHub tự động dựng lại Spaces, cây trang phân cấp, tệp đính kèm và định dạng kèm tiến độ trực tiếp, chuyển các macro chưa hỗ trợ thành hộp thông báo rõ ràng và xuất báo cáo minh bạch để không dữ liệu nào bị mất âm thầm."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Đồng chỉnh sửa thời gian thực trên WikiHub hoạt động ra sao?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub sử dụng Yjs CRDT trên FastAPI WebSockets và Redis Pub/Sub để đồng bộ đồng thời tiêu đề và nội dung Tiptap 3. Thành viên thấy rõ huy hiệu Đang xem và Đang sửa tách biệt, con trỏ đồng nghiệp bền bỉ kèm nút Nhảy tới con trỏ, tùy chọn Hủy chỉnh sửa của tôi chỉ hoàn tác phần sửa của riêng bạn, và bản nháp dùng chung ghi nhận đầy đủ đồng tác giả khi Xuất bản."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Tính năng nhắn tin nội bộ tích hợp sẵn gồm những gì?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub tích hợp chat 1-1 và chat nhóm thời gian thực ngay trên thanh đầu trang, khung chat nổi và không gian 3 cột /messages. Hệ thống hỗ trợ Markdown và khối mã nguồn tô màu cú pháp, 3 tab Ảnh, Tệp và Liên kết đã chia sẻ, nhắc cả nhóm bằng @all/@everyone, nhấn ArrowUp sửa nhanh tin nhắn trong 5 phút, bình chọn, thẻ xem nhanh trang Wiki và 26 chủ đề hội thoại đồng bộ qua 4 nhóm với xem trước trong hộp thoại cùng thanh nhập liệu theo chủ đề."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Có thể chạy WikiHub không cần AI hoặc trong mạng nội bộ cách ly (air-gapped) không?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Hoàn toàn được. Trợ lý AI là tùy chọn và không tiêu tốn RAM hay CPU khi chưa cấu hình. Toàn bộ phông chữ và tài nguyên đều tự host; khi cần AI trong mạng nội bộ, bạn có thể nối bất kỳ endpoint tương thích OpenAI riêng nào hoặc bật Ollama tự host quản lý ngay trên giao diện."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Triển khai WikiHub cho môi trường production bằng cách nào?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Để dùng thử nhanh, chỉ cần clone kho mã nguồn và chạy ./scripts/run.sh với Docker 24+ và Compose v2. Khi chạy production, hãy dùng docker-compose.release.yml cùng image dựng sẵn trên GHCR hoặc triển khai lên Kubernetes bằng Helm chart chính thức trên Artifact Hub."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --bg: #ffffff; --surface: #f6f7f9; --panel: #f3f5f8; --border: #e4e7ec; --border-strong: #cdd3dc;
+  --fg: #0f172a; --body: #374151; --muted: #5b6472; --faint: #7c8594;
+  --primary: #216fc0; --primary-hover: #1a5a9e; --primary-subtle: #eaf2fb;
+  --term: #111827; --max: 1180px; --ease: cubic-bezier(.22,.61,.36,1);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--body); font: 15.5px/1.65 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { color: var(--fg); font-weight: 500; letter-spacing: -.025em; }
+a { color: var(--primary); text-decoration: none; transition: color .15s, background-color .15s, border-color .15s; }
+a:hover { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 3px; }
+a:active { color: #14467d; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+img { max-width: 100%; height: auto; display: block; }
+code, kbd { font-family: var(--mono); font-size: .86em; }
+code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
+.label { display: inline-flex; align-items: center; gap: 8px; font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.label svg { width: 14px; height: 14px; color: var(--primary); }
+.dots-bg { background-image: radial-gradient(var(--border-strong) 1px, transparent 1.2px); background-size: 18px 18px; }
+
+/* top bar */
+header.bar { position: sticky; top: 0; z-index: 20; height: 60px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid transparent; transition: border-color .2s; }
+header.bar.scrolled { border-bottom-color: var(--border); }
+header.bar .wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 100%; gap: 20px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--fg); font-size: 15px; justify-self: start; padding: 4px 6px 4px 0; border-radius: 6px; }
+.brand:hover { color: var(--primary); text-decoration: none; }
+.brand:active { opacity: .85; }
+.brand img { width: 24px; height: 24px; }
+nav.links { display: flex; gap: 2px; align-items: center; }
+nav.links a { color: var(--body); font-size: 14px; padding: 6px 11px; border-radius: 6px; transition: color .15s, background-color .15s; white-space: nowrap; }
+nav.links a:hover { color: var(--fg); background: var(--surface); text-decoration: none; }
+nav.links a:active { background: var(--border); }
+.right { justify-self: end; display: flex; gap: 8px; align-items: center; }
+.lang-switch { display: inline-flex; align-items: center; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 12.5px; font-weight: 500; }
+.lang-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 8px; border-radius: 5px; color: var(--muted); text-decoration: none; transition: color .15s, background-color .15s; }
+.lang-switch a:hover { color: var(--fg); background: var(--bg); text-decoration: none; }
+.lang-switch a:active { background: var(--border); }
+.lang-switch a[aria-current="page"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(15 23 42 / .08); font-weight: 600; }
+@media (max-width: 960px) { nav.links { display: none; } header.bar .wrap { grid-template-columns: 1fr auto; } }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 7px; font-weight: 500; font-size: 14.5px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg); cursor: pointer; white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s; }
+.btn:hover { background: var(--surface); color: var(--fg); text-decoration: none; }
+.btn:active { background: var(--border); }
+.btn.primary { background: var(--fg); border-color: var(--fg); color: #fff; }
+.btn.primary:hover { background: #1e293b; border-color: #1e293b; color: #fff; }
+.btn.primary:active { background: #334155; }
+.btn.sm { height: 34px; padding: 0 12px; font-size: 13.5px; }
+.btn svg { width: 16px; height: 16px; }
+.btn .arr { transition: transform .2s var(--ease); }
+.btn:hover .arr { transform: translateX(3px); }
+.gh { gap: 12px; }
+.gh .gh-label { display: inline-flex; align-items: center; gap: 8px; }
+.gh .stars { display: inline-flex; align-items: center; gap: 5px; align-self: stretch; margin: 9px 0; padding-left: 12px; border-left: 1px solid var(--border-strong);
+  color: var(--muted); font-size: .92em; font-variant-numeric: tabular-nums; transition: color .15s; }
+.gh.sm .stars { margin: 8px 0; }
+.gh:hover .stars { color: var(--fg); }
+.gh .stars svg { width: 13px; height: 13px; flex: none; }
+.gh .stars[hidden] { display: none; }
+.btn.primary .stars { border-left-color: rgb(255 255 255 / .28); color: rgb(255 255 255 / .78); }
+.btn.primary:hover .stars { color: #fff; }
+
+/* hero */
+.hero { position: relative; display: flex; align-items: center; min-height: min(calc(100vh - 60px - 78px), 700px); padding: 32px 0 40px; isolation: isolate; }
+.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(#c9d1dd 1px, transparent 1.3px); background-size: 20px 20px;
+  mask-image: radial-gradient(ellipse 75% 70% at 70% 45%, #000 10%, transparent 72%); -webkit-mask-image: radial-gradient(ellipse 75% 70% at 70% 45%, #000 10%, transparent 72%); opacity: .8; }
+.hero > .wrap { width: 100%; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: clamp(20px, 4.5vw, 56px); align-items: center; }
+@media (max-width: 720px) {
+  .hero { min-height: 0; padding: 48px 0 40px; }
+  .hero-grid { grid-template-columns: 1fr; gap: 36px; text-align: center; justify-items: center; }
+  .hero .label { justify-content: center; }
+  .hero p.lead { margin-left: auto; margin-right: auto; }
+  .hero .actions, .meta { justify-content: center; }
+  .showcase { width: 100%; }
+}
+h1 { font-size: clamp(28px, 4.2vw, 52px); line-height: 1.1; margin: 18px 0 0; letter-spacing: -.03em; font-weight: 500; }
+h1 .ln { display: block; overflow: hidden; padding-bottom: .08em; }
+h1 .ln > span { display: block; transform: translateY(105%); animation: up .9s var(--ease) forwards; animation-delay: calc(var(--i) * 110ms + 100ms); }
+h1 em { font-style: normal; color: var(--primary); }
+@keyframes up { to { transform: none; } }
+.hero p.lead { font-size: clamp(15px, 1.65vw, 17px); color: var(--body); margin: 20px 0 26px; max-width: 46ch; }
+.hero .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.fade { opacity: 0; animation: fade .8s var(--ease) forwards; animation-delay: var(--d, 0ms); }
+@keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.meta span { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 13px; color: var(--muted); }
+.meta svg { width: 13px; height: 13px; color: var(--primary); }
+
+/* product frame */
+.frame { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); overflow: hidden;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 18px 40px -16px rgb(15 23 42 / .18); }
+.frame-bar { position: relative; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--border); background: linear-gradient(#ffffff, #f1f3f6); }
+.frame-bar i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.frame-bar i:nth-child(1) { background: #ff5f57; } .frame-bar i:nth-child(2) { background: #febc2e; } .frame-bar i:nth-child(3) { background: #28c840; }
+.frame-bar .url { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; min-width: 240px; justify-content: center;
+  font: 12px var(--mono); color: var(--muted); background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 3px 14px; white-space: nowrap; }
+.frame-bar .url::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); opacity: .85; }
+@media (max-width: 560px) { .frame-bar .url { min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; } }
+.showcase { min-width: 0; }
+.showcase img { width: 100%; height: auto; }
+
+/* marquees */
+.marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.track { display: flex; width: max-content; animation: slide var(--speed, 40s) linear infinite; }
+.marquee:hover .track { animation-play-state: paused; }
+@keyframes slide { to { transform: translateX(-50%); } }
+.formats { display: flex; align-items: center; gap: 28px; padding: 26px 0; border-top: 1px solid var(--border); }
+.formats .label { flex: none; }
+.formats .marquee { flex: 1; }
+.formats .track span { display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; font-size: 15px; font-weight: 600; color: var(--faint); letter-spacing: -.01em; white-space: nowrap; transition: color .2s; }
+.formats .track span:hover { color: var(--fg); }
+.formats .track svg { width: 16px; height: 16px; }
+@media (max-width: 700px) { .formats { flex-direction: column; align-items: flex-start; gap: 14px; } .formats .marquee { width: 100%; } }
+
+/* sections */
+section { padding: 104px 0; }
+.head { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 48px; align-items: end; margin-bottom: 44px; }
+.head h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.15; margin: 14px 0 0; }
+.head p { margin: 0; color: var(--muted); max-width: 52ch; }
+@media (max-width: 860px) { .head { grid-template-columns: 1fr; } }
+
+.panel { border: 1px solid var(--border); border-radius: 16px; background-color: var(--panel); position: relative; overflow: hidden; }
+
+/* feature groups */
+.ftabs { display: none; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+.js .ftabs { display: flex; }
+.ftab { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg);
+  font: 500 13.5px Inter, system-ui, sans-serif; color: var(--body); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.ftab span { font: 500 11px var(--mono); color: var(--faint); transition: color .15s; }
+.ftab:hover { background: var(--surface); border-color: var(--border-strong); color: var(--fg); }
+.ftab:active { background: var(--border); }
+.ftab[aria-selected="true"] { background: var(--fg); border-color: var(--fg); color: #fff; }
+.ftab[aria-selected="true"] span { color: rgb(255 255 255 / .6); }
+.fpanel[hidden] { display: none; }
+.fhead { margin: 28px 0 12px; }
+.js .fhead { display: none; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 900px) { .cards { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .cards { grid-template-columns: 1fr; } }
+.card { padding: 18px 20px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); transition: border-color .2s, box-shadow .2s; }
+.card:hover { border-color: var(--border-strong); box-shadow: 0 10px 28px -16px rgb(15 23 42 / .25); }
+.card .n { font: 500 11px var(--mono); color: var(--primary); }
+.card h3 { font-size: 16px; font-weight: 600; margin: 10px 0 4px; letter-spacing: -.01em; }
+.card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.js .fpanel:not([hidden]) .card { animation: fade .5s var(--ease) both; animation-delay: calc(var(--k, 0) * 40ms); }
+.fnote { margin: 22px 0 0; font-size: 14px; color: var(--muted); }
+
+/* scrollytelling tour */
+.tour { display: grid; grid-template-columns: 360px 1fr; gap: 64px; }
+.steps { display: grid; gap: 40px; }
+.step { position: relative; min-height: 42vh; display: flex; flex-direction: column; justify-content: center; padding: 24px 0 24px 22px; border-left: 2px solid var(--border); transition: border-color .3s; }
+.step + .step::before { content: ""; position: absolute; left: 0; right: 0; top: -21px; height: 1px; background: var(--border); }
+.step { --dim: #c3cad5; }
+.step .label { color: var(--dim); transition: color .3s; }
+.step.active .label { color: var(--muted); }
+.step h3 { font-size: 22px; margin: 10px 0 8px; transition: color .3s; color: var(--dim); }
+.step p { margin: 0; color: var(--dim); transition: color .3s; }
+.step.active { border-left-color: var(--primary); }
+.step.active h3 { color: var(--fg); } .step.active p { color: var(--body); }
+.pts { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.pts li { position: relative; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--dim); transition: color .3s; }
+.pts li::before { content: ""; position: absolute; left: 1px; top: .5em; width: 9px; height: 5px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg) translateY(-2px); }
+.step.active .pts li { color: var(--body); } .step.active .pts li::before { color: var(--primary); }
+.step .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.step .chips span { font: 500 11px var(--mono); border: 1px solid var(--border); border-radius: 5px; padding: 3px 7px; background: var(--bg); color: var(--dim); border-color: var(--border); transition: color .3s, border-color .3s; }
+.step.active .chips span { color: var(--muted); border-color: var(--border-strong); }
+@media (max-width: 900px) { .pts li, .step .chips span { color: var(--body); } .pts li::before { color: var(--primary); } .step .label { color: var(--muted); } }
+.step img { display: none; }
+.sticky { position: sticky; top: calc(50vh - 200px); height: fit-content; }
+.stack { position: relative; aspect-ratio: 16 / 10.4; }
+.stack img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; opacity: 0; transform: translateY(12px); transition: opacity .5s var(--ease), transform .6s var(--ease); }
+.stack img.on { opacity: 1; transform: none; }
+@media (max-width: 900px) {
+  .tour { grid-template-columns: 1fr; } .sticky { display: none; }
+  .step, .step:first-child { min-height: 0; padding: 0 0 40px 18px; justify-content: flex-start; }
+  .step h3 { color: var(--fg); } .step p { color: var(--body); }
+  .step img { display: block; margin-top: 18px; border: 1px solid var(--border); border-radius: 8px; }
+}
+
+/* three paths */
+.paths { display: grid; grid-template-columns: 1fr 2fr; gap: 40px; align-items: start; }
+@media (max-width: 1000px) { .paths { grid-template-columns: 1fr; } }
+.paths h2 { font-size: clamp(26px, 2.8vw, 34px); line-height: 1.15; margin: 14px 0 12px; }
+.paths > div > p { color: var(--muted); margin: 0; }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.tier { position: relative; padding: 24px 22px; display: flex; flex-direction: column; }
+.tier + .tier { border-left: 1px solid var(--border); }
+.tier + .tier::before { content: ""; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; background: var(--bg); border-top: 1px solid var(--border); border-right: 1px solid var(--border); transform: translateY(-50%) rotate(45deg); }
+.tier h3 { font-size: 19px; line-height: 1.25; margin: 14px 0 12px; }
+.tier ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 8px; align-content: start; flex: 1; }
+.tier li { position: relative; padding-left: 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.tier li::before { content: ""; position: absolute; left: 0; top: .55em; width: 5px; height: 5px; background: var(--fg); }
+.tier .btn { align-self: flex-start; }
+@media (max-width: 760px) { .tiers { grid-template-columns: 1fr; } .tier + .tier { border-left: 0; border-top: 1px solid var(--border); } .tier + .tier::before { left: 50%; top: -7px; transform: translateX(-50%) rotate(135deg); } }
+
+/* quick start */
+.qs { display: grid; grid-template-columns: 1.15fr .85fr; gap: 56px; align-items: stretch; }
+@media (max-width: 900px) { .qs { grid-template-columns: 1fr; gap: 32px; } }
+.terminal { display: flex; flex-direction: column; background: var(--term); border-radius: 12px; overflow: hidden; border: 1px solid #1f2937;
+  box-shadow: 0 1px 2px rgb(17 24 39 / .08), 0 24px 48px -20px rgb(17 24 39 / .45); }
+.term-bar { position: relative; display: flex; align-items: center; height: 42px; padding: 0 12px 0 16px; gap: 8px;
+  background: linear-gradient(#232b3b, #1b2231); border-bottom: 1px solid #0b0f17; box-shadow: inset 0 1px 0 rgb(255 255 255 / .06); }
+.term-bar .dots { display: flex; gap: 8px; }
+.term-bar .dots i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+.term-bar .dots i:nth-child(1) { background: #ff5f57; } .term-bar .dots i:nth-child(2) { background: #febc2e; } .term-bar .dots i:nth-child(3) { background: #28c840; }
+.term-bar .title { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font: 500 12.5px Inter, system-ui, sans-serif; color: #c9d2e0; white-space: nowrap; }
+.term-bar .title svg { width: 14px; height: 14px; color: #59adf3; }
+.term-bar .title span { color: #8c99af; font-weight: 400; }
+.copy-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: 500 12px Inter, system-ui, sans-serif; color: #c9d2e0;
+  background: rgb(255 255 255 / .04); border: 1px solid #39445a; border-radius: 6px; padding: 4px 10px; cursor: pointer; transition: color .15s, background-color .15s, border-color .15s; }
+.copy-btn svg { width: 13px; height: 13px; }
+.copy-btn:hover { color: #fff; background: rgb(255 255 255 / .1); border-color: #55627a; }
+.copy-btn:active { background: rgb(255 255 255 / .16); }
+.copy-btn.done { color: #4ade80; border-color: #2f6b49; }
+.terminal pre { flex: 1; margin: 0; padding: 20px 22px 24px; min-height: 196px; color: #e5e9f0; font: 14px/1.95 var(--mono); white-space: pre-wrap; word-break: break-all; }
+.terminal .c { color: #8b9bb4; }
+.terminal .ps { color: #64748b; user-select: none; }
+.terminal .cmd { color: #7cc4fa; }
+.terminal .sub, .terminal .path { color: #e5e9f0; }
+.terminal .url { color: #cbd5e1; }
+.cursor { display: inline-block; width: 8px; height: 1.1em; background: #e5e9f0; vertical-align: text-bottom; animation: blink 1.05s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+ol.how { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; grid-template-rows: repeat(4, 1fr); border-top: 1px solid var(--border); }
+ol.how li { counter-increment: s; display: grid; grid-template-columns: 36px 1fr; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px; line-height: 1.5; }
+ol.how li::before { content: counter(s, decimal-leading-zero); font: 500 12px var(--mono); color: var(--primary); }
+ol.how strong { color: var(--fg); font-weight: 600; }
+
+/* compare */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 580px; }
+.tbl th, .tbl td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border); }
+.tbl thead th { font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface); }
+.tbl td:first-child { color: var(--fg); }
+.tbl .us { background: var(--primary-subtle); color: var(--fg); font-weight: 600; }
+.tbl thead .us { color: var(--primary-hover); }
+.tbl td { color: var(--muted); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr { transition: background-color .15s; } .tbl tbody tr:hover td:not(.us) { background: var(--surface); }
+.compare-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+@media (max-width: 820px) { .compare-links { grid-template-columns: 1fr; } }
+.guide-card { display: flex; flex-direction: column; padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: inherit; text-decoration: none;
+  transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.guide-card:hover { border-color: var(--primary); background: var(--bg); box-shadow: 0 10px 24px -18px rgb(33 111 192 / .3); text-decoration: none; }
+.guide-card:active { background: var(--surface); }
+.guide-card strong { color: var(--fg); font-size: 15px; font-weight: 600; }
+.guide-card span { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+.guide-card em { font-style: normal; color: var(--primary); font-size: 13.5px; font-weight: 500; margin-top: 10px; }
+
+/* FAQ accordion */
+.faq-list { display: grid; gap: 10px; max-width: 848px; }
+details.faq { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); transition: border-color .15s, box-shadow .15s; }
+details.faq:hover { border-color: var(--border-strong); }
+details.faq[open] { border-color: var(--border-strong); box-shadow: 0 8px 22px -18px rgb(15 23 42 / .2); }
+details.faq summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; cursor: pointer; font-size: 16px; font-weight: 500; color: var(--fg); border-radius: 10px; transition: background-color .15s; }
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary:hover { background: var(--surface); }
+details.faq summary:active { background: var(--border); }
+details.faq summary::after { content: ""; width: 9px; height: 9px; flex: none; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s var(--ease), border-color .15s; }
+details.faq[open] summary::after { transform: rotate(225deg) translateY(-2px); border-color: var(--primary); }
+details.faq .faq-body { padding: 0 20px 18px; color: var(--body); font-size: 14.5px; line-height: 1.65; }
+details.faq .faq-body p { margin: 0; }
+
+/* closing */
+.closing .panel { padding: 72px 56px; text-align: center; }
+.closing h2 { font-size: clamp(30px, 4.2vw, 50px); line-height: 1.1; margin: 0 auto 14px; max-width: 20ch; letter-spacing: -.03em; }
+.closing p { margin: 0 auto 28px; color: var(--muted); max-width: 48ch; }
+.closing .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.stackline { margin-top: 40px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 26px; font-size: 13.5px; color: var(--muted); }
+.stackline b { color: var(--fg); font-weight: 600; }
+@media (max-width: 600px) { .closing .panel { padding: 48px 22px; } }
+
+footer { border-top: 1px solid var(--border); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
+footer nav { display: flex; gap: 14px 20px; flex-wrap: wrap; }
+footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
+
+/* scroll reveal */
+.js .rv { opacity: 0; transform: translateY(18px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--s, 0) * 70ms); }
+.js .rv.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  h1 .ln > span, .fade, .js .rv { opacity: 1 !important; transform: none !important; }
+  .marquee { overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="brand" href="/vi/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Điều hướng trang">
+      <a href="#features">Tính năng</a>
+      <a href="#tour">Trải nghiệm</a>
+      <a href="#start">Cài đặt</a>
+      <a href="/compare/">So sánh</a>
+      <a href="#faq">Hỏi đáp</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Ngôn ngữ">
+        <a href="/" lang="en">EN</a>
+        <a href="/vi/" aria-current="page" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub trên GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <span class="label fade">Wiki nội bộ mã nguồn mở · Apache-2.0 · v0.3.7</span>
+          <h1>
+            <span class="ln"><span style="--i:0">Wiki nội bộ thuộc về</span></span>
+            <span class="ln"><span style="--i:1">đội ngũ của bạn, trên</span></span>
+            <span class="ln"><span style="--i:2">hạ tầng bạn <em>làm chủ.</em></span></span>
+          </h1>
+          <div class="fade" style="--d:500ms">
+            <p class="lead">Spaces, cây trang phân cấp, đồng chỉnh sửa thời gian thực, lịch sử phiên bản đầy đủ, phân quyền tới từng trang và nhắn tin nhóm tích hợp sẵn. Nhập từ Confluence chỉ trong một bước. Không tính phí theo tài khoản.</p>
+            <div class="actions">
+              <a class="btn primary" href="#start">Cài đặt với Docker <span class="arr">→</span></a>
+              <a class="btn" href="#tour">Xem thực tế</a>
+            </div>
+            <div class="meta">
+              <span><svg aria-hidden="true"><use href="#i-check"/></svg>Tự host</span>
+              <span><svg aria-hidden="true"><use href="#i-check"/></svg>Đồng chỉnh sửa thời gian thực</span>
+              <span><svg aria-hidden="true"><use href="#i-check"/></svg>Tiếng Việt &amp; English</span>
+              <span><svg aria-hidden="true"><use href="#i-check"/></svg>Chat nhóm tích hợp</span>
+              <span><svg aria-hidden="true"><use href="#i-check"/></svg>Trợ lý AI tùy chọn</span>
+            </div>
+          </div>
+        </div>
+        <div class="showcase fade" style="--d:650ms">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal</span></div>
+            <img src="/img/demo-editor.gif" alt="Đăng nhập WikiHub, mở trang từ cây tài liệu, chỉnh sửa bằng lệnh gạch chéo và lưu lại" width="960" height="735" fetchpriority="high" decoding="async">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="formats fade" style="--d:900ms">
+      <span class="label">Nhập &amp; xuất định dạng</span>
+      <div class="marquee" role="img" aria-label="Định dạng hỗ trợ: Confluence XML và HTML, Word, PDF, Markdown, HTML, EPUB, ODT, RTF, Excel, CSV, Google Docs, Google Sheets">
+        <div class="track" data-loop aria-hidden="true">
+          <span><svg><use href="#i-layers"/></svg>Confluence XML</span><span><svg><use href="#i-layers"/></svg>Confluence HTML</span>
+          <span><svg><use href="#i-doc"/></svg>Word</span><span><svg><use href="#i-doc"/></svg>PDF</span><span><svg><use href="#i-code"/></svg>Markdown</span>
+          <span><svg><use href="#i-code"/></svg>HTML</span><span><svg><use href="#i-doc"/></svg>EPUB</span><span><svg><use href="#i-doc"/></svg>ODT</span><span><svg><use href="#i-doc"/></svg>RTF</span>
+          <span><svg><use href="#i-grid"/></svg>Excel</span><span><svg><use href="#i-grid"/></svg>CSV</span><span><svg><use href="#i-doc"/></svg>Google Docs</span><span><svg><use href="#i-grid"/></svg>Google Sheets</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="features" style="padding-top:88px">
+    <div class="wrap">
+      <div class="head rv">
+        <div><span class="label"><svg><use href="#i-grid"/></svg>Tính năng</span><h2>Đầy đủ ngay trong một gói cài đặt.</h2></div>
+        <p>Một ứng dụng mô-đun hoàn chỉnh, khởi chạy chỉ bằng một lệnh Docker Compose. Mọi tính năng dưới đây đều đã sẵn sàng.</p>
+      </div>
+      <div class="ftabs rv" role="tablist" aria-label="Nhóm tính năng">
+        <button class="ftab" type="button" data-g="write" aria-selected="true">Soạn thảo <span>14</span></button>
+        <button class="ftab" type="button" data-g="collab" aria-selected="false">Cộng tác <span>17</span></button>
+        <button class="ftab" type="button" data-g="find" aria-selected="false">Tìm kiếm <span>9</span></button>
+        <button class="ftab" type="button" data-g="ai" aria-selected="false">Trợ lý AI <span>12</span></button>
+        <button class="ftab" type="button" data-g="control" aria-selected="false">Bảo mật <span>11</span></button>
+        <button class="ftab" type="button" data-g="move" aria-selected="false">Di chuyển <span>8</span></button>
+        <button class="ftab" type="button" data-g="ops" aria-selected="false">Quản trị <span>12</span></button>
+      </div>
+      <div class="fpanel" data-g="write" role="tabpanel">
+        <h3 class="label fhead">Soạn thảo &amp; tổ chức</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Spaces và cây trang phân cấp</h3><p>Mỗi phòng ban một Space Công khai hoặc Hạn chế. Trang lồng sâu tùy ý và kéo thả di chuyển sang bất kỳ đâu, kể cả sang Space khác.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Trình soạn thảo trực quan</h3><p>Tiptap 3 WYSIWYG kèm thanh công cụ cố định và lệnh <code>/</code> để chèn bảng, callout, toggle và danh sách việc. Hỗ trợ chế độ mã nguồn Markdown/HTML khi sửa một mình.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Đồng chỉnh sửa thời gian thực</h3><p>Nhiều người cùng sửa qua WebSockets với Yjs CRDT: đồng bộ tiêu đề và nội dung, con trỏ đồng nghiệp bền bỉ, nhảy tới con trỏ một chạm và <strong>Hủy chỉnh sửa của tôi</strong> chỉ hoàn tác thay đổi của riêng bạn kèm thông báo cho đồng nghiệp.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Bản nháp cá nhân &amp; dùng chung</h3><p>Chỉnh sửa một mình tự lưu bản nháp cá nhân trên máy chủ; phiên đồng chỉnh sửa duy trì một bản nháp dùng chung tới khi nhấn Xuất bản.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Lưu trọn mọi phiên bản</h3><p>Mỗi lần xuất bản tạo bản chụp bất biến kèm so sánh trực quan, khôi phục không mất lịch sử và tự động ghi nhận đầy đủ đồng tác giả.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Thùng rác và khôi phục</h3><p>Trang đã xóa vẫn giữ nguyên lịch sử, bình luận và tệp đính kèm trong 30 ngày mặc định, kèm nút Hoàn tác ngay trên thông báo.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Tệp đính kèm &amp; chỉnh sửa Office</h3><p>Ảnh, video có phụ đề và nhiều kênh âm thanh, PDF, cùng chỉnh sửa trực tiếp Word, Excel, PowerPoint qua máy chủ ONLYOFFICE tích hợp.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Khối mã nguồn chuẩn kỹ thuật</h3><p>Tô màu cú pháp, số dòng, nhãn ngôn ngữ và sao chép một chạm cho các tài liệu vận hành và cấu hình.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Sơ đồ bằng văn bản</h3><p>Gõ <code>/diagram</code> để vẽ lưu đồ, sequence, class, state, ER và git graph với Mermaid, hỗ trợ tải xuống PNG, SVG hoặc <code>.mmd</code>.</p></div>
+          <div class="card" style="--k:9"><span class="n">10</span><h3>Trình chiếu không cần PowerPoint</h3><p>Mở tệp PowerPoint đính kèm và trình chiếu toàn màn hình ngay trong wiki mà không cần cài ứng dụng trên máy chiếu.</p></div>
+          <div class="card" style="--k:10"><span class="n">11</span><h3>Nhãn và trang liên quan</h3><p>Gắn nhãn phân loại và để WikiHub gợi ý nhãn cùng các tài liệu liên quan chỉ với một cú nhấp.</p></div>
+          <div class="card" style="--k:11"><span class="n">12</span><h3>18 mẫu trang song ngữ</h3><p>Khởi tạo nhanh từ 18 mẫu EN/VI có sẵn (PRD, Runbook, ADR, Post-mortem, API Spec, Sprint Retro, SOP...), mẫu toàn hệ thống/Space hoặc lưu trang thành mẫu.</p></div>
+          <div class="card" style="--k:12"><span class="n">13</span><h3>Chế độ trình chiếu (Presentation)</h3><p>Gõ <code>:present</code> trên trang bất kỳ để biến tiêu đề và nội dung thành bộ slide toàn màn hình gọn gàng.</p></div>
+          <div class="card" style="--k:13"><span class="n">14</span><h3>Thuộc tính trang, bảng &amp; ảnh</h3><p>Khối Thuộc tính trang, báo cáo Trang con, chổi sao chép định dạng, cố định tiêu đề bảng, tùy chỉnh viền và menu chuột phải tiện lợi.</p></div>
+        </div>
+      </div>
+      <div class="fpanel" data-g="collab" role="tabpanel">
+        <h3 class="label fhead">Cộng tác &amp; nhắn tin</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Hiện diện trực tiếp &amp; đồng tác giả</h3><p>Huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt trên đầu trang, con trỏ đồng nghiệp bền bỉ kèm nhảy tới con trỏ một chạm, <strong>Hủy chỉnh sửa của tôi</strong> theo từng người và ghi nhận đồng tác giả trong lịch sử.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Bình luận theo luồng</h3><p>Trả lời lồng nhau, nhắc tên <code>@mention</code> có thông báo, sửa/xóa và lọc theo Mới nhất, Nhiều thích nhất hoặc Nhắc tới tôi.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Lượt thích</h3><p>Thích trang và bình luận; nhấp vào số lượt để xem danh sách người đã phản hồi.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Chia sẻ nội bộ</h3><p>Sao chép liên kết hoặc gửi trực tiếp cho đồng nghiệp kèm thông báo tức thì.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Liên kết chia sẻ công khai</h3><p>Tạo liên kết chỉ đọc có thời hạn và tùy chọn mật khẩu cho đối tác ngoài không có tài khoản WikiHub.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Theo dõi trang</h3><p>Theo dõi một trang hoặc toàn bộ nhánh con để nhận thông báo ngay khi quy trình cập nhật.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Lưu, ghim và đánh dấu sao</h3><p>Lưu trang đọc sau, ghim tài liệu quan trọng và đánh dấu sao các Space dùng thường xuyên.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Thông báo hệ thống &amp; desktop</h3><p>Nhắc tên, phản hồi và chia sẻ tập trung tại chuông thông báo kèm tùy chọn đẩy thông báo desktop OS.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Hoạt động &amp; hồ sơ cá nhân</h3><p>Biểu đồ đóng góp theo từng thành viên và tự gom các lần sửa liên tiếp của cùng một trang.</p></div>
+          <div class="card" style="--k:9"><span class="n">10</span><h3>Theo dõi sự cố</h3><p>Báo lỗi kèm ảnh chụp và nhãn; quản lý nhận xử lý, phân công, đóng hàng loạt và xuất báo cáo Word.</p></div>
+          <div class="card" style="--k:10"><span class="n">11</span><h3>Liên hệ quản trị viên</h3><p>Người dùng gặp sự cố đăng nhập có thể gửi yêu cầu hỗ trợ ngay từ màn hình đăng nhập.</p></div>
+          <div class="card" style="--k:11"><span class="n">12</span><h3>Hiệu ứng chào mừng</h3><p>Chọn 1 trong 26 chủ đề động cho Trang chủ cá nhân với chú cú Hubby và lời chào tùy chỉnh.</p></div>
+          <div class="card" style="--k:12"><span class="n">13</span><h3>Trạng thái cá nhân</h3><p>Hiển thị biểu tượng và ghi chú ngắn trên hồ sơ với thời gian tự xóa linh hoạt.</p></div>
+          <div class="card" style="--k:13"><span class="n">14</span><h3>Nhắn tin nhóm thời gian thực</h3><p>Chat 1-1 và chat nhóm từ thanh đầu trang, khung chat nổi, <code>:messages</code> hoặc giao diện 3 cột <code>/messages</code> — hỗ trợ Markdown &amp; khối mã nguồn tô màu cú pháp, phím <code>ArrowUp</code> sửa nhanh trong 5 phút, trực tuyến và <code>đã xem</code>.</p></div>
+          <div class="card" style="--k:14"><span class="n">15</span><h3>Bình chọn, liên kết &amp; xem nhanh Wiki</h3><p>Tạo bình chọn nhiều lựa chọn từ <code>+</code>, kéo thả tệp tới 5 MB với xem ảnh phóng to, duyệt 3 tab <code>Ảnh</code>, <code>Tệp</code> và <code>Liên kết</code> đã chia sẻ, thẻ xem trước liên kết chống SSRF và xem nhanh trang Wiki ngay trong chat.</p></div>
+          <div class="card" style="--k:15"><span class="n">16</span><h3>Bộ emoji, <code>@all</code> &amp; trích dẫn</h3><p>Bộ chọn emoji phân loại có tìm kiếm, nhắc đồng nghiệp xuyên tắt tiếng với <code>@mention</code> hoặc gọi cả nhóm <code>@all</code>/<code>@everyone</code>, trả lời trích dẫn, ghim tối đa 50 tin và chuyển tiếp đa luồng.</p></div>
+          <div class="card" style="--k:16"><span class="n">17</span><h3>26 chủ đề hội thoại &amp; biệt danh</h3><p>26 chủ đề hội thoại đồng bộ qua 4 nhóm (Classic, Nature &amp; Mood, Vibrant &amp; Pride, Festivals &amp; Seasons) với xem trước trực tiếp trong hộp thoại và thanh nhập liệu theo chủ đề, kèm biệt danh và tắt tiếng linh hoạt.</p></div>
+        </div>
+      </div>
+      <div class="fpanel" data-g="find" role="tabpanel">
+        <h3 class="label fhead">Tìm kiếm &amp; khám phá</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Một ô tìm kiếm cho tất cả</h3><p><kbd>Ctrl</kbd> <kbd>K</kbd> xuyên suốt mọi trang bạn có quyền đọc, ưu tiên hiển thị người dùng, màn hình Đi tới, Trợ giúp, Space và tiêu đề trước nội dung trang.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Lệnh nhanh bắt đầu bằng <code>:</code></h3><p>Gõ <em>đổi mật khẩu</em> để nhảy tới màn hình tương ứng, hoặc dùng <code>:help</code>, <code>:messages</code>, <code>:present</code>, <code>:account</code>, <code>:trash</code>.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Tìm không dấu &amp; ngữ nghĩa</h3><p>Khớp tốt Tiếng Việt có dấu và không dấu, chịu lỗi chính tả, và hỗ trợ tìm theo ngữ nghĩa khi bật mô hình nhúng.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Tìm bên trong tệp đính kèm</h3><p>Lập chỉ mục văn bản trong tệp Word, Excel, PDF và HTML đi kèm trang tài liệu.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Đồ thị tri thức</h3><p>Tự động liên kết các trang cùng chủ đề thành bản đồ trực quan cho một hoặc toàn bộ Spaces kèm phát hiện trang mồ côi.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Sức khỏe nội dung</h3><p>Phát hiện trang lỗi thời, liên kết hỏng, trang mồ côi và nội dung trùng lặp để đội ngũ cập nhật kịp thời.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Câu hỏi chưa có lời giải</h3><p>Tổng hợp các truy vấn tìm kiếm hoặc chat chưa có kết quả; khi bổ sung tài liệu, người từng hỏi được tự động thông báo.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Trung tâm Trợ giúp song ngữ</h3><p>Hướng dẫn sử dụng ngay trong ứng dụng ở cả Tiếng Việt và Tiếng Anh, tìm kiếm tức thì tại <code>/help</code>.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Bảng phím tắt tra cứu nhanh</h3><p>Nhấn <kbd>?</kbd> để xem toàn bộ phím tắt, lệnh tìm kiếm <code>:</code> và lệnh trình soạn thảo <code>/</code>.</p></div>
+        </div>
+      </div>
+      <div class="fpanel" data-g="ai" role="tabpanel">
+        <h3 class="label fhead">Trợ lý AI tùy chọn</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Tự kết nối API của bạn</h3><p>Hỗ trợ mọi endpoint tương thích OpenAI. Khóa API được mã hóa, ẩn trên giao diện và tách khỏi bản sao lưu.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Tóm tắt TL;DR</h3><p>Tóm lược nhanh bất kỳ trang dài nào theo ngôn ngữ gốc hoặc chuyển đổi giữa Tiếng Việt và Tiếng Anh.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Tạo trang với AI</h3><p>Mô tả yêu cầu; AI đọc các trang liên quan, đặt vài câu hỏi làm rõ rồi dựng bản nháp để bạn duyệt trước khi tạo.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Trợ lý viết trong trình soạn</h3><p>Nhấn <kbd>Ctrl</kbd> <kbd>Space</kbd> trên dòng trống để soạn nháp, hoặc bôi đen để viết lại, sửa ngữ pháp đúng thuật ngữ nội bộ.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Giải thích &amp; dịch ngữ cảnh</h3><p>Chọn đoạn văn bất kỳ trên trang để nhận giải thích theo ngữ cảnh hoặc dịch nhanh Anh - Việt.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Hỏi AI có trích dẫn nguồn</h3><p>Chỉ trả lời dựa trên các trang bạn được phép đọc, kèm số trích dẫn bấm mở thẳng tài liệu gốc.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Trò chuyện AI nhiều lượt</h3><p>Hội thoại streaming mã hóa, bộ nhớ ngữ cảnh dài, đính kèm tệp và tùy chỉnh độ chi tiết câu trả lời.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Thực thi tác vụ có xác nhận</h3><p>Yêu cầu tạo Space và soạn hướng dẫn: AI trình bày kế hoạch trước và chỉ thực thi khi bạn bấm Xác nhận.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Tìm web tắt mặc định</h3><p>Quản trị viên có thể cho phép tra cứu kỹ thuật công khai với truy vấn ngắn đã lọc sạch dữ liệu nhạy cảm.</p></div>
+          <div class="card" style="--k:9"><span class="n">10</span><h3>Ollama tự host</h3><p>Bật Ollama trực tiếp từ giao diện quản trị để tạo vector nhúng tại chỗ; không dùng thì không tốn bộ nhớ.</p></div>
+          <div class="card" style="--k:10"><span class="n">11</span><h3>Tùy biến chỉ dẫn &amp; hạn mức</h3><p>Chỉnh sửa prompt của từng kỹ năng AI, đặt lại một chạm và giới hạn số lượt theo giờ cho mỗi người.</p></div>
+          <div class="card" style="--k:11"><span class="n">12</span><h3>Minh bạch khi chưa cấu hình</h3><p>Mọi nút AI hiển thị rõ thành phần nào cần cấu hình thay vì biến mất khó hiểu.</p></div>
+        </div>
+      </div>
+      <div class="fpanel" data-g="control" role="tabpanel">
+        <h3 class="label fhead">Phân quyền &amp; bảo mật</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Space Công khai &amp; Hạn chế</h3><p>Phân quyền đọc và sửa linh hoạt theo từng cá nhân và nhóm cho từng Space.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Phân quyền cấp trang</h3><p>Thu hẹp quyền bằng danh sách cho phép tới từng trang; trang con mặc định kế thừa hoặc tắt để tùy chỉnh riêng.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Quyền hiệu lực</h3><p>Kiểm tra chính xác một tài khoản thực sự được làm gì trên từng trang và xem tổng số người có quyền đọc.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Nhóm người dùng</h3><p>Quản lý quyền theo phòng ban một lần và tái sử dụng cho mọi Space và trang.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Xem thay tài khoản</h3><p>Quản trị viên hỗ trợ người dùng không cần biết mật khẩu, có thanh cảnh báo và nhật ký kiểm toán đầy đủ.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Nhật ký kiểm toán</h3><p>Ghi nhận, lọc và xuất toàn bộ thao tác quản trị để phục vụ kiểm tra bảo mật.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Quản lý phiên cá nhân</h3><p>Hồ sơ, trình tạo mật khẩu mạnh và danh sách phiên đăng nhập đang hoạt động có thể thu hồi từ xa.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Tăng cường bảo mật mặc định</h3><p>Mật khẩu Argon2id, xoay vòng refresh token, kiểm tra tệp tải lên bằng MIME và magic bytes, CSP chặt chẽ.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Xác thực 2 bước (2FA)</h3><p>Ứng dụng TOTP tạo QR ngoại tuyến, 10 mã khôi phục dùng một lần, mã OTP email dự phòng và ép bật cho quản trị/toàn đội.</p></div>
+          <div class="card" style="--k:9"><span class="n">10</span><h3>Bảo mật nhắn tin &amp; tệp</h3><p>Tái xác thực phiên SSE định kỳ, giới hạn 8 luồng và tệp 5 MB, chặn nội dung web thực thi, chống SSRF và công tắc <code>chat_enabled</code>.</p></div>
+          <div class="card" style="--k:10"><span class="n">11</span><h3>Bảo mật WebSocket đồng chỉnh sửa</h3><p>Kiểm tra JWT, phiên, <code>collab_enabled</code> và quyền sửa mỗi 30 giây; chặn xem thay tài khoản (<code>4403</code>) và giới hạn khung 2 MB.</p></div>
+        </div>
+      </div>
+      <div class="fpanel" data-g="move" role="tabpanel">
+        <h3 class="label fhead">Nhập, xuất &amp; sao lưu</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Nhập dữ liệu Confluence</h3><p>Nhập gói xuất Space XML hoặc HTML thành Spaces và trang thực sự kèm tiến độ trực tiếp và báo cáo macro chưa hỗ trợ.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Xuất Confluence XML</h3><p>Xuất sang định dạng Confluence Data Center XML khi cần bàn giao một chiều.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Nhập hàng loạt tài liệu</h3><p>Nhập tới 20 tệp Word, PDF, HTML, Markdown, EPUB, ODT hoặc RTF cùng lúc theo tiến trình nền.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Bảng tính &amp; Google Docs</h3><p>Excel/CSV chuyển thành bảng, workbook nhiều sheet tạo trang con tự động, và nhập trực tiếp từ liên kết Google Docs/Sheets.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Rà soát chất lượng nhập</h3><p>Đối chiếu trang vừa nhập với tệp gốc để kiểm tra mất chữ, tiêu đề, danh sách và bảng biểu.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Dịch tự động khi nhập</h3><p>Tùy chọn dịch sang Tiếng Việt hoặc Tiếng Anh mà vẫn giữ nguyên cấu trúc thẻ, ảnh, liên kết và mã nguồn.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Xuất mọi dữ liệu ngoại tuyến</h3><p>Xuất trang, nhánh trang, Space hoặc toàn bộ hệ thống ra gói ZIP Markdown, HTML, Word hoặc PDF.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Sao lưu định kỳ nối tiếp</h3><p>Sao lưu hỗ trợ tiếp tục khi gián đoạn, bảo toàn phân quyền, nhóm, mẫu trang, bình luận và toàn bộ lịch sử phiên bản.</p></div>
+        </div>
+      </div>
+      <div class="fpanel" data-g="ops" role="tabpanel">
+        <h3 class="label fhead">Quản trị &amp; vận hành</h3>
+        <div class="cards">
+          <div class="card" style="--k:0"><span class="n">01</span><h3>Người dùng &amp; nhóm</h3><p>Tạo, kích hoạt, vô hiệu hóa, đặt lại mật khẩu và bảo vệ tài khoản quản trị khởi tạo.</p></div>
+          <div class="card" style="--k:1"><span class="n">02</span><h3>Màu sắc &amp; thương hiệu</h3><p>Bảng màu dựng sẵn hoặc mã hex doanh nghiệp, tải logo riêng và xem trước trực tiếp trước khi áp dụng.</p></div>
+          <div class="card" style="--k:2"><span class="n">03</span><h3>Tiếng Việt &amp; English tức thì</h3><p>Chuyển ngôn ngữ toàn hệ thống trên thanh công cụ không cần tải lại trang.</p></div>
+          <div class="card" style="--k:3"><span class="n">04</span><h3>Sáng, tối hoặc theo hệ thống</h3><p>Hỗ trợ ba chế độ giao diện tự động theo cài đặt thiết bị.</p></div>
+          <div class="card" style="--k:4"><span class="n">05</span><h3>Thống kê sử dụng</h3><p>Báo cáo 7, 30 hoặc 90 ngày về lượt xem, chỉnh sửa, người dùng hoạt động và mức dùng token AI.</p></div>
+          <div class="card" style="--k:5"><span class="n">06</span><h3>Giám sát máy chủ</h3><p>Theo dõi CPU, RAM, ổ đĩa, uptime và nhật ký gần nhất của các container Docker ở chế độ chỉ đọc.</p></div>
+          <div class="card" style="--k:6"><span class="n">07</span><h3>Trình duyệt lưu trữ S3/MinIO</h3><p>Lọc đối tượng, xem trước tệp, lấy liên kết tải an toàn và dọn tệp không còn dùng.</p></div>
+          <div class="card" style="--k:7"><span class="n">08</span><h3>Cài đặt không gian làm việc</h3><p>Tên hệ thống, thời hạn phiên, giới hạn dung lượng, công tắc <code>collab_enabled</code>, <code>chat_enabled</code> và thanh bên theo vai trò.</p></div>
+          <div class="card" style="--k:8"><span class="n">09</span><h3>Hiệu ứng mùa &amp; lễ hội</h3><p>Hơn 35 dịp lễ Việt Nam và quốc tế (Tết, 20/11, Halloween, Giáng sinh...) với tranh vẽ tay và lời chào từ Hubby.</p></div>
+          <div class="card" style="--k:9"><span class="n">10</span><h3>Tùy biến trang đăng nhập</h3><p>Chỉnh sửa tiêu đề, mô tả, chân trang và minh họa đăng nhập riêng cho cả Tiếng Việt và Tiếng Anh.</p></div>
+          <div class="card" style="--k:10"><span class="n">11</span><h3>Thông báo toàn hệ thống</h3><p>Lên lịch biểu ngữ bảo trì hoặc cảnh báo mức thông tin, cảnh báo, khẩn cấp hoặc đã khắc phục.</p></div>
+          <div class="card" style="--k:11"><span class="n">12</span><h3>Mail SMTP &amp; nhật ký gửi</h3><p>Kết nối hộp thư SMTP, trả lời yêu cầu người dùng, gửi thông báo hàng loạt và theo dõi trạng thái gửi OTP 2FA.</p></div>
+        </div>
+      </div>
+      <p class="fnote">Xem toàn bộ ảnh chụp màn hình trong <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo">tài liệu demo</a> và Trung tâm Trợ giúp tích hợp.</p>
+    </div>
+  </section>
+
+  <section id="tour" style="background:var(--surface);border-block:1px solid var(--border)">
+    <div class="wrap">
+      <div class="head rv">
+        <div><span class="label"><svg><use href="#i-laptop"/></svg>Trải nghiệm thực tế</span><h2>Giao diện làm việc hằng ngày.</h2></div>
+        <p>Ảnh chụp trực tiếp từ hệ thống đang vận hành, không sử dụng ảnh minh họa giả lập.</p>
+      </div>
+      <div class="tour">
+        <div class="steps">
+          <div class="step" data-i="0"><span class="label">Đọc tài liệu</span><h3>Nội dung luôn là trung tâm</h3><p>Thanh điều hướng nhánh, cây trang bên trái và cột đọc tối ưu cho tài liệu kỹ thuật dài. Bình luận và lịch sử nằm gọn phía dưới.</p><ul class="pts"><li>Cây trang lồng sâu tùy ý và di chuyển linh hoạt</li><li>Bình luận theo luồng, nhắc tên và lượt thích ngay dưới trang</li><li>Tự động gợi ý các trang liên quan kèm lý do kết nối</li></ul><div class="chips"><span>Điều hướng</span><span>TL;DR</span><span>Lưu đọc sau</span><span>Ghim</span></div><img src="/img/screenshot-page.png" alt="Trang wiki hoàn chỉnh với tiêu đề, danh sách và bảng bên cạnh cây trang" width="1214" height="759" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="1"><span class="label">Đồng chỉnh sửa</span><h3>Cùng viết theo thời gian thực</h3><p>Đồng chỉnh sửa Yjs CRDT trên WebSockets với huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt, con trỏ đồng nghiệp bền bỉ, <strong>Hủy chỉnh sửa của tôi</strong> theo từng người và Xuất bản ghi nhận đồng tác giả.</p><ul class="pts"><li>Huy hiệu <code>Đang xem</code> và <code>Đang sửa</code> tách biệt giúp nhận rõ ai đang thao tác</li><li>Con trỏ đồng nghiệp bền bỉ giữ vị trí kể cả khi chuyển tab kèm nút Nhảy tới con trỏ</li><li><strong>Hủy chỉnh sửa của tôi</strong> chỉ hoàn tác phần của bạn mà vẫn giữ nguyên nội dung đồng nghiệp</li></ul><div class="chips"><span>Yjs CRDT</span><span>Đang xem / Đang sửa</span><span>Nhảy tới con trỏ</span><span>Hủy sửa cá nhân</span></div><img src="/img/screenshot-collab.png" alt="Màn hình đồng chỉnh sửa thời gian thực với con trỏ phân màu, ảnh đại diện đang sửa và nút Xuất bản" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="2"><span class="label">Nhắn tin nhóm</span><h3>Trao đổi ngay cạnh tài liệu</h3><p>Chat 1-1 và nhóm trên thanh đầu trang, khung chat nổi và không gian <code>/messages</code> — hỗ trợ Markdown &amp; khối mã nguồn tô màu cú pháp, tab <code>Liên kết</code> cạnh Ảnh/Tệp, nhắc nhóm <code>@all</code>/<code>@everyone</code>, phím <code>ArrowUp</code> sửa nhanh trong 5 phút và 26 chủ đề hội thoại đồng bộ.</p><ul class="pts"><li>Markdown &amp; khối mã nguồn có nút sao chép, phím <code>ArrowUp</code> sửa nhanh trong 5 phút và 3 tab <code>Ảnh</code> / <code>Tệp</code> / <code>Liên kết</code></li><li>Chia sẻ thẻ trang Wiki có kiểm tra quyền kèm xem nhanh, tạo bình chọn và nhắc nhóm <code>@all</code>/<code>@everyone</code></li><li>26 chủ đề hội thoại đồng bộ qua 4 nhóm với xem trước trực tiếp trong hộp thoại và thanh nhập liệu đồng bộ màu</li></ul><div class="chips"><span>Markdown &amp; code</span><span>Liên kết đã chia sẻ</span><span>@all</span><span>26 chủ đề</span></div><img src="/img/screenshot-messages.png" alt="Không gian nhắn tin 3 cột /messages với chủ đề hội thoại, thẻ trang Wiki chia sẻ, @mention và bình chọn" width="1248" height="780" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="3"><span class="label">Tìm kiếm</span><h3>Một hộp tìm kiếm duy nhất</h3><p>Ưu tiên hiển thị người dùng, màn hình Đi tới, hướng dẫn Trợ giúp và tiêu đề trước nội dung. Hỗ trợ Tiếng Việt có dấu lẫn không dấu.</p><ul class="pts"><li>Kết quả tên người và tiêu đề luôn nổi bật trước đoạn trích nội dung</li><li>Nhóm <em>Đi tới</em> mở nhanh cài đặt: chỉ cần gõ <em>đổi mật khẩu</em></li><li>Gõ <code>:</code> cho các lệnh nhanh như <code>:messages</code>, <code>:present</code>, <code>:trash</code> hay <code>:ask</code></li></ul><div class="chips"><span><kbd>Ctrl</kbd> <kbd>K</kbd></span><span>Ưu tiên tiêu đề</span><span>VI + EN</span></div><img src="/img/screenshot-search.png" alt="Hộp tìm kiếm toàn cục với từ khóa khớp được tô sáng" width="1214" height="759" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="4"><span class="label">Đồ thị tri thức</span><h3>Nhìn rõ mối liên kết tài liệu</h3><p>WikiHub tự động phân tích liên kết, nhắc tiêu đề và nội dung tương đồng để vẽ bản đồ tri thức cho một hoặc toàn bộ Spaces.</p><ul class="pts"><li>Kết nối tự động không cần gắn thẻ thủ công</li><li>Tô màu theo cụm chủ đề hoặc nhánh cây trang</li><li>Cảnh báo trang mồ côi để kịp thời liên kết hoặc sắp xếp lại</li></ul><div class="chips"><span>Cụm chủ đề</span><span>Nhánh cây</span><span>Toàn bộ Spaces</span></div><img src="/img/screenshot-graph.png" alt="Bản đồ tri thức của một Space với các nhóm trang nối bằng đường liên kết" width="1152" height="720" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="5"><span class="label">Trợ lý AI</span><h3>Trả lời từ chính tài liệu của bạn</h3><p>Đặt câu hỏi ngay trong ô tìm kiếm và nhận câu trả lời ngắn gọn kèm nguồn trích dẫn đánh số từ các trang bạn có quyền đọc.</p><ul class="pts"><li>Mỗi nhận định đều gắn số nguồn bấm mở thẳng trang gốc</li><li>Không bịa đặt khi tài liệu nội bộ chưa đề cập</li><li>Tiếp tục hỏi sâu trong chat hoặc tóm tắt TL;DR một chạm</li></ul><div class="chips"><span>Hỏi AI</span><span>TL;DR</span><span>Trích dẫn nguồn</span><span>Tùy chọn</span></div><img src="/img/screenshot-ask-ai.png" alt="Câu trả lời của trợ lý AI trong hộp tìm kiếm kèm danh sách nguồn trích dẫn" width="762" height="411" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="6"><span class="label">Phân quyền</span><h3>Kiểm soát rõ ai được đọc</h3><p>Phân quyền cấp Space và cấp trang, bật tắt kế thừa linh hoạt và màn hình Quyền hiệu lực giải đáp tức thì mọi thắc mắc truy cập.</p><ul class="pts"><li>Space Công khai hoặc Hạn chế theo cá nhân và nhóm</li><li>Trang con kế thừa quyền xem/sửa mặc định hoặc tùy chỉnh riêng</li><li>Chân mỗi trang hiển thị số lượng thành viên có quyền đọc</li></ul><div class="chips"><span>Allow-list</span><span>Quyền hiệu lực</span><span>Nhóm</span></div><img src="/img/screenshot-permissions.png" alt="Màn hình thiết lập phân quyền và kiểm tra Quyền hiệu lực" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="7"><span class="label">Mã nguồn</span><h3>Runbook rõ ràng dễ đọc</h3><p>Tô màu cú pháp, đánh số dòng và nút sao chép một chạm cho mọi tài liệu kỹ thuật kết hợp văn bản và cấu hình.</p><ul class="pts"><li>Tô màu cú pháp kèm nhãn ngôn ngữ rõ ràng</li><li>Đánh số từng dòng để trao đổi chính xác theo bước</li><li>Sao chép toàn bộ khối mã chỉ bằng một cú nhấp</li></ul><div class="chips"><span>Python</span><span>Bash</span><span>YAML</span><span>SQL</span></div><img src="/img/screenshot-architecture.png" alt="Khối mã Python có tô màu cú pháp và đánh số dòng" width="1214" height="759" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="8"><span class="label">Bản nháp &amp; đồng sửa</span><h3>Không bao giờ mất dữ liệu đang viết</h3><p>Bản nháp cá nhân tự lưu khi sửa một mình, còn phiên đồng chỉnh sửa chia sẻ một bản nháp dùng chung kèm nút <strong>Hủy chỉnh sửa của tôi</strong> tới khi Xuất bản.</p><ul class="pts"><li>Bản nháp tự động giúp tiếp tục ngay khi lỡ đóng trình duyệt</li><li>Nhiều biên tập viên đồng bộ con trỏ bền bỉ vào một bản nháp chung</li><li>Xuất bản tạo phiên bản sạch ghi nhận đủ đồng tác giả</li></ul><div class="chips"><span>Tự động lưu</span><span>Bản nháp chung</span><span>Hủy sửa cá nhân</span></div><img src="/img/screenshot-draft.png" alt="Trình soạn thảo gợi ý khôi phục bản nháp chưa xuất bản" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="9"><span class="label">Di chuyển</span><h3>Chuyển wiki cũ và sao lưu định kỳ</h3><p>Nhập bản xuất Confluence có tiến độ trực tiếp và thiết lập lịch sao lưu toàn hệ thống hỗ trợ nối tiếp.</p><ul class="pts"><li>Nhập Confluence XML hoặc HTML kèm báo cáo tiến độ</li><li>Liệt kê minh bạch mọi macro chưa hỗ trợ, không bỏ sót âm thầm</li><li>Sao lưu định kỳ bao gồm phân quyền, nhóm, bình luận và lịch sử</li></ul><div class="chips"><span>Confluence</span><span>Word</span><span>PDF</span><span>Markdown</span><span>Excel</span></div><img src="/img/screenshot-backup.png" alt="Màn hình quản trị sao lưu và nhập dữ liệu Confluence" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="10"><span class="label">Trợ giúp</span><h3>Tài liệu hướng dẫn ngay trong ứng dụng</h3><p>Trung tâm Trợ giúp song ngữ Việt - Anh tìm kiếm tức thì khi gõ và hỗ trợ hỏi đáp trực tiếp trên nội dung hướng dẫn.</p><ul class="pts"><li>Tìm nhanh hướng dẫn bằng cả Tiếng Việt có dấu lẫn không dấu</li><li>Đặt câu hỏi tự nhiên để nhận câu trả lời từ chính tài liệu Trợ giúp</li><li>Mỗi bài có nút Trước và Tiếp theo để đọc liền mạch</li></ul><div class="chips"><span>VI</span><span>EN</span><span>Tìm tức thì</span></div><img src="/img/screenshot-help.png" alt="Trung tâm Trợ giúp song ngữ tích hợp trong ứng dụng" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="11"><span class="label">Thương hiệu</span><h3>Mang dấu ấn doanh nghiệp</h3><p>Chọn bảng màu hoặc nhập mã màu hex thương hiệu, tải logo riêng và xem trước toàn bộ trước khi phát hành.</p><ul class="pts"><li>Bảng màu tinh chỉnh sẵn hoặc mã hex tùy chọn</li><li>Bộ logo có sẵn hoặc tải lên logo công ty</li><li>Xem trước trực tiếp không ảnh hưởng người dùng đang làm việc</li></ul><div class="chips"><span>Bảng màu</span><span>Logo</span><span>Xem trước</span></div><img src="/img/screenshot-theme.png" alt="Cài đặt chủ đề màu sắc và nhận diện thương hiệu" width="1243" height="777" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="12"><span class="label">Lễ hội</span><h3>Không khí theo từng dịp lễ</h3><p>Bật gói lễ hội theo lịch và Trang chủ sẽ phát hoạt cảnh riêng cùng lời chúc từ chú cú Hubby.</p><ul class="pts"><li>Tết Nguyên Đán, Ngày Nhà giáo 20/11, Halloween, Giáng sinh và hơn 35 dịp lễ</li><li>Minh họa vẽ tay trên thanh đầu trang, lề trang và màn hình đăng nhập</li><li>Tự tắt chuyển động với người dùng bật giảm chuyển động</li></ul><div class="chips"><span>Theo mùa</span><span>Lễ hội</span><span>Hubby</span></div><img src="/img/screenshot-festival-home.png" alt="Trang chủ WikiHub trong dịp lễ hội cùng chú cú Hubby" width="1440" height="900" loading="lazy" decoding="async"></div>
+          <div class="step" data-i="13"><span class="label">Chào mừng</span><h3>Lời chào cho khách ghé thăm</h3><p>Chọn 1 trong 26 hiệu ứng chào mừng cho Trang chủ cá nhân để khách ghé thăm thấy lời chào vài giây và có thể bỏ qua bất cứ lúc nào.</p><ul class="pts"><li>Xem trước từng chủ đề rồi lưu trong một bước</li><li>Tùy chọn lời chào trong bong bóng thoại của Hubby</li><li>Hiển thị tĩnh gọn gàng khi bật giảm chuyển động</li></ul><div class="chips"><span>Hiệu ứng chào</span><span>26 chủ đề</span><span>Trạng thái</span></div><img src="/img/screenshot-welcome-effect.png" alt="Hộp chọn hiệu ứng chào mừng trên Trang chủ" width="1440" height="900" loading="lazy" decoding="async"></div>
+        </div>
+        <div class="sticky" aria-hidden="true">
+          <div class="frame">
+            <div class="frame-bar"><i></i><i></i><i></i><span class="url">wiki.cong-ty-ban.internal</span></div>
+            <div class="stack" id="stack">
+              <img class="on" src="/img/screenshot-page.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
+              <img src="/img/screenshot-collab.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-messages.png" alt="" width="1248" height="780" loading="lazy" decoding="async">
+              <img src="/img/screenshot-search.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
+              <img src="/img/screenshot-graph.png" alt="" width="1152" height="720" loading="lazy" decoding="async">
+              <img src="/img/screenshot-ask-ai.png" alt="" width="762" height="411" loading="lazy" decoding="async">
+              <img src="/img/screenshot-permissions.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/screenshot-architecture.png" alt="" width="1214" height="759" loading="lazy" decoding="async">
+              <img src="/img/screenshot-draft.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/screenshot-backup.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/screenshot-help.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/screenshot-theme.png" alt="" width="1243" height="777" loading="lazy" decoding="async">
+              <img src="/img/screenshot-festival-home.png" alt="" width="1440" height="900" loading="lazy" decoding="async">
+              <img src="/img/screenshot-welcome-effect.png" alt="" width="1440" height="900" loading="lazy" decoding="async">
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="rv" style="margin:40px 0 0"><a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Huong-Dan-Su-Dung">Đọc hướng dẫn sử dụng chi tiết →</a></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap paths">
+      <div class="rv">
+        <span class="label"><svg><use href="#i-server"/></svg>Triển khai</span>
+        <h2>Thử trên máy cá nhân. Chạy cho cả công ty.</h2>
+        <p>Cùng một kiến trúc xuyên suốt: dựng cục bộ trong vài phút, đẩy lên máy chủ hoặc Kubernetes bằng image dựng sẵn và đưa toàn bộ wiki cũ sang.</p>
+      </div>
+      <div class="tiers rv" style="--s:1">
+        <div class="tier">
+          <span class="label"><svg><use href="#i-laptop"/></svg>Dùng thử</span>
+          <h3>Chạy trên máy bạn trong vài phút.</h3>
+          <ul><li>Một script dựng đủ cơ sở dữ liệu, cache, lưu trữ, API và web</li><li>Cờ <code>--dev</code> bật hot reload khi phát triển</li><li>Tạo sẵn tài khoản quản trị để đăng nhập ngay</li></ul>
+          <a class="btn sm" href="#start">Hướng dẫn cài <span class="arr">→</span></a>
+        </div>
+        <div class="tier">
+          <span class="label"><svg><use href="#i-server"/></svg>Đội ngũ</span>
+          <h3>Máy chủ hoặc Kubernetes, không cần build.</h3>
+          <ul><li>Image GHCR dựng sẵn (<code>latest</code> cho release, <code>edge</code> trên <code>master</code>) và Helm chart trên Artifact Hub</li><li>Chép một tệp compose cùng <code>.env</code> hoặc chạy <code>helm install</code></li><li>Ghim phiên bản <code>X.Y.Z</code> để vận hành ổn định</li></ul>
+          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Quan-Tri-va-Trien-Khai">Tài liệu triển khai <span class="arr">→</span></a>
+        </div>
+        <div class="tier">
+          <span class="label"><svg><use href="#i-import"/></svg>Di chuyển</span>
+          <h3>Mang toàn bộ Confluence theo bạn.</h3>
+          <ul><li>Nhập gói xuất Space XML/HTML thành Spaces và trang phân cấp</li><li>Hỗ trợ thêm Word, PDF, Markdown, Excel và Google Docs</li><li>Báo cáo chi tiết mọi macro chưa hỗ trợ, không mất dữ liệu âm thầm</li></ul>
+          <a class="btn sm" href="/confluence-alternative/">Hướng dẫn Confluence <span class="arr">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start" style="padding-top:24px">
+    <div class="wrap">
+      <div class="head rv">
+        <div><span class="label"><svg><use href="#i-term"/></svg>Cài đặt</span><h2>Ba dòng lệnh để khởi chạy wiki.</h2></div>
+        <p>Chỉ cần Docker 24+ và Docker Compose v2.</p>
+      </div>
+      <div class="qs">
+        <div class="terminal rv" id="term">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="title" aria-hidden="true"><svg><use href="#i-term"/></svg>wiki-hub <span>— bash</span></span>
+            <button class="copy-btn" id="copy" type="button" aria-label="Sao chép lệnh cài đặt">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Sao chép</span>
+            </button>
+          </div>
+          <pre id="termOut" aria-label="git clone https://github.com/QuanBlue/wiki-hub.git, cd wiki-hub, ./scripts/run.sh"><span class="c"># tải mã nguồn</span>
+<span class="ps">$ </span><span class="cmd">git</span> <span class="sub">clone</span> <span class="url">https://github.com/QuanBlue/wiki-hub.git</span>
+<span class="ps">$ </span><span class="cmd">cd</span> <span class="path">wiki-hub</span>
+
+<span class="c"># khởi chạy toàn bộ hệ thống</span>
+<span class="ps">$ </span><span class="cmd">./scripts/run.sh</span></pre>
+        </div>
+        <ol class="how rv" style="--s:1">
+          <li><span><strong>Mở ứng dụng</strong> ngay khi script báo toàn bộ dịch vụ đã sẵn sàng.</span></li>
+          <li><span><strong>Đăng nhập</strong> bằng tài khoản quản trị khởi tạo và tạo Space đầu tiên.</span></li>
+          <li><span><strong>Nhập dữ liệu</strong> từ Confluence tại Quản trị → Sao lưu, hoặc bắt đầu viết ngay.</span></li>
+          <li><span><strong>Tùy chọn</strong> kết nối endpoint AI tại Quản trị → Trợ lý AI.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare" style="padding-top:24px">
+    <div class="wrap">
+      <div class="head rv">
+        <div><span class="label"><svg><use href="#i-target"/></svg>So sánh</span><h2>Đặt cạnh các lựa chọn phổ biến.</h2></div>
+        <p>Dành cho đội ngũ cần hệ thống tài liệu có cấu trúc mà không trả phí theo đầu người hay phụ thuộc máy chủ bên ngoài.</p>
+      </div>
+      <div class="tbl-wrap rv">
+        <table class="tbl">
+          <thead><tr><th scope="col">Tiêu chí</th><th scope="col" class="us">WikiHub</th><th scope="col">Confluence</th><th scope="col">Notion</th></tr></thead>
+          <tbody>
+            <tr><td>Tự host (Self-hosted)</td><td class="us">Luôn hỗ trợ</td><td>Chỉ bản Data Center trả phí</td><td>Không</td></tr>
+            <tr><td>Mã nguồn mở</td><td class="us">Apache-2.0</td><td>Không</td><td>Không</td></tr>
+            <tr><td>Phí theo tài khoản</td><td class="us">Miễn phí</td><td>Trả phí theo gói</td><td>Trả phí theo gói</td></tr>
+            <tr><td>Dữ liệu trên hạ tầng riêng</td><td class="us">Có</td><td>Chỉ Data Center</td><td>Không</td></tr>
+            <tr><td>Nhập dữ liệu Confluence</td><td class="us">Một bước</td><td>—</td><td>Không</td></tr>
+            <tr><td>Lịch sử phiên bản &amp; khôi phục</td><td class="us">Có</td><td>Có</td><td>Có</td></tr>
+            <tr><td>Phân quyền Space &amp; trang</td><td class="us">Có</td><td>Có</td><td>Tùy gói cước</td></tr>
+            <tr><td>Đồng chỉnh sửa thời gian thực</td><td class="us">Có (Yjs CRDT)</td><td>Có</td><td>Có</td></tr>
+            <tr><td>Nhắn tin nhóm &amp; bình chọn</td><td class="us">Có (tích hợp sẵn)</td><td>Không</td><td>Không</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="compare-links rv" style="--s:1">
+        <a class="guide-card" href="/confluence-alternative/">
+          <strong>Thay thế Confluence tự host (EN)</strong>
+          <span>Nhập XML/HTML một bước, báo cáo macro, RBAC, ONLYOFFICE và bài toán chi phí.</span>
+          <em>Xem hướng dẫn Confluence →</em>
+        </a>
+        <a class="guide-card" href="/notion-alternative/">
+          <strong>Thay thế Notion tự host (EN)</strong>
+          <span>Trình soạn Tiptap <code>/</code>, 18 mẫu EN/VI, xuất ngoại tuyến và Ollama AI.</span>
+          <em>Xem hướng dẫn Notion →</em>
+        </a>
+        <a class="guide-card" href="/compare/">
+          <strong>So sánh 5 nền tảng Wiki (EN)</strong>
+          <span>WikiHub vs Confluence, Notion, Outline &amp; BookStack kèm gợi ý chọn công cụ khách quan.</span>
+          <em>Xem bảng so sánh đầy đủ →</em>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" style="padding-top:24px">
+    <div class="wrap">
+      <div class="head rv">
+        <div><span class="label"><svg><use href="#i-help"/></svg>Hỏi đáp</span><h2>Câu hỏi thường gặp.</h2></div>
+        <p>Giải đáp nhanh về giấy phép, di chuyển Confluence, đồng chỉnh sửa, chat nhóm, chạy mạng cách ly và triển khai production.</p>
+      </div>
+      <div class="faq-list rv">
+        <details class="faq" open>
+          <summary>WikiHub có miễn phí và dùng được cho doanh nghiệp không?</summary>
+          <div class="faq-body"><p>Có. WikiHub phát hành theo giấy phép mã nguồn mở Apache-2.0, hoàn toàn không tính phí theo người dùng, không giới hạn tài khoản và không khóa tính năng doanh nghiệp. Bạn có thể tự triển khai cho đội ngũ thương mại mọi quy mô trên máy chủ Docker hoặc cụm Kubernetes riêng.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Di chuyển dữ liệu từ Confluence sang WikiHub như thế nào?</summary>
+          <div class="faq-body"><p>Tải bản xuất Space định dạng XML hoặc HTML từ Confluence tại Quản trị -&gt; Sao lưu. WikiHub tự động dựng lại Spaces, cây trang phân cấp, tệp đính kèm và định dạng kèm tiến độ trực tiếp, chuyển các macro chưa hỗ trợ thành hộp thông báo rõ ràng và xuất báo cáo minh bạch để không dữ liệu nào bị mất âm thầm.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Đồng chỉnh sửa thời gian thực trên WikiHub hoạt động ra sao?</summary>
+          <div class="faq-body"><p>WikiHub sử dụng Yjs CRDT trên FastAPI WebSockets và Redis Pub/Sub để đồng bộ đồng thời tiêu đề và nội dung Tiptap 3. Thành viên thấy rõ huy hiệu Đang xem và Đang sửa tách biệt, con trỏ đồng nghiệp bền bỉ kèm nút Nhảy tới con trỏ, tùy chọn Hủy chỉnh sửa của tôi chỉ hoàn tác phần sửa của riêng bạn, và bản nháp dùng chung ghi nhận đầy đủ đồng tác giả khi Xuất bản.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Tính năng nhắn tin nội bộ tích hợp sẵn gồm những gì?</summary>
+          <div class="faq-body"><p>WikiHub tích hợp chat 1-1 và chat nhóm thời gian thực ngay trên thanh đầu trang, khung chat nổi và không gian 3 cột /messages. Hệ thống hỗ trợ Markdown và khối mã nguồn tô màu cú pháp, 3 tab Ảnh, Tệp và Liên kết đã chia sẻ, nhắc cả nhóm bằng @all/@everyone, nhấn ArrowUp sửa nhanh tin nhắn trong 5 phút, bình chọn, thẻ xem nhanh trang Wiki và 26 chủ đề hội thoại đồng bộ qua 4 nhóm với xem trước trong hộp thoại cùng thanh nhập liệu theo chủ đề.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Có thể chạy WikiHub không cần AI hoặc trong mạng nội bộ cách ly (air-gapped) không?</summary>
+          <div class="faq-body"><p>Hoàn toàn được. Trợ lý AI là tùy chọn và không tiêu tốn RAM hay CPU khi chưa cấu hình. Toàn bộ phông chữ và tài nguyên đều tự host; khi cần AI trong mạng nội bộ, bạn có thể nối bất kỳ endpoint tương thích OpenAI riêng nào hoặc bật Ollama tự host quản lý ngay trên giao diện.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Triển khai WikiHub cho môi trường production bằng cách nào?</summary>
+          <div class="faq-body"><p>Để dùng thử nhanh, chỉ cần clone kho mã nguồn và chạy ./scripts/run.sh với Docker 24+ và Compose v2. Khi chạy production, hãy dùng docker-compose.release.yml cùng image dựng sẵn trên GHCR hoặc triển khai lên Kubernetes bằng Helm chart chính thức trên Artifact Hub.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing" style="padding-top:24px">
+    <div class="wrap">
+      <div class="panel dots-bg rv">
+        <h2>Tri thức của đội ngũ, theo cách bạn kiểm soát.</h2>
+        <p>Miễn phí, mã nguồn mở và thuộc toàn quyền vận hành của bạn. Nếu thấy hữu ích, hãy tặng một ngôi sao trên GitHub nhé.</p>
+        <div class="actions">
+          <a class="btn primary gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="https://github.com/QuanBlue/wiki-hub/issues">Báo lỗi hoặc đề xuất tính năng</a>
+        </div>
+        <div class="stackline">
+          <span><b>Backend</b> Python 3.12, FastAPI, WebSockets</span><span><b>Frontend</b> Next.js 16, React 19, Tiptap 3, Yjs</span>
+          <span><b>Dữ liệu</b> PostgreSQL 16, Redis 7, S3/MinIO</span><span><b>Triển khai</b> Docker Compose, Kubernetes Helm</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Liên kết chân trang">
+      <a href="/" lang="en">English</a>
+      <a href="/confluence-alternative/">Confluence Alternative</a>
+      <a href="/notion-alternative/">Notion Alternative</a>
+      <a href="/compare/">So sánh</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs">Tài liệu</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/issues">Issues</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  document.documentElement.classList.add("js");
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " sao"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+
+  var bar = $("#bar");
+  function onScroll() { bar.classList.toggle("scrolled", scrollY > 8); }
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+  $$("[data-loop]").forEach(function (t) {
+    [].slice.call(t.children).forEach(function (c) { var k = c.cloneNode(true); k.setAttribute("aria-hidden", "true"); t.appendChild(k); });
+  });
+
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: .12, rootMargin: "0px 0px -60px 0px" });
+  $$(".rv").forEach(function (el) { io.observe(el); });
+
+  (function groups() {
+    var tabs = $$(".ftab"), panels = $$(".fpanel");
+    function pick(g, focus) {
+      tabs.forEach(function (t) { var on = t.getAttribute("data-g") === g; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
+      panels.forEach(function (p) { p.hidden = p.getAttribute("data-g") !== g; });
+    }
+    tabs.forEach(function (t, i) {
+      t.setAttribute("role", "tab");
+      t.addEventListener("click", function () { pick(t.getAttribute("data-g")); });
+      t.addEventListener("keydown", function (e) {
+        var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return;
+        e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].getAttribute("data-g"), true);
+      });
+    });
+    pick(tabs[0].getAttribute("data-g"));
+  })();
+
+  var steps = $$(".step"), imgs = $$("#stack img");
+  function activate(i) { steps.forEach(function (s, k) { s.classList.toggle("active", k === i); }); imgs.forEach(function (im, k) { im.classList.toggle("on", k === i); }); }
+  activate(0);
+  var sticky = $(".sticky");
+  function centre() { sticky.style.top = Math.max(76, Math.round((innerHeight + 60 - sticky.offsetHeight) / 2 - 8)) + "px"; }
+  centre(); addEventListener("resize", centre); addEventListener("load", centre);
+  var so = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) activate(+e.target.getAttribute("data-i")); });
+  }, { rootMargin: "-45% 0px -45% 0px" });
+  steps.forEach(function (s) { so.observe(s); });
+
+  var out = $("#termOut"), PROMPT = '<span class="ps">$ </span>';
+  var lines = [
+    { t: [["c", "# tải mã nguồn"]] },
+    { p: PROMPT, t: [["cmd", "git"], ["", " "], ["sub", "clone"], ["", " "], ["url", "https://github.com/QuanBlue/wiki-hub.git"]] },
+    { p: PROMPT, t: [["cmd", "cd"], ["", " "], ["path", "wiki-hub"]] },
+    { t: [] },
+    { t: [["c", "# khởi chạy toàn bộ hệ thống"]] },
+    { p: PROMPT, t: [["cmd", "./scripts/run.sh"]] }
+  ];
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function len(l) { return l.t.reduce(function (n, k) { return n + k[1].length; }, 0); }
+  function line(l, n) {
+    var h = l.p || "", left = n === undefined ? Infinity : n;
+    l.t.forEach(function (k) { if (left <= 0) return; var s = k[1].slice(0, left); left -= s.length; h += k[0] ? '<span class="' + k[0] + '">' + esc(s) + "</span>" : esc(s); });
+    return h;
+  }
+  function render(done, part, n) {
+    var h = done.map(function (l) { return line(l); });
+    if (part) h.push(line(part, n));
+    out.innerHTML = h.join("\n") + '<span class="cursor"></span>';
+  }
+  function type() {
+    if (reduce) { render(lines); return; }
+    var li = 0, ci = 0, done = [];
+    render([]);
+    (function tick() {
+      if (li >= lines.length) { render(done); return; }
+      var l = lines[li], total = len(l), comment = l.t[0] && l.t[0][0] === "c";
+      if (ci >= total) { done.push(l); li++; ci = 0; render(done); setTimeout(tick, total ? 380 : 120); return; }
+      ci++; render(done, l, ci); setTimeout(tick, comment ? 18 : 28 + Math.random() * 30);
+    })();
+  }
+  if (!reduce) {
+    new IntersectionObserver(function (es, ob) { if (es[0].isIntersecting) { ob.disconnect(); setTimeout(type, 300); } }, { threshold: .5 }).observe($("#term"));
+  }
+
+  var copy = $("#copy"), copyLabel = copy.querySelector("span");
+  copy.addEventListener("click", function () {
+    var txt = "git clone https://github.com/QuanBlue/wiki-hub.git\ncd wiki-hub\n./scripts/run.sh";
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+      .then(function () { copyLabel.textContent = "Đã chép"; copy.classList.add("done"); }, function () { copyLabel.textContent = "Lỗi sao chép"; })
+      .then(function () { setTimeout(function () { copyLabel.textContent = "Sao chép"; copy.classList.remove("done"); }, 1600); });
+  });
+})();
+</script>
+</body>
+</html>

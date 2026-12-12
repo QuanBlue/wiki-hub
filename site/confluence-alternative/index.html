@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open-Source Self-Hosted Confluence Alternative | WikiHub</title>
+<meta name="description" content="Migrate off Atlassian Confluence to WikiHub: open-source Apache-2.0 self-hosted wiki with 1-step XML/HTML import, RBAC, Yjs co-editing &amp; zero seat fees.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/confluence-alternative/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/confluence-alternative/">
+<meta property="og:title" content="Open-Source Self-Hosted Confluence Alternative | WikiHub">
+<meta property="og:description" content="Migrate off Atlassian Confluence to WikiHub: open-source Apache-2.0 self-hosted wiki with 1-step XML/HTML import, RBAC, Yjs co-editing &amp; zero seat fees.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="WikiHub — open-source, self-hosted alternative to Atlassian Confluence">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Open-Source Self-Hosted Confluence Alternative | WikiHub">
+<meta name="twitter:description" content="Migrate off Atlassian Confluence to WikiHub: open-source Apache-2.0 self-hosted wiki with 1-step XML/HTML import, RBAC, Yjs co-editing &amp; zero seat fees.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="WikiHub — open-source, self-hosted alternative to Atlassian Confluence">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/seo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://wikihub.thanhquan.dev/confluence-alternative/#webpage",
+      "url": "https://wikihub.thanhquan.dev/confluence-alternative/",
+      "name": "Open-Source Self-Hosted Confluence Alternative | WikiHub",
+      "description": "Migrate off Atlassian Confluence to WikiHub: open-source Apache-2.0 self-hosted wiki with 1-step XML/HTML import, RBAC, Yjs co-editing & zero seat fees.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://wikihub.thanhquan.dev/#website",
+        "url": "https://wikihub.thanhquan.dev/",
+        "name": "WikiHub"
+      },
+      "breadcrumb": { "@id": "https://wikihub.thanhquan.dev/confluence-alternative/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://wikihub.thanhquan.dev/confluence-alternative/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://wikihub.thanhquan.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Confluence Alternative",
+          "item": "https://wikihub.thanhquan.dev/confluence-alternative/"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Self-Hosted Team Wiki",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.7",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://wikihub.thanhquan.dev/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-backup.png",
+      "inLanguage": ["en", "vi"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/confluence-alternative/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can WikiHub import Confluence Server, Data Center, and Cloud space exports?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. WikiHub imports standard Confluence XML and HTML space export archives directly from Administration -> Backup with resumable chunked uploads, live progress tracking, and automatic Space and page-tree reconstruction."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens to Confluence macros that do not have a direct equivalent?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub never silently deletes unknown or third-party Confluence macros. Unsupported macros are converted into visible callout blocks preserving their parameters and body text, and an unsupported-macro transparency report lists every affected page so your team can review them systematically."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does WikiHub support Confluence-style space and page permissions?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Each Space can be Open or Restricted with per-user and per-group View and Edit grants. Individual pages support allow-lists with configurable inheritance for child pages, and an Effective Permissions view shows exactly what any user can do on a page."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can teams edit Word, Excel, and PowerPoint attachments directly inside WikiHub?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. WikiHub integrates with an embedded ONLYOFFICE Document Server so teams can open and edit .docx, .xlsx, and .pptx attachments in place without downloading files or leaving the browser."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can we export back to Confluence XML or offline formats if we ever need to?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. WikiHub prevents vendor lock-in by supporting Confluence Data Center XML export as well as offline exports to Markdown, HTML, Word (.docx), and PDF for single pages, subtrees, entire Spaces, or the full instance."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Primary navigation">
+      <a href="/">Home</a>
+      <a href="/confluence-alternative/" aria-current="page">Confluence Alternative</a>
+      <a href="/notion-alternative/">Notion Alternative</a>
+      <a href="/compare/">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Language">
+        <a href="/" lang="en">EN</a>
+        <a href="/vi/" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub on GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span aria-current="page">Confluence Alternative</span>
+      </nav>
+      <span class="label">Open-source · Apache-2.0 · v0.3.7</span>
+      <h1>The open-source, self-hosted <em>Confluence</em> alternative.</h1>
+      <p class="lead">Keep the Spaces, nested page trees, granular permissions, and real-time co-editing your team already knows — without Confluence Server EOL pressure, Data Center tier jumps, or Cloud per-seat bills.</p>
+      <div class="actions">
+        <a class="btn primary" href="#quickstart">Deploy in 3 commands <span class="arr">→</span></a>
+        <a class="btn" href="/compare/">Compare 5 wikis</a>
+        <a class="btn" href="https://github.com/QuanBlue/wiki-hub/wiki/Backup-and-Migration">Migration docs</a>
+      </div>
+      <div class="meta">
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>1-step XML/HTML import</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Unsupported-macro report</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Space &amp; page RBAC</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Yjs real-time co-editing</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>ONLYOFFICE editing</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Why teams switch</span>
+        <h2>Built for organizations leaving Confluence Server, Data Center, or Cloud.</h2>
+        <p>Teams rarely leave Confluence because they dislike structured wikis. They leave because licensing tiers, mandatory cloud migration, and infrastructure lock-in no longer fit their engineering or compliance requirements.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="n">01</span>
+          <h3>True on-premise ownership</h3>
+          <p>Run WikiHub inside your own VPC, on-prem datacenter, or air-gapped network via Docker Compose or Kubernetes Helm. PostgreSQL, Redis, and S3/MinIO stay 100% under your security perimeter.</p>
+        </div>
+        <div class="card">
+          <span class="n">02</span>
+          <h3>Zero per-seat surprises</h3>
+          <p>Apache-2.0 licensed with unlimited Spaces, pages, and users. Add contractors, support engineers, and read-only stakeholders without watching your annual renewal jump to the next 500-seat Data Center tier.</p>
+        </div>
+        <div class="card">
+          <span class="n">03</span>
+          <h3>Familiar wiki workflow</h3>
+          <p>Persistent left page tree, breadcrumbs, Spaces per department, revision diffs, comments, and Effective Permissions mean teams adopt WikiHub in a day without retraining.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap split">
+      <div>
+        <span class="label">1-step migration</span>
+        <h2>Import Confluence XML or HTML exports without losing content silently.</h2>
+        <p>Upload a Confluence Space export archive under <strong>Administration → Backup</strong>. WikiHub streams large archives with resumable upload support, parses the Space structure, and rebuilds your documentation cleanly.</p>
+        <ul class="check">
+          <li><strong>Spaces &amp; nested page trees:</strong> Preserves parent-child page hierarchies, titles, tables, code blocks, callouts, and attached files.</li>
+          <li><strong>Unsupported-macro transparency report:</strong> Unknown or Marketplace macros are converted into visible callouts with their metadata intact, plus a downloadable report listing every page that needs manual review.</li>
+          <li><strong>Import review &amp; translation:</strong> Optionally verify imported pages against source files or translate content between English and Vietnamese while preserving markup and links.</li>
+          <li><strong>One-way hand-off anytime:</strong> Need to deliver docs back to a partner on Atlassian? WikiHub also exports to Confluence Data Center XML, Markdown/HTML ZIP, PDF, and Word.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/admin/backup</span></div>
+          <img src="/img/screenshot-backup.png" alt="WikiHub Administration Backup screen with Confluence XML/HTML space import and scheduled backups" width="1243" height="777" loading="lazy" decoding="async">
+        </div>
+        <figcaption>Resumable Confluence XML/HTML import with live progress and macro reporting.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Enterprise parity</span>
+        <h2>Everything Confluence teams rely on, plus built-in team chat.</h2>
+        <p>WikiHub covers daily documentation governance out of the box without installing a dozen paid Marketplace add-ons.</p>
+      </div>
+
+      <div class="split" style="margin-bottom:44px">
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/spaces/ENG/permissions</span></div>
+            <img src="/img/screenshot-permissions.png" alt="WikiHub space and page permissions screen showing Effective Permissions" width="1243" height="777" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Space/page RBAC with inheritance toggles and Effective Permissions resolution.</figcaption>
+        </figure>
+        <div>
+          <h3>Space &amp; page RBAC with Effective Permissions</h3>
+          <p>Mark Spaces as Open or Restricted with per-user and per-group View/Edit grants. Narrow sensitive pages using allow-lists — child pages inherit restrictions automatically unless you explicitly detach and customize them.</p>
+          <ul class="check">
+            <li><strong>Effective Permissions view:</strong> Inspect exactly what any user can read or edit on a specific page before sharing confidential runbooks.</li>
+            <li><strong>Security hardening built in:</strong> Argon2id password hashing, rotating refresh tokens, TOTP 2FA with 10 recovery codes and SMTP email OTP fallback, plus full admin audit logs.</li>
+            <li><strong>Audited support mode:</strong> Administrators can use View-as-user to troubleshoot access without passwords while every action records the administrator behind it.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="split">
+        <div>
+          <h3>Real-time Yjs co-editing &amp; in-place ONLYOFFICE</h3>
+          <p>Multiple engineers can draft incident post-mortems or architecture specs simultaneously over FastAPI WebSockets and Redis Pub/Sub powered by Yjs CRDT.</p>
+          <ul class="check">
+            <li><strong>Separate <code>Viewing</code> &amp; <code>Editing</code> badges:</strong> Never confuse a reader with an active editor; click an editor's avatar to jump straight to their persistent last-known cursor.</li>
+            <li><strong>Per-user Discard my edits:</strong> Revert only your own unpublished changes during multi-user editing while preserving teammates' edits and notifying peers.</li>
+            <li><strong>Embedded ONLYOFFICE editing:</strong> Open and edit attached <code>.docx</code>, <code>.xlsx</code>, and <code>.pptx</code> spreadsheets and decks right inside the wiki.</li>
+            <li><strong>Integrated real-time team chat:</strong> Discuss pages in 1-on-1 or group rooms with Markdown code blocks, <code>Shared links</code> tab, <code>@all</code> mentions, <code>ArrowUp</code> 5-minute quick-edit, polls, Wiki Quick View, and 26 synced conversation themes.</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/spaces/ENG/pages/release-plan</span></div>
+            <img src="/img/screenshot-collab.png" alt="WikiHub real-time collaborative editing with live colour-coded cursors and Editing presence avatars" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Live Yjs CRDT co-editing with shared drafts and clean co-author Revision History.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Cost comparison</span>
+        <h2>Predictable infrastructure cost instead of per-seat licensing.</h2>
+        <p>With WikiHub, you pay only for the Linux VM or Kubernetes nodes you already run — whether your workspace has 25 or 2,500 people.</p>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th scope="col">Team size</th>
+              <th scope="col" class="us">WikiHub (Apache-2.0)</th>
+              <th scope="col">Confluence Cloud (Standard / Premium)</th>
+              <th scope="col">Confluence Data Center</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>25 users</td>
+              <td class="us">$0 license + small Docker VM</td>
+              <td>Paid per seat, billed monthly/annually</td>
+              <td>Minimum 500-user tier required</td>
+            </tr>
+            <tr>
+              <td>100 users</td>
+              <td class="us">$0 license + single VM / K8s namespace</td>
+              <td>Scales linearly per user + paid add-ons</td>
+              <td>Minimum 500-user tier required</td>
+            </tr>
+            <tr>
+              <td>500+ users</td>
+              <td class="us">$0 license + standard HA Postgres/Redis/S3</td>
+              <td>Enterprise per-seat contract</td>
+              <td>Five-figure annual tier renewals</td>
+            </tr>
+            <tr>
+              <td>Data residency &amp; air-gapped</td>
+              <td class="us">Full self-hosted control</td>
+              <td>Atlassian-managed cloud regions only</td>
+              <td>Self-hosted, proprietary license</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="quickstart">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Quick start</span>
+        <h2>Deploy on Docker Compose or Kubernetes in minutes.</h2>
+        <p>Start with prebuilt GHCR images or the official OCI Helm chart on Artifact Hub — no build step required in production.</p>
+      </div>
+      <div class="grid-2">
+        <div class="code-box">
+          <div class="code-head">
+            <span>Docker Compose (quick evaluation)</span>
+            <button class="copy-btn" type="button" data-copy="git clone https://github.com/QuanBlue/wiki-hub.git&#10;cd wiki-hub&#10;./scripts/run.sh">Copy</button>
+          </div>
+<pre><span class="c"># Clone and launch Postgres, Redis, MinIO, FastAPI &amp; Next.js</span>
+<span class="cmd">git</span> clone https://github.com/QuanBlue/wiki-hub.git
+<span class="cmd">cd</span> wiki-hub
+<span class="cmd">./scripts/run.sh</span></pre>
+        </div>
+        <div class="code-box">
+          <div class="code-head">
+            <span>Kubernetes Helm Chart (v0.3.7)</span>
+            <button class="copy-btn" type="button" data-copy="helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.7 -n wikihub --create-namespace">Copy</button>
+          </div>
+<pre><span class="c"># Official OCI chart indexed on Artifact Hub</span>
+<span class="cmd">helm</span> install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version 0.3.7 \
+  -n wikihub --create-namespace</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">FAQ</span>
+        <h2>Confluence migration questions.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>Can WikiHub import Confluence Server, Data Center, and Cloud space exports?</summary>
+          <div class="faq-body"><p>Yes. WikiHub imports standard Confluence XML and HTML space export archives directly from Administration -&gt; Backup with resumable chunked uploads, live progress tracking, and automatic Space and page-tree reconstruction.</p></div>
+        </details>
+        <details class="faq">
+          <summary>What happens to Confluence macros that do not have a direct equivalent?</summary>
+          <div class="faq-body"><p>WikiHub never silently deletes unknown or third-party Confluence macros. Unsupported macros are converted into visible callout blocks preserving their parameters and body text, and an unsupported-macro transparency report lists every affected page so your team can review them systematically.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Does WikiHub support Confluence-style space and page permissions?</summary>
+          <div class="faq-body"><p>Yes. Each Space can be Open or Restricted with per-user and per-group View and Edit grants. Individual pages support allow-lists with configurable inheritance for child pages, and an Effective Permissions view shows exactly what any user can do on a page.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Can teams edit Word, Excel, and PowerPoint attachments directly inside WikiHub?</summary>
+          <div class="faq-body"><p>Yes. WikiHub integrates with an embedded ONLYOFFICE Document Server so teams can open and edit .docx, .xlsx, and .pptx attachments in place without downloading files or leaving the browser.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Can we export back to Confluence XML or offline formats if we ever need to?</summary>
+          <div class="faq-body"><p>Yes. WikiHub prevents vendor lock-in by supporting Confluence Data Center XML export as well as offline exports to Markdown, HTML, Word (.docx), and PDF for single pages, subtrees, entire Spaces, or the full instance.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="grid-3" style="margin-bottom:36px">
+        <a class="card-link" href="/notion-alternative/">
+          <span class="label">Guide</span>
+          <h3>Self-Hosted Notion Alternative</h3>
+          <p>See how WikiHub compares for teams moving off Notion SaaS with Tiptap slash commands and offline exports.</p>
+          <span class="go">Read Notion guide →</span>
+        </a>
+        <a class="card-link" href="/compare/">
+          <span class="label">Comparison</span>
+          <h3>WikiHub vs Confluence, Notion, Outline &amp; BookStack</h3>
+          <p>Side-by-side 5-way matrix with honest trade-offs on when to choose each tool.</p>
+          <span class="go">Explore full matrix →</span>
+        </a>
+        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/Backup-and-Migration">
+          <span class="label">Documentation</span>
+          <h3>Backup &amp; Migration Wiki</h3>
+          <p>Step-by-step instructions for preparing Confluence XML/HTML archives and scheduled backups.</p>
+          <span class="go">Open GitHub Wiki →</span>
+        </a>
+      </div>
+
+      <div class="panel dots-bg">
+        <h2>Own your team's knowledge base.</h2>
+        <p>Apache-2.0 open source, built for real engineering teams. Inspect the code or star WikiHub on GitHub.</p>
+        <div class="actions">
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="/">Back to WikiHub overview</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/vi/" lang="vi">Tiếng Việt</a>
+      <a href="/confluence-alternative/" aria-current="page">Confluence Alternative</a>
+      <a href="/notion-alternative/">Notion Alternative</a>
+      <a href="/compare/">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " stars"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var txt = btn.getAttribute("data-copy");
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+        .then(function () { btn.textContent = "Copied"; btn.classList.add("done"); }, function () { btn.textContent = "Copy failed"; })
+        .then(function () { setTimeout(function () { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1600); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

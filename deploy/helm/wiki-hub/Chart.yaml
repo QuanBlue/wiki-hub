@@ -1,13 +1,13 @@
 apiVersion: v2
 name: wiki-hub
-description: Self-hosted internal documentation platform (Confluence/Notion alternative) with Spaces, Tiptap editor, Confluence migration, and optional AI assistant.
+description: Open-source, self-hosted Confluence & Notion alternative with Spaces, real-time Yjs co-editing, Tiptap editor, team chat, RBAC, Confluence migration, and optional AI assistant.
 type: application
 # Chart version. Bump on any chart change.
 version: 0.3.7
 # Release tag v0.3.7 publishes images as ghcr.io/<owner>/wiki-hub-{backend,frontend}:0.3.7 (no "v").
 appVersion: "0.3.7"
 kubeVersion: ">=1.26.0-0"
-home: https://quanblue.github.io/wiki-hub/
+home: https://wikihub.thanhquan.dev/
 icon: https://raw.githubusercontent.com/QuanBlue/wiki-hub/master/assets/logo.svg
 sources:
   - https://github.com/QuanBlue/wiki-hub
@@ -16,10 +16,20 @@ keywords:
   - documentation
   - knowledge-base
   - confluence-alternative
+  - notion-alternative
+  - team-wiki
   - self-hosted
+  - collaborative-editing
+  - real-time-collaboration
+  - team-chat
+  - ai-assistant
+  - rag
+  - open-source
+  - yjs
   - tiptap
   - fastapi
   - nextjs
+  - kubernetes
 maintainers:
   - name: QuanBlue
     email: quannguyenthanh558@gmail.com
@@ -29,7 +39,9 @@ annotations:
   artifacthub.io/category: integration-delivery
   artifacthub.io/links: |
     - name: Website
-      url: https://quanblue.github.io/wiki-hub/
+      url: https://wikihub.thanhquan.dev/
+    - name: Compare
+      url: https://wikihub.thanhquan.dev/compare/
     - name: GitHub Wiki
       url: https://github.com/QuanBlue/wiki-hub/wiki
     - name: Demo & Screenshots

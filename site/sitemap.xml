@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://wikihub.thanhquan.dev/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/"/>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/vi/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wikihub.thanhquan.dev/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://wikihub.thanhquan.dev/vi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wikihub.thanhquan.dev/"/>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/confluence-alternative/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/notion-alternative/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+  <url>
+    <loc>https://wikihub.thanhquan.dev/compare/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+</urlset>

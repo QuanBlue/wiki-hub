@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open-Source Self-Hosted Notion Alternative for Teams | WikiHub</title>
+<meta name="description" content="Replace Notion SaaS with WikiHub: open-source self-hosted wiki with Tiptap slash editor, 18 templates, Yjs co-editing, team chat, Ollama AI &amp; offline export.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="theme-color" content="#216fc0">
+<link rel="canonical" href="https://wikihub.thanhquan.dev/notion-alternative/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WikiHub">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://wikihub.thanhquan.dev/notion-alternative/">
+<meta property="og:title" content="Open-Source Self-Hosted Notion Alternative for Teams | WikiHub">
+<meta property="og:description" content="Replace Notion SaaS with WikiHub: open-source self-hosted wiki with Tiptap slash editor, 18 templates, Yjs co-editing, team chat, Ollama AI &amp; offline export.">
+<meta property="og:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="WikiHub — open-source, self-hosted Notion alternative for teams">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Open-Source Self-Hosted Notion Alternative for Teams | WikiHub">
+<meta name="twitter:description" content="Replace Notion SaaS with WikiHub: open-source self-hosted wiki with Tiptap slash editor, 18 templates, Yjs co-editing, team chat, Ollama AI &amp; offline export.">
+<meta name="twitter:image" content="https://wikihub.thanhquan.dev/img/social-preview.png">
+<meta name="twitter:image:alt" content="WikiHub — open-source, self-hosted Notion alternative for teams">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/seo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://wikihub.thanhquan.dev/notion-alternative/#webpage",
+      "url": "https://wikihub.thanhquan.dev/notion-alternative/",
+      "name": "Open-Source Self-Hosted Notion Alternative for Teams | WikiHub",
+      "description": "Replace Notion SaaS with WikiHub: open-source self-hosted wiki with Tiptap slash editor, 18 templates, Yjs co-editing, team chat, Ollama AI & offline export.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://wikihub.thanhquan.dev/#website",
+        "url": "https://wikihub.thanhquan.dev/",
+        "name": "WikiHub"
+      },
+      "breadcrumb": { "@id": "https://wikihub.thanhquan.dev/notion-alternative/#breadcrumb" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://wikihub.thanhquan.dev/notion-alternative/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://wikihub.thanhquan.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Notion Alternative",
+          "item": "https://wikihub.thanhquan.dev/notion-alternative/"
+        }
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wikihub.thanhquan.dev/#software",
+      "name": "WikiHub",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Self-Hosted Team Wiki",
+      "operatingSystem": "Linux, macOS, Windows (Docker & Kubernetes)",
+      "softwareVersion": "0.3.7",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "url": "https://wikihub.thanhquan.dev/",
+      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
+      "inLanguage": ["en", "vi"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://wikihub.thanhquan.dev/notion-alternative/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does WikiHub have a Notion-like slash command editor and nested pages?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. WikiHub uses a Tiptap 3 WYSIWYG editor with a / slash menu for headings, tables with sticky headers, callouts, toggles, to-dos, code blocks, Mermaid diagrams, and Page properties inside arbitrarily nested page trees."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How can we move existing Notion documentation into WikiHub?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Export your Notion pages as Markdown or HTML and batch-import up to 20 files at once into WikiHub. You can also import Word, PDF, Excel, CSV, EPUB, ODT, RTF, or shared Google Docs and Sheets links with background progress tracking."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does WikiHub include relational databases like Notion Databases?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "WikiHub is intentionally focused on team documentation, structured Spaces, nested wikis, Page properties, Child pages summaries, knowledge graphs, and built-in team chat rather than custom CRM or Kanban databases. If your main need is a self-hosted team knowledge base, WikiHub stays fast and focused."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can we export all our pages offline without vendor lock-in?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Export any page, subtree, Space, or your entire WikiHub instance as an offline Markdown or HTML ZIP archive, plus single-page PDF and Word (.docx) exports and scheduled full backups."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does AI compare to Notion AI?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Instead of charging a per-seat AI add-on tied to a single SaaS vendor, WikiHub lets you bring your own OpenAI-compatible API key or run UI-managed self-hosted Ollama on your own hardware for cited Ask AI, TL;DR summaries, page drafting, and hybrid semantic search."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16" fill="currentColor"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.290 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="24" height="24">WikiHub</a>
+    <nav class="links" aria-label="Primary navigation">
+      <a href="/">Home</a>
+      <a href="/confluence-alternative/">Confluence Alternative</a>
+      <a href="/notion-alternative/" aria-current="page">Notion Alternative</a>
+      <a href="/compare/">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+    </nav>
+    <div class="right">
+      <nav class="lang-switch" aria-label="Language">
+        <a href="/" lang="en">EN</a>
+        <a href="/vi/" lang="vi">VI</a>
+      </nav>
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" aria-label="WikiHub on GitHub">
+        <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span aria-current="page">Notion Alternative</span>
+      </nav>
+      <span class="label">Open-source · Apache-2.0 · v0.3.7</span>
+      <h1>The open-source, self-hosted <em>Notion</em> alternative for teams.</h1>
+      <p class="lead">Enjoy a fast Tiptap 3 slash-command editor, arbitrarily nested pages, 18 built-in templates, real-time Yjs co-editing, built-in team chat, offline exports, and BYO/Ollama AI — running completely on servers you control.</p>
+      <div class="actions">
+        <a class="btn primary" href="#quickstart">Self-host with Docker <span class="arr">→</span></a>
+        <a class="btn" href="/compare/">Compare 5 wikis</a>
+        <a class="btn" href="/confluence-alternative/">Confluence guide</a>
+      </div>
+      <div class="meta">
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Tiptap 3 <code>/</code> editor</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>18 EN/VI templates</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Yjs real-time co-editing</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>Offline MD/HTML/PDF/Word export</span>
+        <span><svg aria-hidden="true"><use href="#i-check"/></svg>BYO AI &amp; Ollama</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap split">
+      <div>
+        <span class="label">Modern writing experience</span>
+        <h2>Slash-command editing, structured Spaces, and 18 ready-to-use templates.</h2>
+        <p>WikiHub combines the clean writing ergonomics people love about Notion with the predictable Space and page-tree navigation that keeps engineering and operations wikis organized as they grow.</p>
+        <ul class="check">
+          <li><strong>Tiptap 3 WYSIWYG with <code>/</code> slash menu:</strong> Insert tables (with sticky headers, custom borders, and format painter), callouts, collapsible toggles, checklists, syntax-highlighted code blocks, Page properties, Child pages summaries, and Mermaid <code>/diagram</code> blocks.</li>
+          <li><strong>Arbitrarily nested page trees:</strong> Organize pages as deep as your architecture requires, drag-and-drop across branches or Spaces, and switch to Markdown or HTML source mode when editing solo.</li>
+          <li><strong>18 built-in EN/VI templates:</strong> Launch PRDs, Runbooks, ADRs, Post-mortems, API Specs, Sprint Retros, and SOPs in seconds — or save any team page as a reusable global or per-space template.</li>
+          <li><strong>One-command presentations:</strong> Type <code>:present</code> on any wiki page to turn its headings and blocks into a clean full-screen slide deck.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/spaces/ENG/pages/architecture</span></div>
+          <img src="/img/screenshot-page.png" alt="WikiHub rendered page showing sidebar page tree, breadcrumbs, headings, table and reading column" width="1214" height="759" loading="lazy" decoding="async">
+        </div>
+        <figcaption>Calm, reading-first Wiki Workspace layout with persistent tree navigation and table of contents.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Live collaboration &amp; chat</span>
+        <h2>Co-edit documents in real time and chat beside the docs.</h2>
+        <p>No need to pay separately for a SaaS wiki plus an external chat tool just to talk through a release runbook or RFC.</p>
+      </div>
+      <div class="grid-2" style="margin-bottom:28px">
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/spaces/ENG/pages/rfc-12</span></div>
+            <img src="/img/screenshot-collab.png" alt="Real-time Yjs collaborative editing in WikiHub with live peer cursors and presence avatars" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Yjs CRDT real-time co-editing with separate <code>Viewing</code> &amp; <code>Editing</code> badges, persistent peer cursors, Jump to cursor, and per-user <strong>Discard my edits</strong>.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/messages</span></div>
+            <img src="/img/screenshot-messages.png" alt="WikiHub built-in 3-card real-time team messaging workspace with shared wiki cards and polls" width="1248" height="780" loading="lazy" decoding="async">
+          </div>
+          <figcaption>Real-time 1-on-1 &amp; group chat with Markdown code blocks, <code>Media</code> / <code>Files</code> / <code>Shared links</code> tabs, <code>@all</code> mentions, <code>ArrowUp</code> 5-minute quick-edit, polls, Wiki Quick View, and 26 synced conversation themes.</figcaption>
+        </figure>
+      </div>
+      <div class="callout">
+        <strong>An honest note on scope:</strong>
+        <p>WikiHub is purpose-built for team documentation, structured Spaces, knowledge graphs, permissions, and internal chat — not relational Kanban boards or CRM databases. If your team primarily uses Notion as a company wiki and wants full self-hosted data sovereignty, WikiHub is a direct fit.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap split">
+      <div>
+        <span class="label">Zero lock-in &amp; private AI</span>
+        <h2>Offline exports and BYO / Ollama AI on your own infrastructure.</h2>
+        <p>Your company knowledge stays in standard PostgreSQL, Redis, and S3/MinIO — never trapped behind a proprietary SaaS API or mandatory AI surcharge.</p>
+        <ul class="check">
+          <li><strong>Clean offline exports:</strong> Export any page, subtree, Space, or the entire instance to Markdown or HTML ZIP archives, plus PDF and Word (<code>.docx</code>) exports.</li>
+          <li><strong>Easy import from Notion &amp; docs:</strong> Batch-import up to 20 Markdown, HTML, Word, PDF, Excel, CSV, EPUB, ODT, or RTF files at once, or pull directly from shared Google Docs/Sheets links.</li>
+          <li><strong>Bring your own AI or self-hosted Ollama:</strong> Connect any OpenAI-compatible endpoint or manage Ollama right inside Admin for cited Ask AI, streaming multi-turn chat, TL;DR summaries, and hybrid semantic search.</li>
+          <li><strong>Zero overhead when disabled:</strong> Run 100% air-gapped with AI off — zero external requests, zero font CDN calls, zero telemetry.</li>
+        </ul>
+      </div>
+      <figure class="shot">
+        <div class="frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">wiki.your-company.internal/search</span></div>
+          <img src="/img/screenshot-ask-ai.png" alt="WikiHub Ask AI grounded answer with numbered source citations from internal pages" width="762" height="411" loading="lazy" decoding="async">
+        </div>
+        <figcaption>Optional Ask AI answers strictly from pages the user has permission to read, with numbered source citations.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec alt" id="quickstart">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">Self-host in minutes</span>
+        <h2>Spin up your team wiki with Docker or Kubernetes.</h2>
+        <p>Everything — database, cache, object storage, API, WebSockets, and web frontend — starts with one command.</p>
+      </div>
+      <div class="grid-2">
+        <div class="code-box">
+          <div class="code-head">
+            <span>Docker Compose (local / quick start)</span>
+            <button class="copy-btn" type="button" data-copy="git clone https://github.com/QuanBlue/wiki-hub.git&#10;cd wiki-hub&#10;./scripts/run.sh">Copy</button>
+          </div>
+<pre><span class="c"># Requires Docker 24+ and Compose v2</span>
+<span class="cmd">git</span> clone https://github.com/QuanBlue/wiki-hub.git
+<span class="cmd">cd</span> wiki-hub
+<span class="cmd">./scripts/run.sh</span></pre>
+        </div>
+        <div class="code-box">
+          <div class="code-head">
+            <span>Kubernetes Helm Chart (v0.3.7)</span>
+            <button class="copy-btn" type="button" data-copy="helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.3.7 -n wikihub --create-namespace">Copy</button>
+          </div>
+<pre><span class="c"># Deploy directly from GHCR OCI chart</span>
+<span class="cmd">helm</span> install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+  --version 0.3.7 \
+  -n wikihub --create-namespace</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="label">FAQ</span>
+        <h2>Questions from teams leaving Notion.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>Does WikiHub have a Notion-like slash command editor and nested pages?</summary>
+          <div class="faq-body"><p>Yes. WikiHub uses a Tiptap 3 WYSIWYG editor with a / slash menu for headings, tables with sticky headers, callouts, toggles, to-dos, code blocks, Mermaid diagrams, and Page properties inside arbitrarily nested page trees.</p></div>
+        </details>
+        <details class="faq">
+          <summary>How can we move existing Notion documentation into WikiHub?</summary>
+          <div class="faq-body"><p>Export your Notion pages as Markdown or HTML and batch-import up to 20 files at once into WikiHub. You can also import Word, PDF, Excel, CSV, EPUB, ODT, RTF, or shared Google Docs and Sheets links with background progress tracking.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Does WikiHub include relational databases like Notion Databases?</summary>
+          <div class="faq-body"><p>WikiHub is intentionally focused on team documentation, structured Spaces, nested wikis, Page properties, Child pages summaries, knowledge graphs, and built-in team chat rather than custom CRM or Kanban databases. If your main need is a self-hosted team knowledge base, WikiHub stays fast and focused.</p></div>
+        </details>
+        <details class="faq">
+          <summary>Can we export all our pages offline without vendor lock-in?</summary>
+          <div class="faq-body"><p>Yes. Export any page, subtree, Space, or your entire WikiHub instance as an offline Markdown or HTML ZIP archive, plus single-page PDF and Word (.docx) exports and scheduled full backups.</p></div>
+        </details>
+        <details class="faq">
+          <summary>How does AI compare to Notion AI?</summary>
+          <div class="faq-body"><p>Instead of charging a per-seat AI add-on tied to a single SaaS vendor, WikiHub lets you bring your own OpenAI-compatible API key or run UI-managed self-hosted Ollama on your own hardware for cited Ask AI, TL;DR summaries, page drafting, and hybrid semantic search.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt">
+    <div class="wrap">
+      <div class="grid-3" style="margin-bottom:36px">
+        <a class="card-link" href="/confluence-alternative/">
+          <span class="label">Guide</span>
+          <h3>Self-Hosted Confluence Alternative</h3>
+          <p>1-step XML/HTML space import, unsupported-macro reports, RBAC, and ONLYOFFICE editing.</p>
+          <span class="go">Read Confluence guide →</span>
+        </a>
+        <a class="card-link" href="/compare/">
+          <span class="label">Comparison</span>
+          <h3>WikiHub vs Confluence, Notion, Outline &amp; BookStack</h3>
+          <p>Objective 5-way comparison covering licenses, co-editing, hierarchy, chat, and AI.</p>
+          <span class="go">View 5-way comparison →</span>
+        </a>
+        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/AI-Assistant-and-RAG">
+          <span class="label">Documentation</span>
+          <h3>AI Assistant &amp; Ollama RAG</h3>
+          <p>Configure private OpenAI-compatible endpoints or self-hosted Ollama embeddings.</p>
+          <span class="go">Open GitHub Wiki →</span>
+        </a>
+      </div>
+
+      <div class="panel dots-bg">
+        <h2>Move your wiki off SaaS for good.</h2>
+        <p>Apache-2.0 open source, zero per-seat fees, and complete control over your team's data.</p>
+        <div class="actions">
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="/">Back to WikiHub overview</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>WikiHub · Apache-2.0</span>
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/vi/" lang="vi">Tiếng Việt</a>
+      <a href="/confluence-alternative/">Confluence Alternative</a>
+      <a href="/notion-alternative/" aria-current="page">Notion Alternative</a>
+      <a href="/compare/">Compare</a>
+      <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
+      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  (function stars() {
+    var CK = "wikihub-stars", n = null;
+    function show(v) {
+      var txt = v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(v);
+      $$("[data-stars]").forEach(function (el) { el.lastChild.textContent = txt; el.hidden = false; el.setAttribute("aria-label", v + " stars"); });
+    }
+    try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
+    if (n !== null) { show(n); return; }
+    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
+      .catch(function () {});
+  })();
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var txt = btn.getAttribute("data-copy");
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+        .then(function () { btn.textContent = "Copied"; btn.classList.add("done"); }, function () { btn.textContent = "Copy failed"; })
+        .then(function () { setTimeout(function () { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1600); });
+    });
+  });
+})();
+</script>
+</body>
+</html>
