@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import PermissionDeniedError
+from app.models.message import ChatConversation, ChatMessage
 from app.models.notification import Notification
 from app.models.share import PageShare
 from app.models.space import Space, SpaceVisibility
@@ -65,11 +66,55 @@ class TestSharing:
         )
 
         assert result.shared == [alice.username]
+        assert result.messaged == [alice.username]
         assert result.share_count == 1
         assert await _notes(session, alice) == [("page_shared", f"/spaces/SHR/pages/{slug}")]
         note = await session.scalar(select(Notification).where(Notification.user_id == alice.id))
         assert note is not None
         assert note.params == {"title": "Runbook", "space": "SHR"}
+
+        direct_key = ":".join(sorted([str(owner.id), str(alice.id)]))
+        conv = await session.scalar(
+            select(ChatConversation).where(ChatConversation.direct_key == direct_key)
+        )
+        assert conv is not None
+        dm = await session.scalar(select(ChatMessage).where(ChatMessage.conversation_id == conv.id))
+        assert dm is not None
+        assert dm.shared_page_id is not None
+        assert dm.body == ""
+
+    async def test_internal_share_sends_optional_note_and_skips_impersonator(
+        self, session: AsyncSession
+    ) -> None:
+        owner, _, slug = await _setup(session)
+        alice = await _user(session)
+        admin = await _user(session)
+
+        result = await ShareService(session, owner).share(
+            "SHR", slug, ShareCreate(recipients=[alice.username], message="Check section 2")
+        )
+        assert result.messaged == [alice.username]
+
+        direct_key = ":".join(sorted([str(owner.id), str(alice.id)]))
+        conv = await session.scalar(
+            select(ChatConversation).where(ChatConversation.direct_key == direct_key)
+        )
+        assert conv is not None
+        dm = await session.scalar(select(ChatMessage).where(ChatMessage.conversation_id == conv.id))
+        assert dm is not None
+        assert dm.body == "Check section 2"
+
+        imp_result = await ShareService(session, owner, impersonator=admin).share(
+            "SHR", slug, ShareCreate(recipients=[alice.username], message="Should not DM")
+        )
+        assert imp_result.shared == [alice.username]
+        assert imp_result.messaged == []
+        dm_count = await session.scalar(
+            select(func.count())
+            .select_from(ChatMessage)
+            .where(ChatMessage.conversation_id == conv.id)
+        )
+        assert dm_count == 1
 
     async def test_people_without_access_are_reported_not_told_or_counted(
         self, session: AsyncSession

@@ -15,6 +15,7 @@ from app.models.page import WikiPage
 from app.models.share import PageShare, PublicPageShare
 from app.models.space import Space, SpaceStatus
 from app.models.user import User
+from app.modules.messages.service import MessageService
 from app.modules.notifications.service import notify
 from app.modules.pages.people import people_for_page
 from app.modules.pages.service import PageService
@@ -34,9 +35,12 @@ from app.services.site_settings import SiteSettingsService
 
 
 class ShareService:
-    def __init__(self, session: AsyncSession, user: User) -> None:
+    def __init__(
+        self, session: AsyncSession, user: User, *, impersonator: User | None = None
+    ) -> None:
         self.session = session
         self.user = user
+        self.impersonator = impersonator
         self.spaces = SpaceService(session)
         self.pages = PageService(session)
 
@@ -87,6 +91,7 @@ class ShareService:
             )
         }
         shared: list[str] = []
+        shared_users: list[User] = []
         no_access: list[str] = []
         not_found: list[str] = []
         for name in names:
@@ -108,12 +113,36 @@ class ShareService:
                     actor=self.user,
                 )
                 shared.append(person.username)
+                shared_users.append(person)
         await self.session.flush()
+        share_count = await self._count(page)
+
+        messaged: list[str] = []
+        if shared_users and self.impersonator is None:
+            note = (payload.message or "").strip()
+            msg_service = MessageService(self.session)
+            if await msg_service.is_enabled():
+                recipient_pairs = [(person.id, person.username) for person in shared_users]
+                page_id = page.id
+                for recipient_id, username in recipient_pairs:
+                    try:
+                        conv = await msg_service.get_or_create_direct(self.user, recipient_id)
+                        await msg_service.send_message(
+                            self.user,
+                            conv.id,
+                            body=note,
+                            shared_page_id=page_id,
+                        )
+                        messaged.append(username)
+                    except PermissionDeniedError:
+                        break
+
         return ShareResult(
-            share_count=await self._count(page),
+            share_count=share_count,
             shared=shared,
             no_access=no_access,
             not_found=not_found,
+            messaged=messaged,
         )
 
     async def list_public_shares(self, key: str, slug: str) -> PublicShareListResponse:

@@ -189,4 +189,65 @@ describe("SharePageDialog", () => {
     );
     expect(await screen.findByText("No one matches")).toBeInTheDocument();
   });
+
+  it("includes an optional chat note, shows chat toast, and resets note on reopen", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      share_count: 2,
+      shared: ["carol"],
+      no_access: [],
+      not_found: [],
+      messaged: ["carol"],
+    } satisfies ShareResult);
+    const onShared = vi.fn();
+    const onOpenChange = vi.fn();
+    const onCopyLink = vi.fn();
+    const { rerender } = render(
+      <SharePageDialog
+        spaceKey="ENG"
+        pageSlug="runbook"
+        pageTitle="Runbook"
+        open
+        onOpenChange={onOpenChange}
+        onCopyLink={onCopyLink}
+        onShared={onShared}
+      />,
+    );
+
+    await userEvent.click(await screen.findByText("Carol Le"));
+    const noteInput = screen.getByLabelText("Add an optional message (sent via chat)…");
+    await userEvent.type(noteInput, "Take a look");
+    await userEvent.click(screen.getByRole("button", { name: "Share (1)" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(BASE, {
+        recipients: ["carol"],
+        message: "Take a look",
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith("Shared and sent a message to Carol Le.");
+
+    rerender(
+      <SharePageDialog
+        spaceKey="ENG"
+        pageSlug="runbook"
+        pageTitle="Runbook"
+        open={false}
+        onOpenChange={onOpenChange}
+        onCopyLink={onCopyLink}
+        onShared={onShared}
+      />,
+    );
+    rerender(
+      <SharePageDialog
+        spaceKey="ENG"
+        pageSlug="runbook"
+        pageTitle="Runbook"
+        open
+        onOpenChange={onOpenChange}
+        onCopyLink={onCopyLink}
+        onShared={onShared}
+      />,
+    );
+    expect(screen.getByLabelText("Add an optional message (sent via chat)…")).toHaveValue("");
+  });
 });

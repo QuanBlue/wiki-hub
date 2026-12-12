@@ -1602,6 +1602,8 @@ export interface ShareResult extends ShareSummary {
   no_access: string[];
   /** Unknown, deactivated, or the sharer themselves. */
   not_found: string[];
+  /** Authorized recipients who also received an automatic direct chat message. */
+  messaged?: string[];
 }
 
 export interface MentionCandidate {

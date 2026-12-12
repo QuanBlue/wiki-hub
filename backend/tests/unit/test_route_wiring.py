@@ -109,10 +109,14 @@ async def test_comment_routes_delegate_to_the_service() -> None:
 
 
 async def test_share_routes_delegate_to_the_service() -> None:
-    session, user = Mock(), Mock()
+    session, user, impersonator = Mock(), Mock(), Mock()
     with patch.object(shares, "ShareService") as service_class:
         shares.get_share_service(session, user)
-    service_class.assert_called_once_with(session, user)
+    service_class.assert_called_once_with(session, user, impersonator=None)
+
+    with patch.object(shares, "ShareService") as service_class:
+        shares.get_share_service(session, user, impersonator=impersonator)
+    service_class.assert_called_once_with(session, user, impersonator=impersonator)
 
     service, payload = Mock(), Mock()
     for name in ("summary", "candidates", "share", "list_public_shares", "create_public_share", "update_public_share", "revoke_public_share"):

@@ -14,6 +14,7 @@ class ShareCreate(BaseModel):
     """Usernames to share the page with, as the share picker returns them."""
 
     recipients: list[str] = Field(min_length=1, max_length=MAX_RECIPIENTS)
+    message: str | None = Field(default=None, max_length=2000)
 
 
 class ShareSummary(BaseModel):
@@ -29,6 +30,8 @@ class ShareResult(ShareSummary):
     no_access: list[str]
     #: Unknown, deactivated, or the sharer themselves.
     not_found: list[str]
+    #: Authorized recipients who also received an automatic direct chat message.
+    messaged: list[str] = Field(default_factory=list)
 
 
 class PublicShareCreate(BaseModel):

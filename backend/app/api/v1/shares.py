@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, Impersonator
 from app.modules.shares.service import PublicShareService, ShareService
 from app.schemas.comment import MentionCandidate
 from app.schemas.share import (
@@ -25,8 +25,10 @@ from app.schemas.share import (
 router = APIRouter(prefix="/spaces/{key}/pages/{slug}/shares", tags=["shares"])
 
 
-def get_share_service(session: DbSession, user: CurrentUser) -> ShareService:
-    return ShareService(session, user)
+def get_share_service(
+    session: DbSession, user: CurrentUser, impersonator: Impersonator = None
+) -> ShareService:
+    return ShareService(session, user, impersonator=impersonator)
 
 
 ShareServiceDep = Annotated[ShareService, Depends(get_share_service)]

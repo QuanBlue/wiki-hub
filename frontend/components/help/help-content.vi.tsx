@@ -773,9 +773,9 @@ export const sectionsVi: HelpSection[] = [
             <strong>Share</strong>: nhấn <Code>Share</Code> rồi chọn một tuỳ chọn.{" "}
             <Code>Sao chép liên kết trang</Code> đưa liên kết trực tiếp của trang vào clipboard, sẵn
             sàng dán vào chat hoặc email. <Code>Chia sẻ nội bộ…</Code> mở bảng chọn: tìm
-            theo tên hoặc username, chọn một hoặc nhiều đồng nghiệp rồi nhấn{" "}
-            <Code>Chia sẻ</Code> - mỗi người nhận được thông báo rằng bạn đã chia sẻ trang, và
-            bấm vào sẽ mở trang đó. <Code>Chia sẻ công khai…</Code> tạo liên kết chỉ-đọc có thời hạn
+            theo tên hoặc username, chọn một hoặc nhiều đồng nghiệp, nhập lời nhắn tùy chọn rồi nhấn{" "}
+            <Code>Chia sẻ</Code> — mỗi người nhận được thông báo và (khi bật nhắn tin) tin nhắn
+            trực tiếp tự động kèm thẻ trang này. <Code>Chia sẻ công khai…</Code> tạo liên kết chỉ-đọc có thời hạn
             và mật khẩu cho đối tác bên ngoài mà không cần tài khoản WikiHub. Chia sẻ không cấp thêm quyền: với space hoặc trang bị giới hạn,
             người không mở được trang vẫn hiện trong danh sách nhưng bị làm mờ, có ổ khoá và dòng{" "}
             <em>Không có quyền truy cập trang hoặc space này</em>, và không chọn được. Mỗi người
@@ -1261,9 +1261,10 @@ export const sectionsVi: HelpSection[] = [
             Người mở vẫn cần có quyền vào space hoặc trang.
           </li>
           <li>
-            <strong>Share internally…</strong>: chọn đồng nghiệp theo tên hoặc tên đăng nhập, mỗi
-            người nhận một thông báo. Chia sẻ không bao giờ cấp quyền: người không mở được trang sẽ
-            bị làm mờ kèm ổ khoá và không chọn được.
+            <strong>Share internally…</strong>: chọn đồng nghiệp theo tên hoặc tên đăng nhập (kèm
+            lời nhắn tùy chọn), mỗi người nhận một thông báo và một tin nhắn trực tiếp tự động kèm
+            thẻ trang khi bật nhắn tin nội bộ. Chia sẻ không bao giờ cấp quyền: người không mở được
+            trang sẽ bị làm mờ kèm ổ khoá và không chọn được.
           </li>
           <li>
             <strong>Share publicly…</strong>: liên kết cho người ngoài WikiHub, như khách hàng hay

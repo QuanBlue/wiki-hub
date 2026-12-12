@@ -52,6 +52,7 @@ export function SharePageDialog({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MentionCandidate[] | null>(null);
   const [selected, setSelected] = useState<MentionCandidate[]>([]);
+  const [note, setNote] = useState("");
   const [active, setActive] = useState(0);
   const [pending, setPending] = useState(false);
   const listId = useId();
@@ -62,6 +63,7 @@ export function SharePageDialog({
     if (!open) return;
     setQuery("");
     setSelected([]);
+    setNote("");
     setResults(null);
   }, [open]);
 
@@ -122,9 +124,13 @@ export function SharePageDialog({
     if (selected.length === 0 || pending) return;
     setPending(true);
     try {
-      const result = await api.post<ShareResult>(base, {
-        recipients: selected.map((person) => person.username),
-      });
+      const trimmedNote = note.trim();
+      const result = await api.post<ShareResult>(
+        base,
+        trimmedNote
+          ? { recipients: selected.map((person) => person.username), message: trimmedNote }
+          : { recipients: selected.map((person) => person.username) },
+      );
       onShared(result.share_count);
       const named = (usernames: string[]) =>
         usernames
@@ -136,7 +142,9 @@ export function SharePageDialog({
           })
           .join(", ");
       if (result.shared.length > 0) {
-        toast.success(t("share.sent", { names: named(result.shared) }));
+        const messageKey =
+          (result.messaged?.length ?? 0) > 0 ? "share.sentWithMessage" : "share.sent";
+        toast.success(t(messageKey, { names: named(result.shared) }));
       }
       const missed = [...result.no_access, ...result.not_found];
       if (missed.length > 0) {
@@ -275,6 +283,15 @@ export function SharePageDialog({
             })
           )}
         </ul>
+
+        <Input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={2000}
+          placeholder={t("share.notePlaceholder")}
+          aria-label={t("share.notePlaceholder")}
+          className="mt-3"
+        />
 
         <DialogFooter className="items-center justify-between pt-2">
           <Button

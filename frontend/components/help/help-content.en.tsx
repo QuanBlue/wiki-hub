@@ -770,8 +770,9 @@ export const sectionsEn: HelpSection[] = [
             <strong>Share</strong>: click <Code>Share</Code> and pick an option.{" "}
             <Code>Copy page link</Code> puts the page&apos;s direct link on your clipboard, ready to
             paste into chat or email. <Code>Share internally…</Code> opens a picker: search by
-            name or username, pick one or more colleagues, then click <Code>Share</Code> - each
-            of them gets a notification saying you shared the page, and the link opens it.{" "}
+            name or username, pick one or more colleagues, add an optional note, then click{" "}
+            <Code>Share</Code> — each of them gets a notification and, when messaging is enabled, an
+            automatic direct chat message with the page card.{" "}
             <Code>Share publicly…</Code> creates an expiring read-only link (with optional password)
             for external partners without a WikiHub account.
             Sharing never grants access: on a restricted space or page, people who can&apos;t
@@ -1256,9 +1257,10 @@ export const sectionsEn: HelpSection[] = [
             Whoever opens it still needs access to the space or page.
           </li>
           <li>
-            <strong>Share internally…</strong>: pick colleagues by name or username and each gets a
-            notification. Sharing never grants access: people who cannot open the page are shown
-            greyed out with a lock and cannot be picked.
+            <strong>Share internally…</strong>: pick colleagues by name or username (with an
+            optional note) and each gets a notification plus an automatic direct chat message with
+            the page card when messaging is enabled. Sharing never grants access: people who cannot
+            open the page are shown greyed out with a lock and cannot be picked.
           </li>
           <li>
             <strong>Share publicly…</strong>: a link for someone outside WikiHub, such as a client
