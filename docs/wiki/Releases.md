@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.7 (2026-12-12)
+
+Patch release hardening chat attachment S3/MinIO uploads, adding `ArrowUp` quick-editing for recent messages, and refining left-panel UI contrast:
+- **S3/MinIO Attachment Upload Reliability**: Sanitized S3 object keys with `safe_storage_filename` (keeping original UTF-8 display filenames), enabled `when_required` checksum settings for `botocore`, added single-retry `NoSuchBucket` auto-creation plus detailed storage/auth/disk-full error messages, and ordered `minio-init` before `backend`/`worker` in `docker-compose.release.yml`.
+- **Up-Arrow Quick Edit (`ArrowUp`)**: Pressing `ArrowUp` in an empty composer in `MessagesWorkspace` or `FloatingChatWindow` opens your most recent own text message sent within the last 5 minutes for editing with the caret placed at the end.
+- **Left Panel Search & Notification Banner**: Brightened the conversation search box (`bg-surface-sunken/70 border-border`) and styled the blocked/insecure-context desktop notification notice as a soft warning callout (`bg-warning-bg border-warning/30 text-warning`).
 
 ## v0.3.6 (2026-12-12)
 

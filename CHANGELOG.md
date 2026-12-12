@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-12
+
+### Added
+- **Up-Arrow Quick Edit (`ArrowUp`)**: Added `QUICK_EDIT_WINDOW_MS` (5 minutes) and `findRecentEditableMessage` plus `onEditLastMessage` handling in `MessageComposer`, `MessagesWorkspace`, and `FloatingChatWindow` so pressing `ArrowUp` in an empty composer opens your newest own text message sent within the last 5 minutes in edit mode with the caret placed at the end.
+
+### Changed
+- **Left Panel Search & Desktop Notification Callout**: Brightened the conversation search bar in `MessagesWorkspace` (`bg-surface-sunken/70 border-border`) and styled the blocked/insecure-context desktop notification notice using WikiHub's soft warning callout tokens (`bg-warning-bg border-warning/30 text-warning`) with an `<Info />` icon.
+
+### Fixed
+- **Chat Image & Attachment S3/MinIO Upload Reliability**: Added `safe_storage_filename` for compact ASCII-safe S3 object keys while preserving full Unicode display names, configured `request_checksum_calculation="when_required"` and `response_checksum_validation="when_required"` on the S3 client, added single-retry `NoSuchBucket` auto-creation in `S3ObjectStorage` with clearer storage/auth/disk-full error messages, and added `minio-init` startup ordering in `docker-compose.release.yml`.
+
 ## [0.3.6] - 2026-12-12
 
 ### Fixed
@@ -163,7 +174,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.7...HEAD
+[0.3.7]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.3...v0.3.4
