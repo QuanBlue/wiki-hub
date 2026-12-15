@@ -276,13 +276,26 @@ class SearchService:
         #: Every active space, once read (see ``_active_spaces``).
         self._spaces_cache: list[Space] | None = None
 
-    async def search(self, query: str, user: User, limit: int = 20) -> SearchResults:
+    async def search(
+        self,
+        query: str,
+        user: User,
+        limit: int = 20,
+        *,
+        scope: Literal["all", "pages"] = "all",
+    ) -> SearchResults:
         """People, spaces and pages answering ``query``; pages named by it come first."""
         query = query.strip()
         if not query:
             return SearchResults(query=query, pages=[], spaces=[])
 
         permissions = PermissionService(self.session)
+        if scope == "pages":
+            pages, terms = await self._search_pages(
+                query, user, limit, permissions, titles_first=True
+            )
+            return SearchResults(query=query, pages=pages, spaces=[], terms=terms, users=[])
+
         spaces = await self._match_spaces(query, user, min(limit, _SPACE_LIMIT), permissions)
         users = await self._match_users(query)
         pages, terms = await self._search_pages(query, user, limit, permissions, titles_first=True)

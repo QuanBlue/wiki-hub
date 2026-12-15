@@ -28,6 +28,7 @@ import {
 } from "@/components/layout/search-answer";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { SearchHighlightText } from "@/components/ui/search-highlight-text";
 import { useThemeSettings } from "@/components/theme-color-provider";
 import { AnswerTimeoutError, askWiki, sourceHref, type AnswerSource } from "@/lib/ai-answer";
 import { openChat } from "@/lib/ai-chat";
@@ -37,7 +38,6 @@ import { aiStatus } from "@/lib/ai-summary";
 import { api, ApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import { matchesShortcut } from "@/lib/keyboard-shortcuts";
-import { compactRanges, highlightRanges } from "@/lib/search-highlight";
 import { isLocalFindActive } from "@/lib/local-find-registry";
 import {
   openCheatSheet,
@@ -66,61 +66,6 @@ type SearchItem =
   | { kind: "space"; data: SearchResultSpace }
   | { kind: "user"; data: SearchResultUser }
   | { kind: "page"; data: SearchResultPage };
-
-function HighlightText({
-  text,
-  query,
-  terms,
-}: {
-  text: string;
-  query: string;
-  /** What the server searched for, folded; without it the typed query is marked as is. */
-  terms?: string[];
-}) {
-  if (!query.trim() || !text) return <>{text}</>;
-
-  const mark = (part: string, index: number) => (
-    <mark
-      key={index}
-      className="bg-primary/25 text-primary py-0.2 rounded-xs px-0.5 font-bold"
-    >
-      {part}
-    </mark>
-  );
-
-  // The server's words (or the query as typed); failing those, the query squashed ("dms_1"
-  // marks "dms1.0"), since a name is found however its breaks, accents and capitals were typed.
-  let ranges = terms?.length
-    ? highlightRanges(text, terms)
-    : literalRanges(text, query.trim());
-  if (ranges.length === 0) ranges = compactRanges(text, query);
-  if (ranges.length === 0) return <>{text}</>;
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-  ranges.forEach(([start, end], index) => {
-    if (start > cursor) parts.push(text.slice(cursor, start));
-    parts.push(mark(text.slice(start, end), index));
-    cursor = end;
-  });
-  if (cursor < text.length) parts.push(text.slice(cursor));
-  return <>{parts}</>;
-}
-
-/** Every place `text` holds `query` as typed, capitals aside. */
-function literalRanges(text: string, query: string): [number, number][] {
-  const ranges: [number, number][] = [];
-  if (!query) return ranges;
-  const haystack = text.toLowerCase();
-  const needle = query.toLowerCase();
-  // Lower-casing can change a string's length (rare letters): then only the squashed match.
-  if (haystack.length !== text.length) return ranges;
-  let start = haystack.indexOf(needle);
-  while (start >= 0) {
-    ranges.push([start, start + needle.length]);
-    start = haystack.indexOf(needle, start + needle.length);
-  }
-  return ranges;
-}
 
 type GuideLibrary = { en: HelpSection[]; vi: HelpSection[] };
 
@@ -566,14 +511,14 @@ export function SearchModal({
                                 className="size-6 text-[10px]"
                               />
                               <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                                <HighlightText
+                                <SearchHighlightText
                                   text={person.full_name || person.username}
                                   query={query}
                                 />
                               </span>
                               <span className="text-muted-foreground shrink-0 truncate font-mono text-[11px]">
                                 @
-                                <HighlightText
+                                <SearchHighlightText
                                   text={person.username}
                                   query={query}
                                 />
@@ -619,7 +564,7 @@ export function SearchModal({
                                 <Icon className="text-muted-foreground size-4 shrink-0" />
                                 <div className="min-w-0">
                                   <div className="truncate text-sm font-medium">
-                                    <HighlightText
+                                    <SearchHighlightText
                                       text={match.label}
                                       query={query}
                                     />
@@ -801,7 +746,7 @@ export function SearchModal({
                                   <div className="flex min-w-0 items-center gap-3">
                                     <Grid2X2 className="text-muted-foreground size-4 shrink-0" />
                                     <span className="truncate text-sm font-medium">
-                                      <HighlightText
+                                      <SearchHighlightText
                                         text={space.name}
                                         query={query}
                                         terms={results?.terms}
@@ -810,7 +755,7 @@ export function SearchModal({
                                     {space.description ? (
                                       <span className="text-muted-foreground max-w-xs truncate text-xs">
                                         —{" "}
-                                        <HighlightText
+                                        <SearchHighlightText
                                           text={space.description}
                                           query={query}
                                           terms={results?.terms}
@@ -872,7 +817,7 @@ export function SearchModal({
                                       <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                                       <div className="min-w-0 flex-1">
                                         <div className="truncate text-sm font-medium">
-                                          <HighlightText
+                                          <SearchHighlightText
                                             text={page.title}
                                             query={query}
                                             terms={results?.terms}
@@ -893,7 +838,7 @@ export function SearchModal({
                                         ) : null}
                                         {page.snippet ? (
                                           <div className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-relaxed">
-                                            <HighlightText
+                                            <SearchHighlightText
                                               text={page.snippet}
                                               query={query}
                                               terms={results?.terms}

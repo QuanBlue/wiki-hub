@@ -955,6 +955,28 @@ describe("WritingAssistant dismissal", () => {
     expect(
       await screen.findByRole("button", { name: "Writing assistant" }),
     ).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("wikihub:link-floating-toolbar", {
+          detail: { open: true },
+        }),
+      );
+    });
+    expect(
+      screen.queryByRole("button", { name: "Writing assistant" }),
+    ).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("wikihub:link-floating-toolbar", {
+          detail: { open: false },
+        }),
+      );
+    });
+    expect(
+      await screen.findByRole("button", { name: "Writing assistant" }),
+    ).toBeInTheDocument();
   });
 
   it("discards a generated suggestion when the Discard button is clicked", async () => {

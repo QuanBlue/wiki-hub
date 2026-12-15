@@ -50,7 +50,10 @@ import {
 import { ImageLightbox } from "./editor/image-lightbox";
 import { RichTextToolbar } from "./editor/rich-text-toolbar";
 import { FORMAT_PAINTER_KEY } from "./editor/format-painter";
-import { TABLE_COLUMN_HOVER_KEY } from "./editor/table-extensions";
+import {
+  TABLE_COLUMN_HOVER_KEY,
+  TABLE_STICKY_COLUMNS_KEY,
+} from "./editor/table-extensions";
 import { TableStickyHeaders } from "./editor/table-sticky-headers";
 
 export {
@@ -321,6 +324,7 @@ export function RichTextEditor({
     onTransaction: ({ editor: updatedEditor, transaction }) => {
       if (
         transaction.getMeta(TABLE_COLUMN_HOVER_KEY) ||
+        transaction.getMeta(TABLE_STICKY_COLUMNS_KEY) ||
         (!transaction.docChanged && transaction.getMeta(FORMAT_PAINTER_KEY))
       ) {
         return;
@@ -826,6 +830,7 @@ export function RichTextContent({
       {exportMode ? null : (
         <>
           <TableStickyHeaders
+            editor={editor}
             containerRef={editorContainerRef}
             editable={false}
           />

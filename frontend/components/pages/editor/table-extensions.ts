@@ -197,6 +197,15 @@ const tableCellFormattingAttributes = {
       };
     },
   },
+  colHeader: {
+    default: false,
+    parseHTML: (element: HTMLElement) => {
+      const value = element.getAttribute("data-header-col");
+      return value === "true" || value === "1";
+    },
+    renderHTML: (attributes: Record<string, unknown>) =>
+      attributes.colHeader ? { "data-header-col": "true" } : {},
+  },
 };
 
 export const TableCellWithBackground = TableCell.extend({
@@ -764,6 +773,7 @@ function inheritedCellAttrs(
     widthPercent: widthAttrs.widthPercent,
     diagonalDown: null,
     diagonalUp: null,
+    colHeader: false,
   };
   if (refCell) {
     for (const key of BORDER_ATTR_KEYS) {
@@ -902,10 +912,28 @@ function insertTableRow(
   const types = tableNodeTypes(schema);
   const insertRow = position === "before" ? rect.top : rect.bottom;
   const sourceRow = position === "before" ? rect.top : rect.bottom - 1;
+  const rowLevels = resolveTableRowHeaderLevels(table);
+
+  let insideSpannedHeaderLevel: TableHeaderLevel = null;
+  if (insertRow > 0 && insertRow < map.height) {
+    const prevLevel = rowLevels[insertRow - 1] ?? null;
+    if (prevLevel !== null) {
+      for (
+        let col = 0, index = map.width * insertRow;
+        col < map.width;
+        col += 1, index += 1
+      ) {
+        if (map.map[index] === map.map[index - map.width]) {
+          insideSpannedHeaderLevel = prevLevel;
+          break;
+        }
+      }
+    }
+  }
 
   let refRowIndex = sourceRow;
   let copyStyle = true;
-  if (rowIsHeader(map, table, sourceRow)) {
+  if (insideSpannedHeaderLevel === null && rowIsHeader(map, table, sourceRow)) {
     if (
       position === "after" &&
       insertRow < map.height &&
@@ -958,7 +986,13 @@ function insertTableRow(
     }
 
     const refCell = table.nodeAt(map.map[refRowIndex * map.width + col]);
-    const cellType = copyStyle && refCell ? refCell.type : types.cell;
+    const isColHeader = Boolean(refCell?.attrs.colHeader);
+    const cellType =
+      insideSpannedHeaderLevel !== null || isColHeader
+        ? types.header_cell
+        : copyStyle && refCell
+          ? refCell.type
+          : types.cell;
     const widthAttrs = hasColwidth
       ? {
           colwidth: [widths[col] ?? TABLE_CELL_MIN_WIDTH],
@@ -971,7 +1005,10 @@ function insertTableRow(
               percents[col] !== null ? formatPercentWidth(percents[col]!) : null,
           }
         : { colwidth: null, widthPercent: null };
-    const cellAttrs = inheritedCellAttrs(refCell, copyStyle, widthAttrs);
+    const cellAttrs = {
+      ...inheritedCellAttrs(refCell, copyStyle, widthAttrs),
+      colHeader: isColHeader,
+    };
     cells.push(
       createFormattedEmptyCell(schema, cellType, cellAttrs, refCell, copyStyle),
     );
@@ -984,8 +1021,8 @@ function insertTableRow(
     tr.mapping.map(rowPos),
     types.row.create(
       refRowHeight
-        ? { height: refRowHeight, headerLevel: null }
-        : { headerLevel: null },
+        ? { height: refRowHeight, headerLevel: insideSpannedHeaderLevel }
+        : { headerLevel: insideSpannedHeaderLevel },
       cells,
     ),
   );
@@ -1219,19 +1256,32 @@ export function hoveredTableCellGridInfo(
   }
 }
 
-function isImplicitLeadingHeaderRow(table: PMNode, rowIndex: number): boolean {
-  if (rowIndex < 0 || rowIndex >= table.childCount) return false;
-  for (let i = 0; i <= rowIndex; i += 1) {
-    const row = table.child(i);
-    if (normaliseTableHeaderLevel(row.attrs.headerLevel) !== null) return false;
-    if (row.childCount === 0) return false;
-    let allHeaders = true;
-    row.forEach((cell) => {
-      if (cell.type.spec.tableRole !== "header_cell") allHeaders = false;
-    });
-    if (!allHeaders) return false;
+export function expandRowRangeForRowspans(
+  map: TableMap,
+  top: number,
+  bottom: number,
+): { top: number; bottom: number } {
+  let minTop = Math.max(0, top);
+  let maxBottom = Math.min(map.height, bottom);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let r = minTop; r < maxBottom; r += 1) {
+      for (let c = 0; c < map.width; c += 1) {
+        const offset = map.map[r * map.width + c]!;
+        const cellRect = map.findCell(offset);
+        if (cellRect.top < minTop) {
+          minTop = cellRect.top;
+          changed = true;
+        }
+        if (cellRect.bottom > maxBottom) {
+          maxBottom = cellRect.bottom;
+          changed = true;
+        }
+      }
+    }
   }
-  return true;
+  return { top: minTop, bottom: maxBottom };
 }
 
 export function getTableRowHeaderLevel(
@@ -1239,13 +1289,11 @@ export function getTableRowHeaderLevel(
 ): 1 | 2 | "mixed" | null {
   if (!editor || !isInTable(editor.state)) return null;
   const rect = selectedRect(editor.state);
-  const { table } = rect;
+  const expanded = expandRowRangeForRowspans(rect.map, rect.top, rect.bottom);
+  const levels = resolveTableRowHeaderLevels(rect.table);
   let uniform: 1 | 2 | null | undefined;
-  for (let r = rect.top; r < rect.bottom; r += 1) {
-    if (r < 0 || r >= table.childCount) continue;
-    const row = table.child(r);
-    const explicit = normaliseTableHeaderLevel(row.attrs.headerLevel);
-    const effective = explicit ?? (isImplicitLeadingHeaderRow(table, r) ? 1 : null);
+  for (let r = expanded.top; r < expanded.bottom; r += 1) {
+    const effective = levels[r] ?? null;
     if (uniform === undefined) {
       uniform = effective;
     } else if (uniform !== effective) {
@@ -1262,19 +1310,23 @@ export function setTableRowHeaderLevel(
   if (!editor || !isInTable(editor.state)) return false;
   const { state } = editor;
   const rect = selectedRect(state);
+  const expanded = expandRowRangeForRowspans(rect.map, rect.top, rect.bottom);
   const { table, tableStart } = rect;
   const types = tableNodeTypes(table.type.schema);
-  const targetCellType = level !== null ? types.header_cell : types.cell;
   const tr = state.tr;
 
   table.forEach((rowNode, rowOffset, rowIndex) => {
-    if (rowIndex < rect.top || rowIndex >= rect.bottom) return;
+    if (rowIndex < expanded.top || rowIndex >= expanded.bottom) return;
     const rowPos = tableStart + rowOffset;
     tr.setNodeMarkup(tr.mapping.map(rowPos), undefined, {
       ...rowNode.attrs,
       headerLevel: level,
     });
     rowNode.forEach((cellNode, cellOffset) => {
+      const targetCellType =
+        level !== null || Boolean(cellNode.attrs.colHeader)
+          ? types.header_cell
+          : types.cell;
       if (cellNode.type !== targetCellType) {
         const cellPos = rowPos + 1 + cellOffset;
         tr.setNodeMarkup(tr.mapping.map(cellPos), targetCellType, {
@@ -1287,6 +1339,99 @@ export function setTableRowHeaderLevel(
   if (tr.docChanged) editor.view.dispatch(tr);
   editor.view.focus();
   return true;
+}
+
+function columnHeaderTargetOffsets(
+  map: TableMap,
+  left: number,
+  right: number,
+): number[] {
+  const seen = new Set<number>();
+  const offsets: number[] = [];
+  for (const offset of map.cellsInRect({
+    left,
+    right,
+    top: 0,
+    bottom: map.height,
+  })) {
+    if (seen.has(offset)) continue;
+    seen.add(offset);
+    const cellRect = map.findCell(offset);
+    if (cellRect.left >= left && cellRect.right <= right) {
+      offsets.push(offset);
+    }
+  }
+  return offsets;
+}
+
+export function getTableColumnHeaderState(
+  editor: Editor | null,
+): boolean | "mixed" {
+  if (!editor || !isInTable(editor.state)) return false;
+  const rect = selectedRect(editor.state);
+  const offsets = columnHeaderTargetOffsets(rect.map, rect.left, rect.right);
+  if (offsets.length === 0) return false;
+  let allOn = true;
+  let allOff = true;
+  for (const offset of offsets) {
+    const cell = rect.table.nodeAt(offset);
+    if (!cell) continue;
+    if (cell.attrs.colHeader) allOff = false;
+    else allOn = false;
+  }
+  if (allOn) return true;
+  if (allOff) return false;
+  return "mixed";
+}
+
+export function setTableColumnHeader(
+  editor: Editor | null,
+  enabled: boolean,
+): boolean {
+  if (!editor || !isInTable(editor.state)) return false;
+  const { state } = editor;
+  const rect = selectedRect(state);
+  const { map, table, tableStart } = rect;
+  const offsets = columnHeaderTargetOffsets(map, rect.left, rect.right);
+  if (offsets.length === 0) return false;
+  const rowLevels = resolveTableRowHeaderLevels(table);
+  const types = tableNodeTypes(table.type.schema);
+  const tr = state.tr;
+
+  for (const offset of offsets) {
+    const cell = table.nodeAt(offset);
+    if (!cell) continue;
+    const cellRect = map.findCell(offset);
+    let inHeaderRow = false;
+    for (let r = cellRect.top; r < cellRect.bottom; r += 1) {
+      if (rowLevels[r] !== null) {
+        inHeaderRow = true;
+        break;
+      }
+    }
+    const targetType =
+      enabled || inHeaderRow ? types.header_cell : types.cell;
+    if (
+      cell.type !== targetType ||
+      Boolean(cell.attrs.colHeader) !== enabled
+    ) {
+      tr.setNodeMarkup(tableStart + offset, targetType, {
+        ...cell.attrs,
+        colHeader: enabled,
+      });
+    }
+  }
+
+  if (tr.docChanged) editor.view.dispatch(tr);
+  editor.view.focus();
+  return true;
+}
+
+export function toggleTableColumnHeader(editor: Editor | null): boolean {
+  return setTableColumnHeader(
+    editor,
+    getTableColumnHeaderState(editor) !== true,
+  );
 }
 
 export function selectTableRow(
@@ -2278,29 +2423,47 @@ const TABLE_HEADER_BADGES_KEY = new PluginKey<{
   decorations: DecorationSet;
 }>("tableHeaderBadges");
 
-function resolveTableRowHeaderLevels(table: PMNode): TableHeaderLevel[] {
+export function resolveTableRowHeaderLevels(table: PMNode): TableHeaderLevel[] {
   let inLeadingImplicit = true;
+  let spannedUntil = -1;
+  let spannedLevel: TableHeaderLevel = null;
   const levels: TableHeaderLevel[] = [];
   table.forEach((rowNode, _rowOffset, rowIndex) => {
     let allHeaderCells = rowNode.childCount > 0;
+    let allColHeaders = rowNode.childCount > 0;
+    let maxSpan = 1;
     rowNode.forEach((cell) => {
       if (cell.type.spec.tableRole !== "header_cell") allHeaderCells = false;
+      if (!cell.attrs.colHeader) allColHeaders = false;
+      maxSpan = Math.max(
+        maxSpan,
+        Math.max(1, Number(cell.attrs.rowspan) || 1),
+      );
     });
-    if (rowIndex === 0 && !allHeaderCells) {
+    if (rowIndex === 0 && (!allHeaderCells || allColHeaders)) {
       inLeadingImplicit = false;
     }
     const explicit = normaliseTableHeaderLevel(rowNode.attrs.headerLevel);
+    let level: TableHeaderLevel = null;
     if (explicit !== null) {
       inLeadingImplicit = false;
-      levels.push(explicit);
-      return;
+      level = explicit;
+    } else if (
+      rowIndex <= spannedUntil &&
+      allHeaderCells &&
+      spannedLevel !== null
+    ) {
+      level = spannedLevel;
+    } else if (inLeadingImplicit && allHeaderCells && !allColHeaders) {
+      level = 1;
+    } else {
+      inLeadingImplicit = false;
     }
-    if (inLeadingImplicit && allHeaderCells) {
-      levels.push(1);
-      return;
+    if (level !== null && maxSpan > 1) {
+      spannedUntil = Math.max(spannedUntil, rowIndex + maxSpan - 1);
+      spannedLevel = level;
     }
-    inLeadingImplicit = false;
-    levels.push(null);
+    levels.push(level);
   });
   return levels;
 }
@@ -2314,6 +2477,15 @@ function createTableHeaderBadgeElement(level: 1 | 2): HTMLElement {
   return badge;
 }
 
+function createTableColumnHeaderBadgeElement(): HTMLElement {
+  const badge = document.createElement("span");
+  badge.className = "wikihub-table-col-header-badge";
+  badge.setAttribute("aria-hidden", "true");
+  badge.setAttribute("contenteditable", "false");
+  badge.setAttribute("data-table-col-header-badge", "true");
+  return badge;
+}
+
 function buildTableHeaderBadgeDecorations(
   doc: PMNode,
   editable: boolean,
@@ -2323,10 +2495,19 @@ function buildTableHeaderBadgeDecorations(
   doc.descendants((node, pos) => {
     if (node.type.name !== "table") return undefined;
     const levels = resolveTableRowHeaderLevels(node);
+    const map = TableMap.get(node);
     const tableStart = pos + 1;
     node.forEach((rowNode, rowOffset, rowIndex) => {
       const level = levels[rowIndex];
       if (!level || rowNode.childCount === 0) return;
+      const groupTop = expandRowRangeForRowspans(
+        map,
+        rowIndex,
+        rowIndex + 1,
+      ).top;
+      if (groupTop < rowIndex && levels[groupTop] === level) {
+        return;
+      }
       const firstCell = rowNode.firstChild!;
       const firstCellPos = tableStart + rowOffset + 1;
       const widgetPos = firstCellPos + firstCell.nodeSize - 1;
@@ -2338,6 +2519,32 @@ function buildTableHeaderBadgeDecorations(
         }),
       );
     });
+
+    const seenColOffsets = new Set<number>();
+    for (let col = 0; col < map.width; col += 1) {
+      for (let row = 0; row < map.height; row += 1) {
+        const offset = map.map[row * map.width + col]!;
+        if (seenColOffsets.has(offset)) break;
+        const cell = node.nodeAt(offset);
+        if (cell?.attrs.colHeader) {
+          seenColOffsets.add(offset);
+          const cellPos = tableStart + offset;
+          const widgetPos = cellPos + cell.nodeSize - 1;
+          widgets.push(
+            Decoration.widget(
+              widgetPos,
+              () => createTableColumnHeaderBadgeElement(),
+              {
+                side: 1,
+                ignoreSelection: true,
+                key: `table-col-header-badge-${col}`,
+              },
+            ),
+          );
+          break;
+        }
+      }
+    }
     return false;
   });
   return widgets.length > 0
@@ -2347,8 +2554,8 @@ function buildTableHeaderBadgeDecorations(
 
 /**
  * Anchors compact `H1` / `H2` header-level corner micro-tabs directly inside the
- * first cell of each sticky header row in edit mode so they never lag or detach
- * during vertical scrolling.
+ * first cell of each sticky header row (and `HC` inside the top cell of each
+ * sticky header column) in edit mode so they never lag or detach during scroll.
  */
 export const TableHeaderBadges = Extension.create({
   name: "tableHeaderBadges",
@@ -2388,6 +2595,131 @@ export const TableHeaderBadges = Extension.create({
               ? (TABLE_HEADER_BADGES_KEY.getState(state)?.decorations ??
                 DecorationSet.empty)
               : DecorationSet.empty,
+        },
+      }),
+    ];
+  },
+});
+
+export const TABLE_STICKY_COLUMNS_KEY = new PluginKey<{
+  widthsByTable: Map<number, number[]>;
+  decorations: DecorationSet;
+}>("tableStickyColumns");
+
+function buildStickyColumnDecorations(
+  doc: PMNode,
+  widthsByTable: Map<number, number[]>,
+): DecorationSet {
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "table") return undefined;
+    const map = TableMap.get(node);
+    const stickyCols = Array<boolean>(map.width).fill(false);
+    const colHeaderOffsets: number[] = [];
+    const seen = new Set<number>();
+    for (const offset of map.map) {
+      if (seen.has(offset)) continue;
+      seen.add(offset);
+      const cell = node.nodeAt(offset);
+      if (!cell?.attrs.colHeader) continue;
+      colHeaderOffsets.push(offset);
+      const cellRect = map.findCell(offset);
+      for (let c = cellRect.left; c < cellRect.right; c += 1) {
+        stickyCols[c] = true;
+      }
+    }
+    if (colHeaderOffsets.length === 0) return false;
+
+    const measured = widthsByTable.get(pos);
+    const saved = readSavedTableColumnWidths(node, map).widths;
+    const colWidths = Array.from({ length: map.width }, (_, c) => {
+      const m = measured?.[c];
+      if (m && m > 0) return m;
+      const s = saved[c];
+      return s && s > 0 ? s : 120;
+    });
+
+    let accLeft = 0;
+    let lastStickyCol = -1;
+    const stickyLeftByCol: number[] = Array(map.width).fill(0);
+    for (let c = 0; c < map.width; c += 1) {
+      if (stickyCols[c]) {
+        stickyLeftByCol[c] = accLeft;
+        accLeft += colWidths[c]!;
+        lastStickyCol = c;
+      }
+    }
+
+    const tableStart = pos + 1;
+    for (const offset of colHeaderOffsets) {
+      const cell = node.nodeAt(offset)!;
+      const cellRect = map.findCell(offset);
+      const left = stickyLeftByCol[cellRect.left]!;
+      const isLast = cellRect.right - 1 === lastStickyCol;
+      decorations.push(
+        Decoration.node(
+          tableStart + offset,
+          tableStart + offset + cell.nodeSize,
+          {
+            style: `--wh-sticky-col-left: ${left}px;`,
+            ...(isLast ? { class: "wikihub-sticky-col-last" } : {}),
+          },
+        ),
+      );
+    }
+    return false;
+  });
+  return decorations.length > 0
+    ? DecorationSet.create(doc, decorations)
+    : DecorationSet.empty;
+}
+
+/**
+ * Computes `--wh-sticky-col-left` offsets and right-edge border class on
+ * `colHeader` cells in both edit and read views so one or more pinned header
+ * columns stay stacked cleanly during horizontal table scrolling.
+ */
+export const TableStickyColumns = Extension.create({
+  name: "tableStickyColumns",
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: TABLE_STICKY_COLUMNS_KEY,
+        state: {
+          init: (_config, state) => {
+            const widthsByTable = new Map<number, number[]>();
+            return {
+              widthsByTable,
+              decorations: buildStickyColumnDecorations(
+                state.doc,
+                widthsByTable,
+              ),
+            };
+          },
+          apply: (tr, prev, _oldState, newState) => {
+            const meta = tr.getMeta(TABLE_STICKY_COLUMNS_KEY) as
+              | { tablePos: number; colWidths: number[] }
+              | undefined;
+            if (!tr.docChanged && !meta) return prev;
+            const widthsByTable = tr.docChanged
+              ? new Map<number, number[]>()
+              : new Map(prev.widthsByTable);
+            if (meta) {
+              widthsByTable.set(meta.tablePos, meta.colWidths);
+            }
+            return {
+              widthsByTable,
+              decorations: buildStickyColumnDecorations(
+                newState.doc,
+                widthsByTable,
+              ),
+            };
+          },
+        },
+        props: {
+          decorations: (state) =>
+            TABLE_STICKY_COLUMNS_KEY.getState(state)?.decorations,
         },
       }),
     ];

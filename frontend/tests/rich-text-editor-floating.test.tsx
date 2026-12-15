@@ -794,6 +794,31 @@ describe("table actions", () => {
     expect(firstRow.querySelectorAll("td")).toHaveLength(2);
     expect(editor.getHTML()).not.toContain("data-header-level");
   });
+
+  it("toggles Header column from the icon-only table toolbar without adding text labels", async () => {
+    const { editor, dom, menu, user } = await inTable();
+    expect(menu.textContent).toBe("");
+
+    await user.click(
+      within(menu).getByRole("button", { name: "Header column" }),
+    );
+    const rows = Array.from(dom.querySelectorAll("tr"));
+    expect(rows[0]!.querySelector("th")).toHaveAttribute(
+      "data-header-col",
+      "true",
+    );
+    expect(rows[1]!.querySelector("th")).toHaveAttribute(
+      "data-header-col",
+      "true",
+    );
+    expect(editor.getHTML()).toContain('data-header-col="true"');
+
+    const toggleOffMenu = await rightClickCell(dom, 0);
+    await user.click(
+      within(toggleOffMenu).getByRole("button", { name: "Header column" }),
+    );
+    expect(editor.getHTML()).not.toContain("data-header-col");
+  });
 });
 
 describe("the link toolbar", () => {
@@ -893,6 +918,27 @@ describe("the link toolbar", () => {
 
     fireEvent.mouseOver(dom.firstElementChild!);
     await waitFor(() => expect(screen.queryByTitle("Remove link")).toBeNull());
+  });
+
+  it("emits wikihub:link-floating-toolbar open and close events while hovered or cleared", async () => {
+    const events: boolean[] = [];
+    const onLinkToolbar = (event: Event) => {
+      events.push(
+        Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open),
+      );
+    };
+    window.addEventListener("wikihub:link-floating-toolbar", onLinkToolbar);
+    try {
+      const { dom } = await hover("first");
+      await screen.findByTitle("Remove link");
+      expect(events).toContain(true);
+
+      fireEvent.mouseOver(dom.firstElementChild!);
+      await waitFor(() => expect(screen.queryByTitle("Remove link")).toBeNull());
+      expect(events[events.length - 1]).toBe(false);
+    } finally {
+      window.removeEventListener("wikihub:link-floating-toolbar", onLinkToolbar);
+    }
   });
 
   it("is selected rather than followed when clicked while editing", async () => {

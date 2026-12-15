@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import httpx
 import pytest
 
+from app.api.deps import get_current_user
+from app.api.v1.search import get_search_service
 from app.core.config import Environment, settings
 from app.core.middleware import SecurityHeadersMiddleware
 from app.main import create_app, lifespan
@@ -91,6 +95,70 @@ async def test_search_returns_visible_spaces_and_pages(monkeypatch: pytest.Monke
 
     empty = await SearchService(session).search("   ", SimpleNamespace(id="u"))
     assert empty.query == "" and not empty.pages and not empty.spaces
+
+
+@pytest.mark.asyncio
+async def test_search_scope_pages_skips_spaces_and_users(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = Mock(execute=AsyncMock())
+    match_spaces = AsyncMock(side_effect=AssertionError("_match_spaces should not run"))
+    match_users = AsyncMock(side_effect=AssertionError("_match_users should not run"))
+    page_hit = search_module.SearchResultPage(
+        id=uuid.uuid4(),
+        title="Runbook",
+        slug="runbook",
+        space_key="OPS",
+        space_name="Operations",
+        snippet="Deploy runbook",
+        updated_at=datetime.now(UTC),
+        title_match=True,
+    )
+    search_pages = AsyncMock(return_value=([page_hit], ["runbook"]))
+    monkeypatch.setattr(SearchService, "_match_spaces", match_spaces)
+    monkeypatch.setattr(SearchService, "_match_users", match_users)
+    monkeypatch.setattr(SearchService, "_search_pages", search_pages)
+
+    result = await SearchService(session).search(
+        "runbook", SimpleNamespace(id="u"), limit=10, scope="pages"
+    )
+    assert result.query == "runbook"
+    assert result.spaces == []
+    assert result.users == []
+    assert [p.slug for p in result.pages] == ["runbook"]
+    assert result.terms == ["runbook"]
+    match_spaces.assert_not_awaited()
+    match_users.assert_not_awaited()
+    search_pages.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_search_route_accepts_scope_pages() -> None:
+    app = create_app()
+    fake_user = SimpleNamespace(id=uuid.uuid4())
+    fake_service = Mock(
+        search=AsyncMock(
+            return_value=search_module.SearchResults(
+                query="runbook",
+                pages=[],
+                spaces=[],
+                users=[],
+                terms=["runbook"],
+            )
+        )
+    )
+    app.dependency_overrides[get_current_user] = lambda: fake_user
+    app.dependency_overrides[get_search_service] = lambda: fake_service
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get("/api/v1/search?q=runbook&limit=20&scope=pages")
+            bad = await client.get("/api/v1/search?q=runbook&scope=invalid")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert resp.status_code == 200
+    assert resp.json()["terms"] == ["runbook"]
+    fake_service.search.assert_awaited_once_with("runbook", fake_user, 20, scope="pages")
+    assert bad.status_code == 422
 
 
 @pytest.mark.asyncio

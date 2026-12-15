@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
@@ -79,5 +79,8 @@ async def search(
     service: SearchServiceDep,
     q: str = Query(default="", description="Search query string"),
     limit: int = Query(default=20, ge=1, le=50),
+    scope: Literal["all", "pages"] = Query(
+        default="all", description="Restrict search results to all entities or pages only"
+    ),
 ) -> SearchResults:
-    return await service.search(q, user, limit)
+    return await service.search(q, user, limit, scope=scope)

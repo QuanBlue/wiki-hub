@@ -71,7 +71,12 @@ describe("MovePageDialog", () => {
     expect(options).toEqual(["Top-level page", "Handbook", "Sibling page"]);
 
     await actor.type(parent, "sib");
-    expect(within(dialog).getAllByRole("option")).toHaveLength(2);
+    // Search preserves the parent folder ("Handbook") for context alongside "Sibling page".
+    expect(
+      within(dialog)
+        .getAllByRole("option")
+        .map((o) => o.getAttribute("aria-label") ?? o.textContent),
+    ).toEqual(["Handbook", "Sibling page"]);
     await actor.click(within(dialog).getByRole("option", { name: "Sibling page" }));
     expect(parent).toHaveValue("Sibling page");
 
@@ -249,5 +254,112 @@ describe("MovePageDialog", () => {
     await actor.click(within(dialog).getByRole("button", { name: "Move page" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Moved "Runbook".'));
     expect(screen.getByTestId("open")).toHaveTextContent("false");
+  });
+
+  it("renders a sidebar-style tree with folder folding, accent-insensitive search, clear button, and keyboard navigation", async () => {
+    const folderRoot = makePage("froot", "Tài liệu dự án");
+    const subFolder = makePage("fsub", "Triển khai", "froot");
+    const leaf = makePage("fleaf", "Hướng dẫn UAT", "fsub");
+    const sib = makePage("fsib", "Báo cáo", "froot");
+    const treePages = [folderRoot, subFolder, leaf, sib, PAGE];
+
+    const actor = userEvent.setup();
+    render(<MovePageDialog space={SPACE} page={PAGE} pages={treePages} />);
+    const dialog = await openUncontrolled(actor);
+    const parent = within(dialog).getByRole("combobox");
+
+    // ArrowDown when closed opens the tree dropdown.
+    fireEvent.keyDown(parent, { key: "ArrowDown" });
+    expect(within(dialog).getByRole("listbox")).toBeInTheDocument();
+
+    // Collapse / expand folder via the chevron toggle button without closing.
+    await actor.click(
+      within(dialog).getByRole("button", { name: "Collapse folder Triển khai" }),
+    );
+    expect(
+      within(dialog).queryByRole("option", { name: "Hướng dẫn UAT" }),
+    ).toBeNull();
+    await actor.click(
+      within(dialog).getByRole("button", { name: "Expand folder Triển khai" }),
+    );
+    expect(
+      within(dialog).getByRole("option", { name: "Hướng dẫn UAT" }),
+    ).toBeInTheDocument();
+
+    // Keyboard navigation: Home, End, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Enter.
+    fireEvent.keyDown(parent, { key: "Home" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-__top__",
+    );
+    fireEvent.keyDown(parent, { key: "ArrowLeft" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-__top__",
+    );
+    fireEvent.keyDown(parent, { key: "End" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-fsib",
+    );
+    fireEvent.keyDown(parent, { key: "ArrowDown" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-__top__",
+    );
+    // ArrowUp wraps back to last item, ArrowLeft jumps from leaf "Báo cáo" to parent "Tài liệu dự án".
+    fireEvent.keyDown(parent, { key: "ArrowUp" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-fsib",
+    );
+    fireEvent.keyDown(parent, { key: "ArrowLeft" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-froot",
+    );
+    // ArrowLeft on an expanded folder collapses it; ArrowRight expands it again and moves to first child.
+    fireEvent.keyDown(parent, { key: "ArrowLeft" });
+    expect(
+      within(dialog).queryByRole("option", { name: "Triển khai" }),
+    ).toBeNull();
+    fireEvent.keyDown(parent, { key: "ArrowRight" });
+    expect(
+      within(dialog).getByRole("option", { name: "Triển khai" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(parent, { key: "ArrowRight" });
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-fsub",
+    );
+
+    // Accent-insensitive search preserves ancestor hierarchy and highlights the direct match first.
+    await actor.type(parent, "huong dan");
+    expect(
+      within(dialog).getByRole("option", { name: "Tài liệu dự án" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("option", { name: "Triển khai" }),
+    ).toBeInTheDocument();
+    expect(parent).toHaveAttribute(
+      "aria-activedescendant",
+      "move-page-parent-option-fleaf",
+    );
+
+    // Clear search button resets query while keeping dropdown open; then select via Enter.
+    await actor.click(
+      within(dialog).getByRole("button", { name: "Clear search query" }),
+    );
+    expect(parent).toHaveValue("");
+    fireEvent.keyDown(parent, { key: "ArrowDown" });
+    fireEvent.keyDown(parent, { key: "Enter" });
+    expect(within(dialog).queryByRole("listbox")).toBeNull();
+
+    // ArrowUp when closed opens the tree; Escape closes only the dropdown.
+    fireEvent.keyDown(parent, { key: "ArrowUp" });
+    expect(within(dialog).getByRole("listbox")).toBeInTheDocument();
+    fireEvent.keyDown(parent, { key: "Escape" });
+    expect(within(dialog).queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { TextSelection } from "@tiptap/pm/state";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { type Editor } from "@tiptap/react";
 import {
   useCallback,
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 import {
   normaliseTableHeaderLevel,
+  TABLE_STICKY_COLUMNS_KEY,
   type TableHeaderLevel,
 } from "./table-extensions";
 
@@ -22,6 +23,8 @@ export type TableRowHeaderMeta = {
   index: number;
   explicitLevel: TableHeaderLevel;
   allHeaderCells: boolean;
+  allColHeaders?: boolean;
+  maxRowSpan?: number;
   top: number;
   bottom: number;
   height: number;
@@ -47,19 +50,34 @@ export function classifyTableHeaderBlocks(rows: TableRowHeaderMeta[]): {
   blocks: StickyHeaderBlock[];
 } {
   let inLeadingImplicit = true;
+  let spannedUntil = -1;
+  let spannedLevel: TableHeaderLevel = null;
   const effectiveLevels: TableHeaderLevel[] = rows.map((row, index) => {
-    if (index === 0 && !row.allHeaderCells) {
+    const effectiveRowHeader = row.allHeaderCells && !row.allColHeaders;
+    if (index === 0 && !effectiveRowHeader) {
       inLeadingImplicit = false;
     }
+    let level: TableHeaderLevel = null;
     if (row.explicitLevel !== null) {
       inLeadingImplicit = false;
-      return row.explicitLevel;
+      level = row.explicitLevel;
+    } else if (
+      index <= spannedUntil &&
+      row.allHeaderCells &&
+      spannedLevel !== null
+    ) {
+      level = spannedLevel;
+    } else if (inLeadingImplicit && effectiveRowHeader) {
+      level = 1;
+    } else {
+      inLeadingImplicit = false;
     }
-    if (inLeadingImplicit && row.allHeaderCells) {
-      return 1;
+    const span = Math.max(1, row.maxRowSpan ?? 1);
+    if (level !== null && span > 1) {
+      spannedUntil = Math.max(spannedUntil, index + span - 1);
+      spannedLevel = level;
     }
-    inLeadingImplicit = false;
-    return null;
+    return level;
   });
 
   const blocks: StickyHeaderBlock[] = [];
@@ -318,7 +336,7 @@ function buildClonedStickyRow(
     el.removeAttribute("contenteditable");
   });
   clone
-    .querySelectorAll("[data-table-header-badge]")
+    .querySelectorAll("[data-table-header-badge], [data-table-col-header-badge]")
     .forEach((el) => el.remove());
 
   const maxSpanRemaining = Math.max(1, blockEndIndex - origRowIndex + 1);
@@ -334,6 +352,91 @@ function buildClonedStickyRow(
   });
 
   return clone;
+}
+
+function annotateStickyOverlayColumns(
+  tableEl: HTMLTableElement,
+  colWidths: number[],
+) {
+  const rows = directTableRows(tableEl);
+  if (rows.length === 0 || colWidths.length === 0) return;
+  const occupied = new Set<string>();
+  const stickyCols = Array<boolean>(colWidths.length).fill(false);
+  const stickyCells: Array<{
+    cell: HTMLTableCellElement;
+    startCol: number;
+    endCol: number;
+  }> = [];
+
+  rows.forEach((row, r) => {
+    let c = 0;
+    directRowCells(row).forEach((cell) => {
+      while (occupied.has(`${r}:${c}`)) c += 1;
+      const colSpan = Math.max(1, Number(cell.colSpan) || 1);
+      const rowSpan = Math.max(1, Number(cell.rowSpan) || 1);
+      for (let dr = 0; dr < rowSpan; dr += 1) {
+        for (let dc = 0; dc < colSpan; dc += 1) {
+          occupied.add(`${r + dr}:${c + dc}`);
+        }
+      }
+      if (cell.getAttribute("data-header-col") === "true") {
+        stickyCells.push({ cell, startCol: c, endCol: c + colSpan - 1 });
+        for (let dc = 0; dc < colSpan && c + dc < stickyCols.length; dc += 1) {
+          stickyCols[c + dc] = true;
+        }
+      }
+      c += colSpan;
+    });
+  });
+
+  if (stickyCells.length === 0) return;
+
+  const naturalLeftByCol: number[] = [];
+  const stickyLeftByCol: number[] = [];
+  let accNatural = 0;
+  let accSticky = 0;
+  let lastStickyCol = -1;
+  for (let col = 0; col < colWidths.length; col += 1) {
+    naturalLeftByCol[col] = accNatural;
+    stickyLeftByCol[col] = accSticky;
+    const w = colWidths[col]!;
+    accNatural += w;
+    if (stickyCols[col]) {
+      accSticky += w;
+      lastStickyCol = col;
+    }
+  }
+
+  for (const { cell, startCol, endCol } of stickyCells) {
+    cell.setAttribute(
+      "data-sticky-col-natural-left",
+      String(naturalLeftByCol[startCol] ?? 0),
+    );
+    cell.setAttribute(
+      "data-sticky-col-left",
+      String(stickyLeftByCol[startCol] ?? 0),
+    );
+    if (endCol === lastStickyCol) {
+      cell.classList.add("wikihub-sticky-col-last");
+    }
+  }
+}
+
+function syncStickyOverlayColumns(
+  tableEl: HTMLTableElement,
+  scrollLeft: number,
+) {
+  tableEl
+    .querySelectorAll<HTMLElement>("[data-sticky-col-left]")
+    .forEach((cell) => {
+      const naturalLeft = Number(
+        cell.getAttribute("data-sticky-col-natural-left"),
+      );
+      const stickyLeft = Number(cell.getAttribute("data-sticky-col-left"));
+      const offsetX = Math.max(0, scrollLeft - (naturalLeft - stickyLeft));
+      cell.style.transform =
+        offsetX > 0 ? `translate3d(${offsetX}px, 0, 0)` : "";
+    });
 }
 
 function StickyTableOverlay({
@@ -390,12 +493,17 @@ function StickyTableOverlay({
     });
     fragment.appendChild(tbody);
     targetTable.replaceChildren(fragment);
+    annotateStickyOverlayColumns(targetTable, entry.colWidths);
+    syncStickyOverlayColumns(targetTable, entry.wrapper.scrollLeft);
   }, [entry]);
 
   useEffect(() => {
     const syncHorizontal = () => {
       if (trackRef.current) {
         trackRef.current.style.transform = `translate3d(${-entry.wrapper.scrollLeft}px, ${entry.translateY}px, 0)`;
+      }
+      if (tableRef.current) {
+        syncStickyOverlayColumns(tableRef.current, entry.wrapper.scrollLeft);
       }
     };
     entry.wrapper.addEventListener("scroll", syncHorizontal, { passive: true });
@@ -513,6 +621,7 @@ export function TableStickyHeaders({
 }) {
   const [overlays, setOverlays] = useState<OverlayEntry[]>([]);
   const rafRef = useRef<number | null>(null);
+  const lastPushedColWidthsRef = useRef<Map<number, string>>(new Map());
 
   const recompute = useCallback(() => {
     const container = containerRef.current;
@@ -535,17 +644,69 @@ export function TableStickyHeaders({
       const rows = directTableRows(table);
       if (rows.length === 0) return;
 
+      const tableRect = table.getBoundingClientRect();
+      const wrapperRect = wrapper.getBoundingClientRect();
+      if (wrapperRect.width <= 0) return;
+
+      const tableWidth = Math.round(
+        tableRect.width ||
+          Number.parseFloat(table.style.width) ||
+          wrapperRect.width,
+      );
+      const colWidths = measureTableColumnWidths(table, tableWidth, rows);
+
+      const hasStickyCols =
+        table.querySelector('[data-header-col="true"]') !== null;
+      if (
+        hasStickyCols &&
+        colWidths.length > 0 &&
+        editor &&
+        !editor.isDestroyed &&
+        editor.view.dom.contains(table)
+      ) {
+        const domPos = editor.view.posAtDOM(table, 0);
+        const $pos = editor.state.doc.resolve(domPos);
+        let tablePos = -1;
+        for (let d = $pos.depth; d >= 0; d -= 1) {
+          if ($pos.node(d).type.name === "table") {
+            tablePos = $pos.before(d);
+            break;
+          }
+        }
+        if (tablePos >= 0) {
+          const sig = colWidths.join(",");
+          if (lastPushedColWidthsRef.current.get(tablePos) !== sig) {
+            lastPushedColWidthsRef.current.set(tablePos, sig);
+            editor.view.dispatch(
+              editor.state.tr.setMeta(TABLE_STICKY_COLUMNS_KEY, {
+                tablePos,
+                colWidths,
+              }),
+            );
+          }
+        }
+      }
+
       const rowMetas: TableRowHeaderMeta[] = rows.map((row, index) => {
         const rect = row.getBoundingClientRect();
         const cells = directRowCells(row);
         const allHeaderCells =
           cells.length > 0 && cells.every((c) => c.tagName === "TH");
+        const allColHeaders =
+          cells.length > 0 &&
+          cells.every((c) => c.getAttribute("data-header-col") === "true");
+        const maxRowSpan = Math.max(
+          1,
+          ...cells.map((c) => Math.max(1, Number(c.rowSpan) || 1)),
+        );
         return {
           index,
           explicitLevel: normaliseTableHeaderLevel(
             row.getAttribute("data-header-level"),
           ),
           allHeaderCells,
+          allColHeaders,
+          maxRowSpan,
           top: rect.top,
           bottom: rect.bottom,
           height: rect.height,
@@ -554,10 +715,6 @@ export function TableStickyHeaders({
 
       const { blocks } = classifyTableHeaderBlocks(rowMetas);
       if (blocks.length === 0) return;
-
-      const tableRect = table.getBoundingClientRect();
-      const wrapperRect = wrapper.getBoundingClientRect();
-      if (wrapperRect.width <= 0) return;
 
       const active = computeActiveStickyHeaders(tableRect, blocks, stickyTop);
       if (!active.h1 && !active.h2) return;
@@ -577,10 +734,6 @@ export function TableStickyHeaders({
         }
       }
 
-      const tableWidth = Math.round(
-        tableRect.width || Number.parseFloat(table.style.width) || wrapperRect.width,
-      );
-      const colWidths = measureTableColumnWidths(table, tableWidth, rows);
       const signature = `${tableIdx}:${rowIndices.join(",")}:${colWidths.join(",")}:${table.getAttribute("data-header-sig") ?? ""}`;
 
       nextOverlays.push({
@@ -606,7 +759,7 @@ export function TableStickyHeaders({
     setOverlays((prev) =>
       prev.length === 0 && nextOverlays.length === 0 ? prev : nextOverlays,
     );
-  }, [containerRef]);
+  }, [containerRef, editor]);
 
   const scheduleRecompute = useCallback(() => {
     if (rafRef.current !== null) return;
@@ -622,12 +775,16 @@ export function TableStickyHeaders({
     });
 
     const onScrollOrResize = () => scheduleRecompute();
+    const onTransaction = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.getMeta(TABLE_STICKY_COLUMNS_KEY)) return;
+      scheduleRecompute();
+    };
     window.addEventListener("scroll", onScrollOrResize, true);
     window.addEventListener("resize", onScrollOrResize);
 
     if (editor) {
       editor.on("update", onScrollOrResize);
-      editor.on("transaction", onScrollOrResize);
+      editor.on("transaction", onTransaction);
     }
 
     const container = containerRef.current;
@@ -647,7 +804,7 @@ export function TableStickyHeaders({
       window.removeEventListener("resize", onScrollOrResize);
       if (editor) {
         editor.off("update", onScrollOrResize);
-        editor.off("transaction", onScrollOrResize);
+        editor.off("transaction", onTransaction);
       }
       observer?.disconnect();
     };

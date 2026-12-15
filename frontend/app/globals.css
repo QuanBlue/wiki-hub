@@ -554,6 +554,7 @@
   --primary-hover: var(--wh-brand-700);
   --primary-foreground: #ffffff;
   --primary-subtle: var(--wh-brand-50);
+  --wh-sticky-header-surface: var(--primary-subtle);
   /* Text-selection highlight: --primary-subtle is a near-white wash meant
      for hovered rows, far too faint to show where a selection ends. */
   --selection: var(--wh-brand-200);
@@ -629,6 +630,11 @@
   --primary-hover: var(--wh-brand-300);
   --primary-foreground: #0f172a;
   --primary-subtle: color-mix(in oklab, var(--wh-brand-500) 20%, transparent);
+  --wh-sticky-header-surface: color-mix(
+    in oklab,
+    var(--wh-brand-500) 20%,
+    var(--surface)
+  );
   --selection: color-mix(in oklab, var(--wh-brand-400) 55%, transparent);
   --ring: var(--wh-brand-400);
 
@@ -1121,6 +1127,84 @@
     opacity: 1;
   }
 
+  /* Compact edit-mode column-header micro-tab anchored at the top-right
+     corner of the column's top header cell so it never collides with H1/H2. */
+  .ProseMirror[contenteditable="true"] .wikihub-table-col-header-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    height: 13px;
+    padding: 0 3px 0 4px;
+    border-radius: 0 0 0 4px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.85;
+    background-color: color-mix(in oklab, var(--surface-raised) 90%, transparent);
+    color: var(--foreground);
+    border-right: 2px solid var(--primary);
+    border-left: 1px solid color-mix(in oklab, var(--border-strong) 70%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--border-strong) 70%, transparent);
+    backdrop-filter: blur(4px);
+    transition: opacity 150ms ease;
+  }
+
+  .ProseMirror[contenteditable="true"] .wikihub-table-col-header-badge::before {
+    content: "HC";
+  }
+
+  .ProseMirror[contenteditable="true"]
+    th[data-header-col="true"]:hover
+    .wikihub-table-col-header-badge {
+    opacity: 1;
+  }
+
+  /* Sticky header columns pinned on the left during horizontal scroll. Uses
+     opaque --wh-sticky-header-surface and inset box-shadow dividers so
+     border-collapse tables remain crisp in both light and dark modes. */
+  .wikihub-editor .tableWrapper > table th[data-header-col="true"],
+  .wikihub-reader .tableWrapper > table th[data-header-col="true"],
+  .wikihub-editor .tableWrapper > table td[data-header-col="true"],
+  .wikihub-reader .tableWrapper > table td[data-header-col="true"] {
+    position: sticky;
+    left: var(--wh-sticky-col-left, 0px);
+    z-index: 3;
+    box-shadow: inset -1px 0 0 var(--border);
+  }
+
+  .wikihub-editor .tableWrapper > table th[data-header-col="true"]:not([style*="background-color"]),
+  .wikihub-reader .tableWrapper > table th[data-header-col="true"]:not([style*="background-color"]) {
+    background-color: var(--wh-sticky-header-surface);
+  }
+
+  .wikihub-editor .tableWrapper > table tr[data-header-level="2"] > th[data-header-col="true"]:not([style*="background-color"]),
+  .wikihub-reader .tableWrapper > table tr[data-header-level="2"] > th[data-header-col="true"]:not([style*="background-color"]),
+  .wikihub-sticky-header-table tr[data-header-level="2"] > th[data-header-col="true"]:not([style*="background-color"]) {
+    background-color: var(--surface-sunken);
+  }
+
+  .wikihub-editor .tableWrapper > table th[data-header-col="true"].wikihub-sticky-col-last,
+  .wikihub-reader .tableWrapper > table th[data-header-col="true"].wikihub-sticky-col-last,
+  .wikihub-sticky-header-table th[data-header-col="true"].wikihub-sticky-col-last {
+    box-shadow: inset -2px 0 0 color-mix(in oklab, var(--border-strong) 70%, transparent);
+  }
+
+  .wikihub-sticky-header-table th[data-header-col="true"] {
+    position: relative;
+    z-index: 4;
+    box-shadow: inset -1px 0 0 var(--border);
+  }
+
+  .wikihub-sticky-header-table th[data-header-col="true"]:not([style*="background-color"]) {
+    background-color: var(--wh-sticky-header-surface);
+  }
+
   /* Floating sticky 2-level table header overlay synchronized with vertical
      page scrolling and horizontal table scrolling in both read & edit views. */
   .wikihub-sticky-header-overlay {
@@ -1153,7 +1237,7 @@
   }
 
   .wikihub-sticky-header-table th:not([style*="background-color"]) {
-    background-color: var(--primary-subtle);
+    background-color: var(--wh-sticky-header-surface);
   }
 
   .wikihub-sticky-header-table td:not([style*="background-color"]) {
@@ -1922,6 +2006,11 @@ html[data-export="true"] .wikihub-reader td {
   border-color: var(--border-strong);
   overflow-wrap: break-word;
   word-break: normal;
+}
+html[data-export="true"] .wikihub-reader th[data-header-col="true"],
+html[data-export="true"] .wikihub-reader td[data-header-col="true"] {
+  position: static !important;
+  box-shadow: none !important;
 }
 html[data-export="true"] .wikihub-reader td[style*="border: 0"],
 html[data-export="true"] .wikihub-reader th[style*="border: 0"],

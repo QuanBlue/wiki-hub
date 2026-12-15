@@ -18,6 +18,7 @@ import {
   GripVertical,
   Italic,
   Link2,
+  PanelLeft,
   PanelTop,
   Pencil,
   Plus,
@@ -69,12 +70,14 @@ import { cn } from "@/lib/utils";
 import { TOGGLE_ON_CLASS } from "./content-normalize";
 import { applyFormatPainterIfActive } from "./format-painter";
 import {
+  getTableColumnHeaderState,
   getTableRowHeaderLevel,
   hoveredTableCellGridInfo,
   selectTableColumn,
   selectTableRow,
   setTableRowHeaderLevel,
   TABLE_COLUMN_HOVER_KEY,
+  toggleTableColumnHeader,
 } from "./table-extensions";
 import { TableBorderMenu } from "./table-border-menu";
 import {
@@ -413,6 +416,12 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
     editor,
     selector: ({ editor: currentEditor }) =>
       getTableRowHeaderLevel(currentEditor),
+  });
+
+  const colHeaderState = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      getTableColumnHeaderState(currentEditor),
   });
 
   const marks = useEditorState({
@@ -829,6 +838,18 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <TableActionButton
+            editor={editor}
+            label={t("editor.tableHeaderColumn")}
+            active={colHeaderState === true}
+            onClick={() => {
+              toggleTableColumnHeader(editor);
+              setContextMenuPos(null);
+            }}
+          >
+            <PanelLeft aria-hidden />
+          </TableActionButton>
 
           <span aria-hidden className="bg-border mx-0.5 h-5 w-px shrink-0" />
 
@@ -1532,6 +1553,25 @@ export function LinkFloatingToolbar({
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
   }, [editor, keepToolbar, scheduleHide, updateFromSelection]);
+
+  const isOpen = position !== null;
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("wikihub:link-floating-toolbar", {
+        detail: { open: isOpen },
+      }),
+    );
+    return () => {
+      if (isOpen) {
+        window.dispatchEvent(
+          new CustomEvent("wikihub:link-floating-toolbar", {
+            detail: { open: false },
+          }),
+        );
+      }
+    };
+  }, [isOpen]);
 
   if (!position) return null;
 

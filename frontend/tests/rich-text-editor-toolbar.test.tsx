@@ -526,16 +526,61 @@ describe("pages to link to", () => {
     act(() => {
       document.dispatchEvent(new Event("wikihub:slash-link-to-page"));
     });
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Link to page");
     expect(await screen.findByText("No matching pages.")).toBeInTheDocument();
   });
 
-  it("filters the list, leaves out the page being edited, and links to the one chosen", async () => {
+  it("supports cross-space keyword & semantic search, keyboard navigation, and linking across spaces", async () => {
     const { api } = await import("@/lib/api-client");
-    vi.spyOn(api, "get").mockResolvedValue([
-      { id: "p1", title: "Current", slug: "current" },
-      { id: "p2", title: "Runbook", slug: "runbook" },
-      { id: "p3", title: "Roadmap", slug: "roadmap" },
-    ]);
+    const getSpy = vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/api/v1/spaces/ENG/pages") {
+        return [
+          { id: "p1", title: "Current", slug: "current" },
+          { id: "p2", title: "Runbook", slug: "runbook" },
+        ];
+      }
+      if (url.startsWith("/api/v1/search")) {
+        return {
+          query: "road",
+          spaces: [],
+          terms: ["road"],
+          pages: [
+            {
+              id: "p1",
+              title: "Current",
+              slug: "current",
+              space_key: "ENG",
+              space_name: "Engineering",
+              snippet: "",
+              updated_at: null,
+              title_match: true,
+            },
+            {
+              id: "p3",
+              title: "Roadmap",
+              slug: "roadmap",
+              space_key: "OPS",
+              space_name: "Operations",
+              snippet: "Quarterly roadmap details",
+              updated_at: null,
+              title_match: true,
+            },
+            {
+              id: "p4",
+              title: "Cloud Guide",
+              slug: "cloud-guide",
+              space_key: "INFRA",
+              space_name: "Infrastructure",
+              snippet: "Semantic match for roadmap planning",
+              file_name: "plan.pdf",
+              updated_at: null,
+              title_match: false,
+            },
+          ],
+        };
+      }
+      throw new Error(`unexpected ${url}`);
+    });
     const { editor, user } = await renderEditor("<p>hi</p>", {
       pageLinkContext: { spaceKey: "ENG", currentPageId: "p1" },
     });
@@ -544,11 +589,160 @@ describe("pages to link to", () => {
       document.dispatchEvent(new Event("wikihub:slash-link-to-page"));
     });
     const search = await screen.findByRole("combobox");
-    expect(screen.queryByRole("option", { name: "Current" })).toBeNull();
+    expect(screen.getByText("Pages in this space")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Current/ })).toBeNull();
+    expect(screen.getByRole("option", { name: /Runbook/ })).toBeInTheDocument();
+
     await user.type(search, "road");
-    expect(screen.queryByRole("option", { name: "Runbook" })).toBeNull();
-    await user.click(screen.getByRole("option", { name: "Roadmap" }));
-    expect(editor.getHTML()).toContain('href="/spaces/ENG/pages/roadmap"');
+    await waitFor(() =>
+      expect(getSpy).toHaveBeenCalledWith(
+        "/api/v1/search?q=road&limit=20&scope=pages",
+      ),
+    );
+    const roadmapOption = await screen.findByRole("option", {
+      name: /Roadmap/,
+    });
+    const semanticOption = screen.getByRole("option", { name: /Cloud Guide/ });
+    expect(
+      screen.getByText(/In the attached file plan\.pdf/),
+    ).toBeInTheDocument();
+    expect(roadmapOption).toHaveTextContent("OPS");
+    expect(semanticOption).toHaveTextContent("INFRA");
+
+    // Hover + ArrowDown/ArrowUp + Enter selects across spaces.
+    fireEvent.mouseEnter(semanticOption);
+    expect(semanticOption).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowDown}{ArrowUp}");
+    await user.click(roadmapOption);
+    expect(editor.getHTML()).toContain('href="/spaces/OPS/pages/roadmap"');
+  });
+
+  it("handles keyboard Enter selection, clear button, stale search responses, and search errors", async () => {
+    const { api } = await import("@/lib/api-client");
+    let resolveSlow: ((value: unknown) => void) | undefined;
+    let resolvePending: ((value: unknown) => void) | undefined;
+    vi.spyOn(api, "get").mockImplementation((url: string) => {
+      if (url === "/api/v1/spaces/ENG/pages") {
+        return Promise.resolve([
+          { id: "p2", title: "Runbook", slug: "runbook" },
+          { id: "p2b", title: "Playbook", slug: "playbook" },
+        ]);
+      }
+      if (url.includes("q=slow")) {
+        return new Promise((resolve) => {
+          resolveSlow = resolve;
+        });
+      }
+      if (url.includes("q=fast2")) {
+        return new Promise((resolve) => {
+          resolvePending = resolve;
+        });
+      }
+      if (url.includes("q=fast")) {
+        return Promise.resolve({
+          query: "fast",
+          spaces: [],
+          terms: ["fast"],
+          pages: [
+            {
+              id: "p5",
+              title: "Fast Hit",
+              slug: "fast-hit",
+              space_key: "HR",
+              space_name: "HR",
+              snippet: "",
+              updated_at: null,
+              title_match: true,
+            },
+          ],
+        });
+      }
+      if (url.includes("q=err")) {
+        return Promise.reject(new Error("search failed"));
+      }
+      return Promise.resolve({ query: "", spaces: [], pages: [], terms: [] });
+    });
+
+    const { editor, user } = await renderEditor("<p>hi</p>", {
+      pageLinkContext: { spaceKey: "ENG", currentPageId: "p1" },
+    });
+
+    act(() => {
+      document.dispatchEvent(new Event("wikihub:slash-link-to-page"));
+    });
+    const search = await screen.findByRole("combobox");
+    await user.type(search, "slow");
+    await waitFor(() => expect(resolveSlow).toBeDefined());
+
+    await user.clear(search);
+    await user.type(search, "fast");
+    expect(
+      await screen.findByRole("option", { name: /Fast Hit/ }),
+    ).toBeInTheDocument();
+
+    // Typing a follow-up query keeps previous results visible with inline spinner.
+    await user.type(search, "2");
+    await waitFor(() => expect(resolvePending).toBeDefined());
+    expect(screen.getByLabelText("Loading pages...")).toBeInTheDocument();
+    await act(async () => {
+      resolvePending?.({
+        query: "fast2",
+        spaces: [],
+        terms: ["fast2"],
+        pages: [],
+      });
+    });
+
+    // Resolving the earlier stale query must not replace the newer results.
+    await act(async () => {
+      resolveSlow?.({
+        query: "slow",
+        spaces: [],
+        terms: ["slow"],
+        pages: [
+          {
+            id: "p6",
+            title: "Stale Hit",
+            slug: "stale-hit",
+            space_key: "HR",
+            space_name: "HR",
+            snippet: "",
+            updated_at: null,
+            title_match: true,
+          },
+        ],
+      });
+    });
+    expect(screen.queryByRole("option", { name: /Stale Hit/ })).toBeNull();
+
+    // Clear button restores current-space list; error query renders empty state.
+    await user.click(screen.getByRole("button", { name: "Clear search query" }));
+    expect(await screen.findByText("Pages in this space")).toBeInTheDocument();
+
+    await user.type(search, "err");
+    expect(await screen.findByText("No matching pages.")).toBeInTheDocument();
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    // Clear and pick Runbook with keyboard Enter.
+    await user.click(screen.getByRole("button", { name: "Clear search query" }));
+    const playbookOption = await screen.findByRole("option", {
+      name: /Playbook/,
+    });
+    expect(playbookOption).toHaveAttribute("aria-selected", "false");
+    fireEvent.mouseEnter(playbookOption);
+    expect(playbookOption).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(editor.getHTML()).toContain('href="/spaces/ENG/pages/runbook"');
+
+    // Re-open and click a current-space option directly.
+    act(() => {
+      document.dispatchEvent(new Event("wikihub:slash-link-to-page"));
+    });
+    const playbookClick = await screen.findByRole("option", {
+      name: /Playbook/,
+    });
+    await user.click(playbookClick);
+    expect(editor.getHTML()).toContain('href="/spaces/ENG/pages/playbook"');
   });
 });
 

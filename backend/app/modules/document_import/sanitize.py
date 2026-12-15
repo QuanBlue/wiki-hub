@@ -74,8 +74,24 @@ ALLOWED_ATTRIBUTES: dict[str, set[str]] = {
     # `disabled` and `checked` only; a task-list checkbox is decoration, and
     # `name`/`value`/`formaction` have no business in page content.
     "input": {"type", "checked", "disabled", "class"},
-    "th": {"colspan", "rowspan", "colwidth", "style", "data-diagonal-down", "data-diagonal-up"},
-    "td": {"colspan", "rowspan", "colwidth", "style", "data-diagonal-down", "data-diagonal-up"},
+    "th": {
+        "colspan",
+        "rowspan",
+        "colwidth",
+        "style",
+        "data-diagonal-down",
+        "data-diagonal-up",
+        "data-header-col",
+    },
+    "td": {
+        "colspan",
+        "rowspan",
+        "colwidth",
+        "style",
+        "data-diagonal-down",
+        "data-diagonal-up",
+        "data-header-col",
+    },
     "thead": {"style"},
     "tr": {"style", "data-header-level"},
     "table": {"class", "style"},

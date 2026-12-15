@@ -71,6 +71,7 @@ import {
   TablePastePreserveFormatting,
   TableRowResize,
   TableRowWithHeight,
+  TableStickyColumns,
 } from "./table-extensions";
 
 /**
@@ -505,6 +506,7 @@ export function buildEditorExtensions({
     TableCellBoundaryGuard,
     TableActiveRowHighlight,
     TableHeaderBadges,
+    TableStickyColumns,
     TablePastePreserveFormatting,
     TableCellTripleClick,
     TableColumnResize,

@@ -322,6 +322,7 @@ export function WritingAssistant({
   const [minimized, setMinimized] = useState(false);
   const [formatMenuOpen, setFormatMenuOpen] = useState(false);
   const [tableContextMenuOpen, setTableContextMenuOpen] = useState(false);
+  const [linkToolbarOpen, setLinkToolbarOpen] = useState(false);
 
   useEffect(() => {
     const onFormatMenu = (event: Event) => {
@@ -334,14 +335,21 @@ export function WritingAssistant({
         Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open),
       );
     };
+    const onLinkToolbar = (event: Event) => {
+      setLinkToolbarOpen(
+        Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open),
+      );
+    };
     window.addEventListener("wikihub:selection-format-menu", onFormatMenu);
     window.addEventListener("wikihub:table-context-menu", onTableContextMenu);
+    window.addEventListener("wikihub:link-floating-toolbar", onLinkToolbar);
     return () => {
       window.removeEventListener("wikihub:selection-format-menu", onFormatMenu);
       window.removeEventListener(
         "wikihub:table-context-menu",
         onTableContextMenu,
       );
+      window.removeEventListener("wikihub:link-floating-toolbar", onLinkToolbar);
     };
   }, []);
   const [prompt, setPrompt] = useState("");
@@ -794,9 +802,10 @@ export function WritingAssistant({
   };
 
   if (!target || typeof document === "undefined") return null;
-  // Hide the floating AI trigger button while a right-click formatting or
-  // table context menu is open so it does not paint on top of its controls.
-  if (!open && (formatMenuOpen || tableContextMenuOpen)) return null;
+  // Hide the floating AI trigger button while a right-click formatting,
+  // table context menu, or link floating toolbar is open so it does not paint on top of its controls.
+  if (!open && (formatMenuOpen || tableContextMenuOpen || linkToolbarOpen))
+    return null;
   // A selection with the assistant off shows nothing; only the shortcut explains.
   if (enabled !== true && !open) return null;
 

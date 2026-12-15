@@ -14,9 +14,15 @@ import { CellSelection } from "@tiptap/pm/tables";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  expandRowRangeForRowspans,
+  getTableColumnHeaderState,
   getTableRowHeaderLevel,
+  resolveTableRowHeaderLevels,
+  setTableColumnHeader,
   setTableRowHeaderLevel,
+  toggleTableColumnHeader,
 } from "@/components/pages/editor/table-extensions";
+import { TableMap } from "@tiptap/pm/tables";
 import {
   classifyTableHeaderBlocks,
   computeActiveStickyHeaders,
@@ -1265,5 +1271,333 @@ describe("table multi-cell paste preserves formatting and column widths", () => 
     expect(tds[1]!.style.border).toContain("2px solid");
     expect(tds[1]!.getAttribute("colwidth")).toBe("120");
     expect(tds[2]!.getAttribute("colwidth")).toBe("120");
+  });
+});
+
+describe("multi-row spanned header rows and sticky header columns", () => {
+  it("auto-expands rowspan parent and child rows for H1/H2/Normal, avoids duplicate child badges, and preserves spanned sub-headers on row insert", async () => {
+    const html =
+      "<table><tbody>" +
+      '<tr><td rowspan="2"><p>STT</p></td><td colspan="2"><p>Allowed CIDRs</p></td></tr>' +
+      "<tr><td><p>CIDR</p></td><td><p>Purpose</p></td></tr>" +
+      "<tr><td><p>1</p></td><td><p>10.0.0.0/8</p></td><td><p>VPN</p></td></tr>" +
+      "</tbody></table>";
+    const { container, table } = await renderTable(html);
+    const editor = editorOf(container);
+
+    const tableNode = editor.state.doc.firstChild!;
+    const map = TableMap.get(tableNode);
+    expect(expandRowRangeForRowspans(map, 0, 1)).toEqual({ top: 0, bottom: 2 });
+    expect(expandRowRangeForRowspans(map, 1, 2)).toEqual({ top: 0, bottom: 2 });
+    expect(expandRowRangeForRowspans(map, 2, 3)).toEqual({ top: 2, bottom: 3 });
+
+    // Place caret in row 0 ("STT") and apply Header 1 -> child row ("CIDR", "Purpose") gets H1 & <th> automatically.
+    let sttPos = -1;
+    let cidrPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "STT") sttPos = pos;
+      if (node.isText && node.text === "CIDR") cidrPos = pos;
+    });
+
+    act(() => {
+      editor.commands.setTextSelection(sttPos);
+      setTableRowHeaderLevel(editor, 1);
+    });
+    let rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows[0]!).toHaveAttribute("data-header-level", "1");
+    expect(rows[1]!).toHaveAttribute("data-header-level", "1");
+    expect(rows[0]!.querySelectorAll("th")).toHaveLength(2);
+    expect(rows[1]!.querySelectorAll("th")).toHaveLength(2);
+    expect(rows[2]!).not.toHaveAttribute("data-header-level");
+    expect(getTableRowHeaderLevel(editor)).toBe(1);
+
+    // Only a single H1 badge is anchored on STT — child row CIDR gets no duplicate H1 badge.
+    expect(
+      container.querySelectorAll('[data-table-header-badge="1"]'),
+    ).toHaveLength(1);
+    expect(
+      rows[1]!.querySelector('[data-table-header-badge]'),
+    ).toBeNull();
+
+    // Selecting a child cell ("CIDR") reports Header 1 and inserting a row inside the spanned header inherits H1.
+    act(() => {
+      editor.commands.setTextSelection(cidrPos);
+    });
+    expect(getTableRowHeaderLevel(editor)).toBe(1);
+    act(() => {
+      editor.commands.addRowBefore();
+    });
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows).toHaveLength(4);
+    expect(rows[1]!).toHaveAttribute("data-header-level", "1");
+    expect(rows[1]!.querySelectorAll("th")).toHaveLength(2);
+
+    // Clearing header from the child row clears the whole spanned header group.
+    act(() => {
+      setTableRowHeaderLevel(editor, null);
+    });
+    rows = Array.from(table.querySelectorAll("tr"));
+    expect(rows[0]!).not.toHaveAttribute("data-header-level");
+    expect(rows[1]!).not.toHaveAttribute("data-header-level");
+    expect(rows[2]!).not.toHaveAttribute("data-header-level");
+
+    // Imported multi-row header where only row 0 has explicit data-header-level="1" and child row has <th>s classifies both together.
+    const importedHtml =
+      "<table><tbody>" +
+      '<tr data-header-level="1"><th rowspan="2"><p>STT</p></th><th colspan="2"><p>Allowed</p></th></tr>' +
+      "<tr><th><p>CIDR</p></th><th><p>Note</p></th></tr>" +
+      "<tr><td><p>1</p></td><td><p>1.1.1.1</p></td><td><p>DNS</p></td></tr>" +
+      "</tbody></table>";
+    const importedView = await renderTable(importedHtml);
+    const importedEditor = editorOf(importedView.container);
+    expect(resolveTableRowHeaderLevels(importedEditor.state.doc.firstChild!)).toEqual([
+      1,
+      1,
+      null,
+    ]);
+    const blocksResult = classifyTableHeaderBlocks([
+      {
+        index: 0,
+        explicitLevel: 1,
+        allHeaderCells: true,
+        maxRowSpan: 2,
+        top: 0,
+        bottom: 32,
+        height: 32,
+      },
+      {
+        index: 1,
+        explicitLevel: null,
+        allHeaderCells: true,
+        maxRowSpan: 1,
+        top: 32,
+        bottom: 64,
+        height: 32,
+      },
+      {
+        index: 2,
+        explicitLevel: null,
+        allHeaderCells: false,
+        maxRowSpan: 1,
+        top: 64,
+        bottom: 96,
+        height: 32,
+      },
+    ]);
+    expect(blocksResult.effectiveLevels).toEqual([1, 1, null]);
+    expect(blocksResult.blocks).toHaveLength(1);
+    expect(blocksResult.blocks[0]!.endIndex).toBe(1);
+  });
+
+  it("supports toggling sticky header columns, preserving row/col intersection, HC badges, sticky offsets, and overlay horizontal scroll", async () => {
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+    window.requestAnimationFrame = (cb: FrameRequestCallback) =>
+      window.setTimeout(() => cb(performance.now()), 0);
+    window.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
+
+    try {
+      const html =
+        "<table><tbody>" +
+        '<tr data-header-level="1"><th colwidth="80"><p>Col0</p></th><th colwidth="100"><p>Col1</p></th><th colwidth="140"><p>Col2</p></th></tr>' +
+        '<tr data-header-level="2"><th colspan="3"><p>Banner</p></th></tr>' +
+        '<tr><td colwidth="80"><p>R1C0</p></td><td colwidth="100"><p>R1C1</p></td><td colwidth="140"><p>R1C2</p></td></tr>' +
+        "</tbody></table>";
+      const view = await renderTable(html);
+      const editor = editorOf(view.container);
+
+      let c0Pos = -1;
+      let c1Pos = -1;
+      let bannerPos = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === "R1C0") c0Pos = pos;
+        if (node.isText && node.text === "R1C1") c1Pos = pos;
+        if (node.isText && node.text === "Banner") bannerPos = pos;
+      });
+
+      // Toggle Column 0 as header column; full-width H2 banner must remain untouched.
+      act(() => {
+        editor.commands.setTextSelection(c0Pos);
+        toggleTableColumnHeader(editor);
+      });
+      expect(getTableColumnHeaderState(editor)).toBe(true);
+      const rows = Array.from(view.table.querySelectorAll("tr"));
+      expect(rows[0]!.querySelectorAll("th")[0]!).toHaveAttribute(
+        "data-header-col",
+        "true",
+      );
+      expect(rows[1]!.querySelectorAll("th")[0]!).not.toHaveAttribute(
+        "data-header-col",
+      );
+      expect(rows[2]!.querySelectorAll("th")[0]!).toHaveAttribute(
+        "data-header-col",
+        "true",
+      );
+      expect(
+        view.container.querySelectorAll('[data-table-col-header-badge="true"]'),
+      ).toHaveLength(1);
+
+      // Selecting across Col0 (header col) and Col1 (normal col) reports "mixed".
+      const cellOffsets: number[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "tableHeader" || node.type.name === "tableCell") {
+          cellOffsets.push(pos);
+        }
+      });
+      const r1c0CellPos = cellOffsets[4]!;
+      const r1c1CellPos = cellOffsets[5]!;
+      act(() => {
+        editor.view.dispatch(
+          editor.state.tr.setSelection(
+            CellSelection.create(editor.state.doc, r1c0CellPos, r1c1CellPos),
+          ),
+        );
+      });
+      expect(getTableColumnHeaderState(editor)).toBe("mixed");
+
+      // Turn on Col1 as well -> Col0 gets --wh-sticky-col-left: 0px, Col1 gets 80px and wikihub-sticky-col-last.
+      act(() => {
+        editor.commands.setTextSelection(c1Pos);
+        setTableColumnHeader(editor, true);
+      });
+      expect(rows[2]!.querySelectorAll("th")[0]!.style.getPropertyValue("--wh-sticky-col-left")).toBe("0px");
+      expect(rows[2]!.querySelectorAll("th")[1]!).toHaveClass("wikihub-sticky-col-last");
+      expect(rows[2]!.querySelectorAll("th")[1]!.style.getPropertyValue("--wh-sticky-col-left")).toBe("80px");
+
+      // Inserting a new body row inherits colHeader=true on Col0 & Col1.
+      act(() => {
+        editor.commands.addRowAfter();
+      });
+      const afterInsertRows = Array.from(view.table.querySelectorAll("tr"));
+      expect(afterInsertRows[3]!.querySelectorAll("th")[0]!).toHaveAttribute(
+        "data-header-col",
+        "true",
+      );
+
+      // Clearing row header on row 0 keeps <th> on Col0 & Col1 because they are header columns.
+      let h1c0Pos = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === "Col0") h1c0Pos = pos;
+      });
+      act(() => {
+        editor.commands.setTextSelection(h1c0Pos);
+        setTableRowHeaderLevel(editor, null);
+      });
+      expect(afterInsertRows[0]!.querySelectorAll("th")).toHaveLength(2);
+      expect(afterInsertRows[0]!.querySelectorAll("td")).toHaveLength(1);
+
+      // Re-enable H1 on row 0, then verify clearing Col0 keeps <th> on row 0 (header row) while turning body cells back to <td>.
+      act(() => {
+        setTableRowHeaderLevel(editor, 1);
+      });
+      act(() => {
+        editor.commands.setTextSelection(
+          editor.state.doc.content.size - 1,
+        );
+      });
+      expect(getTableColumnHeaderState(editor)).toBe(false);
+      expect(setTableColumnHeader(editor, false)).toBe(false);
+      // Selecting banner-only column width fails to find narrower column targets cleanly.
+      act(() => {
+        editor.commands.setTextSelection(bannerPos);
+      });
+
+      // Scroll vertically + horizontally and verify TableStickyHeaders syncs measured widths & pins sticky overlay columns.
+      const wrapper = view.table.closest(".tableWrapper") as HTMLElement;
+      rect(wrapper, 20, 300, -100, 600);
+      rect(view.table, 20, 400, -100, 600);
+      Array.from(view.table.querySelectorAll("tr")).forEach((r, i) =>
+        rect(r, 20, 400, i === 0 ? -40 : i * 32, 32),
+      );
+      const cols = Array.from(view.table.querySelectorAll("col"));
+      rect(cols[0]!, 20, 90, 0, 32);
+      rect(cols[1]!, 110, 110, 0, 32);
+      rect(cols[2]!, 220, 200, 0, 32);
+
+      Object.defineProperty(wrapper, "scrollLeft", {
+        configurable: true,
+        writable: true,
+        value: 60,
+      });
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+
+      const overlay = await waitFor(() => {
+        const el = view.container.querySelector(
+          '[data-sticky-table-overlay="true"]',
+        );
+        expect(el).not.toBeNull();
+        return el as HTMLElement;
+      });
+      expect(
+        overlay.querySelector("[data-table-col-header-badge]"),
+      ).toBeNull();
+      const overlayCol0 = overlay.querySelector(
+        'th[data-header-col="true"]',
+      ) as HTMLElement | null;
+      expect(overlayCol0).not.toBeNull();
+      expect(overlayCol0!.style.transform).toContain("translate3d(60px");
+
+      // Dispatch horizontal scroll on wrapper to verify syncHorizontal updates sticky column transforms.
+      wrapper.scrollLeft = 100;
+      fireEvent.scroll(wrapper);
+      expect(overlayCol0!.style.transform).toContain("translate3d(100px");
+
+      // Turn off Col0 header column (while H1 row stays <th> on row 0, body cells become <td>).
+      act(() => {
+        let pos0 = -1;
+        editor.state.doc.descendants((node, pos) => {
+          if (node.isText && node.text === "R1C0") pos0 = pos;
+        });
+        editor.commands.setTextSelection(pos0);
+        toggleTableColumnHeader(editor);
+      });
+      expect(
+        Array.from(view.table.querySelectorAll("tr"))[0]!.querySelectorAll(
+          "th",
+        ),
+      ).toHaveLength(3);
+      expect(
+        Array.from(view.table.querySelectorAll("tr"))[2]!.querySelectorAll(
+          "td",
+        ),
+      ).toHaveLength(2);
+
+      // 1-column table with colHeader=true must NOT implicitly become a row header.
+      const oneColView = await renderTable(
+        '<table><tbody><tr><th data-header-col="true"><p>K1</p></th></tr><tr><th data-header-col="true"><p>K2</p></th></tr></tbody></table>',
+      );
+      expect(
+        resolveTableRowHeaderLevels(
+          editorOf(oneColView.container).state.doc.firstChild!,
+        ),
+      ).toEqual([null, null]);
+      expect(
+        classifyTableHeaderBlocks([
+          {
+            index: 0,
+            explicitLevel: null,
+            allHeaderCells: true,
+            allColHeaders: true,
+            top: 0,
+            bottom: 32,
+            height: 32,
+          },
+          {
+            index: 1,
+            explicitLevel: null,
+            allHeaderCells: true,
+            allColHeaders: true,
+            top: 32,
+            bottom: 64,
+            height: 32,
+          },
+        ]).blocks,
+      ).toEqual([]);
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCancelRaf;
+    }
   });
 });

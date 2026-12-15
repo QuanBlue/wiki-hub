@@ -478,6 +478,23 @@ describe("RichTextToolbar full workflows including ResizeObserver overflow", () 
         { id: "p1", title: "Current", slug: "current" },
         { id: "p2", title: "Roadmap", slug: "roadmap" },
       ] as WikiPage[])
+      .mockResolvedValueOnce({
+        query: "road",
+        spaces: [],
+        terms: ["road"],
+        pages: [
+          {
+            id: "p2",
+            title: "Roadmap",
+            slug: "roadmap",
+            space_key: "ENG",
+            space_name: "Engineering",
+            snippet: "",
+            updated_at: null,
+            title_match: true,
+          },
+        ],
+      })
       .mockRejectedValueOnce(new Error("fail"));
     vi.spyOn(api, "post")
       .mockResolvedValueOnce({
@@ -635,7 +652,7 @@ describe("RichTextToolbar full workflows including ResizeObserver overflow", () 
     });
     const search = await screen.findByRole("combobox");
     await user.type(search, "road");
-    await user.click(await screen.findByRole("option", { name: "Roadmap" }));
+    await user.click(await screen.findByRole("option", { name: /Roadmap/ }));
     expect(editor.getHTML()).toContain("/spaces/ENG/pages/roadmap");
 
     act(() => {

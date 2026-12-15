@@ -25,9 +25,7 @@ import {
   Underline,
   Undo2,
   WrapText,
-  FileText,
   Loader2,
-  Search,
 } from "lucide-react";
 import {
   useCallback,
@@ -39,7 +37,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Input, inputClassName } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -50,9 +48,13 @@ import {
 } from "@/components/ui/select";
 import { api, ApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
-import { cn } from "@/lib/utils";
 import { toggleListBlock, toggleToggleBlock } from "@/components/pages/slash-command";
 import type { WikiPage } from "@/types/api";
+
+import {
+  PageLinkPickerDialog,
+  type PageLinkSelection,
+} from "./page-link-picker-dialog";
 
 import {
   AlignmentMenu,
@@ -100,9 +102,6 @@ export function RichTextToolbar({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pagePickerOpen, setPagePickerOpen] = useState(false);
   const { t } = useTranslation();
-  const [pagePickerSearch, setPagePickerSearch] = useState("");
-  const [pagePickerPages, setPagePickerPages] = useState<WikiPage[]>([]);
-  const [pagePickerLoading, setPagePickerLoading] = useState(false);
   const [subpageOpen, setSubpageOpen] = useState(false);
   const [subpageTitle, setSubpageTitle] = useState("");
   const [subpagePending, setSubpagePending] = useState(false);
@@ -275,23 +274,11 @@ export function RichTextToolbar({
 
   const openPagePicker = useCallback(() => {
     if (!editor || !pageLinkContext) return;
-    setPagePickerSearch("");
     setPagePickerOpen(true);
-    setPagePickerLoading(true);
-    void api
-      .get<WikiPage[]>(
-        `/api/v1/spaces/${encodeURIComponent(pageLinkContext.spaceKey)}/pages`,
-      )
-      .then(setPagePickerPages)
-      .catch(() => {
-        toast.error(t("editor.loadPagesError"));
-        setPagePickerPages([]);
-      })
-      .finally(() => setPagePickerLoading(false));
-  }, [editor, pageLinkContext, t]);
+  }, [editor, pageLinkContext]);
 
-  function insertPageLink(page: WikiPage) {
-    if (!editor || !pageLinkContext) return;
+  function insertPageLink(page: PageLinkSelection) {
+    if (!editor) return;
     editor
       .chain()
       .focus()
@@ -302,7 +289,7 @@ export function RichTextToolbar({
           {
             type: "link",
             attrs: {
-              href: `/spaces/${encodeURIComponent(pageLinkContext.spaceKey)}/pages/${encodeURIComponent(page.slug)}`,
+              href: `/spaces/${encodeURIComponent(page.spaceKey)}/pages/${encodeURIComponent(page.slug)}`,
             },
           },
         ],
@@ -1032,76 +1019,15 @@ export function RichTextToolbar({
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog open={pagePickerOpen} onOpenChange={setPagePickerOpen}>
-        <DialogContent title={t("slash.linkLabel")} className="max-w-md">
-          <div className="space-y-3">
-            <div className="relative">
-              <Search
-                aria-hidden
-                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2"
-              />
-              <input
-                type="search"
-                role="combobox"
-                aria-expanded
-                aria-controls="slash-page-picker-options"
-                aria-label={t("editor.searchPagesAria")}
-                autoFocus
-                value={pagePickerSearch}
-                onChange={(event) => setPagePickerSearch(event.target.value)}
-                placeholder="Search pages..."
-                className={cn(inputClassName, "pl-9")}
-              />
-            </div>
-            <div
-              id="slash-page-picker-options"
-              role="listbox"
-              aria-label={t("editor.pagesAria")}
-              className="border-border max-h-64 overflow-y-auto rounded-md border p-1"
-            >
-              {pagePickerLoading ? (
-                <p className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-sm">
-                  <Loader2 className="size-4 animate-spin" />{" "}
-                  {t("editor.loadingPages")}
-                </p>
-              ) : (
-                (() => {
-                  const results = pagePickerPages.filter(
-                    (page) =>
-                      page.id !== pageLinkContext?.currentPageId &&
-                      page.title
-                        .toLowerCase()
-                        .includes(pagePickerSearch.trim().toLowerCase()),
-                  );
-                  if (results.length === 0) {
-                    return (
-                      <p className="text-muted-foreground px-2 py-1.5 text-sm">
-                        {t("movePage.noMatchingPages")}
-                      </p>
-                    );
-                  }
-                  return results.map((page) => (
-                    <button
-                      key={page.id}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      onClick={() => insertPageLink(page)}
-                      className="text-foreground hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex min-h-8 w-full items-center gap-2 rounded px-2 text-left text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <FileText
-                        className="text-muted-foreground size-4 shrink-0"
-                        aria-hidden
-                      />
-                      <span className="truncate">{page.title}</span>
-                    </button>
-                  ));
-                })()
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {pageLinkContext ? (
+        <PageLinkPickerDialog
+          open={pagePickerOpen}
+          onOpenChange={setPagePickerOpen}
+          spaceKey={pageLinkContext.spaceKey}
+          currentPageId={pageLinkContext.currentPageId}
+          onSelect={insertPageLink}
+        />
+      ) : null}
       <Dialog open={subpageOpen} onOpenChange={setSubpageOpen}>
         <DialogContent
           title={t("slash.createSubpageLabel")}

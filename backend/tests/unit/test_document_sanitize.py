@@ -151,8 +151,8 @@ class TestLegitimateMarkupSurvives:
     def test_a_table_keeps_its_structure_and_spans(self):
         html = (
             "<table><thead><tr data-header-level=\"1\"><th colspan=\"2\">H</th></tr></thead>"
-            "<tbody><tr data-header-level=\"2\"><th>Sub</th><th>Sub2</th></tr>"
-            "<tr><td>a</td><td>b</td></tr></tbody></table>"
+            "<tbody><tr data-header-level=\"2\"><th data-header-col=\"true\">Sub</th><th>Sub2</th></tr>"
+            "<tr><td data-header-col=\"true\">a</td><td>b</td></tr></tbody></table>"
         )
         result = sanitize_imported_html(html)
         for fragment in (
@@ -162,7 +162,8 @@ class TestLegitimateMarkupSurvives:
             'colspan="2"',
             'data-header-level="1"',
             'data-header-level="2"',
-            "<td>a</td>",
+            'data-header-col="true"',
+            "b</td>",
         ):
             assert fragment in result
 
