@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-15
+
+### Added
+- **Cross-Space `/page` Link Picker with Hybrid Search**: Added `scope=pages` on `GET /api/v1/search` (`SearchService.search`) and replaced the inline single-space picker with `PageLinkPickerDialog` (using shared `SearchHighlightText`), listing current-space pages initially and switching to debounced cross-space keyword + semantic search with space badges, attachment/content snippets, keyboard navigation, and target-space links.
+- **Spanned Table Row Auto-Headers & Sticky Header Columns**: Setting Header 1 / Header 2 / Normal on a row with `rowspan` cells now automatically propagates the header level across all child sub-rows in the group, hides duplicate `H1`/`H2` edit badges on child rows, and keeps the full multi-row header group sticky together. Added sticky Header Columns (`data-header-col="true"` allowlisted in `nh3` sanitizer, `PanelLeft` toggle in `TableActionsMenu`, `HC` edit badges, `TableStickyColumns` ProseMirror plugin, horizontal pinning in `TableStickyHeaders`, and opaque light/dark `--wh-sticky-header-surface` token).
+- **Move Page Searchable Tree Dropdown**: Replaced the flat parent dropdown in `MovePageDialog` with a collapsible sidebar-style page tree supporting accent-insensitive ancestor-preserving search, match highlighting, full keyboard navigation (`ArrowDown`/`ArrowUp`/`ArrowLeft`/`ArrowRight`/`Home`/`End`/`Enter`), and `Escape` closing only the dropdown.
+- **Vietnamese SEO Pages & Site Polish**: Added Vietnamese `/vi/so-sanh/`, `/vi/thay-the-confluence/`, and `/vi/thay-the-notion/` pages, unified EN/VI header navigation, refreshed EN/VI screenshots, added `favicon.ico`/PNG favicons/web manifest, and reached 100 Lighthouse accessibility.
+
+### Fixed
+- **Link-to-Page Modal Header**: Fixed raw i18n key `slash.linkLabel` appearing as the `/page` dialog title by rendering the localized `slash.linkToPageLabel` string.
+- **Floating AI Trigger Overlap**: Emitted `wikihub:link-floating-toolbar` from `LinkFloatingToolbar` and hid the floating `WritingAssistant` sparkle trigger while the link toolbar is open so it does not cover link actions.
+
 ## [0.3.8] - 2026-12-12
 
 ### Added
@@ -183,7 +195,9 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.7...HEAD
+[Unreleased]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.9...HEAD
+[0.3.9]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.8...v0.3.9
+[0.3.8]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/QuanBlue/wiki-hub/compare/v0.3.4...v0.3.5
