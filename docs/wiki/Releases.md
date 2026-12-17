@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.10 (2026-12-17)](#v0310-2026-12-17) · [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.10 (2026-12-17)
+
+Feature release adding live NAS file sharing, early-start holiday effects, a log timezone setting, and a Messenger-style chat composer:
+- **NAS File Sharing (SMB)**: Connect a personal NAS (permission `use_nas`) and share files or folders live with people, groups, chats or public links, with *View only* / *View and download* access, expiry, optional link passwords, a "Who has access" manager, in-app previews, *From NAS* in Messenger, and admin host allow-listing. Requires migration `20261217_0001`.
+- **Start Holiday Effects Early**: Admins can start an upcoming holiday's effect today while automatic mode keeps its end date, from the Home calendar or the new *Coming up* list in Seasonal Effects settings, and cancel it to return to schedule.
+- **Log Timezone & Chat Polish**: `TZ` sets the timezone of backend, job and Postgres logs (default `UTC`); the chat composer stays a pill that widens and grows to 3/5 of the chat; opening or downloading an attachment now marks the conversation as read.
 
 ## v0.3.9 (2026-12-15)
 

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-12-17
+
+### Added
+- **NAS File Sharing (SMB)**: People with the new `use_nas` permission can connect their own NAS under *Account → NAS connections* (connection tested before saving; passwords encrypted with `WIKIHUB_NAS_ENCRYPTION_KEY`, derived from `WIKIHUB_SECRET_KEY` when blank) and share files or folders live from it, without copying. The new *NAS Files* page (*Shared with me*, *My NAS*, *Shared by me*) and a share dialog grant *View only* or *View and download* to people, groups or chats, with an optional expiry (1-365 days) and message, internal links or optionally password-protected public links (`/share/nas/...`), and a "Who has access" list for changing or revoking each grant. The file viewer previews images, video, audio, PDF and text and browses subfolders; Office previews require download permission. Messenger gains *From NAS* in the **+** menu and NAS cards in messages, pins and replies. Admins enable the feature, allow-list NAS hosts or networks (SSRF guard), and set link rules under *Settings → NAS sharing*. Run migration `20261217_0001`; adds the `smbprotocol` dependency.
+- **Start Holiday Effects Early**: In automatic mode, admins can show an upcoming holiday's effect from today (`POST /api/v1/settings/seasonal-theme/early-start`) from the Home calendar or the new *Coming up* list in *Settings → Seasonal Effects*; the schedule stays in charge and still turns it off on its last day, a higher-priority holiday still wins when it starts, and *Cancel* (`DELETE .../early-start/{event_id}`) returns it to schedule. The list shows even with reminders off (`GET /api/v1/settings/seasonal-reminders?all=true`), reminder emails and bell notifications mention the option, and holidays already started early are not reminded again.
+- **Log Timezone (`TZ`)**: Backend and worker log timestamps, downloaded backup/import job logs and the Postgres log clock (`log_timezone`) now follow the `TZ` environment variable (IANA name, default `UTC`); stored data stays UTC.
+
+### Changed
+- **Messenger-Style Chat Composer**: The input is a pill when idle, widens smoothly while typing as the action icons collapse (attachments move into the **+** menu), and grows with its text up to 3/5 of the chat area before scrolling.
+
+### Fixed
+- **Read Receipts on Attachments**: Opening or downloading an attachment or image in a conversation (timeline or media panel, full page or floating window) now marks it as read, so the sender sees *Seen*.
+
 ## [0.3.9] - 2026-12-15
 
 ### Added
