@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.exceptions import BadRequestError
 from app.core.logging import get_logger
 from app.models.audit import AuditAction
 from app.models.site_settings import DEFAULT_TRASH_RETENTION_DAYS, SINGLETON_ID, SiteSettings
@@ -44,10 +45,13 @@ from app.schemas.site_settings import (
 )
 from app.services.audit import AuditService, ClientInfo
 from app.services.seasonal_theme import (
+    SeasonalEarlyStartError,
     build_home_calendar,
+    cancel_event_early_start,
     find_upcoming_reminders,
     merge_builtin_events,
     resolve_active_seasonal_theme,
+    start_event_early,
 )
 from app.services.storage import ObjectStorage
 
@@ -115,9 +119,20 @@ class SiteSettingsService:
             announcement=announcement if announcement.is_currently_active() else None
         )
 
-    async def read_seasonal_reminders(self) -> list[UpcomingSeasonalReminder]:
+    async def read_seasonal_reminders(
+        self, *, include_when_disabled: bool = False
+    ) -> list[UpcomingSeasonalReminder]:
+        """Holidays inside the reminder window.
+
+        ``include_when_disabled`` lists them even when reminders are switched
+        off: the settings page always shows what is coming up, while the Home
+        prompt follows the reminder switch.
+        """
         effective = await self.get_effective()
-        return find_upcoming_reminders(effective.seasonal_theme)
+        config = effective.seasonal_theme
+        if include_when_disabled:
+            config = config.model_copy(update={"reminder_enabled": True})
+        return find_upcoming_reminders(config)
 
     async def read_seasonal_calendar(self) -> list[SeasonalCalendarEntry]:
         effective = await self.get_effective()
@@ -131,6 +146,24 @@ class SiteSettingsService:
             update={"mode": "manual", "manual_preset": preset}
         )
         await self.update(SiteSettingsUpdate(seasonal_theme=updated))
+        return resolve_active_seasonal_theme(updated)
+
+    async def start_seasonal_event_early(self, event_id: str) -> ActiveSeasonalTheme:
+        """Show an upcoming holiday from today; automatic mode stays in charge."""
+        effective = await self.get_effective()
+        try:
+            updated = start_event_early(effective.seasonal_theme, event_id)
+        except SeasonalEarlyStartError as exc:
+            raise BadRequestError(str(exc), code=exc.code) from exc
+        await self.update(SiteSettingsUpdate(seasonal_theme=updated), replace_early_starts=True)
+        logger.info("seasonal_event_started_early", event_id=event_id)
+        return resolve_active_seasonal_theme(updated)
+
+    async def cancel_seasonal_early_start(self, event_id: str) -> ActiveSeasonalTheme:
+        effective = await self.get_effective()
+        updated = cancel_event_early_start(effective.seasonal_theme, event_id)
+        await self.update(SiteSettingsUpdate(seasonal_theme=updated), replace_early_starts=True)
+        logger.info("seasonal_early_start_cancelled", event_id=event_id)
         return resolve_active_seasonal_theme(updated)
 
     @classmethod
@@ -299,7 +332,9 @@ class SiteSettingsService:
             details={"changes": {"login_image": what}},
         )
 
-    async def update(self, payload: SiteSettingsUpdate) -> SiteSettingsRead:
+    async def update(
+        self, payload: SiteSettingsUpdate, *, replace_early_starts: bool = False
+    ) -> SiteSettingsRead:
         row = await self._get_row()
         if row is None:
             row = SiteSettings(id=SINGLETON_ID)
@@ -328,6 +363,11 @@ class SiteSettingsService:
                 update={"notified_occurrences": merged_notified}
             )
             data["seasonal_theme"] = stamped_seasonal.model_dump(mode="json")
+            if not replace_early_starts:
+                # Early starts belong to their own endpoints: a settings form
+                # loaded before one was made must not silently undo it.
+                stored = row.seasonal_theme if isinstance(row.seasonal_theme, dict) else {}
+                data["seasonal_theme"]["early_starts"] = stored.get("early_starts", {})
         if "require_2fa_mode" in data and data["require_2fa_mode"] is None:
             data["require_2fa_mode"] = "off"
         for field in AUDITED_FIELDS:

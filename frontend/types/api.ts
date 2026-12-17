@@ -1120,6 +1120,8 @@ export interface SeasonalThemeSettings {
   reminder_send_email: boolean;
   events: SeasonalEventItem[];
   notified_occurrences: Record<string, string>;
+  /** Server-managed: `"<event_id>:<year>"` -> day an admin started it early. */
+  early_starts?: Record<string, string>;
 }
 
 export interface ActiveSeasonalTheme {
@@ -1128,6 +1130,8 @@ export interface ActiveSeasonalTheme {
   event_name_en: string | null;
   event_name_vi: string | null;
   source: SeasonalThemeMode;
+  /** An admin-started early window is running (before the scheduled start). */
+  started_early?: boolean;
 }
 
 export interface UpcomingSeasonalReminder {
@@ -1141,6 +1145,8 @@ export interface UpcomingSeasonalReminder {
   ends_on: string;
   days_until: number;
   auto_activate: boolean;
+  /** An administrator already started this occurrence early. */
+  started_early?: boolean;
 }
 
 export interface SeasonalCalendarEntry {

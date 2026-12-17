@@ -495,20 +495,108 @@ def resolve_active_seasonal_theme(
 
     today = _today_vn(now)
     for event in config.events:
-        if not event.enabled or not event.auto_activate or event.preset == "none":
+        if not event.enabled or event.preset == "none":
             continue
         for year in _candidate_years(today):
-            _ev_date, starts_on, ends_on = _resolve_occurrence(event, year)
-            if starts_on <= today <= ends_on:
+            ev_date, starts_on, ends_on = _resolve_occurrence(event, year)
+            # An administrator's early start opens the window sooner; it also
+            # shows an event that would not switch itself on (auto_activate off).
+            early = config.early_starts.get(occurrence_key(event, ev_date))
+            if not event.auto_activate and early is None:
+                continue
+            opens_on = min(starts_on, early) if early is not None else starts_on
+            if opens_on <= today <= ends_on:
                 return ActiveSeasonalTheme(
                     preset=event.preset,
                     event_id=event.id,
                     event_name_en=event.name_en,
                     event_name_vi=event.name_vi,
                     source="auto",
+                    started_early=today < starts_on,
                 )
 
     return ActiveSeasonalTheme(preset="none", source="auto")
+
+
+def occurrence_key(event: SeasonalEventItem, event_date: date) -> str:
+    """Identity of one yearly occurrence, shared by reminders and early starts."""
+    return f"{event.id}:{event_date.year}"
+
+
+#: How far ahead an occurrence may be started early. Reminders reach 30 days.
+EARLY_START_MAX_DAYS = 60
+#: Early-start records older than this are dropped: every window has closed.
+_EARLY_START_RETENTION_DAYS = 120
+
+
+class SeasonalEarlyStartError(ValueError):
+    """An early start was refused; ``code`` is the API error code."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _next_occurrence(event: SeasonalEventItem, today: date) -> tuple[date, date, date] | None:
+    """The current or next ``(event_date, starts_on, ends_on)`` that has not ended."""
+    occurrences = [_resolve_occurrence(event, year) for year in _candidate_years(today)]
+    upcoming = [occ for occ in occurrences if occ[2] >= today]
+    return min(upcoming, key=lambda occ: occ[1]) if upcoming else None
+
+
+def _pruned_early_starts(config: SeasonalThemeSettings, today: date) -> dict[str, date]:
+    cutoff = today - timedelta(days=_EARLY_START_RETENTION_DAYS)
+    return {key: day for key, day in config.early_starts.items() if day >= cutoff}
+
+
+def start_event_early(
+    config: SeasonalThemeSettings, event_id: str, now: datetime | date | None = None
+) -> SeasonalThemeSettings:
+    """Open ``event_id``'s next window today, keeping automatic scheduling.
+
+    The effect then ends on its normal date and auto mode carries on, unlike a
+    switch to manual mode, which would keep it on until someone turns it off.
+    """
+    if config.mode != "auto":
+        raise SeasonalEarlyStartError(
+            "seasonal_not_auto",
+            "Early start only applies in automatic mode.",
+        )
+    event = next((ev for ev in config.events if ev.id == event_id), None)
+    if event is None or not event.enabled or event.preset == "none":
+        raise SeasonalEarlyStartError(
+            "seasonal_event_unavailable",
+            "That holiday is not enabled or has no effect pack.",
+        )
+    today = _today_vn(now)
+    occurrence = _next_occurrence(event, today)
+    if occurrence is None:
+        raise SeasonalEarlyStartError(
+            "seasonal_event_unavailable", "That holiday has no upcoming date."
+        )
+    ev_date, starts_on, _ends_on = occurrence
+    if (starts_on - today).days > EARLY_START_MAX_DAYS:
+        raise SeasonalEarlyStartError(
+            "seasonal_too_early",
+            f"A holiday can be started at most {EARLY_START_MAX_DAYS} days ahead.",
+        )
+    early = _pruned_early_starts(config, today)
+    if starts_on > today or not event.auto_activate:
+        early[occurrence_key(event, ev_date)] = today
+    return config.model_copy(update={"early_starts": early})
+
+
+def cancel_event_early_start(
+    config: SeasonalThemeSettings, event_id: str, now: datetime | date | None = None
+) -> SeasonalThemeSettings:
+    """Undo early starts for ``event_id``; it goes back to its scheduled window."""
+    prefix = f"{event_id}:"
+    early = {
+        key: day
+        for key, day in _pruned_early_starts(config, _today_vn(now)).items()
+        if not key.startswith(prefix)
+    }
+    return config.model_copy(update={"early_starts": early})
 
 
 def find_upcoming_reminders(
@@ -529,10 +617,11 @@ def find_upcoming_reminders(
             ev_date, starts_on, ends_on = _resolve_occurrence(event, year)
             days_until = (starts_on - today).days
             if 1 <= days_until <= max_days:
+                key = occurrence_key(event, ev_date)
                 upcoming.append(
                     UpcomingSeasonalReminder(
                         event_id=event.id,
-                        occurrence_key=f"{event.id}:{ev_date.year}",
+                        occurrence_key=key,
                         name_en=event.name_en,
                         name_vi=event.name_vi,
                         preset=event.preset,
@@ -541,6 +630,7 @@ def find_upcoming_reminders(
                         ends_on=ends_on,
                         days_until=days_until,
                         auto_activate=event.auto_activate,
+                        started_early=key in config.early_starts,
                     )
                 )
                 break
@@ -638,7 +728,9 @@ async def dispatch_upcoming_seasonal_reminders(
 
     upcoming = find_upcoming_reminders(config, current_dt)
     pending = [
-        item for item in upcoming if item.occurrence_key not in config.notified_occurrences
+        item
+        for item in upcoming
+        if item.occurrence_key not in config.notified_occurrences and not item.started_early
     ]
     if not pending:
         return {"events": 0, "notifications": 0, "emails": 0}
@@ -673,13 +765,17 @@ async def dispatch_upcoming_seasonal_reminders(
                 f"[{site_name}] Sắp tới {reminder.name_vi} ({reminder.name_en}) "
                 f"- còn {reminder.days_until} ngày"
             )
+            starts_vi = reminder.starts_on.strftime("%d/%m/%Y")
+            starts_en = reminder.starts_on.strftime("%Y-%m-%d")
             auto_line_vi = (
-                f"Hiệu ứng sẽ tự động kích hoạt vào ngày {reminder.starts_on.strftime('%d/%m/%Y')}."
+                f"Hiệu ứng sẽ tự động kích hoạt vào ngày {starts_vi}. Muốn hiển thị ngay, "
+                'vào Quản trị > Cài đặt > Hiệu ứng lễ hội và bấm "Bật sớm".'
                 if reminder.auto_activate and config.mode == "auto"
-                else "Bạn có thể vào mục Quản trị > Cài đặt > Hiệu ứng lễ hội để bật thủ công."
+                else "Bạn có thể vào mục Quản trị > Cài đặt > Hiệu ứng lễ hội để bật hiệu ứng."
             )
             auto_line_en = (
-                f"The seasonal effect will auto-activate on {reminder.starts_on.strftime('%Y-%m-%d')}."
+                f"The seasonal effect will auto-activate on {starts_en}. To show it now, "
+                'open Administration > Settings > Seasonal Effects and choose "Start early".'
                 if reminder.auto_activate and config.mode == "auto"
                 else "You can open Administration > Settings > Seasonal Effects to enable it."
             )

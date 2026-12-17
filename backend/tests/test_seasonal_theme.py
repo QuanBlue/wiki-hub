@@ -7,10 +7,13 @@ from datetime import date
 from app.schemas.site_settings import SeasonalEventItem, SeasonalThemeSettings
 from app.services.lunar_calendar import lunar_to_solar
 from app.services.seasonal_theme import (
+    SeasonalEarlyStartError,
     build_home_calendar,
+    cancel_event_early_start,
     default_seasonal_events,
     find_upcoming_reminders,
     resolve_active_seasonal_theme,
+    start_event_early,
 )
 
 
@@ -197,3 +200,63 @@ def test_merge_builtin_events_moves_teachers_day_off_the_old_default_preset() ->
     # A preset the administrator chose on purpose is never overwritten.
     chosen = stock.model_copy(update={"preset": "kids_party"})
     assert {e.id: e for e in merge_builtin_events([chosen])}["teachers_day"].preset == "kids_party"
+
+
+def test_early_start_shows_upcoming_holiday_now_and_ends_on_schedule() -> None:
+    cfg = SeasonalThemeSettings()
+    dec_17 = date(2026, 12, 17)
+    # Nothing scheduled on Dec 17 (Army Day opens Dec 21, Christmas Dec 23).
+    assert resolve_active_seasonal_theme(cfg, dec_17).preset == "none"
+
+    started = start_event_early(cfg, "christmas", dec_17)
+    assert started.mode == "auto"  # automatic scheduling stays in charge
+    assert started.early_starts == {"christmas:2026": dec_17}
+
+    now = resolve_active_seasonal_theme(started, dec_17)
+    assert (now.event_id, now.source, now.started_early) == ("christmas", "auto", True)
+    # Other holidays keep their own windows: list order still wins on overlap.
+    assert resolve_active_seasonal_theme(started, date(2026, 12, 22)).event_id == "peoples_army_day"
+    on_time = resolve_active_seasonal_theme(started, date(2026, 12, 25))
+    assert (on_time.event_id, on_time.started_early) == ("christmas", False)
+    # It closes on its normal last day instead of staying on like manual mode.
+    assert resolve_active_seasonal_theme(started, date(2026, 12, 26)).event_id == "christmas"
+    assert resolve_active_seasonal_theme(started, date(2026, 12, 27)).event_id != "christmas"
+
+    reminders = find_upcoming_reminders(started, dec_17)
+    assert next(r for r in reminders if r.event_id == "christmas").started_early is True
+
+    cancelled = cancel_event_early_start(started, "christmas", dec_17)
+    assert cancelled.early_starts == {}
+    assert resolve_active_seasonal_theme(cancelled, dec_17).preset == "none"
+
+
+def test_early_start_shows_an_event_that_would_not_turn_itself_on() -> None:
+    events = [
+        ev.model_copy(update={"auto_activate": False}) if ev.id == "christmas" else ev
+        for ev in default_seasonal_events()
+    ]
+    cfg = SeasonalThemeSettings(events=events)
+    assert resolve_active_seasonal_theme(cfg, date(2026, 12, 24)).preset == "none"
+    started = start_event_early(cfg, "christmas", date(2026, 12, 24))
+    assert resolve_active_seasonal_theme(started, date(2026, 12, 24)).event_id == "christmas"
+
+
+def test_early_start_is_refused_outside_auto_mode_or_too_far_ahead() -> None:
+    import pytest
+
+    cfg = SeasonalThemeSettings()
+    with pytest.raises(SeasonalEarlyStartError) as manual:
+        start_event_early(cfg.model_copy(update={"mode": "manual"}), "christmas", date(2026, 12, 17))
+    assert manual.value.code == "seasonal_not_auto"
+    with pytest.raises(SeasonalEarlyStartError) as unknown:
+        start_event_early(cfg, "no_such_event", date(2026, 12, 17))
+    assert unknown.value.code == "seasonal_event_unavailable"
+    with pytest.raises(SeasonalEarlyStartError) as far:
+        start_event_early(cfg, "christmas", date(2026, 6, 1))
+    assert far.value.code == "seasonal_too_early"
+
+
+def test_early_start_records_expire_once_every_window_has_closed() -> None:
+    cfg = SeasonalThemeSettings(early_starts={"christmas:2025": date(2025, 12, 17)})
+    started = start_event_early(cfg, "christmas", date(2026, 12, 17))
+    assert started.early_starts == {"christmas:2026": date(2026, 12, 17)}

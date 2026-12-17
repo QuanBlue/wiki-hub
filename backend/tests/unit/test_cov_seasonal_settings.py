@@ -16,7 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.v1 import admin_monitor, meta
 from app.api.v1 import site_settings as site_settings_api
 from app.core.config import Environment, Settings
-from app.core.exceptions import ServiceUnavailableError
+from app.core.exceptions import BadRequestError, ServiceUnavailableError
 from app.models.admin_mail import MailHealth
 from app.modules.admin_mail import crypto as mail_crypto
 from app.modules.admin_mail import smtp as mail_smtp
@@ -427,6 +427,48 @@ async def test_site_settings_service_seasonal_methods_and_notified_merge() -> No
 
 
 @pytest.mark.asyncio
+async def test_site_settings_service_early_start_round_trip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(seasonal_theme, "_today_vn", lambda now=None: date(2026, 12, 17))
+    stored_seasonal = SeasonalThemeSettings(mode="auto", reminder_enabled=False).model_dump(
+        mode="json"
+    )
+    row = _settings_row(seasonal_theme=stored_seasonal)
+    session = Mock()
+    session.execute = AsyncMock(return_value=_ScalarResult(row))
+    session.get = AsyncMock(return_value=None)
+    session.flush = AsyncMock()
+    session.refresh = AsyncMock()
+    service = SiteSettingsService(session, actor=SimpleNamespace(id=uuid.uuid4()))
+    service.audit.record = AsyncMock()
+
+    # Reminders are off: Home stays quiet, the settings page still lists them.
+    assert await service.read_seasonal_reminders() == []
+    listed = await service.read_seasonal_reminders(include_when_disabled=True)
+    assert "christmas" in {item.event_id for item in listed}
+
+    shown = await service.start_seasonal_event_early("christmas")
+    assert shown.preset == "christmas"
+    assert shown.source == "auto"
+    assert shown.started_early is True
+    assert row.seasonal_theme["early_starts"] == {"christmas:2026": "2026-12-17"}
+
+    # A regular settings save (stale draft without early_starts) keeps it.
+    await service.update(
+        SiteSettingsUpdate(seasonal_theme=SeasonalThemeSettings(mode="auto"))
+    )
+    assert row.seasonal_theme["early_starts"] == {"christmas:2026": "2026-12-17"}
+
+    with pytest.raises(BadRequestError):
+        await service.start_seasonal_event_early("no_such_event")
+
+    back = await service.cancel_seasonal_early_start("christmas")
+    assert back.started_early is False
+    assert row.seasonal_theme["early_starts"] == {}
+
+
+@pytest.mark.asyncio
 async def test_site_settings_and_meta_seasonal_endpoints() -> None:
     admin = SimpleNamespace(id=uuid.uuid4())
     svc = Mock()
@@ -435,7 +477,9 @@ async def test_site_settings_and_meta_seasonal_endpoints() -> None:
     svc.read = AsyncMock(return_value="settings-read")
 
     assert await site_settings_api.read_seasonal_reminders(admin, svc) == []
-    svc.read_seasonal_reminders.assert_awaited_once()
+    svc.read_seasonal_reminders.assert_awaited_once_with(include_when_disabled=False)
+    await site_settings_api.read_seasonal_reminders(admin, svc, include_all=True)
+    svc.read_seasonal_reminders.assert_awaited_with(include_when_disabled=True)
 
     res = await site_settings_api.activate_seasonal_theme(
         SeasonalActivateRequest(preset="christmas"), svc, admin

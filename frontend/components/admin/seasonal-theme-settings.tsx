@@ -16,11 +16,14 @@ import {
   Power,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
+  Undo2,
   Wand2,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import {
   SEASONAL_PRESETS,
@@ -46,7 +49,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import {
+  cancelSeasonalEarlyStart,
+  startSeasonalEarly,
+} from "@/lib/seasonal-early-start";
 import { cn } from "@/lib/utils";
 import type {
   SeasonalCalendarType,
@@ -55,6 +63,7 @@ import type {
   SeasonalThemeMode,
   SeasonalThemeSettings,
   LoginPanel,
+  UpcomingSeasonalReminder,
 } from "@/types/api";
 
 function pad2(n: number): string {
@@ -108,6 +117,13 @@ function formatEventRange(item: SeasonalEventItem, locale: string): string {
   return start === end ? `${start}${suffix}` : `${start} – ${end}${suffix}`;
 }
 
+function formatDayMonth(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", {
+    day: "2-digit",
+    month: "2-digit",
+  }).format(new Date(`${iso}T00:00:00`));
+}
+
 function emptyCustomEvent(): SeasonalEventItem {
   return {
     id: `custom_${Date.now().toString(36)}`,
@@ -157,9 +173,7 @@ export function SeasonalThemeSettingsPanel({
   loginImageUrl?: string | null;
 }) {
   const { locale, t } = useTranslation();
-  const {
-    seasonalTheme,
-  } = useThemeSettings();
+  const { seasonalTheme, setSeasonalTheme } = useThemeSettings();
   // The pack shown in the preview modal; null while the modal is closed.
   const [previewPreset, setPreviewPreset] = useState<SeasonalEffectPresetId | null>(null);
 
@@ -173,6 +187,87 @@ export function SeasonalThemeSettingsPanel({
   // Open by default only where the calendar matters: automatic scheduling.
   const [calendarOpen, setCalendarOpen] = useState(value.mode === "auto");
   const [reminderDays, setReminderDays] = useState(String(value.reminder_days_before ?? 7));
+
+  // Holidays starting soon, listed even when reminders are off, so an admin
+  // can show one early instead of waiting for its scheduled start.
+  const [upcoming, setUpcoming] = useState<UpcomingSeasonalReminder[] | null>(null);
+  const [earlyBusy, setEarlyBusy] = useState<string | null>(null);
+  const upcomingKey = JSON.stringify([
+    value.mode,
+    value.reminder_days_before,
+    value.events.map((ev) => [
+      ev.id,
+      ev.enabled,
+      ev.preset,
+      ev.auto_activate,
+      ev.calendar_type,
+      ev.start_month,
+      ev.start_day,
+      ev.end_month,
+      ev.end_day,
+      ev.window_before,
+    ]),
+  ]);
+
+  useEffect(() => {
+    // Wait for the save to land so the list reflects the stored settings.
+    if (pending) return;
+    let active = true;
+    void api
+      .get<UpcomingSeasonalReminder[]>("/api/v1/settings/seasonal-reminders?all=true")
+      .then((list) => {
+        if (active && Array.isArray(list)) setUpcoming(list);
+      })
+      .catch(() => {
+        if (active) setUpcoming([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pending, upcomingKey]);
+
+  async function startEarly(item: UpcomingSeasonalReminder) {
+    if (earlyBusy) return;
+    const name = locale === "vi" ? item.name_vi : item.name_en;
+    setEarlyBusy(item.event_id);
+    try {
+      setSeasonalTheme(await startSeasonalEarly(item.event_id));
+      setUpcoming((list) =>
+        (list ?? []).map((row) =>
+          row.event_id === item.event_id ? { ...row, started_early: true } : row,
+        ),
+      );
+      toast.success(t("seasonal.banner.startedEarlyToast", { name }));
+    } catch {
+      toast.error(t("seasonal.banner.startEarlyFailed"));
+    } finally {
+      setEarlyBusy(null);
+    }
+  }
+
+  async function cancelEarly(item: UpcomingSeasonalReminder) {
+    if (earlyBusy) return;
+    const name = locale === "vi" ? item.name_vi : item.name_en;
+    setEarlyBusy(item.event_id);
+    try {
+      setSeasonalTheme(await cancelSeasonalEarlyStart(item.event_id));
+      setUpcoming((list) =>
+        (list ?? []).map((row) =>
+          row.event_id === item.event_id ? { ...row, started_early: false } : row,
+        ),
+      );
+      toast.success(
+        t("seasonal.banner.cancelledEarlyToast", {
+          name,
+          date: formatDayMonth(item.starts_on, locale),
+        }),
+      );
+    } catch {
+      toast.error(t("seasonal.banner.cancelEarlyFailed"));
+    } finally {
+      setEarlyBusy(null);
+    }
+  }
 
   function updateField<K extends keyof SeasonalThemeSettings>(
     key: K,
@@ -348,7 +443,14 @@ export function SeasonalThemeSettingsPanel({
             <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.06em] uppercase">
               {t("seasonal.admin.nowShowing")}
             </p>
-            <p className="text-foreground truncate text-sm font-semibold">{shownName}</p>
+            <p className="text-foreground flex min-w-0 items-center gap-2 text-sm font-semibold">
+              <span className="truncate">{shownName}</span>
+              {seasonalTheme?.started_early ? (
+                <Badge variant="info" className="shrink-0 text-[10px]">
+                  {t("seasonal.admin.showingEarlyBadge")}
+                </Badge>
+              ) : null}
+            </p>
             <p className="text-muted-foreground line-clamp-1 text-xs">
               {shownMeta
                 ? locale === "vi"
@@ -410,6 +512,149 @@ export function SeasonalThemeSettingsPanel({
           <p className="text-muted-foreground mt-1 text-[11px] leading-snug">{currentMode.desc}</p>
         </div>
       </section>
+
+      {/* Coming up: start an upcoming holiday early */}
+      {value.mode !== "off" ? (
+        <section
+          aria-labelledby="seasonal-upcoming-title"
+          className="border-border bg-surface rounded-lg border p-4"
+        >
+          <div className="mb-3 space-y-0.5">
+            <h4
+              id="seasonal-upcoming-title"
+              className="text-foreground flex items-center gap-1.5 text-sm font-semibold"
+            >
+              <CalendarDays className="text-primary size-4" aria-hidden />
+              {t("seasonal.admin.upcomingTitle")}
+            </h4>
+            <p className="text-muted-foreground text-xs">
+              {t(
+                value.mode === "auto"
+                  ? "seasonal.admin.upcomingDesc"
+                  : "seasonal.admin.upcomingDescNotAuto",
+                { days: value.reminder_days_before },
+              )}
+            </p>
+          </div>
+
+          {upcoming === null ? (
+            <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              {t("seasonal.admin.upcomingLoading")}
+            </p>
+          ) : upcoming.length === 0 ? (
+            <p className="text-muted-foreground text-xs">
+              {t("seasonal.admin.upcomingEmpty", { days: value.reminder_days_before })}
+            </p>
+          ) : (
+            <ul className="divide-border border-border divide-y rounded-md border">
+              {upcoming.map((item) => {
+                const name = locale === "vi" ? item.name_vi : item.name_en;
+                const meta = getSeasonalPresetMeta(item.preset);
+                const busy = earlyBusy === item.event_id;
+                const live =
+                  !item.started_early &&
+                  seasonalTheme?.preset === item.preset &&
+                  seasonalTheme?.event_id === item.event_id;
+                return (
+                  <li
+                    key={item.occurrence_key}
+                    className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span
+                        aria-hidden
+                        className="mt-1 inline-block size-2.5 shrink-0 rounded-full"
+                        style={meta ? { background: meta.accentPrimary } : undefined}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
+                          <span className="truncate">{name}</span>
+                          {item.started_early ? (
+                            <Badge variant="info" className="text-[10px]">
+                              {t("seasonal.admin.showingEarlyBadge")}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground text-[11px] font-medium tabular-nums">
+                              {t("seasonal.calendar.inDays", { days: item.days_until })}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-muted-foreground text-xs tabular-nums">
+                          {t("seasonal.admin.upcomingWindow", {
+                            from: formatDayMonth(item.starts_on, locale),
+                            to: formatDayMonth(item.ends_on, locale),
+                          })}
+                          {" · "}
+                          {t(
+                            item.auto_activate
+                              ? "seasonal.admin.upcomingAutoOn"
+                              : "seasonal.admin.upcomingNoAuto",
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    {live ? null : item.started_early ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={earlyBusy !== null}
+                        onClick={() => void cancelEarly(item)}
+                        title={t("seasonal.banner.cancelEarlyHint", {
+                          date: formatDayMonth(item.starts_on, locale),
+                        })}
+                        className="h-7 shrink-0 gap-1.5 self-start text-xs sm:self-auto"
+                      >
+                        {busy ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                        ) : (
+                          <Undo2 className="size-3.5" aria-hidden />
+                        )}
+                        {t("seasonal.banner.cancelEarly")}
+                      </Button>
+                    ) : value.mode === "auto" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        disabled={earlyBusy !== null || pending}
+                        onClick={() => void startEarly(item)}
+                        title={t("seasonal.banner.startEarlyHint", {
+                          date: formatDayMonth(item.ends_on, locale),
+                        })}
+                        className="h-7 shrink-0 gap-1.5 self-start text-xs sm:self-auto"
+                      >
+                        {busy ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                        ) : (
+                          <Sparkles className="size-3.5" aria-hidden />
+                        )}
+                        {t("seasonal.banner.startEarly")}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={pending}
+                        onClick={() =>
+                          commit({ ...value, mode: "manual", manual_preset: item.preset })
+                        }
+                        className="h-7 shrink-0 gap-1.5 self-start text-xs sm:self-auto"
+                      >
+                        <Sparkles className="size-3.5" aria-hidden />
+                        {t("seasonal.banner.activateNow")}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       {/* Preset gallery */}
       <section className="border-border bg-surface rounded-lg border p-4">

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Settings2,
   Sparkles,
+  Undo2,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import {
+  cancelSeasonalEarlyStart,
+  startSeasonalEarly,
+} from "@/lib/seasonal-early-start";
 import { cn } from "@/lib/utils";
 import type {
   SeasonalCalendarEntry,
@@ -167,8 +172,16 @@ export function UpcomingHolidaysCard({
     };
   }, [isAdmin]);
 
+  // In automatic mode an early start keeps the schedule in charge (the effect
+  // still ends on its last day); otherwise "Activate now" switches to manual.
+  const autoMode = seasonalTheme.source === "auto";
   const pendingReminders = isAdmin
-    ? reminders.filter((item) => seasonalTheme.preset !== item.preset)
+    ? reminders.filter(
+        (item) =>
+          item.started_early ||
+          (seasonalTheme.event_id !== item.event_id &&
+            seasonalTheme.preset !== item.preset),
+      )
     : [];
   const nextReminder = pendingReminders[0] ?? null;
 
@@ -176,11 +189,25 @@ export function UpcomingHolidaysCard({
     return pendingReminders.find((item) => item.event_id === eventId) ?? null;
   }
 
+  function markStartedEarly(eventId: string, startedEarly: boolean) {
+    setReminders((list) =>
+      list.map((item) =>
+        item.event_id === eventId ? { ...item, started_early: startedEarly } : item,
+      ),
+    );
+  }
+
   async function activateReminder(reminder: UpcomingSeasonalReminder) {
     if (activating) return;
     const name = locale === "vi" ? reminder.name_vi : reminder.name_en;
     setActivating(true);
     try {
+      if (autoMode) {
+        setSeasonalTheme(await startSeasonalEarly(reminder.event_id));
+        markStartedEarly(reminder.event_id, true);
+        toast.success(t("seasonal.banner.startedEarlyToast", { name }));
+        return;
+      }
       await api.post<SiteSettings>("/api/v1/settings/seasonal-theme/activate", {
         preset: reminder.preset,
       });
@@ -193,7 +220,29 @@ export function UpcomingHolidaysCard({
       });
       toast.success(t("seasonal.banner.activatedToast", { name }));
     } catch {
-      toast.error(t("seasonal.banner.activateFailed"));
+      toast.error(
+        t(autoMode ? "seasonal.banner.startEarlyFailed" : "seasonal.banner.activateFailed"),
+      );
+    } finally {
+      setActivating(false);
+    }
+  }
+
+  async function cancelEarlyStart(reminder: UpcomingSeasonalReminder) {
+    if (activating) return;
+    const name = locale === "vi" ? reminder.name_vi : reminder.name_en;
+    setActivating(true);
+    try {
+      setSeasonalTheme(await cancelSeasonalEarlyStart(reminder.event_id));
+      markStartedEarly(reminder.event_id, false);
+      toast.success(
+        t("seasonal.banner.cancelledEarlyToast", {
+          name,
+          date: formatDayMonth(reminder.starts_on, locale),
+        }),
+      );
+    } catch {
+      toast.error(t("seasonal.banner.cancelEarlyFailed"));
     } finally {
       setActivating(false);
     }
@@ -516,28 +565,57 @@ export function UpcomingHolidaysCard({
             className="bg-primary-subtle mt-1.5 flex items-center justify-between gap-2 rounded-md py-1 pr-1 pl-2 text-[11px]"
           >
             <span className="text-primary min-w-0 truncate font-medium">
-              {t(
-                nextReminder.auto_activate
-                  ? "seasonal.calendar.reminderAuto"
-                  : "seasonal.calendar.reminderManual",
-                {
-                  name:
-                    locale === "vi"
-                      ? nextReminder.name_vi
-                      : nextReminder.name_en,
-                  date: formatDayMonth(nextReminder.starts_on, locale),
-                },
-              )}
+              {nextReminder.started_early
+                ? t("seasonal.banner.showingEarly", {
+                    name:
+                      locale === "vi"
+                        ? nextReminder.name_vi
+                        : nextReminder.name_en,
+                  })
+                : t(
+                    nextReminder.auto_activate
+                      ? "seasonal.calendar.reminderAuto"
+                      : "seasonal.calendar.reminderManual",
+                    {
+                      name:
+                        locale === "vi"
+                          ? nextReminder.name_vi
+                          : nextReminder.name_en,
+                      date: formatDayMonth(nextReminder.starts_on, locale),
+                    },
+                  )}
             </span>
-            <button
-              type="button"
-              onClick={() => void activateReminder(nextReminder)}
-              disabled={activating}
-              className="text-primary hover:bg-primary/10 active:bg-primary/15 focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
-            >
-              <Sparkles className="size-3" aria-hidden />
-              {t("seasonal.banner.activateNow")}
-            </button>
+            {nextReminder.started_early ? (
+              <button
+                type="button"
+                onClick={() => void cancelEarlyStart(nextReminder)}
+                disabled={activating}
+                title={t("seasonal.banner.cancelEarlyHint", {
+                  date: formatDayMonth(nextReminder.starts_on, locale),
+                })}
+                className="text-muted-foreground hover:text-foreground hover:bg-primary/10 active:bg-primary/15 focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
+              >
+                <Undo2 className="size-3" aria-hidden />
+                {t("seasonal.banner.cancelEarly")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void activateReminder(nextReminder)}
+                disabled={activating}
+                title={
+                  autoMode
+                    ? t("seasonal.banner.startEarlyHint", {
+                        date: formatDayMonth(nextReminder.ends_on, locale),
+                      })
+                    : undefined
+                }
+                className="text-primary hover:bg-primary/10 active:bg-primary/15 focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
+              >
+                <Sparkles className="size-3" aria-hidden />
+                {t(autoMode ? "seasonal.banner.startEarly" : "seasonal.banner.activateNow")}
+              </button>
+            )}
           </div>
         ) : null}
       </section>
@@ -879,7 +957,14 @@ export function UpcomingHolidaysCard({
                           {itemReminder ? (
                             <div className="bg-primary-subtle/60 flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5">
                               <span className="text-muted-foreground min-w-0 text-[11px]">
-                                {itemReminder.auto_activate
+                                {itemReminder.started_early
+                                  ? t("seasonal.banner.cancelEarlyHint", {
+                                      date: formatDayMonth(
+                                        itemReminder.starts_on,
+                                        locale,
+                                      ),
+                                    })
+                                  : itemReminder.auto_activate
                                   ? t("seasonal.banner.autoNote", {
                                       date: formatDayMonth(
                                         itemReminder.starts_on,
@@ -893,16 +978,33 @@ export function UpcomingHolidaysCard({
                                       ),
                                     })}
                               </span>
-                              <Button
-                                size="sm"
-                                variant="primary"
-                                onClick={() => void activateReminder(itemReminder)}
-                                disabled={activating}
-                                className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
-                              >
-                                <Sparkles className="size-3.5" aria-hidden />
-                                {t("seasonal.banner.activateNow")}
-                              </Button>
+                              {itemReminder.started_early ? (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => void cancelEarlyStart(itemReminder)}
+                                  disabled={activating}
+                                  className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+                                >
+                                  <Undo2 className="size-3.5" aria-hidden />
+                                  {t("seasonal.banner.cancelEarly")}
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  onClick={() => void activateReminder(itemReminder)}
+                                  disabled={activating}
+                                  className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+                                >
+                                  <Sparkles className="size-3.5" aria-hidden />
+                                  {t(
+                                    autoMode
+                                      ? "seasonal.banner.startEarly"
+                                      : "seasonal.banner.activateNow",
+                                  )}
+                                </Button>
+                              )}
                             </div>
                           ) : null}
                         </div>

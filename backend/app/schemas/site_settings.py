@@ -298,6 +298,11 @@ class SeasonalThemeSettings(BaseModel):
     events: list[SeasonalEventItem] = Field(default_factory=_default_seasonal_events_factory)
     #: Maps ``"<event_id>:<year>"`` -> ISO timestamp to prevent duplicate reminders.
     notified_occurrences: dict[str, str] = Field(default_factory=dict)
+    #: Server-managed: ``"<event_id>:<year>"`` -> the day an administrator started
+    #: that occurrence early. In ``auto`` mode its window then opens on that day
+    #: instead of ``starts_on``, and still closes on schedule. Only the
+    #: early-start endpoints change it; a regular settings save keeps it as stored.
+    early_starts: dict[str, date] = Field(default_factory=dict)
 
     @field_validator("events")
     @classmethod
@@ -320,6 +325,9 @@ class ActiveSeasonalTheme(BaseModel):
     event_name_en: str | None = None
     event_name_vi: str | None = None
     source: SeasonalThemeMode = "off"
+    #: True while an administrator-started early window is running, i.e. before
+    #: the event's own scheduled start.
+    started_early: bool = False
 
 
 class UpcomingSeasonalReminder(BaseModel):
@@ -335,6 +343,8 @@ class UpcomingSeasonalReminder(BaseModel):
     ends_on: date
     days_until: int
     auto_activate: bool
+    #: An administrator already started this occurrence early.
+    started_early: bool = False
 
 
 class SeasonalCalendarEntry(BaseModel):
@@ -362,6 +372,12 @@ class SeasonalActivateRequest(BaseModel):
     """Quick-activate a seasonal preset from the admin reminder banner."""
 
     preset: SeasonalEffectPresetId
+
+
+class SeasonalEarlyStartRequest(BaseModel):
+    """Show an upcoming holiday's effect from today while staying in ``auto`` mode."""
+
+    event_id: str = Field(min_length=1, max_length=64)
 
 
 class SiteSettingsOverrides(BaseModel):

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, UploadFile
+from fastapi import APIRouter, Depends, Query, UploadFile
 
 from app.api.deps import ClientInfoDep, CurrentSuperuser, CurrentUser, DbSession, Impersonator
 from app.core.exceptions import BadRequestError, PayloadTooLargeError, UnsupportedMediaTypeError
 from app.schemas.site_settings import (
+    ActiveSeasonalTheme,
     AnnouncementRead,
     SeasonalActivateRequest,
+    SeasonalEarlyStartRequest,
     SidebarPermissionsRead,
     SiteSettingsRead,
     SiteSettingsUpdate,
@@ -141,8 +143,11 @@ async def delete_login_image(
 async def read_seasonal_reminders(
     _admin: CurrentSuperuser,
     service: SiteSettingsServiceDep,
+    include_all: Annotated[
+        bool, Query(alias="all", description="List them even when reminders are off")
+    ] = False,
 ) -> list[UpcomingSeasonalReminder]:
-    return await service.read_seasonal_reminders()
+    return await service.read_seasonal_reminders(include_when_disabled=include_all)
 
 
 @router.post(
@@ -157,3 +162,29 @@ async def activate_seasonal_theme(
 ) -> SiteSettingsRead:
     await service.activate_seasonal_preset(payload.preset)
     return await service.read()
+
+
+@router.post(
+    "/seasonal-theme/early-start",
+    response_model=ActiveSeasonalTheme,
+    summary="Show an upcoming holiday's effect from today, staying in automatic mode",
+)
+async def start_seasonal_event_early(
+    payload: SeasonalEarlyStartRequest,
+    service: ActingSiteSettingsServiceDep,
+    _admin: CurrentSuperuser,
+) -> ActiveSeasonalTheme:
+    return await service.start_seasonal_event_early(payload.event_id)
+
+
+@router.delete(
+    "/seasonal-theme/early-start/{event_id}",
+    response_model=ActiveSeasonalTheme,
+    summary="Cancel an early start; the holiday returns to its scheduled window",
+)
+async def cancel_seasonal_early_start(
+    event_id: str,
+    service: ActingSiteSettingsServiceDep,
+    _admin: CurrentSuperuser,
+) -> ActiveSeasonalTheme:
+    return await service.cancel_seasonal_early_start(event_id)
