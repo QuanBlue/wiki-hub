@@ -576,6 +576,20 @@ export function FloatingChatWindow({
     }
   }
 
+  // Downloading a file or opening an image counts as reading the chat, even
+  // when this window still believes it has nothing unread.
+  function handleAttachmentOpenRead() {
+    const last = messages[messages.length - 1];
+    if (!last) return;
+    const self = conversation.participants.find(
+      (p) => p.user.id === currentUserId,
+    );
+    if (conversation.unread_count <= 0 && self?.last_read_message_id === last.id) {
+      return;
+    }
+    void markConversationRead(conversation.id, last.id);
+  }
+
   function handleWindowDragEnter(event: DragEvent<HTMLElement>) {
     if (editingMsg || !hasDraggedFiles(event.dataTransfer)) return;
     event.preventDefault();
@@ -1013,6 +1027,7 @@ export function FloatingChatWindow({
             onVotePoll={handleVotePoll}
             onAddPollOption={handleAddPollOption}
             onClosePoll={handleClosePoll}
+            onAttachmentOpen={handleAttachmentOpenRead}
           />
 
           <MessageComposer

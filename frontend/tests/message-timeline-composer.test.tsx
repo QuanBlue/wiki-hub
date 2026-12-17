@@ -184,6 +184,98 @@ const MESSAGES: ChatMessage[] = [
 ];
 
 describe("MessageTimeline & MessageComposer", () => {
+  it("folds the attach button while typing, keeps attach in the + menu, and caps height at 3/5 of the chat", async () => {
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="en">
+        <div data-testid="chat-surface">
+          <MessageComposer
+            onSend={vi.fn().mockResolvedValue(undefined)}
+            onSaveEdit={vi.fn().mockResolvedValue(undefined)}
+            onCancelReplyOrEdit={vi.fn()}
+          />
+        </div>
+      </LocaleProvider>,
+    );
+
+    const attach = screen.getByRole("button", { name: "Attach files or images" });
+    const slot = attach.closest("[data-collapsed]") as HTMLElement;
+    expect(slot).toHaveAttribute("data-collapsed", "false");
+
+    const box = screen.getByLabelText("Aa") as HTMLTextAreaElement;
+    const surface = screen.getByTestId("chat-surface");
+    Object.defineProperty(surface, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(box, "scrollHeight", { configurable: true, value: 600 });
+    await user.type(box, "hello");
+
+    expect(slot).toHaveAttribute("data-collapsed", "true");
+    expect(slot).toHaveAttribute("inert");
+    // 3/5 of 400px minus the box's 8px vertical padding.
+    expect(box.style.height).toBe("232px");
+    expect(box.style.overflowY).toBe("auto");
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    // jsdom ignores `inert`, so the folded button still counts alongside the menu item.
+    expect(
+      await screen.findAllByRole("button", { name: "Attach files or images" }),
+    ).toHaveLength(2);
+
+    await user.keyboard("{Escape}");
+    await user.clear(box);
+    expect(slot).toHaveAttribute("data-collapsed", "false");
+    expect(slot).not.toHaveAttribute("inert");
+  });
+
+  it("reports attachment downloads and image opens so the chat is marked read", () => {
+    const onAttachmentOpen = vi.fn();
+    const withFile: ChatMessage = {
+      ...MESSAGES[1]!,
+      id: "m-file",
+      attachments: [
+        {
+          id: "att-doc",
+          message_id: "m-file",
+          filename: "runbook.pdf",
+          content_type: "application/pdf",
+          size_bytes: 4096,
+          is_image: false,
+          content_url: "/api/v1/messages/attachments/att-doc",
+          created_at: "2026-12-10T04:12:00Z",
+        },
+      ],
+      reactions: [],
+      shared_page: null,
+      created_at: "2026-12-10T04:12:00Z",
+    };
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessageTimeline
+          conversation={CONV}
+          messages={[...MESSAGES, withFile]}
+          currentUserId="u-me"
+          onReply={vi.fn()}
+          onEdit={vi.fn()}
+          onUnsend={vi.fn()}
+          onToggleReaction={vi.fn()}
+          onAttachmentOpen={onAttachmentOpen}
+        />
+      </LocaleProvider>,
+    );
+
+    const fileLink = screen.getByText("runbook.pdf").closest("a")!;
+    fileLink.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(fileLink);
+    expect(onAttachmentOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "m-file" }),
+    );
+
+    fireEvent.click(screen.getByAltText("architecture.png").closest("button")!);
+    expect(onAttachmentOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "m-1" }),
+    );
+    expect(onAttachmentOpen).toHaveBeenCalledTimes(2);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     if (!URL.createObjectURL) {
@@ -1093,7 +1185,7 @@ describe("MessageTimeline & MessageComposer", () => {
     await user.type(input, "{Shift>}{Enter}{/Shift}check this");
     expect(
       input.closest(".wh-chat-composer-input")?.className,
-    ).toContain("rounded-2xl");
+    ).toContain("rounded-[18px]");
 
     // Re-render loaded timeline with hideBackdrop + @all/@everyone + seen avatars
     rerender(

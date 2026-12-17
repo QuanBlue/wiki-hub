@@ -256,6 +256,7 @@ export function MessageTimeline({
   onVotePoll,
   onAddPollOption,
   onClosePoll,
+  onAttachmentOpen,
 }: {
   conversation: ChatConversation;
   messages: ChatMessage[];
@@ -280,6 +281,8 @@ export function MessageTimeline({
   onVotePoll?: (pollId: string, optionId: string) => Promise<void> | void;
   onAddPollOption?: (pollId: string, text: string) => Promise<void> | void;
   onClosePoll?: (pollId: string) => Promise<void> | void;
+  /** Opening or downloading an attachment means the reader has seen the chat. */
+  onAttachmentOpen?: (message: ChatMessage) => void;
 }) {
   const { t, locale } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1108,7 +1111,10 @@ export function MessageTimeline({
                             <button
                               key={img.id}
                               type="button"
-                              onClick={() => openImageLightbox(img)}
+                              onClick={() => {
+                                onAttachmentOpen?.(msg);
+                                openImageLightbox(img);
+                              }}
                               className="hover:opacity-90 focus-visible:ring-ring block cursor-pointer overflow-hidden rounded-xl transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <img
@@ -1137,6 +1143,7 @@ export function MessageTimeline({
                               key={file.id}
                               href={file.content_url}
                               download={file.filename}
+                              onClick={() => onAttachmentOpen?.(msg)}
                               className="border-border bg-surface hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1.5 text-xs shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <FileIcon

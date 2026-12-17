@@ -338,6 +338,22 @@ export function MessagesWorkspace({
     );
   }, [conversations, selectedConversation, selectedId]);
 
+  // Downloading a file or opening an image is proof the reader has seen the
+  // conversation, even when the newest message arrived while the tab was in
+  // the background and so was never marked read on arrival.
+  const markReadOnAttachmentOpen = useCallback(() => {
+    if (!activeConv) return;
+    const last = messages[messages.length - 1];
+    if (!last) return;
+    const self = activeConv.participants.find(
+      (p) => p.user.id === currentUser?.id,
+    );
+    if (activeConv.unread_count <= 0 && self?.last_read_message_id === last.id) {
+      return;
+    }
+    void markConversationRead(activeConv.id, last.id);
+  }, [activeConv, currentUser?.id, markConversationRead, messages]);
+
   useEffect(() => {
     if (!selectedId || !chatEnabled) return;
     if (!conversations.some((c) => c.id === selectedId)) {
@@ -1697,6 +1713,7 @@ export function MessagesWorkspace({
                   onVotePoll={handleVotePoll}
                   onAddPollOption={handleAddPollOption}
                   onClosePoll={handleClosePoll}
+                  onAttachmentOpen={markReadOnAttachmentOpen}
                 />
 
                 <MessageComposer
@@ -2357,7 +2374,10 @@ export function MessagesWorkspace({
                             <button
                               key={img.id}
                               type="button"
-                              onClick={() => setLightboxIndex(index)}
+                              onClick={() => {
+                                markReadOnAttachmentOpen();
+                                setLightboxIndex(index);
+                              }}
                               className="hover:opacity-90 focus-visible:ring-ring aspect-square cursor-pointer overflow-hidden rounded-xl transition-opacity duration-150 focus-visible:ring-2 focus-visible:outline-none"
                             >
                               <img
@@ -2375,6 +2395,7 @@ export function MessagesWorkspace({
                               <a
                                 href={file.content_url}
                                 download={file.filename}
+                                onClick={markReadOnAttachmentOpen}
                                 className="border-border hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                               >
                                 <FileIcon

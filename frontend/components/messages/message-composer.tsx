@@ -142,6 +142,7 @@ export const MessageComposer = forwardRef<
   const [mentionIndex, setMentionIndex] = useState(0);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimerRef = useRef<number | null>(null);
   const blurTimerRef = useRef<number | null>(null);
@@ -254,16 +255,37 @@ export const MessageComposer = forwardRef<
     };
   }, []);
 
+  // Grow with the text until the input box reaches 3/5 of the chat area
+  // (timeline + composer), then scroll inside the box.
   function resizeTextarea() {
     const el = textareaRef.current;
     if (!el) return;
+    const surfaceHeight = rootRef.current?.parentElement?.clientHeight ?? 0;
+    // The box adds 8px of vertical padding around the textarea.
+    const maxHeight =
+      surfaceHeight > 0
+        ? Math.max(Math.floor(surfaceHeight * 0.6) - 8, 40)
+        : compact
+          ? 96
+          : 132;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, compact ? 96 : 132)}px`;
+    const next = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
   }
 
   useEffect(() => {
     resizeTextarea();
   });
+
+  useEffect(() => {
+    const surface = rootRef.current?.parentElement;
+    if (!surface || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => resizeTextarea());
+    observer.observe(surface);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function stopTypingSignal() {
     if (typingTimerRef.current !== null) {
@@ -381,6 +403,8 @@ export const MessageComposer = forwardRef<
 
   const hasContent =
     body.trim().length > 0 || files.length > 0 || sharedPage !== null;
+  // While typing, secondary actions fold away so the input can widen.
+  const actionsCollapsed = body.length > 0;
 
   async function submitMessage(overrideBody?: string) {
     if (sending) return;
@@ -564,6 +588,7 @@ export const MessageComposer = forwardRef<
   return (
     <TooltipProvider delayDuration={200} skipDelayDuration={300} disableHoverableContent>
       <div
+        ref={rootRef}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -825,6 +850,21 @@ export const MessageComposer = forwardRef<
                         <span className="truncate">{t("messages.createPoll")}</span>
                       </button>
                     ) : null}
+                    {actionsCollapsed ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMode("closed");
+                          fileInputRef.current?.click();
+                        }}
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
+                      >
+                        <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <Paperclip className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="truncate">{t("messages.attachFile")}</span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => setMoreMode("wiki")}
@@ -850,26 +890,38 @@ export const MessageComposer = forwardRef<
                 e.target.value = "";
               }}
             />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={t("messages.attachFile")}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  <Paperclip className="size-4" aria-hidden />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{t("messages.attachFile")}</TooltipContent>
-            </Tooltip>
+            <div
+              inert={actionsCollapsed}
+              data-collapsed={actionsCollapsed ? "true" : "false"}
+              className={cn(
+                // Padding + negative margin leave room for the focus ring
+                // inside the clipped box; when folded, -mr cancels the row gap.
+                "flex shrink-0 overflow-hidden transition-[max-width,opacity,margin,padding] duration-200 ease-out motion-reduce:transition-none",
+                actionsCollapsed
+                  ? "pointer-events-none -mr-1.5 max-w-0 p-0 opacity-0"
+                  : "-m-0.5 max-w-9 p-0.5 opacity-100",
+              )}
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t("messages.attachFile")}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="wh-chat-accent-text wh-chat-accent-hover focus-visible:ring-ring flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <Paperclip className="size-4" aria-hidden />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t("messages.attachFile")}</TooltipContent>
+              </Tooltip>
+            </div>
           </>
         ) : null}
 
         <div
           className={cn(
-            "flex min-w-0 flex-1 items-end border px-3.5 py-1 transition-colors duration-150",
-            body.includes("\n") ? "rounded-2xl" : "rounded-full",
+            "flex min-w-0 flex-1 items-end rounded-[18px] border px-3.5 py-1 transition-colors duration-150",
             themed
               ? "wh-chat-composer-input"
               : "bg-surface-hover/85 focus-within:bg-surface-hover border-transparent",
@@ -929,7 +981,7 @@ export const MessageComposer = forwardRef<
             onPaste={handlePaste}
             placeholder={t("messages.composerPlaceholder")}
             aria-label={t("messages.composerPlaceholder")}
-            className="placeholder:text-muted-foreground max-h-32 w-full resize-none bg-transparent py-1 text-sm leading-5 focus:outline-none"
+            className="placeholder:text-muted-foreground w-full resize-none overflow-y-hidden bg-transparent py-1 text-sm leading-5 focus:outline-none"
           />
 
           <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
