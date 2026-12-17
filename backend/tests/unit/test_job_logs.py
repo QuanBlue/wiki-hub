@@ -36,3 +36,31 @@ def test_concise_error_leaves_plain_messages_and_bounds_long_ones():
     assert concise_error("") == "Unknown error"
     long = concise_error("x" * 1000)
     assert len(long) == MAX_ERROR_LENGTH and long.endswith("…")
+
+
+def test_format_log_line_shows_the_server_timezone_with_its_offset(monkeypatch):
+    import time
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from app.services.job_logs import format_log_line
+
+    monkeypatch.setenv("TZ", "Asia/Ho_Chi_Minh")
+    time.tzset()
+    try:
+        entry = SimpleNamespace(
+            created_at=datetime(2026, 12, 17, 7, 59, 55, tzinfo=UTC),
+            level="warning",
+            phase="attachments",
+            entity_label="file.pdf",
+            message="skipped",
+        )
+        assert format_log_line(entry) == (
+            "2026-12-17T14:59:55+07:00 WARNING attachments file.pdf: skipped"
+        )
+        # A naive value (as some drivers return) is taken to be UTC, not local.
+        entry.created_at = datetime(2026, 12, 17, 7, 59, 55)
+        assert format_log_line(entry).startswith("2026-12-17T14:59:55+07:00 ")
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()

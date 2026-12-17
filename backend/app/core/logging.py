@@ -13,6 +13,7 @@ import sys
 import uuid
 from collections.abc import Mapping
 from contextvars import ContextVar
+from datetime import datetime
 from typing import Any
 
 import structlog
@@ -66,6 +67,16 @@ def _redact(_logger: Any, _name: str, event_dict: dict[str, Any]) -> dict[str, A
     return scrub_mapping(event_dict)
 
 
+def _add_timestamp(_logger: Any, _name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+    """ISO-8601 time in the container's timezone (``TZ``), always with its offset.
+
+    Stored data stays UTC; only the log clock follows ``TZ`` so operators read
+    their own wall-clock time, and the offset keeps every line unambiguous.
+    """
+    event_dict["timestamp"] = datetime.now().astimezone().isoformat()
+    return event_dict
+
+
 def _add_context(_logger: Any, _name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     if (rid := request_id_ctx.get()) is not None:
         event_dict.setdefault("request_id", rid)
@@ -94,7 +105,7 @@ def configure_logging(force: bool = False) -> None:
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
-        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        _add_timestamp,
         structlog.processors.StackInfoRenderer(),
         _add_context,
         _redact,

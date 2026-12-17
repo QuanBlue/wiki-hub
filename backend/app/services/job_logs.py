@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Iterable
+from datetime import UTC
 from typing import Any, Literal
 
 from sqlalchemy import Select, case, func, select
@@ -79,9 +80,16 @@ def job_logs_query(
 
 
 def format_log_line(entry: Any) -> str:
-    """One plain-text line: `2026-09-24T18:51:23+00:00 WARNING attachments file.pdf: message`."""
+    """One plain-text line: `2026-09-24T18:51:23+00:00 WARNING attachments file.pdf: message`.
+
+    The time is shown in the server's timezone (``TZ``) with its offset; the
+    stored value stays UTC.
+    """
     label = f" {entry.entity_label}:" if entry.entity_label else ""
+    created_at = entry.created_at
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=UTC)
     return (
-        f"{entry.created_at.isoformat()} {entry.level.upper()} {entry.phase}{label} "
+        f"{created_at.astimezone().isoformat()} {entry.level.upper()} {entry.phase}{label} "
         f"{entry.message}"
     )
