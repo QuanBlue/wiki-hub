@@ -28,6 +28,7 @@ import {
   Folder,
   FolderOpen,
   Globe,
+  HardDrive,
   GraduationCap,
   HelpCircle,
   Home,
@@ -98,6 +99,7 @@ import { FontPicker } from "@/components/admin/font-picker";
 import { FontSpecimenModal } from "@/components/admin/font-specimen-modal";
 import { SystemAnnouncementBanner } from "@/components/layout/system-announcement-banner";
 import { LoginPanelSettings } from "@/components/admin/login-panel-settings";
+import { NasAdminSettings } from "@/components/admin/nas-admin-settings";
 import { SeasonalThemeSettingsPanel } from "@/components/admin/seasonal-theme-settings";
 import { RichTextEditor } from "@/components/pages/rich-text-editor";
 import { api, ApiError } from "@/lib/api-client";
@@ -260,7 +262,8 @@ type SettingsTabId =
   | "announcement"
   | "appearance"
   | "login"
-  | "seasonal";
+  | "seasonal"
+  | "nas";
 
 const SETTINGS_TABS: Array<{
   id: SettingsTabId;
@@ -274,6 +277,7 @@ const SETTINGS_TABS: Array<{
   { id: "appearance", labelEn: "Theme & Branding", labelVi: "Giao diện & Thương hiệu", icon: Palette },
   { id: "login", labelEn: "Sign-in page", labelVi: "Trang đăng nhập", icon: LogIn },
   { id: "seasonal", labelEn: "Seasonal Effects", labelVi: "Hiệu ứng lễ hội", icon: PartyPopper },
+  { id: "nas", labelEn: "NAS sharing", labelVi: "Chia sẻ NAS", icon: HardDrive },
 ];
 
 const ANNOUNCEMENT_LEVEL_OPTIONS: Array<{
@@ -2630,6 +2634,13 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
                   loginPanel={loginPanel}
                   loginImageUrl={loginImageUrl}
                 />
+              </section>
+            ) : null}
+
+            {/* Saved through its own endpoint and button, not this form's submit. */}
+            {activeTab === "nas" ? (
+              <section role="tabpanel" aria-label="NAS sharing">
+                <NasAdminSettings />
               </section>
             ) : null}
 

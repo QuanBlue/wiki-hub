@@ -144,6 +144,12 @@ class Settings(BaseSettings):
     #: Blank derives one from ``secret_key``, which then must never change or
     #: every stored mailbox password becomes unreadable and must be re-entered.
     mail_encryption_key: str = ""
+    #: Fernet key protecting the NAS passwords people save for their SMB
+    #: connections. Blank derives one from ``secret_key`` (same caveat as above:
+    #: rotating it means everyone re-enters their NAS password).
+    nas_encryption_key: str = ""
+    #: Ceiling for opening an SMB session to a NAS, per attempt.
+    nas_connect_timeout_seconds: float = 10.0
     #: What the keys that encrypt each person's AI chat history in their browser are
     #: derived from. Blank uses ``secret_key``. Changing the one in use makes the
     #: saved chats unreadable until it is put back.

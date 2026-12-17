@@ -1,7 +1,7 @@
 "use client";
 
-import { Keyboard, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { HardDrive, Keyboard, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { ChangePasswordForm } from "@/components/account/change-password-form";
 import { ProfileForm } from "@/components/account/profile-form";
@@ -9,20 +9,25 @@ import { ProfileSummary } from "@/components/account/profile-summary";
 import { SessionsPanel } from "@/components/account/sessions-panel";
 import { ShortcutSettings } from "@/components/account/shortcut-settings";
 import { TwoFactorPanel } from "@/components/account/two-factor-panel";
+import { NasConnectionsPanel } from "@/components/nas/nas-connections-panel";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n/context";
+import { cachedNasStatus } from "@/lib/nas";
 import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 import type { Me, User } from "@/types/api";
 
-type AccountTab = "profile" | "security" | "sessions" | "shortcuts";
+type AccountTab = "profile" | "security" | "sessions" | "shortcuts" | "nas";
 
-const tabs: { id: AccountTab; labelKey: string; icon: typeof UserRound }[] = [
+const baseTabs: { id: AccountTab; labelKey: string; icon: typeof UserRound }[] = [
   { id: "profile", labelKey: "account.tabProfile", icon: UserRound },
   { id: "security", labelKey: "account.tabSecurity", icon: ShieldCheck },
   { id: "sessions", labelKey: "account.tabSessions", icon: KeyRound },
   { id: "shortcuts", labelKey: "account.tabShortcuts", icon: Keyboard },
 ];
+
+/** Only for people who may connect a NAS (see `GET /nas/status`). */
+const nasTab = { id: "nas" as const, labelKey: "nas.connections.tab", icon: HardDrive };
 
 export function AccountSettings({
   user,
@@ -35,9 +40,30 @@ export function AccountSettings({
   /** Opens the change-password form straight away, for the "Change password" shortcut. */
   openChangePassword?: boolean;
 }) {
+  // A `?tab=nas` link (from NAS files) opens the tab straight away; it stays
+  // only if the status check below confirms this person may use NAS sharing.
+  const [nasAllowed, setNasAllowed] = useState(initialTab === "nas");
+  const tabs = nasAllowed ? [...baseTabs, nasTab] : baseTabs;
   const [activeTab, setActiveTab] = useState<AccountTab>(
-    tabs.find((tab) => tab.id === initialTab)?.id ?? "profile",
+    initialTab === "nas" ? "nas" : (baseTabs.find((tab) => tab.id === initialTab)?.id ?? "profile"),
   );
+
+  useEffect(() => {
+    let active = true;
+    cachedNasStatus()
+      .then((status) => {
+        if (!active) return;
+        const allowed = status.enabled && status.can_use;
+        setNasAllowed(allowed);
+        if (!allowed) setActiveTab((current) => (current === "nas" ? "profile" : current));
+      })
+      .catch(() => {
+        if (active) setNasAllowed(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [profileEditing, setProfileEditing] = useState(false);
   const [savedUser, setSavedUser] = useState<{ source: Me; current: Me } | null>(null);
   const [avatarVersion, setAvatarVersion] = useState(0);
@@ -90,6 +116,7 @@ export function AccountSettings({
     security: null,
     sessions: null,
     shortcuts: null,
+    nas: null,
   });
 
   function selectTab(tab: AccountTab) {
@@ -226,6 +253,10 @@ export function AccountSettings({
       ) : activeTab === "sessions" ? (
         <section id="sessions-panel" role="tabpanel" aria-labelledby="sessions-tab">
           <SessionsPanel />
+        </section>
+      ) : activeTab === "nas" ? (
+        <section id="nas-panel" role="tabpanel" aria-labelledby="nas-tab">
+          <NasConnectionsPanel />
         </section>
       ) : (
         <section id="shortcuts-panel" role="tabpanel" aria-labelledby="shortcuts-tab">

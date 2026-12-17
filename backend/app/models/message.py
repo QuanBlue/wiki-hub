@@ -152,6 +152,13 @@ class ChatMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("pages.id", ondelete="SET NULL"),
         nullable=True,
     )
+    #: A NAS file or folder shared into this conversation (see app/models/nas.py).
+    #: The grant names the conversation, so every current participant may open it.
+    nas_share_grant_id: Mapped[uuid.UUID | None] = mapped_column(
+        PgUUID(as_uuid=True),
+        ForeignKey("nas_share_grants.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     link_preview: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     is_forwarded: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")

@@ -153,7 +153,9 @@ export function ForwardMessageDialog({
     ? message.body.trim() ||
       (message.attachments.length > 0
         ? t("messages.attachmentCount", { count: message.attachments.length })
-        : message.shared_page?.title || t("messages.sharedPagePreview"))
+        : message.nas_share?.name
+          ? t("nas.chat.preview", { name: message.nas_share.name })
+          : message.shared_page?.title || t("messages.sharedPagePreview"))
     : "";
 
   return (

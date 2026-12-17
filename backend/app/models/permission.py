@@ -30,6 +30,8 @@ class GlobalPermission(StrEnum):
     manage_groups = "manage_groups"
     manage_issues = "manage_issues"
     customize_profile_welcome = "customize_profile_welcome"
+    #: Connect a personal NAS and share files from it.
+    use_nas = "use_nas"
     system_admin = "system_admin"
 
 

@@ -1071,7 +1071,7 @@ export function MessagesProvider({
                 msg.body.trim() ||
                 (msg.attachments.length > 0
                   ? `[${msg.attachments.length}]`
-                  : msg.shared_page?.title || "WikiHub");
+                  : msg.nas_share?.name || msg.shared_page?.title || "WikiHub");
               showMessageDesktopNotification({
                 messageId: msg.id,
                 title,

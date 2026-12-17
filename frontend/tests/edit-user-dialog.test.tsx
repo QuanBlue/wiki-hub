@@ -152,6 +152,7 @@ describe("EditUserDialog general tab", () => {
         manage_issues: true,
         customize_profile_welcome: true,
         system_admin: true,
+        use_nas: true,
       },
     });
     await waitFor(() =>

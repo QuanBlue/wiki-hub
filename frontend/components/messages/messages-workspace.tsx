@@ -75,6 +75,7 @@ import { MessageTimeline } from "@/components/messages/message-timeline";
 import { NewChatDialog } from "@/components/messages/new-chat-dialog";
 import { PinnedMessagesBar } from "@/components/messages/pinned-messages-bar";
 import { PinnedMessagesDialog } from "@/components/messages/pinned-messages-dialog";
+import { NasChatPickerDialog } from "@/components/nas/nas-chat-picker-dialog";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -241,6 +242,7 @@ export function MessagesWorkspace({
     initialConversationId || initialUsername ? "chat" : "list",
   );
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
+  const [nasPickerOpen, setNasPickerOpen] = useState(false);
   const [mediaTab, setMediaTab] = useState<"images" | "files" | "links">(
     "images",
   );
@@ -1746,6 +1748,7 @@ export function MessagesWorkspace({
                   }}
                   onTypingChange={(typing) => sendTyping(activeConv.id, typing)}
                   onCreatePoll={() => setPollDialogOpen(true)}
+                  onShareFromNas={() => setNasPickerOpen(true)}
                 />
               </div>
             </>
@@ -2452,6 +2455,17 @@ export function MessagesWorkspace({
               onUpdated={(updated) => {
                 setSelectedConversation(updated);
                 upsertConversation(updated);
+              }}
+            />
+            <NasChatPickerDialog
+              conversationId={activeConv.id}
+              open={nasPickerOpen}
+              onOpenChange={setNasPickerOpen}
+              themeCssVars={convTheme?.cssVars}
+              onCreated={(msg) => {
+                setMessages((prev) =>
+                  prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+                );
               }}
             />
             <CreatePollDialog

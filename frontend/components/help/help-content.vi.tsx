@@ -1319,6 +1319,116 @@ export const sectionsVi: HelpSection[] = [
   },
 
   {
+    id: "nas-sharing",
+    title: "Chia sẻ tệp từ NAS của bạn",
+    category: "Workspace",
+    description:
+      "Kết nối NAS qua SMB rồi chia sẻ tệp và thư mục với người dùng, nhóm, nhóm chat hoặc qua liên kết, chỉ xem hoặc cho tải xuống.",
+    keywords: [
+      "nas",
+      "smb",
+      "cifs",
+      "synology",
+      "qnap",
+      "ổ mạng",
+      "máy chủ tệp",
+      "chia sẻ thư mục",
+      "tải xuống",
+      "chỉ xem",
+      "liên kết",
+    ],
+    body: (
+      <>
+        <p>
+          <strong>Tệp NAS</strong> ở thanh bên cho phép bạn chia sẻ tệp và thư mục nằm trên NAS của
+          mình (bất kỳ thiết bị nào có share SMB, như Synology, QNAP hay máy chủ tệp Windows) mà
+          không cần tải lên. Tệp vẫn nằm trên NAS; mỗi lần có người mở, WikiHub kiểm tra họ còn quyền
+          hay không rồi truyền tệp tới họ.
+        </p>
+        <Callout variant="note" title="TRƯỚC KHI BẮT ĐẦU">
+          Quản trị viên cần bật <strong>Chia sẻ NAS</strong>, thêm địa chỉ NAS của bạn vào{" "}
+          <strong>Địa chỉ NAS được phép</strong> và cấp cho bạn quyền <strong>Chia sẻ NAS</strong>{" "}
+          (quản trị viên luôn có quyền này). Ai cũng mở được tệp người khác chia sẻ với mình.
+        </Callout>
+
+        <h3 className="mt-6 text-base font-semibold">1. Kết nối NAS</h3>
+        <p>
+          Mở <strong>Tài khoản → Kết nối NAS</strong> và bấm <strong>Thêm kết nối</strong>. Nhập
+          địa chỉ NAS (ví dụ <Code>192.168.1.20</Code> hoặc <Code>nas.local</Code>),{" "}
+          <strong>thư mục chia sẻ</strong> (tên share SMB), thư mục bắt đầu nếu muốn, cùng tài khoản
+          và mật khẩu NAS. WikiHub kiểm tra kết nối trước khi lưu; mật khẩu được mã hóa và không bao
+          giờ hiển thị lại. Máy chủ WikiHub phải kết nối được tới NAS qua mạng LAN hoặc VPN.
+        </p>
+        <p>
+          Trong danh sách, bạn có thể <strong>Kiểm tra ngay</strong>, <strong>Sửa</strong>,{" "}
+          <strong>Tạm dừng</strong> hoặc <strong>Xóa</strong> kết nối. Tạm dừng hay xóa sẽ dừng ngay
+          mọi chia sẻ từ kết nối đó; tệp trên NAS không bị ảnh hưởng.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">2. Chia sẻ tệp hoặc thư mục</h3>
+        <p>
+          Trong <strong>Tệp NAS → NAS của tôi</strong>, duyệt tới mục cần chia sẻ và bấm{" "}
+          <strong>Chia sẻ</strong>. Trong hộp thoại chia sẻ:
+        </p>
+        <ul className="list-disc pl-5 space-y-2 text-sm">
+          <li>
+            <strong>Thêm người, nhóm hoặc cuộc trò chuyện</strong>: tìm theo tên. Chia sẻ cho nhóm
+            là cho mọi thành viên hiện tại; cho nhóm chat là cho mọi người trong cuộc trò chuyện. Mỗi
+            người nhận được thông báo và một tin nhắn trực tiếp kèm mục được chia sẻ.
+          </li>
+          <li>
+            <strong>Quyền</strong>: <em>Chỉ xem</em> (chỉ xem trước trên trình duyệt) hoặc{" "}
+            <em>Xem và tải xuống</em>. Người xem vẫn có thể chụp màn hình, nên đừng dựa vào chế độ
+            chỉ xem cho nội dung bí mật.
+          </li>
+          <li>
+            <strong>Hết hạn</strong>: không bao giờ, hoặc sau 1, 7, 30, 90 hay 365 ngày.
+          </li>
+          <li>
+            <strong>Liên kết</strong>: <em>Mọi người trong WikiHub có liên kết</em> (ai đã đăng nhập
+            và có liên kết) hoặc <em>Bất kỳ ai có liên kết</em> (không cần tài khoản, có thể đặt mật
+            khẩu, thời hạn tối đa do quản trị viên quy định). Liên kết được sao chép ngay khi tạo.
+          </li>
+        </ul>
+        <p>
+          Chia sẻ một thư mục là cấp quyền chỉ đọc cho mọi thứ bên trong, kể cả thư mục con. Người
+          nhận không thể chia sẻ tiếp.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">3. Quản lý quyền truy cập</h3>
+        <p>
+          Cùng hộp thoại đó có mục <strong>Ai có quyền truy cập</strong>. Với từng người, nhóm, cuộc
+          trò chuyện hay liên kết, bạn có thể đổi quyền, đổi thời hạn, đặt hoặc bỏ mật khẩu liên kết,
+          sao chép liên kết, hoặc <strong>Gỡ quyền truy cập</strong>. <strong>Ngừng chia sẻ</strong>{" "}
+          gỡ mọi người và mọi liên kết cùng lúc. <strong>Tệp NAS → Tôi đã chia sẻ</strong> liệt kê
+          mọi thứ bạn đang chia sẻ.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">Chia sẻ trong Messenger</h3>
+        <p>
+          Trong một cuộc trò chuyện, mở menu <strong>+</strong> cạnh ô nhập tin nhắn và chọn{" "}
+          <strong>Từ NAS</strong>. Chọn tệp hoặc thư mục, quyền và thời hạn rồi gửi. Mọi người trong
+          cuộc trò chuyện mở được thẻ đó; ai rời cuộc trò chuyện sẽ mất quyền, và thu hồi tin nhắn sẽ
+          chấm dứt quyền của cuộc trò chuyện. Chỉ chủ sở hữu mới chuyển tiếp được thẻ NAS.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">Mở mục được chia sẻ với bạn</h3>
+        <p>
+          <strong>Tệp NAS → Được chia sẻ với tôi</strong> liệt kê những gì người khác chia sẻ với
+          bạn, trực tiếp hoặc qua nhóm hay cuộc trò chuyện. Ảnh, video, âm thanh, PDF và tệp văn bản
+          xem trước được trên trình duyệt; tệp Word, Excel và PowerPoint xem trước được khi bạn có
+          quyền tải xuống, các loại khác cần quyền tải xuống. Nếu NAS của chủ sở hữu
+          đang tắt, tệp đã bị di chuyển hoặc mật khẩu NAS của họ đã đổi, bạn sẽ thấy lý do tệp hiện
+          không truy cập được.
+        </p>
+        <Callout variant="warning" title="QUYỀN PHỤ THUỘC VÀO CHỦ SỞ HỮU">
+          Chia sẻ ngừng hoạt động khi chủ sở hữu xóa hoặc tạm dừng kết nối, mất quyền Chia sẻ NAS,
+          tài khoản bị vô hiệu hóa, hoặc khi quản trị viên tắt Chia sẻ NAS.
+        </Callout>
+      </>
+    ),
+  },
+  {
     id: "quick-guide",
     title: "Hướng dẫn nhanh (?) & điểm qua tính năng",
     category: "Workspace",

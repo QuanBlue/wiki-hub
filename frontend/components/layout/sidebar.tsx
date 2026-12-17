@@ -39,6 +39,7 @@ import { SeasonalSidebarOverlay } from "@/components/seasonal/seasonal-sidebar-o
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useTranslation } from "@/lib/i18n/context";
+import { cachedNasStatus } from "@/lib/nas";
 import { notifyHomeRevisit } from "@/lib/welcome-session";
 import {
   SIDEBAR_SHORTCUT_LIMIT,
@@ -73,6 +74,8 @@ interface NavItem {
   requiresInbox?: boolean;
   /** Only shown when direct & group user messaging is active for the session. */
   requiresChat?: boolean;
+  /** Only shown while an administrator has NAS sharing turned on. */
+  requiresNas?: boolean;
   /** Draws a thin rule above this item, to start a new group in the list. */
   startsGroup?: boolean;
 }
@@ -86,6 +89,13 @@ const OVERVIEW_NAV: NavItem[] = [
     icon: MessageCircle,
     permission: "home",
     requiresChat: true,
+  },
+  {
+    href: "/nas",
+    labelKey: "nav.nas",
+    icon: HardDrive,
+    permission: "home",
+    requiresNas: true,
   },
   // Personal, like the rest of Overview: the administrator's own requests, not
   // a system setting. Only accounts with a mailbox have one.
@@ -529,10 +539,21 @@ export function Sidebar({
       : "member";
   const { summary: mail } = useMailSummary();
   const { chatEnabled, summary: messageSummary } = useMessages();
+  const [nasEnabled, setNasEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    cachedNasStatus()
+      .then((status) => active && setNasEnabled(status.enabled))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const overviewItems = OVERVIEW_NAV.filter(
     (item) =>
       (!item.requiresInbox || mail.has_inbox) &&
       (!item.requiresChat || (chatEnabled && !user.impersonator)) &&
+      (!item.requiresNas || nasEnabled) &&
       (permissions[item.permission] ?? ["admin", "member"]).includes(role),
   );
   const adminItems = ADMIN_NAV.filter(

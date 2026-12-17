@@ -13,6 +13,7 @@ const PERMISSION_LABEL: Record<string, string> = {
   manage_groups: "Manage groups",
   manage_issues: "Manage issues",
   customize_profile_welcome: "My Home welcome effect",
+  use_nas: "NAS sharing",
   system_admin: "System admin",
 };
 

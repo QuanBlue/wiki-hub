@@ -10,6 +10,7 @@ import {
   PlusCircle,
   ShieldAlert,
   ShieldCheck,
+  HardDrive,
   Sparkles,
   UserMinus,
   Users,
@@ -433,6 +434,12 @@ const PERMISSION_CONFIG: Record<
     description:
       "Allows choosing and customizing a guest welcome effect (such as Phoenix, Hacker, Admin, or Aurora) on this member's own profile page.",
     icon: Sparkles,
+  },
+  use_nas: {
+    label: "NAS sharing",
+    description:
+      "Allows connecting this member's own NAS and sharing files or folders from it with people, groups, chats and links.",
+    icon: HardDrive,
   },
   system_admin: {
     label: "System administrator",

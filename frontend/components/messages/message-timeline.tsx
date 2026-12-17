@@ -46,6 +46,7 @@ import {
   type TypingUserInfo,
 } from "@/components/messages/messages-provider";
 import { MessageImageLightbox } from "@/components/messages/message-image-lightbox";
+import { NasShareCard } from "@/components/messages/nas-share-card";
 import { WikiPageCard } from "@/components/messages/wiki-page-card";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -628,13 +629,18 @@ export function MessageTimeline({
 
             const hasPoll = !isDeleted && Boolean(msg.poll);
             const hasLinkPreview =
-              !isDeleted && !hasPoll && !msg.shared_page && Boolean(msg.link_preview);
+              !isDeleted &&
+              !hasPoll &&
+              !msg.shared_page &&
+              !msg.nas_share &&
+              Boolean(msg.link_preview);
             const isEmojiOnly =
               !isDeleted &&
               !hasPoll &&
               images.length === 0 &&
               files.length === 0 &&
               !msg.shared_page &&
+              !msg.nas_share &&
               !hasLinkPreview &&
               isEmojiOnlyMessage(msg.body);
             const emojiCount = isEmojiOnly
@@ -809,7 +815,7 @@ export function MessageTimeline({
                                 {t("messages.copy")}
                               </DropdownMenuItem>
                             ) : null}
-                            {onForward && !hasPoll ? (
+                            {onForward && !hasPoll && (!msg.nas_share || msg.nas_share.is_owner) ? (
                               <DropdownMenuItem onSelect={() => onForward(msg)}>
                                 <Forward className="size-3.5" aria-hidden />
                                 {t("messages.forward")}
@@ -1183,6 +1189,22 @@ export function MessageTimeline({
                             page={msg.shared_page}
                             isMine={isMine}
                           />
+                        </div>
+                      ) : null}
+
+                      {/* NAS file or folder, opened through WikiHub's live access check */}
+                      {!isDeleted && msg.nas_share ? (
+                        <div
+                          className={cn(
+                            (msg.body || images.length > 0 || files.length > 0) &&
+                              "mt-1",
+                            "w-full max-w-72",
+                            !msg.body &&
+                              isHighlighted &&
+                              "ring-ring rounded-2xl ring-2 ring-offset-2",
+                          )}
+                        >
+                          <NasShareCard share={msg.nas_share} />
                         </div>
                       ) : null}
 

@@ -1318,6 +1318,118 @@ export const sectionsEn: HelpSection[] = [
   },
 
   {
+    id: "nas-sharing",
+    title: "Sharing files from your own NAS",
+    category: "Workspace",
+    description:
+      "Connect your NAS over SMB, then share files and folders with people, groups, group chats or by link, view-only or with download.",
+    keywords: [
+      "nas",
+      "smb",
+      "cifs",
+      "synology",
+      "qnap",
+      "network drive",
+      "file server",
+      "share folder",
+      "download",
+      "view only",
+      "link",
+    ],
+    body: (
+      <>
+        <p>
+          <strong>NAS files</strong> in the sidebar lets you share files and folders that live on
+          your own NAS (any device that offers SMB shares, such as a Synology, QNAP or Windows file
+          server) without uploading them. The file stays on the NAS; every time someone opens it,
+          WikiHub checks they still have access and streams it to them.
+        </p>
+        <Callout variant="note" title="BEFORE YOU START">
+          An administrator must turn on <strong>NAS sharing</strong>, list your NAS&apos;s address
+          among the <strong>allowed NAS addresses</strong>, and give you the{" "}
+          <strong>NAS sharing</strong> permission (administrators always have it). Anyone can open
+          files others share with them.
+        </Callout>
+
+        <h3 className="mt-6 text-base font-semibold">1. Connect your NAS</h3>
+        <p>
+          Open <strong>Account → NAS connections</strong> and click <strong>Add connection</strong>.
+          Enter the NAS address (for example <Code>192.168.1.20</Code> or <Code>nas.local</Code>),
+          the <strong>shared folder</strong> (the SMB share name), optionally a folder to start in,
+          and your NAS username and password. WikiHub checks the connection before saving it; the
+          password is stored encrypted and never shown again. The NAS must be reachable from the
+          WikiHub server on your LAN or VPN.
+        </p>
+        <p>
+          From the list you can <strong>Check now</strong>, <strong>Edit</strong>,{" "}
+          <strong>Pause</strong> or <strong>Remove</strong> a connection. Pausing or removing it
+          stops everything you shared from it at once; the files on the NAS are not touched.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">2. Share a file or folder</h3>
+        <p>
+          In <strong>NAS files → My NAS</strong>, browse to the item and click{" "}
+          <strong>Share</strong>. In the share dialog:
+        </p>
+        <ul className="list-disc pl-5 space-y-2 text-sm">
+          <li>
+            <strong>Add people, groups or chats</strong>: search by name. A group shares with all of
+            its current members; a group chat with everyone in that chat. Each person gets a
+            notification and a direct message with the item.
+          </li>
+          <li>
+            <strong>Permission</strong>: <em>Can view</em> (preview in the browser only) or{" "}
+            <em>Can view and download</em>. Viewers can still take screenshots, so do not rely on
+            view-only for secrets.
+          </li>
+          <li>
+            <strong>Expires</strong>: never, or after 1, 7, 30, 90 or 365 days.
+          </li>
+          <li>
+            <strong>Links</strong>: <em>People in WikiHub with the link</em> (anyone signed in who
+            has it) or <em>Anyone with the link</em> (no account needed, optional password, length
+            capped by your administrator). The link is copied when created.
+          </li>
+        </ul>
+        <p>
+          A shared folder gives read-only access to everything inside it, including sub-folders.
+          Recipients cannot share it further.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">3. Manage who has access</h3>
+        <p>
+          The same dialog lists <strong>Who has access</strong>. For each person, group, chat or link
+          you can change the permission, change the expiry, set or remove a link password, copy a
+          link, or <strong>Remove access</strong>. <strong>Stop sharing</strong> removes everyone
+          and every link at once. <strong>NAS files → Shared by me</strong> lists everything you
+          share.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">Sharing in Messenger</h3>
+        <p>
+          In a chat, open the <strong>+</strong> menu beside the message box and choose{" "}
+          <strong>From NAS</strong>. Pick a file or folder, the permission and expiry, and send it.
+          Everyone in the chat can open the card; people who leave the chat lose access, and
+          unsending the message ends the chat&apos;s access. Only the owner can forward a NAS card.
+        </p>
+
+        <h3 className="mt-6 text-base font-semibold">Opening something shared with you</h3>
+        <p>
+          <strong>NAS files → Shared with me</strong> lists what others share with you, by person,
+          group or chat. Images, video, audio, PDFs and text files preview in the browser; Word,
+          Excel and PowerPoint files preview when you may download them, and other types need the
+          download permission. If the owner&apos;s NAS is offline, the file was moved,
+          or their NAS password changed, you see why the file cannot be reached right now.
+        </p>
+        <Callout variant="warning" title="ACCESS ENDS WITH THE OWNER">
+          Shares stop working when the owner removes or pauses the connection, loses the NAS
+          sharing permission, or their account is deactivated, and when an administrator turns NAS
+          sharing off.
+        </Callout>
+      </>
+    ),
+  },
+  {
     id: "quick-guide",
     title: "Quick guide (?) & the feature tour",
     category: "Workspace",

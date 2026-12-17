@@ -122,6 +122,7 @@ describe("SiteSettingsForm theme tab", () => {
       "Theme & Branding",
       "Sign-in page",
       "Seasonal Effects",
+      "NAS sharing",
     ]);
     expect(screen.getByRole("tab", { name: /General & Sessions/ })).toHaveAttribute("aria-selected", "true");
 
@@ -883,8 +884,14 @@ describe("SiteSettingsForm sign-in page tab", () => {
             ),
         ),
       );
+      // The tab lists upcoming holidays (Coming up); none in this fixture.
+      mocked.get.mockResolvedValue([]);
       const actor = renderForm(makeSettings());
       await openTab(actor, /Seasonal Effects/i);
+      expect(
+        await screen.findByText("No holidays start in the next 7 days."),
+      ).toBeInTheDocument();
+      expect(mocked.get).toHaveBeenCalledWith("/api/v1/settings/seasonal-reminders?all=true");
 
       const modeGroup = screen.getByRole("radiogroup", { name: "Mode" });
       const offRadio = within(modeGroup).getByRole("radio", { name: /Off/i });

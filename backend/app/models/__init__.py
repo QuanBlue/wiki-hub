@@ -34,6 +34,7 @@ from app.models.message import (
     ChatPollVote,
     ChatReaction,
 )
+from app.models.nas import NasConnection, NasSettings, NasSharedItem, NasShareGrant
 from app.models.notification import Notification
 from app.models.page import PageLike, PageWatch, UserPagePin, WikiPage
 from app.models.page_graph import PageGraphState, PageLink
@@ -116,6 +117,10 @@ __all__ = [
     "IssueAttachment",
     "IssueNote",
     "IssueStatus",
+    "NasConnection",
+    "NasSettings",
+    "NasShareGrant",
+    "NasSharedItem",
     "Notification",
     "PageAttachment",
     "PageCollabState",

@@ -64,7 +64,9 @@ export function PinnedMessagesDialog({
                     ? t("messages.attachmentCount", {
                         count: msg.attachments.length,
                       })
-                    : msg.shared_page?.title || t("messages.sharedPagePreview"));
+                    : msg.nas_share?.name
+                      ? t("nas.chat.preview", { name: msg.nas_share.name })
+                      : msg.shared_page?.title || t("messages.sharedPagePreview"));
                 return (
                   <li
                     key={pin.id}

@@ -548,6 +548,7 @@ export type GlobalPermission =
   | "manage_groups"
   | "manage_issues"
   | "customize_profile_welcome"
+  | "use_nas"
   | "system_admin";
 export interface GlobalPermissionOverride {
   permission: GlobalPermission;
@@ -2182,6 +2183,23 @@ export interface ChatSharedPage {
   excerpt: string | null;
 }
 
+/** A file or folder from someone's NAS shared into a chat; see `lib/nas.ts`. */
+export interface ChatNasShare {
+  grant_id: string;
+  item_id: string | null;
+  accessible: boolean;
+  /** `ok`, or why the card is closed: `revoked`, `expired`, `unavailable`. */
+  state: string;
+  name: string | null;
+  is_dir: boolean;
+  size_bytes: number | null;
+  content_type: string | null;
+  owner_name: string | null;
+  permission: "view" | "download" | null;
+  expires_at: string | null;
+  is_owner: boolean;
+}
+
 export interface ChatLinkPreview {
   url: string;
   title: string | null;
@@ -2245,6 +2263,7 @@ export interface ChatMessage {
   reply_to_id: string | null;
   reply_to: ChatReplyPreview | null;
   shared_page: ChatSharedPage | null;
+  nas_share?: ChatNasShare | null;
   link_preview?: ChatLinkPreview | null;
   poll?: ChatPoll | null;
   attachments: ChatAttachment[];

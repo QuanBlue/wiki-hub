@@ -71,6 +71,8 @@ export function formatConversationPreview(
         : t("messages.sentFilesPreview", { count: msg.attachments.length });
   } else if (!content && msg.shared_page) {
     content = t("messages.sharedPagePreview");
+  } else if (!content && msg.nas_share?.name) {
+    content = t("nas.chat.preview", { name: msg.nas_share.name });
   }
 
   if (msg.sender_id === currentUserId) {

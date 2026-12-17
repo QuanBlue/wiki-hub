@@ -241,6 +241,28 @@ class ChatSharedPageRead(BaseModel):
     excerpt: str | None = None
 
 
+class ChatNasShareRead(BaseModel):
+    """A file or folder from someone's NAS, shared into a conversation.
+
+    ``accessible=False`` (revoked, expired, owner gone, or the reader is not
+    let in) withholds the name and size, like a page card for a private page.
+    """
+
+    grant_id: uuid.UUID
+    item_id: uuid.UUID | None = None
+    accessible: bool
+    #: ``revoked``, ``expired`` or ``unavailable`` when not accessible.
+    state: str = "ok"
+    name: str | None = None
+    is_dir: bool = False
+    size_bytes: int | None = None
+    content_type: str | None = None
+    owner_name: str | None = None
+    permission: str | None = None
+    expires_at: datetime | None = None
+    is_owner: bool = False
+
+
 class ChatLinkPreviewRead(BaseModel):
     """Rich metadata preview unfurled from the first public URL in a message."""
 
@@ -316,6 +338,7 @@ class ChatMessageRead(BaseModel):
     reply_to_id: uuid.UUID | None = None
     reply_to: ChatReplyPreview | None = None
     shared_page: ChatSharedPageRead | None = None
+    nas_share: ChatNasShareRead | None = None
     link_preview: ChatLinkPreviewRead | None = None
     poll: ChatPollRead | None = None
     attachments: list[ChatAttachmentRead] = Field(default_factory=list)

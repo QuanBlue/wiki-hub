@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  HardDrive,
   FileText,
   Paperclip,
   Plus,
@@ -31,6 +32,7 @@ import {
   recordRecentEmoji,
 } from "@/components/messages/chat-emoji-picker";
 import { WikiPagePickerPanel } from "@/components/messages/wiki-page-picker";
+import { useNasStatus } from "@/components/nas/nas-common";
 import { Avatar, versionedAvatarUrl } from "@/components/ui/avatar";
 import {
   Popover,
@@ -83,6 +85,8 @@ export interface MessageComposerProps {
   onEditLastMessage?: () => void;
   onTypingChange?: (isTyping: boolean) => void;
   onCreatePoll?: () => void;
+  /** Opens the "From NAS" picker; shown only to people who may share from a NAS. */
+  onShareFromNas?: () => void;
   compact?: boolean;
   themeCssVars?: CSSProperties;
   disableDropZone?: boolean;
@@ -119,6 +123,7 @@ export const MessageComposer = forwardRef<
     onEditLastMessage,
     onTypingChange,
     onCreatePoll,
+    onShareFromNas,
     compact = false,
     themeCssVars,
     disableDropZone = false,
@@ -126,6 +131,8 @@ export const MessageComposer = forwardRef<
   ref,
 ) {
   const { t } = useTranslation();
+  const nasStatus = useNasStatus();
+  const canShareFromNas = Boolean(onShareFromNas && nasStatus?.enabled && nasStatus.can_use);
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<QueuedFile[]>([]);
   const [sharedPage, setSharedPage] = useState<SearchResultPage | null>(null);
@@ -558,7 +565,9 @@ export const MessageComposer = forwardRef<
       ? replyTo.body.trim() ||
         (replyTo.attachments.length > 0
           ? t("messages.attachmentLabel")
-          : replyTo.shared_page?.title || t("messages.sharedPagePreview"))
+          : replyTo.nas_share?.name
+            ? t("nas.chat.preview", { name: replyTo.nas_share.name })
+            : replyTo.shared_page?.title || t("messages.sharedPagePreview"))
       : "";
 
   function insertEmoji(emoji: string) {
@@ -875,6 +884,21 @@ export const MessageComposer = forwardRef<
                       </span>
                       <span className="truncate">{t("messages.shareWikiPage")}</span>
                     </button>
+                    {canShareFromNas ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMode("closed");
+                          onShareFromNas?.();
+                        }}
+                        className="focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-foreground/[0.06] active:bg-foreground/[0.10] focus-visible:ring-2 focus-visible:outline-none dark:hover:bg-white/[0.08] dark:active:bg-white/[0.13]"
+                      >
+                        <span className="wh-chat-accent-bg flex size-7 shrink-0 items-center justify-center rounded-full">
+                          <HardDrive className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="truncate">{t("nas.chat.fromNas")}</span>
+                      </button>
+                    ) : null}
                   </div>
                 )}
               </PopoverContent>

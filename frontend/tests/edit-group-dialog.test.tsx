@@ -337,7 +337,7 @@ describe("EditGroupDialog global access", () => {
       "aria-checked",
       "true",
     );
-    expect(screen.getAllByText("Included via System administrator")).toHaveLength(5);
+    expect(screen.getAllByText("Included via System administrator")).toHaveLength(6);
   });
 
   it("keeps the dialog open on Global access when part of a save is refused", async () => {

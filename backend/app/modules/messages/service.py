@@ -72,6 +72,7 @@ from app.schemas.message import (
     ChatLinkPreviewRead,
     ChatMessagePage,
     ChatMessageRead,
+    ChatNasShareRead,
     ChatParticipantRead,
     ChatPinnedMessageRead,
     ChatPollOptionRead,
@@ -257,6 +258,10 @@ class MessageService:
                 "Messaging is disabled by the workspace administrator.",
                 code="chat_disabled",
             )
+
+    async def require_participant(self, conversation_id: uuid.UUID, user: User) -> None:
+        """Raise unless ``user`` currently takes part in the conversation."""
+        await self._get_active_participant(conversation_id, user.id)
 
     async def _get_active_participant(
         self, conversation_id: uuid.UUID, user_id: uuid.UUID
@@ -1229,6 +1234,7 @@ class MessageService:
         body: str = "",
         reply_to_id: uuid.UUID | None = None,
         shared_page_id: uuid.UUID | None = None,
+        nas_share_grant_id: uuid.UUID | None = None,
         files: list[UploadedChatFile] | None = None,
         storage: ObjectStorage | None = None,
     ) -> ChatMessageRead:
@@ -1245,8 +1251,16 @@ class MessageService:
                 f"You can attach at most {MAX_ATTACHMENTS_PER_MESSAGE} files per message."
             )
 
-        if not clean_body and not upload_list and shared_page_id is None:
+        if (
+            not clean_body
+            and not upload_list
+            and shared_page_id is None
+            and nas_share_grant_id is None
+        ):
             raise BadRequestError("Message cannot be empty.")
+
+        if nas_share_grant_id is not None:
+            await self._require_own_nas_grant(user, nas_share_grant_id)
 
         if reply_to_id is not None:
             await self._get_message_in_conv(conv.id, reply_to_id)
@@ -1303,7 +1317,7 @@ class MessageService:
                 )
 
         initial_preview: dict[str, Any] | None = None
-        if shared_page_id is None:
+        if shared_page_id is None and nas_share_grant_id is None:
             first_url = extract_first_url(clean_body)
             if first_url is not None:
                 initial_preview = get_cached_link_preview(first_url)
@@ -1315,6 +1329,7 @@ class MessageService:
             body=clean_body,
             reply_to_id=reply_to_id,
             shared_page_id=shared_page_id,
+            nas_share_grant_id=nas_share_grant_id,
             link_preview=initial_preview,
         )
         self.session.add(msg)
@@ -1349,6 +1364,28 @@ class MessageService:
         sender_view = (await self._hydrate_messages([msg], viewer=user))[0]
         await self._broadcast_message_event("message.new", msg, sender_view, members, actor=user)
         return sender_view
+
+    async def _require_own_nas_grant(self, user: User, grant_id: uuid.UUID) -> None:
+        from app.modules.nas.chat import require_own_grant
+
+        await require_own_grant(self.session, user, grant_id)
+
+    async def _forwardable_nas_grant(self, user: User, grant_id: uuid.UUID) -> Any:
+        from app.modules.nas.chat import forwardable_grant
+
+        return await forwardable_grant(self.session, user, grant_id)
+
+    async def _copy_nas_grant(
+        self, user: User, source: Any, conversation_id: uuid.UUID
+    ) -> uuid.UUID:
+        from app.modules.nas.chat import copy_grant_to_conversation
+
+        return await copy_grant_to_conversation(self.session, user, source, conversation_id)
+
+    async def _withdraw_nas_grant(self, user: User, msg: ChatMessage) -> None:
+        from app.modules.nas.chat import withdraw_message_grant
+
+        await withdraw_message_grant(self.session, user, msg)
 
     async def forward_message(
         self,
@@ -1396,6 +1433,10 @@ class MessageService:
             if page is not None and await PermissionService(self.session).can_view_page(page, user):
                 forwarded_shared_page_id = src.shared_page_id
 
+        nas_source = None
+        if src.nas_share_grant_id is not None:
+            nas_source = await self._forwardable_nas_grant(user, src.nas_share_grant_id)
+
         src_attachments = list(
             (
                 await self.session.scalars(
@@ -1424,6 +1465,10 @@ class MessageService:
                     is_forwarded=True,
                     forwarded_from_message_id=src.id,
                 )
+                if nas_source is not None:
+                    new_msg.nas_share_grant_id = await self._copy_nas_grant(
+                        user, nas_source, target_conv.id
+                    )
                 self.session.add(new_msg)
                 await self.session.flush()
 
@@ -1577,6 +1622,9 @@ class MessageService:
         msg.deleted_at = datetime.now(UTC)
         msg.body = ""
         msg.shared_page_id = None
+        if msg.nas_share_grant_id is not None:
+            await self._withdraw_nas_grant(user, msg)
+        msg.nas_share_grant_id = None
         msg.link_preview = None
         await self.session.flush()
 
@@ -2252,7 +2300,11 @@ class MessageService:
         *,
         actor: User,
     ) -> None:
-        if msg.shared_page_id is not None or sender_view.poll is not None:
+        if (
+            msg.shared_page_id is not None
+            or msg.nas_share_grant_id is not None
+            or sender_view.poll is not None
+        ):
             per_member_views = [
                 (
                     member.id,
@@ -2605,6 +2657,14 @@ class MessageService:
                 else:
                     shared_pages[page.id] = ChatSharedPageRead(id=page.id, accessible=False)
 
+        from app.modules.nas.chat import nas_cards_for
+
+        nas_cards = await nas_cards_for(
+            self.session,
+            [m.nas_share_grant_id for m in messages if m.nas_share_grant_id is not None],
+            viewer,
+        )
+
         result: list[ChatMessageRead] = []
         for m in messages:
             is_deleted = m.deleted_at is not None
@@ -2625,6 +2685,10 @@ class MessageService:
                         0 if rm.deleted_at is not None else reply_att_counts.get(rm.id, 0)
                     ),
                 )
+
+            nas_share: ChatNasShareRead | None = None
+            if not is_deleted and m.nas_share_grant_id is not None:
+                nas_share = nas_cards.get(m.nas_share_grant_id)
 
             shared_page: ChatSharedPageRead | None = None
             if not is_deleted and m.shared_page_id is not None:
@@ -2705,6 +2769,7 @@ class MessageService:
                     reply_to_id=m.reply_to_id,
                     reply_to=reply_preview,
                     shared_page=shared_page,
+                    nas_share=nas_share,
                     link_preview=(
                         None
                         if is_deleted or not m.link_preview

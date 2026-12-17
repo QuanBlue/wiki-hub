@@ -79,6 +79,9 @@ dependencies = [
   # be hashed like a login password) ---
   "aiosmtplib>=3.0,<6",
   "cryptography>=43",
+  # --- NAS sharing: SMB 2/3 client for the files people share from their own
+  # NAS (app/modules/nas). Pure Python, MIT licensed.
+  "smbprotocol>=1.15,<2",
 ]
 
 [project.optional-dependencies]

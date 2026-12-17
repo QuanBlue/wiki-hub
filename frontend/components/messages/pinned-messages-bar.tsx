@@ -35,7 +35,9 @@ export function PinnedMessagesBar({
     msg.body.trim() ||
     (msg.attachments.length > 0
       ? t("messages.attachmentLabel")
-      : msg.shared_page?.title || t("messages.sharedPagePreview"));
+      : msg.nas_share?.name
+        ? t("nas.chat.preview", { name: msg.nas_share.name })
+        : msg.shared_page?.title || t("messages.sharedPagePreview"));
 
   return (
     <TooltipProvider delayDuration={250}>

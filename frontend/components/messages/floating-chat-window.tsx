@@ -60,6 +60,7 @@ import {
 import { MessageTimeline } from "@/components/messages/message-timeline";
 import { PinnedMessagesBar } from "@/components/messages/pinned-messages-bar";
 import { PinnedMessagesDialog } from "@/components/messages/pinned-messages-dialog";
+import { NasChatPickerDialog } from "@/components/nas/nas-chat-picker-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -161,6 +162,7 @@ export function FloatingChatWindow({
   const [nicknamesDialogOpen, setNicknamesDialogOpen] = useState(false);
   const [pinsDialogOpen, setPinsDialogOpen] = useState(false);
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
+  const [nasPickerOpen, setNasPickerOpen] = useState(false);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [membersRosterOpen, setMembersRosterOpen] = useState(false);
   const [addMembersOpen, setAddMembersOpen] = useState(false);
@@ -1060,6 +1062,7 @@ export function FloatingChatWindow({
             }}
             onTypingChange={(typing) => sendTyping(conversation.id, typing)}
             onCreatePoll={() => setPollDialogOpen(true)}
+            onShareFromNas={() => setNasPickerOpen(true)}
             compact
           />
         </div>
@@ -1076,6 +1079,18 @@ export function FloatingChatWindow({
           open={nicknamesDialogOpen}
           onOpenChange={setNicknamesDialogOpen}
           onUpdated={upsertConversation}
+        />
+
+        <NasChatPickerDialog
+          conversationId={conversation.id}
+          open={nasPickerOpen}
+          onOpenChange={setNasPickerOpen}
+          themeCssVars={convTheme?.cssVars}
+          onCreated={(msg) => {
+            setMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+            );
+          }}
         />
 
         <CreatePollDialog
