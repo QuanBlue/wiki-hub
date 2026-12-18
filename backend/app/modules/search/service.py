@@ -70,6 +70,7 @@ from app.modules.search.query import (
     best_snippet,
     build_concepts,
     fold,
+    fold_char,
     plain_text,
     query_tokens,
 )
@@ -124,8 +125,10 @@ _FILE_VECTOR = sa.literal_column("attachment_texts.search_vector")
 #: A link to an attached file in a page's content (its id).
 _ATTACHMENT_LINK = re.compile(r"/api/v1/attachments/([0-9a-fA-F-]{36})")
 #: How much a match inside an attached file counts beside one in a page's own text: the
-#: page is about its file, but less surely than about what it says itself.
+#: page is about its file, but less surely than about what it says itself - unless the file
+#: covers more of the question than any page's own text does.
 _FILE_WEIGHT = 0.8
+_STRONG_FILE_WEIGHT = 1.1
 #: Matching files read per page for an answer: a page often holds a handful of documents,
 #: and the one with the answer is not always the best match by the words alone.
 _FILES_PER_PAGE = 3
@@ -498,13 +501,21 @@ class SearchService:
                 embedding.cancel()
 
         self.last_file_hits = files
+        file_top = next(iter(files), None)
+        file_weight = (
+            _STRONG_FILE_WEIGHT
+            if file_top is not None
+            and files[file_top].coverage >= _MIN_COVERAGE
+            and files[file_top].coverage > ranked.best_coverage
+            else _FILE_WEIGHT
+        )
         order = _fuse(
             ranked.ids,
             list(semantic),
             list(files),
             in_spaces,
             by_name,
-            weights=(1.0, _SEMANTIC_WEIGHT, _FILE_WEIGHT, _SPACE_WEIGHT, _COMPACT_TITLE_WEIGHT),
+            weights=(1.0, _SEMANTIC_WEIGHT, file_weight, _SPACE_WEIGHT, _COMPACT_TITLE_WEIGHT),
         )
         terms = _highlight_terms(concepts, ranked.weights)
         self.last_confidence = "none"
@@ -1268,7 +1279,7 @@ class SearchService:
         ranked by the other ideas of the question. Nothing when no space is named or nothing
         else is asked.
         """
-        tokens = {t for t in re.findall(r"[a-z0-9]+", fold(query)) if len(t) >= 3}
+        tokens = _space_query_tokens(query)
         if not tokens:
             return []
         named: list[uuid.UUID] = []
@@ -1286,19 +1297,24 @@ class SearchService:
                 queries = [sa.func.to_tsquery(_SIMPLE, c.tsquery()) for c in rest]
                 any_idea = sa.func.to_tsquery(_SIMPLE, " | ".join(f"({c.tsquery()})" for c in rest))
                 title_vector = sa.func.to_tsvector(_SIMPLE, sa.func.wh_title_key(WikiPage.title))
-                score = reduce(
+                held = reduce(
                     lambda a, b: a + b,
-                    (
-                        sa.case((_VECTOR.op("@@")(q), 1.0), else_=0.0)
-                        + sa.case((title_vector.op("@@")(q), 1.5), else_=0.0)
-                        for q in queries
-                    ),
-                ) + 0.5 * sa.func.ts_rank_cd(_VECTOR, any_idea, 32)
+                    (sa.case((_VECTOR.op("@@")(q), 1.0), else_=0.0) for q in queries),
+                )
+                in_title = reduce(
+                    lambda a, b: a + b,
+                    (sa.case((title_vector.op("@@")(q), 1.5), else_=0.0) for q in queries),
+                )
+                score = held + in_title + 0.5 * sa.func.ts_rank_cd(_VECTOR, any_idea, 32)
                 return list(
                     (
                         await self.session.scalars(
                             select(WikiPage.id)
-                            .where(WikiPage.space_id.in_(named), _VECTOR.op("@@")(any_idea))
+                            .where(
+                                WikiPage.space_id.in_(named),
+                                _VECTOR.op("@@")(any_idea),
+                                held >= _MIN_COVERAGE * len(rest),
+                            )
                             .order_by(score.desc(), WikiPage.updated_at.desc())
                             .limit(wanted)
                         )
@@ -1504,6 +1520,22 @@ def _space_aliases(key: str, name: str) -> tuple[set[str], set[str]]:
         if len(part) >= 5 and part not in _GENERIC_NAME_PARTS
     }
     return {a for a in whole if len(a) >= 3 and a not in _GENERIC_NAME_PARTS}, parts
+
+
+def _space_query_tokens(query: str) -> set[str]:
+    """Standalone words of ``query`` that could name a space.
+
+    Internal segments of compound codes (``QT.VTS.ĐBKD.5.2.2``, ``vts-api``,
+    ``app/vts/config``) are skipped so a document code mentioning a space key
+    does not pull that entire space ahead of actual matches.
+    """
+    folded = "".join(fold_char(c) for c in query)
+    tokens: set[str] = set()
+    for raw in re.split(r"[\s,;!?()\[\]\"']+", folded):
+        token = raw.strip("._-/:@")
+        if len(token) >= 3 and re.fullmatch(r"[a-z0-9]+", token):
+            tokens.add(token)
+    return tokens
 
 
 def _names_space(token: str, key: str, name: str) -> bool:

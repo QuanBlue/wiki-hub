@@ -326,7 +326,7 @@ export function NasConnectionsPanel() {
   );
 }
 
-function NasConnectionDialog({
+export function NasConnectionDialog({
   connection,
   onOpenChange,
   onSaved,

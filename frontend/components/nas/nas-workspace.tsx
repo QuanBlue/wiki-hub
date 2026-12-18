@@ -15,8 +15,10 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import { NasItemIcon } from "@/components/nas/nas-common";
+import { NasConnectionDialog } from "@/components/nas/nas-connections-panel";
 import { NasListingTable } from "@/components/nas/nas-listing-table";
 import { NasShareDialog, type NasShareTarget } from "@/components/nas/nas-share-dialog";
 import { Avatar } from "@/components/ui/avatar";
@@ -315,6 +317,7 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<NasShareTarget | null>(null);
+  const [addingConnection, setAddingConnection] = useState(false);
 
   const loadConnections = useCallback(async () => {
     setError(null);
@@ -364,19 +367,39 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
   const active = connections.filter((item) => item.is_active);
   if (active.length === 0) {
     return (
-      <EmptyState
-        icon={HardDrive}
-        title={t("nas.noConnectionsTitle")}
-        hint={!status.has_allowed_hosts ? t("nas.noHostsHint") : t("nas.noConnectionsHint")}
-        action={
-          <Button asChild>
-            <Link href="/account?tab=nas">
+      <>
+        <EmptyState
+          icon={HardDrive}
+          title={t("nas.noConnectionsTitle")}
+          hint={!status.has_allowed_hosts ? t("nas.noHostsHint") : t("nas.noConnectionsHint")}
+          action={
+            <Button onClick={() => setAddingConnection(true)}>
               <Plus />
               {t("nas.addConnection")}
-            </Link>
-          </Button>
-        }
-      />
+            </Button>
+          }
+        />
+        <NasConnectionDialog
+          connection={addingConnection ? "new" : null}
+          onOpenChange={(open) => !open && setAddingConnection(false)}
+          onSaved={(saved) => {
+            setConnections((current) => {
+              const base = current ?? [];
+              const exists = base.some((item) => item.id === saved.id);
+              return exists
+                ? base.map((item) => (item.id === saved.id ? saved : item))
+                : [...base, saved].sort((a, b) => a.name.localeCompare(b.name));
+            });
+            if (saved.is_active) {
+              setConnectionId(saved.id);
+              setPath("");
+              setListing(null);
+            }
+            setAddingConnection(false);
+            toast.success(t("nas.connections.saved"));
+          }}
+        />
+      </>
     );
   }
 

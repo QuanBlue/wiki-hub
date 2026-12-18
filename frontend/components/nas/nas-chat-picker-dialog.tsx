@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronRight, FolderOpen, HardDrive, Loader2, Plus, Send } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +9,7 @@ import {
   NasPermissionSelect,
   useNasStatus,
 } from "@/components/nas/nas-common";
+import { NasConnectionDialog } from "@/components/nas/nas-connections-panel";
 import { NasListingTable } from "@/components/nas/nas-listing-table";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -94,6 +94,7 @@ function PickerBody({
   const [expiry, setExpiry] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
+  const [addingConnection, setAddingConnection] = useState(false);
 
   useEffect(() => {
     nasApi
@@ -164,19 +165,37 @@ function PickerBody({
 
   if (connections.length === 0) {
     return (
-      <div className="border-border mt-4 rounded-lg border border-dashed p-8 text-center">
-        <HardDrive className="text-muted-foreground mx-auto size-6" aria-hidden />
-        <p className="mt-3 font-semibold">{t("nas.noConnectionsTitle")}</p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
-          {error ?? t("nas.noConnectionsHint")}
-        </p>
-        <Button className="mt-4" asChild>
-          <Link href="/account?tab=nas">
+      <>
+        <div className="border-border mt-4 rounded-lg border border-dashed p-8 text-center">
+          <HardDrive className="text-muted-foreground mx-auto size-6" aria-hidden />
+          <p className="mt-3 font-semibold">{t("nas.noConnectionsTitle")}</p>
+          <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
+            {error ?? t("nas.noConnectionsHint")}
+          </p>
+          <Button className="mt-4" onClick={() => setAddingConnection(true)}>
             <Plus />
             {t("nas.addConnection")}
-          </Link>
-        </Button>
-      </div>
+          </Button>
+        </div>
+        <NasConnectionDialog
+          connection={addingConnection ? "new" : null}
+          onOpenChange={(open) => !open && setAddingConnection(false)}
+          onSaved={(saved) => {
+            if (saved.is_active) {
+              setConnections((current) =>
+                [...(current ?? []), saved].sort((a, b) => a.name.localeCompare(b.name)),
+              );
+              setConnectionId(saved.id);
+              setPath("");
+              setListing(null);
+              setSelected(null);
+              setError(null);
+            }
+            setAddingConnection(false);
+            toast.success(t("nas.connections.saved"));
+          }}
+        />
+      </>
     );
   }
 
