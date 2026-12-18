@@ -114,6 +114,7 @@ import {
   THEME_COLOR_PRESETS,
   getPresetOrCustomPalette,
 } from "@/lib/theme-presets";
+import { LogoTooLargeError, prepareLogoDataUrl } from "@/lib/logo-image";
 import { cn } from "@/lib/utils";
 import type {
   AnnouncementLevel,
@@ -126,6 +127,24 @@ import type {
   SiteSettings,
   SystemAnnouncement,
 } from "@/types/api";
+
+/**
+ * A 422 only says "the request payload is invalid"; name the fields the
+ * server rejected so the admin knows what to change.
+ */
+function describeSaveError(err: unknown): string {
+  if (!(err instanceof ApiError)) return "Could not save the settings.";
+  const fields = Array.isArray(err.details.fields) ? err.details.fields : [];
+  const reasons = fields
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const { field, message } = entry as { field?: unknown; message?: unknown };
+      if (typeof message !== "string" || !message) return null;
+      return typeof field === "string" && field ? `${field}: ${message}` : message;
+    })
+    .filter((reason): reason is string => reason !== null);
+  return reasons.length ? `${err.message} ${reasons.join("; ")}` : err.message;
+}
 
 const LOGO_ICON_MAP: Record<string, LucideIcon> = {
   default: Layers,
@@ -598,13 +617,22 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      setCustomLogoUrl(dataUrl);
-      toast.success("Logo image loaded.");
-    };
-    reader.readAsDataURL(file);
+    prepareLogoDataUrl(file)
+      .then((dataUrl) => {
+        setCustomLogoUrl(dataUrl);
+        toast.success("Logo image loaded.");
+      })
+      .catch((err: unknown) => {
+        toast.error(
+          err instanceof LogoTooLargeError
+            ? "This logo is too large to store. Use a smaller image or a simpler SVG."
+            : "Could not read this image. Try a PNG, JPG, WebP or SVG file.",
+        );
+      })
+      .finally(() => {
+        // Lets the same file be picked again after an error.
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      });
   };
 
   const handleRemoveCustomLogo = () => {
@@ -650,9 +678,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
       router.refresh();
       return true;
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Could not save the settings.",
-      );
+      setError(describeSaveError(err));
       return false;
     } finally {
       setPending(false);
@@ -845,7 +871,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
           <aside
             role="tablist"
             aria-label="Instance settings"
-            className="border-border border-r pr-5 lg:sticky lg:top-24"
+            className="border-border border-r pr-5 lg:sticky lg:top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px)+1.5rem)]"
           >
             <p className="text-muted-foreground px-2 text-[10px] font-semibold tracking-[0.08em] uppercase">
               Settings sections
@@ -888,7 +914,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
               )}
             >
               {/* Sticky Header with Action & Save Buttons - Flush with TopBar */}
-              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
+              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
                 <div className="flex items-center gap-2.5">
                   <Palette className="text-primary size-5 shrink-0" />
                   <div>
@@ -1190,7 +1216,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
               )}
             >
               {/* Sticky Header with Action & Save Buttons */}
-              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
+              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
                 <div className="flex items-center gap-2.5">
                   <SlidersHorizontal className="text-primary size-5 shrink-0" />
                   <div>
@@ -1939,7 +1965,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
               )}
             >
               {/* Sticky Header with Action & Save Buttons */}
-              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
+              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
                 <div className="flex items-center gap-2.5">
                   <ShieldCheck className="text-primary size-5 shrink-0" />
                   <div>
@@ -2163,7 +2189,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
               className={cn(activeTab !== "announcement" && "hidden")}
             >
               {/* Sticky Header with Toggle Switch, Clear & Save Buttons */}
-              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
+              <div className="border-border bg-surface/98 backdrop-blur-md sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 transition-all">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Volume2 className="text-primary size-5 shrink-0" />
                   <div className="min-w-0">

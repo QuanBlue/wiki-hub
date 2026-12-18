@@ -406,7 +406,7 @@ export function SeasonalThemeSettingsPanel({
   return (
     <div className="space-y-4">
       {/* Sticky header, same pattern as the other settings tabs */}
-      <div className="border-border bg-surface/98 sticky top-topbar z-20 flex items-center justify-between gap-3 border-b py-2.5 backdrop-blur-md">
+      <div className="border-border bg-surface/98 sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex items-center justify-between gap-3 border-b py-2.5 backdrop-blur-md">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <PartyPopper className="text-primary size-5 shrink-0" aria-hidden />
           <div className="min-w-0">

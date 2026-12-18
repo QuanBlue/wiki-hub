@@ -192,6 +192,45 @@ describe("SiteSettingsForm theme tab", () => {
     expect(screen.queryByAltText("Custom logo preview")).toBeNull();
   });
 
+  it("refuses a logo too large to store, even after scaling it down", async () => {
+    const actor = renderForm();
+    await openTab(actor, /Theme & Branding/);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+
+    await actor.upload(
+      input,
+      new File([new Uint8Array(900 * 1024)], "huge.svg", { type: "image/svg+xml" }),
+    );
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "This logo is too large to store. Use a smaller image or a simpler SVG.",
+      ),
+    );
+    expect(screen.queryByAltText("Custom logo preview")).toBeNull();
+    expect(input.value).toBe("");
+
+    class BrokenReader {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      result: string | null = null;
+      error = new Error("read_failed");
+      readAsDataURL() {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal("FileReader", BrokenReader);
+    try {
+      await actor.upload(input, new File(["png"], "logo.png", { type: "image/png" }));
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(
+          "Could not read this image. Try a PNG, JPG, WebP or SVG file.",
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("resets the theme back to the defaults", async () => {
     const actor = renderForm(
       makeSettings({ theme_color: "#123456", logo_icon: "cpu", default_font: "roboto", custom_logo_url: "data:x" }),
@@ -218,6 +257,23 @@ describe("SiteSettingsForm theme tab", () => {
     mocked.patch.mockRejectedValueOnce(new ApiError(400, "bad", "Invalid colour."));
     await actor.click(screen.getByRole("button", { name: /Save Theme/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid colour.");
+
+    mocked.patch.mockRejectedValueOnce(
+      new ApiError(422, "validation_error", "The request payload is invalid.", {
+        fields: [
+          { field: "custom_logo_url", message: "String should have at most 1000000 characters" },
+          { field: "", message: "Second reason" },
+          { message: 7 },
+          null,
+        ],
+      }),
+    );
+    await actor.click(screen.getByRole("button", { name: /Save Theme/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The request payload is invalid. custom_logo_url: String should have at most 1000000 characters; Second reason",
+      ),
+    );
 
     mocked.patch.mockRejectedValueOnce(new Error("offline"));
     await actor.click(screen.getByRole("button", { name: /Save Theme/ }));

@@ -5465,6 +5465,8 @@ export const en = {
       maxDays: "Longest public link (days)",
       maxDaysHint: "Leave blank for no limit.",
       save: "Save NAS settings",
+      saving: "Saving...",
+      discard: "Discard changes",
       saved: "NAS settings saved",
       error: "Could not save NAS settings"
     },

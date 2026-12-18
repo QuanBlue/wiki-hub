@@ -174,7 +174,7 @@ export function LoginPanelSettings({
 
   return (
     <>
-      <div className="border-border bg-surface/98 sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 backdrop-blur-md">
+      <div className="border-border bg-surface/98 sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-2.5">
           <LogIn className="text-primary size-5 shrink-0" />
           <div className="min-w-0">
@@ -390,7 +390,7 @@ export function LoginPanelSettings({
           </fieldset>
         </div>
 
-        <div className="xl:sticky xl:top-[calc(var(--wh-topbar-height)+5rem)] xl:self-start">
+        <div className="xl:sticky xl:top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px)+5rem)] xl:self-start">
           <p className="text-muted-foreground mb-1.5 text-[10px] font-semibold tracking-wider uppercase">
             {L("Live preview", "Xem trước trực tiếp")} · {lang === "vi" ? "VI" : "EN"}
           </p>

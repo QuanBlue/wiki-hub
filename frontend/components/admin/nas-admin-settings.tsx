@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, HardDrive, Loader2 } from "lucide-react";
+import { Check, HardDrive, Loader2, RotateCcw } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -93,26 +93,55 @@ export function NasAdminSettings() {
 
   return (
     <div>
-      <div className="border-border bg-surface/98 sticky top-topbar z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 backdrop-blur-md">
-        <div className="flex items-center gap-2.5">
+      <div className="border-border bg-surface/98 sticky top-[calc(var(--wh-topbar-height)+var(--wh-banner-height,0px))] z-20 flex flex-wrap items-center justify-between gap-3 border-b py-3.5 backdrop-blur-md">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <HardDrive className="text-primary size-5 shrink-0" aria-hidden />
-          <div>
+          <div className="min-w-0">
             <h3 className="text-foreground text-sm font-semibold sm:text-base">{t("nas.admin.title")}</h3>
-            <p className="text-muted-foreground mt-0.5 hidden max-w-2xl text-xs sm:block">
+            <p
+              className="text-muted-foreground mt-0.5 hidden truncate text-xs sm:block"
+              title={t("nas.admin.description")}
+            >
               {t("nas.admin.description")}
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          className="h-8 gap-1.5 text-xs font-semibold"
-          disabled={pending || !dirty}
-          onClick={() => void save()}
-        >
-          {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />}
-          {t("nas.admin.save")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs"
+            disabled={pending || !dirty}
+            onClick={() => {
+              if (saved) apply(saved);
+              setError(null);
+            }}
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
+            {t("nas.admin.discard")}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="h-8 gap-1.5 text-xs font-semibold shadow-xs"
+            disabled={pending || !dirty}
+            onClick={() => void save()}
+          >
+            {pending ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                {t("nas.admin.saving")}
+              </>
+            ) : (
+              <>
+                <Check className="size-3.5" aria-hidden />
+                {t("nas.admin.save")}
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {saved === null && !error ? (

@@ -5044,6 +5044,8 @@ export const vi: Dictionary = {
       "maxDays": "Thời hạn tối đa của liên kết công khai (ngày)",
       "maxDaysHint": "Để trống nếu không giới hạn.",
       "save": "Lưu cài đặt NAS",
+      "saving": "Đang lưu...",
+      "discard": "Hoàn tác thay đổi",
       "saved": "Đã lưu cài đặt NAS",
       "error": "Không lưu được cài đặt NAS"
     },
