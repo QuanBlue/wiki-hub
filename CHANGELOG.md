@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-18
+
+### Changed
+- **NAS Sharing Settings Header**: The *Settings → NAS sharing* header now matches the other settings sections, with a primary *Save NAS settings* button that shows *Saving...*, a *Discard changes* button that restores the saved values, and a one-line description so the actions stay on the same row.
+
+### Fixed
+- **Settings Headers Hidden Under the Announcement Banner**: While a system announcement is shown, the sticky save header of every settings section (and the section list and sign-in preview) now stays just below the banner instead of scrolling underneath it.
+- **Custom Logo Upload Rejected as an Invalid Payload**: Logos up to 2 MB were accepted in the browser but anything over about 730 KB exceeded the server's 1,000,000-character limit for `custom_logo_url`, so saving failed with "The request payload is invalid". Large PNG, JPG and WebP logos are now scaled down to 512 px in the browser (PNG, or WebP when smaller), an SVG that is still too large is refused with a clear message, and validation errors on save now name the rejected field and reason.
+
 ## [0.3.10] - 2026-12-17
 
 ### Added

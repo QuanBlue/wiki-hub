@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.10 (2026-12-17)](#v0310-2026-12-17) · [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.3.11 (2026-12-18)](#v0311-2026-12-18) · [v0.3.10 (2026-12-17)](#v0310-2026-12-17) · [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,13 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.3.11 (2026-12-18)
+
+Patch release fixing admin settings layout and custom logo uploads:
+- **Sticky Settings Headers Below the Announcement Banner**: Each settings section's save header stays visible under a system announcement instead of scrolling beneath it.
+- **NAS Sharing Header Aligned**: Primary *Save NAS settings* button with a saving state and a *Discard changes* button, matching the other sections.
+- **Custom Logo Uploads Fixed**: Large raster logos are scaled down in the browser so they no longer fail with "The request payload is invalid"; save errors now name the field the server rejected.
 
 ## v0.3.10 (2026-12-17)
 
