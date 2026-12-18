@@ -306,6 +306,84 @@ export const sectionsEn: HelpSection[] = [
     ),
   },
   {
+    id: "search-modes-history",
+    title: "Exact search, regex search and your search history",
+    category: "Workspace",
+    description:
+      "Choose how a search reads what you type - Smart, Exact or Regex - and go back to past searches with the results they found.",
+    keywords: [
+      "search",
+      "exact",
+      "phrase",
+      "regex",
+      "regular expression",
+      "match case",
+      "whole word",
+      "search history",
+      "pin",
+      "tìm kiếm",
+    ],
+    body: (
+      <>
+        <p>
+          Under the search box (<Kbd>Ctrl+K</Kbd>) and on the <Code>/search</Code> page there are three
+          modes:
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <strong>Smart</strong> (the default): finds the ideas in what you type - accents, capitals and
+            word order don&apos;t matter, synonyms and meaning count.
+          </li>
+          <li>
+            <strong>Exact</strong>: finds the phrase exactly as typed, accents included (
+            <Code>tài khoản</Code> does not match <Code>tai khoan</Code>), words in that order, and special
+            characters such as <Code>.</Code> or <Code>*</Code> are plain text. Use it for error codes,
+            config keys or a quote.
+          </li>
+          <li>
+            <strong>Regex</strong>: a regular expression, e.g. <Code>INC-\d{"{5}"}</Code> for every
+            five-digit incident number, or <Code>\bVPN\b</Code> for the word VPN on its own.{" "}
+            <Code>\d \w \s</Code>, <Code>[a-z]</Code>, <Code>(a|b)</Code>, <Code>{"{n,m}"}</Code>,{" "}
+            <Code>^ $</Code> and lookahead work. An invalid expression, or one that matches empty text, is
+            reported straight away; a very heavy one is stopped after a few seconds.
+          </li>
+        </ul>
+        <p className="mt-2">
+          Exact and Regex add two switches: <Kbd>Aa</Kbd> makes capitals matter and <Kbd>ab</Kbd> matches
+          whole words only (not inside a longer word). Both modes search page titles, page text (not its
+          HTML), the text of attached files, space names and member names; each page shows how many times
+          it matches, with the matches highlighted. The mode you pick is remembered.
+        </p>
+        <p className="mt-2">
+          <strong>The search page</strong>: choose <Code>All results</Code> in the search box (or press{" "}
+          <Kbd>Alt+Enter</Kbd>) to open <Code>/search</Code>, with a space filter, up to 100 pages and{" "}
+          <Code>Show more</Code>.
+        </p>
+        <p className="mt-2">
+          <strong>Search history</strong> is kept with your account (it follows you to any device) when you
+          actually search - press Enter, open a result or search on the <Code>/search</Code> page - not on
+          every keystroke. Each entry keeps the query, mode, filter and the results found at the time:
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            Click an entry in the <Code>Search history</Code> column to read its saved results;{" "}
+            <Code>Run again</Code> searches today&apos;s content. Running the same search again updates its
+            entry instead of adding a new one.
+          </li>
+          <li>
+            <strong>Pin</strong> a search to keep it; only the latest 100 unpinned searches are kept.{" "}
+            <Code>Clear</Code> removes every unpinned entry (after asking).
+          </li>
+          <li>
+            Only you see your history. Saved results still follow today&apos;s permissions: a page since
+            deleted, or that you can no longer open, is hidden from the snapshot.
+          </li>
+          <li>With the search box empty, your recent searches are listed below it to pick again.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "ask-ai-from-search",
     title: "Ask AI from search",
     category: "Workspace",

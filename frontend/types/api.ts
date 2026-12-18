@@ -23,13 +23,26 @@ export interface SearchResultPage {
   file_name?: string | null;
   /** The title answers the query, not only the page's text (absent on older servers). */
   title_match?: boolean;
+  /** Exact / regex search: how many times the page (and its best file) match. */
+  match_count?: number | null;
+  /** Exact / regex search: where the matches are, as `[start, end)` string offsets. */
+  title_ranges?: SearchRange[] | null;
+  snippet_ranges?: SearchRange[] | null;
 }
+
+/** `[start, end)` offsets of a match in a string, as JavaScript counts them. */
+export type SearchRange = [number, number];
+
+/** smart: ideas, accents and capitals ignored; exact: the phrase as typed; regex: an expression. */
+export type SearchMode = "smart" | "exact" | "regex";
 
 export interface SearchResultSpace {
   id: string;
   key: string;
   name: string;
   description: string;
+  name_ranges?: SearchRange[] | null;
+  description_ranges?: SearchRange[] | null;
 }
 
 /** A member whose name answers the query: what their public profile shows (no email). */
@@ -41,16 +54,53 @@ export interface SearchResultUser {
   avatar_content_type?: string | null;
   avatar_crop?: { zoom: number; x: number; y: number } | null;
   avatar_updated_at?: string | null;
+  name_ranges?: SearchRange[] | null;
+  username_ranges?: SearchRange[] | null;
 }
 
 export interface SearchResults {
   query: string;
+  mode?: SearchMode;
   pages: SearchResultPage[];
   spaces: SearchResultSpace[];
   /** People whose name answers the query (absent on older servers). */
   users?: SearchResultUser[];
   /** Folded words and synonyms to highlight (absent on older servers). */
   terms?: string[];
+  /** More pages match than were listed. */
+  has_more?: boolean;
+}
+
+/** One of the member's past searches (without what it found). */
+export interface SearchHistoryItem {
+  id: string;
+  query: string;
+  mode: SearchMode;
+  case_sensitive: boolean;
+  whole_word: boolean;
+  space_key: string | null;
+  result_count: number;
+  has_more: boolean;
+  pinned: boolean;
+  run_count: number;
+  searched_at: string;
+  created_at: string;
+}
+
+/** A past search with the results it showed then (less what can no longer be opened). */
+export interface SearchHistoryDetail extends SearchHistoryItem {
+  results: {
+    pages?: SearchResultPage[];
+    spaces?: SearchResultSpace[];
+    users?: SearchResultUser[];
+    terms?: string[];
+  };
+  hidden_count: number;
+}
+
+export interface SearchHistoryList {
+  items: SearchHistoryItem[];
+  total: number;
 }
 
 export interface RecentPageItem {

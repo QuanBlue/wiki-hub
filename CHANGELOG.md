@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Exact and Regex Search**: Search now has three modes - *Smart* (as before), *Exact* (the phrase as typed: accents kept, no synonyms, special characters literal) and *Regex* (a PostgreSQL regular expression; `\b`/`\B` are read as word boundaries) - with *Aa* (match case) and *ab* (whole words) switches for the last two. They search page titles, page text (markup removed), attached-file text, space names and people, show a match count per page and highlight the exact matches (ranges returned by the server). Patterns run in the database under an 8-second statement timeout; an invalid pattern, one that matches empty text, or one that runs too long gets a clear 400 (`invalid_pattern`, `pattern_matches_empty`, `pattern_timeout`). `GET /api/v1/search` gains `mode`, `case_sensitive`, `whole_word`, `space` and `limit` up to 100 (smart stays capped at 50), plus `has_more`.
+- **Search Page (`/search`)**: A full search page with the mode switches, a space filter, up to 100 results with *Show more*, and the search history beside it. The search box (`Ctrl+K`) gets the same mode switches (remembered between visits), an *All results* link (`Alt+Enter`) and, while empty, your recent searches.
+- **Search History With Results**: Searches you mean (Enter, opening a result, or searching on `/search` - not every keystroke) are kept per account with a snapshot of what they found. Open one to read its saved results or *Run again*; pin searches to keep them; only the latest 100 unpinned ones are kept; remove one or clear all unpinned (with confirmation). Snapshots are private and re-checked against current permissions when read, so deleted or restricted pages drop out. New endpoints under `/api/v1/search/history`; run migration `20261218_0001`.
+
 ## [0.3.11] - 2026-12-18
 
 ### Changed

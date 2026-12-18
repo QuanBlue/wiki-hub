@@ -2,9 +2,11 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
+  ArrowRight,
   CornerDownLeft,
   FileText,
   Grid2X2,
+  History,
   LifeBuoy,
   Loader2,
   Paperclip,
@@ -35,7 +37,7 @@ import { openChat } from "@/lib/ai-chat";
 import { openPagePresentation } from "@/lib/page-presentation";
 import { openSpaceTrash } from "@/lib/space-trash";
 import { aiStatus } from "@/lib/ai-summary";
-import { api, ApiError } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
 import { matchesShortcut } from "@/lib/keyboard-shortcuts";
 import { isLocalFindActive } from "@/lib/local-find-registry";
@@ -51,11 +53,27 @@ import {
   parseCommand,
   type NavigationMatch,
 } from "@/lib/search-navigation";
+import {
+  historyOptions,
+  listSearchHistory,
+  recordSearch,
+  runSearch,
+  saveSearchOptions,
+  searchErrorMessage,
+  searchPageHref,
+  useStoredSearchOptions,
+  type SearchOptions,
+} from "@/lib/search-api";
+import {
+  SearchModeControls,
+  searchModeSummary,
+} from "@/components/search/search-mode-controls";
 import { cn } from "@/lib/utils";
 import type {
   Me,
   SearchResultPage,
   SearchResultSpace,
+  SearchHistoryItem,
   SearchResultUser,
   SearchResults,
 } from "@/types/api";
@@ -102,6 +120,13 @@ export function SearchModal({
   const [tipIndex, setTipIndex] = useState(0);
   const [results, setResults] = useState<SearchResults | null>(null);
   const [loading, setLoading] = useState(false);
+  // How the box reads what is typed (smart / exact / regex); kept between visits.
+  const options = useStoredSearchOptions();
+  const literal = options.mode !== "smart";
+  // A search the server refused (an invalid regular expression, say).
+  const [searchError, setSearchError] = useState<string | null>(null);
+  // The latest few past searches, offered while the box is empty.
+  const [recent, setRecent] = useState<SearchHistoryItem[]>([]);
   // Which search is the latest: answers can arrive out of order, because a question that
   // waits on the semantic model takes longer than the next one.
   const latestSearch = useRef(0);
@@ -150,9 +175,13 @@ export function SearchModal({
       setTipIndex((prev) => (prev + 1) % SMART_TIPS.length);
       // Whether the AI assistant is on decides if a question can be asked from here.
       void aiStatus().then((status) => setAiOn(status.enabled === true));
+      void listSearchHistory({ limit: 5 })
+        .then((list) => setRecent(Array.isArray(list?.items) ? list.items : []))
+        .catch(() => setRecent([]));
     } else {
       setQuery("");
       setResults(null);
+      setSearchError(null);
       setPickedIndex(null);
       latestAnswer.current += 1;
       setAnswer(null);
@@ -163,35 +192,58 @@ export function SearchModal({
   useEffect(() => {
     if (!query.trim() || parseCommand(query)) {
       setResults(null);
+      setSearchError(null);
       setLoading(false);
       return;
     }
 
+    // An exact or regex search reads every page's text: wait for a pause in the typing.
     const timer = setTimeout(async () => {
       const mine = ++latestSearch.current;
       setLoading(true);
       try {
-        const data = await api.get<SearchResults>(
-          `/api/v1/search?q=${encodeURIComponent(query.trim())}`,
-        );
+        const data = await runSearch(query.trim(), options);
         // A slower answer to an earlier question must not replace the answer to this one.
         if (mine !== latestSearch.current) return;
         setResults(data);
+        setSearchError(null);
         setPickedIndex(null);
-      } catch {
+      } catch (error) {
         if (mine !== latestSearch.current) return;
         setResults({ query: query.trim(), spaces: [], pages: [] });
+        setSearchError(
+          error instanceof ApiError && error.status === 400 ? searchErrorMessage(error, t) : null,
+        );
       } finally {
         if (mine === latestSearch.current) setLoading(false);
       }
-    }, 200);
+    }, options.mode === "smart" ? 200 : 400);
 
     return () => {
       clearTimeout(timer);
       // Typing on (or clearing the box) makes any search still in flight out of date.
       latestSearch.current += 1;
     };
-  }, [query]);
+  }, [query, options, t]);
+
+  const changeOptions = useCallback((next: SearchOptions) => {
+    saveSearchOptions(next);
+    setPickedIndex(null);
+    inputRef.current?.focus();
+  }, []);
+
+  /** Keep this search in the history, with what it showed (an intended search, not a keystroke). */
+  const remember = useCallback(() => {
+    const text = query.trim();
+    if (!text || parseCommand(query) || !results) return;
+    void recordSearch(text, options, results);
+  }, [query, options, results]);
+
+  const openSearchPage = useCallback(() => {
+    remember();
+    onOpenChange(false);
+    navigate(searchPageHref(query.trim(), options));
+  }, [remember, onOpenChange, navigate, query, options]);
 
   // App pages that answer the query ("change password" -> Your account), known without the server.
   // ":help", ":users"... list commands instead of searching the wiki.
@@ -200,14 +252,22 @@ export function SearchModal({
     () =>
       command
         ? matchCommands(command.name, user, t, aiOn, spaceKeyFromPath(pathname), pathname)
-        : matchNavigation(query, user, t, 5, pathname),
-    [command, query, user, t, aiOn, pathname],
+        : literal
+          ? [] // An exact or regex search is after the wiki's own text, not app pages.
+          : matchNavigation(query, user, t, 5, pathname),
+    [command, query, user, t, aiOn, pathname, literal],
   );
   // ":help <words>" looks the words up in the whole Help guides; a plain search lists only the
   // few guides whose title or keywords hold every word, next to the wiki's own pages.
   const isHelpCommand =
     command !== null && command.name !== "" && "help".startsWith(command.name);
-  const helpQuestion = command ? (isHelpCommand ? command.rest : "") : query.trim();
+  const helpQuestion = command
+    ? isHelpCommand
+      ? command.rest
+      : ""
+    : literal
+      ? ""
+      : query.trim();
   // The guides are large, so they are loaded by the first search, then kept.
   const [library, setLibrary] = useState<GuideLibrary | null>(null);
   const wantsGuides = open && helpQuestion.length >= 2;
@@ -304,6 +364,8 @@ export function SearchModal({
         void ask();
         return;
       }
+      // Opening something the search found is the search done: keep it in the history.
+      if (item.kind === "page" || item.kind === "space" || item.kind === "user") remember();
       onOpenChange(false);
       if (item.kind === "guide") {
         navigate(guideHref(item.data.section));
@@ -324,7 +386,7 @@ export function SearchModal({
         );
       }
     },
-    [onOpenChange, navigate, ask, pathname],
+    [onOpenChange, navigate, ask, pathname, remember],
   );
 
   const openSource = useCallback(
@@ -337,6 +399,18 @@ export function SearchModal({
 
   // Keyboard navigation inside search results
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    // The mode switches handle their own keys (Enter presses them, arrows move between modes).
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.closest("[data-search-options]")
+    )
+      return;
+    // Alt+Enter: every result, on the search page.
+    if (event.key === "Enter" && event.altKey) {
+      event.preventDefault();
+      if (query.trim() && !command) openSearchPage();
+      return;
+    }
     // Ctrl+Enter asks the AI; plain Enter still opens the highlighted result.
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
@@ -399,8 +473,16 @@ export function SearchModal({
                 // An answer belongs to the question it was asked for.
                 if (answer) leaveAnswer();
               }}
-              placeholder={t("search.inputPlaceholder", { siteName })}
-              className="text-foreground placeholder:text-muted-foreground w-full bg-transparent text-base outline-none"
+              placeholder={
+                literal
+                  ? t(`searchPage.placeholder.${options.mode}`)
+                  : t("search.inputPlaceholder", { siteName })
+              }
+              spellCheck={!literal}
+              className={cn(
+                "text-foreground placeholder:text-muted-foreground w-full bg-transparent text-base outline-none",
+                options.mode === "regex" && "font-mono text-sm",
+              )}
             />
             {loading && results ? (
               <Loader2
@@ -425,6 +507,24 @@ export function SearchModal({
               ESC
             </kbd>
           </div>
+          {/* How what is typed is read: smart, the exact phrase, or a regular expression. */}
+          <div
+            data-search-options
+            className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5"
+          >
+            <SearchModeControls options={options} onChange={changeOptions} size="sm" />
+            {query.trim() && !command ? (
+              <button
+                type="button"
+                onClick={openSearchPage}
+                className="text-primary hover:bg-primary/10 focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                title="Alt+Enter"
+              >
+                {t("search.openSearchPage")}
+                <ArrowRight className="size-3" aria-hidden />
+              </button>
+            ) : null}
+          </div>
 
           {/* Results List or Empty States */}
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -442,7 +542,15 @@ export function SearchModal({
               />
             ) : (
               <>
-                {aiOn && !command && query.trim().length >= 2 ? (
+                {searchError ? (
+                  <div
+                    role="alert"
+                    className="border-danger/40 bg-danger/5 text-danger mb-2 rounded-lg border px-3 py-2 text-xs break-words"
+                  >
+                    {searchError}
+                  </div>
+                ) : null}
+                {aiOn && !command && !literal && query.trim().length >= 2 ? (
                   <button
                     type="button"
                     onClick={() => void ask()}
@@ -514,6 +622,13 @@ export function SearchModal({
                                 <SearchHighlightText
                                   text={person.full_name || person.username}
                                   query={query}
+                                  ranges={
+                                    literal
+                                      ? ((person.full_name
+                                          ? person.name_ranges
+                                          : person.username_ranges) ?? [])
+                                      : undefined
+                                  }
                                 />
                               </span>
                               <span className="text-muted-foreground shrink-0 truncate font-mono text-[11px]">
@@ -521,6 +636,7 @@ export function SearchModal({
                                 <SearchHighlightText
                                   text={person.username}
                                   query={query}
+                                  ranges={literal ? (person.username_ranges ?? []) : undefined}
                                 />
                               </span>
                             </button>
@@ -652,8 +768,66 @@ export function SearchModal({
                       {t("search.quickSearchTitle", { siteName })}
                     </p>
                     <p className="text-muted-foreground mt-1 text-xs">
-                      {t("search.quickSearchHint")}
+                      {literal
+                        ? t(`searchMode.${options.mode}Hint`)
+                        : t("search.quickSearchHint")}
                     </p>
+
+                    {recent.length > 0 ? (
+                      <div className="mt-4 text-left">
+                        <div className="text-muted-foreground flex items-center justify-between px-1 pb-1 text-[11px] font-semibold tracking-wider uppercase">
+                          <span>{t("searchHistory.recentSearches")}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onOpenChange(false);
+                              navigate("/search");
+                            }}
+                            className="text-primary hover:bg-primary/10 focus-visible:ring-ring cursor-pointer rounded px-1.5 py-0.5 font-medium tracking-normal normal-case transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                          >
+                            {t("searchHistory.viewAll")}
+                          </button>
+                        </div>
+                        <ul className="space-y-0.5">
+                          {recent.map((item) => (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  saveSearchOptions({ ...historyOptions(item), spaceKey: null });
+                                  setQuery(item.query);
+                                  setPickedIndex(null);
+                                  inputRef.current?.focus();
+                                }}
+                                className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                              >
+                                <History
+                                  className="text-muted-foreground size-3.5 shrink-0"
+                                  aria-hidden
+                                />
+                                <span
+                                  className={cn(
+                                    "text-foreground min-w-0 flex-1 truncate text-sm",
+                                    item.mode === "regex" && "font-mono text-xs",
+                                  )}
+                                >
+                                  {item.query}
+                                </span>
+                                {item.mode !== "smart" ? (
+                                  <span className="text-muted-foreground shrink-0 text-[11px]">
+                                    {searchModeSummary(t, {
+                                      mode: item.mode,
+                                      caseSensitive: item.case_sensitive,
+                                      wholeWord: item.whole_word,
+                                    })}
+                                  </span>
+                                ) : null}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
 
                     {/* Clean, single-row pill suggestions */}
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 px-2">
@@ -750,6 +924,7 @@ export function SearchModal({
                                         text={space.name}
                                         query={query}
                                         terms={results?.terms}
+                                        ranges={literal ? (space.name_ranges ?? []) : undefined}
                                       />
                                     </span>
                                     {space.description ? (
@@ -759,6 +934,9 @@ export function SearchModal({
                                           text={space.description}
                                           query={query}
                                           terms={results?.terms}
+                                          ranges={
+                                            literal ? (space.description_ranges ?? []) : undefined
+                                          }
                                         />
                                       </span>
                                     ) : null}
@@ -821,6 +999,7 @@ export function SearchModal({
                                             text={page.title}
                                             query={query}
                                             terms={results?.terms}
+                                            ranges={literal ? (page.title_ranges ?? []) : undefined}
                                           />
                                         </div>
                                         {page.file_name ? (
@@ -842,6 +1021,9 @@ export function SearchModal({
                                               text={page.snippet}
                                               query={query}
                                               terms={results?.terms}
+                                              ranges={
+                                                literal ? (page.snippet_ranges ?? []) : undefined
+                                              }
                                             />
                                           </div>
                                         ) : null}
@@ -854,6 +1036,13 @@ export function SearchModal({
                                       >
                                         {page.space_key}
                                       </Badge>
+                                      {literal && page.match_count ? (
+                                        <span className="text-muted-foreground text-[11px] tabular-nums">
+                                          {t("searchPage.matchCount", {
+                                            count: page.match_count,
+                                          })}
+                                        </span>
+                                      ) : null}
                                     </div>
                                   </button>
                                 </li>

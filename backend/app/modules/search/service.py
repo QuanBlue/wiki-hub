@@ -236,6 +236,9 @@ class SearchResults:
     #: Folded words and synonyms worth highlighting in the titles and snippets.
     terms: list[str] = field(default_factory=list)
     users: list[SearchResultUser] = field(default_factory=list)
+    #: More pages answer the query than were listed (only known with a space filter).
+    has_more: bool = False
+    mode: Literal["smart"] = "smart"
 
 
 @dataclass(slots=True)
@@ -283,13 +286,32 @@ class SearchService:
         limit: int = 20,
         *,
         scope: Literal["all", "pages"] = "all",
+        space_key: str | None = None,
     ) -> SearchResults:
-        """People, spaces and pages answering ``query``; pages named by it come first."""
+        """People, spaces and pages answering ``query``; pages named by it come first.
+
+        ``space_key`` keeps the pages to that space (and lists no spaces or people): the
+        search runs as usual on a larger list, which is then filtered.
+        """
         query = query.strip()
         if not query:
             return SearchResults(query=query, pages=[], spaces=[])
 
         permissions = PermissionService(self.session)
+        if space_key:
+            wanted = space_key.lower()
+            found, terms = await self._search_pages(
+                query, user, min(limit * _OVERFETCH, 150), permissions, titles_first=True
+            )
+            in_space = [page for page in found if page.space_key.lower() == wanted]
+            return SearchResults(
+                query=query,
+                pages=in_space[:limit],
+                spaces=[],
+                terms=terms,
+                users=[],
+                has_more=len(in_space) > limit,
+            )
         if scope == "pages":
             pages, terms = await self._search_pages(
                 query, user, limit, permissions, titles_first=True

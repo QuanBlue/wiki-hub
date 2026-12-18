@@ -439,11 +439,88 @@ export const en = {
     aiHint: "Administration - model and assistant options",
     messages: "Messages",
     messagesHint: "Open direct messages and group chats",
+    searchPage: "Search page",
+    searchPageHint: "Exact or regex search, filters and your search history",
+  },
+
+  searchMode: {
+    label: "Search mode",
+    smart: "Smart",
+    exact: "Exact",
+    regex: "Regex",
+    smartHint:
+      "Finds the ideas in what you type - accents, capitals, word order and synonyms don't matter.",
+    exactHint:
+      "Finds the phrase exactly as typed, accents included. Capitals are ignored unless Aa is on.",
+    regexHint:
+      "A regular expression, e.g. INC-\\d{5} or ^Release. \\b is a word boundary; Aa makes capitals matter.",
+    caseSensitive: "Match case (Aa)",
+    wholeWord: "Whole words only (ab)",
+  },
+
+  searchPage: {
+    title: "Search",
+    description:
+      "Search titles, page text, attached files, spaces and people - by meaning, by exact phrase or with a regular expression.",
+    submit: "Search",
+    space: "Space",
+    allSpaces: "All spaces",
+    placeholder: {
+      smart: "What are you looking for?",
+      exact: "Exact phrase, e.g. Tài khoản VPN",
+      regex: "Regular expression, e.g. INC-\\d{5}",
+    },
+    emptyTitle: "Type what you're looking for and press Enter",
+    emptyHint:
+      "Pick Exact for a code or a quote, Regex for a pattern. Every search you run is kept in your history with what it found.",
+    searching: "Searching...",
+    noResults: "Nothing matches “{query}”.",
+    count: "{count} results",
+    countMore: "First {count} results - there are more",
+    showMore: "Show more",
+    narrowDown: "More pages match. Narrow the search or pick a space to see the rest.",
+    matchCount: "{count} matches",
+    invalidPattern: "That regular expression isn't valid: {detail}",
+    patternTimeout: "The search took too long. Make the expression more specific.",
+    patternMatchesEmpty:
+      "That expression matches empty text, so it would list every page. Make it require at least one character.",
+    patternTooLong: "The search is too long (500 characters at most).",
+    searchError: "The search failed. Please try again.",
+  },
+
+  searchHistory: {
+    title: "Search history",
+    clear: "Clear",
+    filter: "Filter your searches",
+    loading: "Loading...",
+    empty: "Your searches will appear here, with what they found.",
+    noMatch: "No search in your history matches.",
+    pinned: "Pinned",
+    recent: "Recent",
+    pin: "Pin - keep this search",
+    unpin: "Unpin",
+    remove: "Remove from history",
+    resultCount: "{count} results",
+    loadError: "Couldn't load your search history.",
+    actionError: "That didn't work. Please try again.",
+    clearTitle: "Clear your search history?",
+    clearDescription:
+      "Every search that isn't pinned is removed, with the results saved with it. Pinned searches stay.",
+    clearConfirm: "Clear history",
+    notFound: "This search is no longer in your history.",
+    savedAt: "Results saved {date}",
+    rerun: "Run again",
+    close: "Close",
+    hidden:
+      "{count} saved results are hidden because you can no longer open them (deleted or restricted).",
+    recentSearches: "Recent searches",
+    viewAll: "All history",
   },
 
   search: {
     inputPlaceholder: "Search {siteName}...",
     clearQuery: "Clear search query",
+    openSearchPage: "All results",
     searching: "Searching {siteName}...",
     quickSearchTitle: "Quick Search {siteName}",
     quickSearchHint:

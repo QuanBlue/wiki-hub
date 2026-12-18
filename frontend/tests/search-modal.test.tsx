@@ -79,6 +79,18 @@ beforeEach(() => {
   mocked.get.mockResolvedValue(RESULTS);
 });
 
+/** Calls that ran a search, leaving out the recent-history list fetched on open. */
+const searchCalls = () =>
+  mocked.get.mock.calls.filter(([path]) => String(path).startsWith("/api/v1/search?"));
+
+/** Wait for the recent-history request made on open, so one-off mocks reach the search. */
+const historyLoaded = () =>
+  waitFor(() =>
+    expect(mocked.get).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/search/history"),
+    ),
+  );
+
 describe("SearchModal", () => {
   it("shows the quick-search prompt until something is typed", async () => {
     render(<Harness />);
@@ -87,10 +99,12 @@ describe("SearchModal", () => {
     await waitFor(() =>
       expect(screen.getByPlaceholderText("Search WikiHub...")).toHaveFocus(),
     );
-    // Opening asks whether the AI assistant is on (for the "Ask AI" row), but searches nothing.
+    // Opening asks whether the AI assistant is on (for the "Ask AI" row) and for the recent
+    // searches, but searches nothing.
     expect(mocked.get).not.toHaveBeenCalledWith(
-      expect.stringContaining("/api/v1/search"),
+      expect.stringMatching(/^\/api\/v1\/search\?/),
     );
+    expect(mocked.get).toHaveBeenCalledWith("/api/v1/search/history?limit=5");
   });
 
   it("searches after a pause and lists spaces and pages with highlights", async () => {
@@ -177,7 +191,7 @@ describe("SearchModal", () => {
       () => new Promise<SearchResults>((resolve) => (finish = resolve)),
     );
     await actor.type(input, "x");
-    await waitFor(() => expect(mocked.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(searchCalls()).toHaveLength(2));
     // Still the old list, with the spinner in the box instead of an empty panel.
     expect(screen.getByText("Pages (2)")).toBeInTheDocument();
     expect(screen.getByLabelText("Searching WikiHub...")).toBeInTheDocument();
@@ -305,8 +319,9 @@ describe("SearchModal", () => {
 
   it("shows an empty state, and treats a failed search as no results", async () => {
     const actor = userEvent.setup();
-    mocked.get.mockResolvedValueOnce({ query: "zzz", spaces: [], pages: [] });
     render(<Harness />);
+    await historyLoaded();
+    mocked.get.mockResolvedValueOnce({ query: "zzz", spaces: [], pages: [] });
     const input = screen.getByPlaceholderText("Search WikiHub...");
     await actor.type(input, "zzz");
     expect(
@@ -315,7 +330,7 @@ describe("SearchModal", () => {
 
     mocked.get.mockRejectedValueOnce(new Error("offline"));
     await actor.type(input, "y");
-    await waitFor(() => expect(mocked.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(searchCalls()).toHaveLength(2));
     expect(
       await screen.findByText(/No spaces, pages or people matched/),
     ).toBeInTheDocument();
@@ -323,11 +338,12 @@ describe("SearchModal", () => {
 
   it("shows a searching indicator while the request is in flight", async () => {
     let resolve: (value: SearchResults) => void = () => {};
+    const actor = userEvent.setup();
+    render(<Harness />);
+    await historyLoaded();
     mocked.get.mockReturnValueOnce(
       new Promise<SearchResults>((r) => (resolve = r)),
     );
-    const actor = userEvent.setup();
-    render(<Harness />);
     await actor.type(screen.getByPlaceholderText("Search WikiHub..."), "ops");
     expect(await screen.findByText("Searching WikiHub...")).toBeInTheDocument();
     await act(async () => resolve(RESULTS));
@@ -459,9 +475,7 @@ describe("SearchModal", () => {
     );
 
     expect(await screen.findByText("Help guides", {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(mocked.get).not.toHaveBeenCalledWith(
-      expect.stringContaining("/api/v1/search"),
-    );
+    expect(searchCalls()).toHaveLength(0);
     await actor.keyboard("{Enter}");
     expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/help\/[a-z]+#/));
   });
@@ -552,5 +566,142 @@ describe("SearchModal", () => {
     expect(screen.getByTestId("state")).toHaveTextContent("closed");
     expect((opened.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ initialTab: "search" });
     window.removeEventListener(CHEAT_SHEET_OPEN_EVENT, opened);
+  });
+});
+
+describe("SearchModal modes and history", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("searches a regular expression and marks where the server found it", async () => {
+    mocked.get.mockImplementation(async (path: string) =>
+      path.startsWith("/api/v1/search/history")
+        ? { items: [], total: 0 }
+        : {
+            query: "INC-\\d+",
+            mode: "regex",
+            spaces: [],
+            users: [],
+            pages: [
+              {
+                id: "p1",
+                title: "Incidents",
+                slug: "incidents",
+                space_key: "OPS",
+                space_name: "Ops",
+                snippet: "see INC-42 now",
+                updated_at: null,
+                title_match: false,
+                match_count: 3,
+                title_ranges: [],
+                snippet_ranges: [[4, 10]],
+              },
+            ],
+          },
+    );
+    const actor = userEvent.setup();
+    render(<Harness />);
+    await actor.click(screen.getByRole("radio", { name: /Regex/ }));
+    expect(screen.getByRole("radio", { name: /Regex/ })).toHaveAttribute("aria-checked", "true");
+    await actor.click(screen.getByRole("button", { name: /Match case/ }));
+    await actor.type(screen.getByRole("textbox"), "INC-\\d+");
+
+    expect(await screen.findByText("3 matches")).toBeInTheDocument();
+    expect(mocked.get).toHaveBeenCalledWith(
+      "/api/v1/search?q=INC-%5Cd%2B&mode=regex&case_sensitive=true",
+    );
+    expect([...document.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["INC-42"]);
+    // The choice is remembered for the next visit.
+    expect(JSON.parse(window.localStorage.getItem("wikihub:search-options") ?? "{}")).toMatchObject({
+      mode: "regex",
+      caseSensitive: true,
+    });
+  });
+
+  it("shows why a regular expression was refused", async () => {
+    const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>(
+      "@/lib/api-client",
+    );
+    window.localStorage.setItem(
+      "wikihub:search-options",
+      JSON.stringify({ mode: "regex", caseSensitive: false, wholeWord: false }),
+    );
+    mocked.get.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/v1/search/history")) return { items: [], total: 0 };
+      throw new ApiError(400, "invalid_pattern", "Invalid regular expression: parentheses () not balanced");
+    });
+    const actor = userEvent.setup();
+    render(<Harness />);
+    await actor.type(screen.getByRole("textbox"), "(oops");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That regular expression isn't valid: parentheses () not balanced",
+    );
+  });
+
+  it("keeps a search in the history when one of its results is opened", async () => {
+    mocked.post.mockResolvedValue({ id: "h1" });
+    const actor = userEvent.setup();
+    render(<Harness />);
+    await actor.type(screen.getByPlaceholderText("Search WikiHub..."), "ops");
+    await actor.click(await screen.findByText("Operations"));
+
+    expect(mocked.post).toHaveBeenCalledWith(
+      "/api/v1/search/history",
+      expect.objectContaining({
+        query: "ops",
+        mode: "smart",
+        results: expect.objectContaining({
+          pages: expect.arrayContaining([expect.objectContaining({ id: "p1" })]),
+        }),
+      }),
+    );
+  });
+
+  it("offers recent searches while the box is empty, and runs one again", async () => {
+    mocked.get.mockImplementation(async (path: string) =>
+      path.startsWith("/api/v1/search/history")
+        ? {
+            total: 1,
+            items: [
+              {
+                id: "h1",
+                query: "vpn setup",
+                mode: "exact",
+                case_sensitive: false,
+                whole_word: true,
+                space_key: null,
+                result_count: 2,
+                has_more: false,
+                pinned: false,
+                run_count: 1,
+                searched_at: "2026-12-18T00:00:00Z",
+                created_at: "2026-12-18T00:00:00Z",
+              },
+            ],
+          }
+        : RESULTS,
+    );
+    const actor = userEvent.setup();
+    render(<Harness />);
+    await actor.click(await screen.findByRole("button", { name: /vpn setup/ }));
+
+    expect(screen.getByRole("textbox")).toHaveValue("vpn setup");
+    expect(screen.getByRole("radio", { name: /Exact/ })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() =>
+      expect(mocked.get).toHaveBeenCalledWith(
+        "/api/v1/search?q=vpn+setup&mode=exact&whole_word=true",
+      ),
+    );
+  });
+
+  it("opens every result on the search page", async () => {
+    const actor = userEvent.setup();
+    render(<Harness />);
+    await actor.type(screen.getByPlaceholderText("Search WikiHub..."), "ops");
+    await screen.findByText("Operations");
+    await actor.click(screen.getByRole("button", { name: /All results/ }));
+
+    expect(navigate).toHaveBeenCalledWith("/search?q=ops");
+    expect(screen.getByTestId("state")).toHaveTextContent("closed");
   });
 });

@@ -157,11 +157,80 @@ async def test_search_route_accepts_scope_pages() -> None:
 
     assert resp.status_code == 200
     assert resp.json()["terms"] == ["runbook"]
-    fake_service.search.assert_awaited_once_with("runbook", fake_user, 20, scope="pages")
+    fake_service.search.assert_awaited_once_with(
+        "runbook", fake_user, 20, scope="pages", space_key=None
+    )
     assert bad.status_code == 422
 
 
 @pytest.mark.asyncio
+async def test_search_route_runs_exact_and_regex_through_the_pattern_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api.v1 import search as search_api
+    from app.modules.search.pattern import PatternPage, PatternResults
+
+    app = create_app()
+    fake_user = SimpleNamespace(id=uuid.uuid4())
+    fake_service = Mock(session=object(), search=AsyncMock(side_effect=AssertionError("smart")))
+    page = PatternPage(
+        id=uuid.uuid4(),
+        title="Ticket INC-1",
+        slug="ticket",
+        space_key="OPS",
+        space_name="Ops",
+        snippet="see INC-1",
+        updated_at=None,
+        title_match=True,
+        match_count=2,
+        title_ranges=[(7, 12)],
+        snippet_ranges=[(4, 9)],
+    )
+    run = AsyncMock(
+        return_value=PatternResults(
+            query="INC-\\d", mode="regex", pages=[page], spaces=[], users=[], has_more=True
+        )
+    )
+    monkeypatch.setattr(search_api, "pattern_search", run)
+    app.dependency_overrides[get_current_user] = lambda: fake_user
+    app.dependency_overrides[get_search_service] = lambda: fake_service
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get(
+                "/api/v1/search",
+                params={
+                    "q": "INC-\\d",
+                    "mode": "regex",
+                    "case_sensitive": "true",
+                    "whole_word": "true",
+                    "space": "OPS",
+                    "limit": 100,
+                },
+            )
+            bad = await client.get("/api/v1/search?q=x&mode=fuzzy")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["mode"] == "regex" and body["has_more"] is True
+    assert body["pages"][0]["match_count"] == 2
+    assert body["pages"][0]["title_ranges"] == [[7, 12]]
+    run.assert_awaited_once_with(
+        fake_service.session,
+        "INC-\\d",
+        fake_user,
+        100,
+        mode="regex",
+        case_sensitive=True,
+        whole_word=True,
+        scope="all",
+        space_key="OPS",
+    )
+    assert bad.status_code == 422
+
+
 async def test_audit_service_records_scrubbed_entries_and_changes() -> None:
     session = Mock(flush=AsyncMock())
     service = AuditService(

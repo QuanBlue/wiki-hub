@@ -316,6 +316,82 @@ export const sectionsVi: HelpSection[] = [
     ),
   },
   {
+    id: "search-modes-history",
+    title: "Tìm chính xác, tìm theo regex và lịch sử tìm kiếm",
+    category: "Workspace",
+    description:
+      "Chọn cách đọc từ khóa: Thông minh, Chính xác hoặc Regex; xem lại các lần tìm cũ kèm kết quả đã lưu.",
+    keywords: [
+      "tìm kiếm",
+      "chính xác",
+      "regex",
+      "biểu thức chính quy",
+      "phân biệt hoa thường",
+      "nguyên từ",
+      "lịch sử tìm kiếm",
+      "ghim",
+      "search history",
+      "exact",
+    ],
+    body: (
+      <>
+        <p>
+          Dưới ô tìm kiếm (<Kbd>Ctrl+K</Kbd>) và trên trang <Code>/search</Code> có ba chế độ:
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            <strong>Thông minh</strong> (mặc định): tìm theo ý của từ khóa - không cần đúng dấu, hoa thường
+            hay thứ tự từ, có hiểu từ đồng nghĩa và tìm theo nghĩa.
+          </li>
+          <li>
+            <strong>Chính xác</strong>: tìm đúng cụm từ như đã gõ, giữ nguyên dấu (<Code>tài khoản</Code>{" "}
+            không khớp <Code>tai khoan</Code>), đúng thứ tự từ, ký tự đặc biệt như <Code>.</Code> hay{" "}
+            <Code>*</Code> là chữ thường. Hợp để tìm mã lỗi, khóa cấu hình hay một câu trích dẫn.
+          </li>
+          <li>
+            <strong>Regex</strong>: biểu thức chính quy, ví dụ <Code>INC-\d{"{5}"}</Code> tìm mọi mã sự cố
+            năm chữ số, <Code>\bVPN\b</Code> tìm từ VPN đứng riêng. Hỗ trợ <Code>\d \w \s</Code>,{" "}
+            <Code>[a-z]</Code>, <Code>(a|b)</Code>, <Code>{"{n,m}"}</Code>, <Code>^ $</Code> và lookahead. Biểu
+            thức sai cú pháp hoặc khớp cả chuỗi rỗng sẽ được báo lỗi ngay; biểu thức quá nặng bị dừng sau
+            vài giây.
+          </li>
+        </ul>
+        <p className="mt-2">
+          Với Chính xác và Regex có thêm hai nút: <Kbd>Aa</Kbd> phân biệt chữ hoa/thường và <Kbd>ab</Kbd> chỉ
+          khớp nguyên từ (không khớp bên trong một từ dài hơn). Hai chế độ này tìm trong tiêu đề, nội dung
+          trang (không tính mã HTML), chữ trong tệp đính kèm, tên space và tên thành viên; mỗi trang hiện số
+          lần khớp và tô sáng đúng chỗ khớp. Chế độ bạn chọn được nhớ cho lần sau.
+        </p>
+        <p className="mt-2">
+          <strong>Trang tìm kiếm</strong>: bấm <Code>Xem tất cả kết quả</Code> trong ô tìm kiếm (hoặc{" "}
+          <Kbd>Alt+Enter</Kbd>) để mở <Code>/search</Code> - có bộ lọc theo space, hiển thị đến 100 trang
+          và nút <Code>Hiển thị thêm</Code>.
+        </p>
+        <p className="mt-2">
+          <strong>Lịch sử tìm kiếm</strong> được lưu theo tài khoản (máy nào cũng thấy) khi bạn thật sự
+          tìm - nhấn Enter, mở một kết quả hoặc tìm trên trang <Code>/search</Code> - chứ không lưu từng
+          phím gõ. Mỗi mục giữ từ khóa, chế độ, bộ lọc và kết quả tìm được lúc đó:
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            Bấm một mục ở cột <Code>Lịch sử tìm kiếm</Code> để xem lại kết quả đã lưu; <Code>Tìm lại</Code>{" "}
+            chạy lại với dữ liệu hiện tại. Tìm lại đúng một tìm kiếm cũ sẽ cập nhật mục đó thay vì tạo mục
+            mới.
+          </li>
+          <li>
+            <strong>Ghim</strong> để giữ một tìm kiếm mãi; chỉ 100 lần tìm gần nhất chưa ghim được giữ lại.{" "}
+            <Code>Xóa</Code> xóa mọi mục chưa ghim (có hỏi xác nhận).
+          </li>
+          <li>
+            Lịch sử chỉ bạn thấy. Kết quả đã lưu vẫn tuân theo quyền hiện tại: trang đã bị xóa hoặc bạn
+            không còn quyền xem sẽ bị ẩn khỏi bản lưu.
+          </li>
+          <li>Khi ô tìm kiếm trống, các lần tìm gần đây hiện ngay bên dưới để chọn lại nhanh.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "ask-ai-from-search",
     title: "Hỏi AI từ ô tìm kiếm",
     category: "Workspace",

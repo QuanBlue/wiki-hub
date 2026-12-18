@@ -56,6 +56,7 @@ from app.models.restriction import (
     PageUserRestriction,
 )
 from app.models.revision import PageRevision
+from app.models.search_history import SearchHistoryEntry
 from app.models.share import PageShare, PublicPageShare
 from app.models.site_settings import SINGLETON_ID, SiteSettings
 from app.models.space import (
@@ -139,6 +140,7 @@ __all__ = [
     "PageWatch",
     "Permission",
     "PublicPageShare",
+    "SearchHistoryEntry",
     "SiteSettings",
     "Space",
     "SpaceFavorite",
