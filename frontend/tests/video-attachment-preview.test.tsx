@@ -570,4 +570,38 @@ describe("VideoAttachmentPreview in Picture-in-Picture", () => {
       expect(video().querySelector("source")).toHaveAttribute("type", "video/mp4");
     });
   });
+
+  it("enables the converted WebVTT <track> element even when Chromium inserts an in-band MKV track at index 0", async () => {
+    const user = userEvent.setup();
+    serveTracks([
+      {
+        id: "embedded:2",
+        kind: "subtitle",
+        label: "namhohe (vie)",
+        language: "vie",
+        src: "/api/v1/nas/items/1/subtitle-track?stream=2",
+        is_default: false,
+      },
+    ]);
+    // Simulate Chromium exposing an in-band MKV track at textTracks[0] and our
+    // <track> element's TextTrack at textTracks[1].
+    pendingTextTracks = 2;
+    mount();
+
+    const button = await screen.findByTitle("Subtitles");
+    const trackEl = video().querySelector("track[data-track-id='embedded:2']") as HTMLTrackElement;
+    expect(trackEl).not.toBeNull();
+    Object.defineProperty(trackEl, "track", {
+      configurable: true,
+      get: () => video().textTracks[1],
+    });
+    Object.defineProperty(trackEl, "readyState", { configurable: true, value: 2 });
+
+    await user.click(button);
+    await user.click(await screen.findByRole("menuitem", { name: "namhohe (vie)" }));
+
+    expect(video().textTracks[0].mode).toBe("disabled");
+    expect(video().textTracks[1].mode).toBe("showing");
+    expect(button).toHaveTextContent("namhohe (vie)");
+  });
 });

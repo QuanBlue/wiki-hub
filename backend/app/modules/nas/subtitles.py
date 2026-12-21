@@ -258,6 +258,9 @@ async def extract_nas_embedded_subtitle(
         "error",
         "-i",
         "pipe:0",
+        "-vn",
+        "-an",
+        "-dn",
         "-map",
         f"0:{stream_index}",
         "-f",
@@ -283,8 +286,8 @@ async def extract_nas_embedded_subtitle(
             with contextlib.suppress(Exception):
                 proc.stdin.close()
 
-    async def collect() -> tuple[bytes, bytes]:
-        assert proc.stdout is not None and proc.stderr is not None
+    async def read_stdout() -> bytes:
+        assert proc.stdout is not None
         out = bytearray()
         while True:
             chunk = await proc.stdout.read(65536)
@@ -293,9 +296,15 @@ async def extract_nas_embedded_subtitle(
             out.extend(chunk)
             if len(out) > MAX_SUBTITLE_BYTES:
                 raise ServiceUnavailableError("The subtitle track is too large to display.")
-        err = await proc.stderr.read()
+        return bytes(out)
+
+    async def collect() -> tuple[bytes, bytes]:
+        assert proc.stderr is not None
+        # Drain stdout and stderr concurrently so stderr output can never fill
+        # the OS pipe buffer and deadlock ffmpeg on a large MKV.
+        out, err = await asyncio.gather(read_stdout(), proc.stderr.read())
         await proc.wait()
-        return bytes(out), err
+        return out, err
 
     feeder = asyncio.create_task(feed())
     try:

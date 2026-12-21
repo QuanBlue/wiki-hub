@@ -80,9 +80,17 @@ const pipResumeState = new Map<
 >();
 
 /** Reads which subtitle (if any) is actually showing directly off the live
- *  TextTrack objects, so a handoff always captures the truth regardless of
- *  whether it was chosen through this app's own dropdown or a native control. */
+ *  TextTrack objects, matching our own `<track>` DOM elements first so an
+ *  in-band Matroska/WebM subtitle track at `video.textTracks[0]` can never
+ *  offset or shadow our converted WebVTT tracks. */
 function currentSubtitleId(video: HTMLVideoElement, subtitleList: MediaTrack[]): string {
+  const trackElements = Array.from(
+    video.querySelectorAll<HTMLTrackElement>("track[data-track-id]"),
+  );
+  if (trackElements.some((el) => el.track != null)) {
+    const active = trackElements.find((el) => el.track?.mode === "showing");
+    return active?.dataset.trackId ?? SUBTITLES_OFF;
+  }
   const textTracks = video.textTracks;
   for (let index = 0; index < textTracks.length; index += 1) {
     if (textTracks[index].mode === "showing") return subtitleList[index]?.id ?? SUBTITLES_OFF;
@@ -218,6 +226,7 @@ export function VideoAttachmentPreview({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [tracks, setTracks] = useState<MediaTracks>({ subtitles: [], audio: [] });
   const [activeSubtitle, setActiveSubtitle] = useState<string>(SUBTITLES_OFF);
+  const [loadingSubtitle, setLoadingSubtitle] = useState(false);
   const [audioTracks, setAudioTracks] = useState<SwitchableAudioTrack[]>([]);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [compatMode, setCompatMode] = useState(Boolean(startInCompat && compatUrl));
@@ -539,21 +548,61 @@ export function VideoAttachmentPreview({
     const video = videoRef.current;
     if (!video) return;
     const syncFromDom = () => setActiveSubtitle(currentSubtitleId(video, subtitles));
+    // Disable any in-band tracks Chromium discovers inside an MKV/WebM stream
+    // so they never collide with (or hide) our converted WebVTT `<track>`s.
+    const disableInBandTracks = () => {
+      const ownTracks = new Set(
+        Array.from(video.querySelectorAll<HTMLTrackElement>("track[data-track-id]"))
+          .map((el) => el.track)
+          .filter((track): track is TextTrack => track != null),
+      );
+      if (ownTracks.size === 0) return;
+      for (let index = 0; index < video.textTracks.length; index += 1) {
+        const track = video.textTracks[index];
+        if (!ownTracks.has(track) && track.mode !== "disabled") {
+          track.mode = "disabled";
+        }
+      }
+    };
+    disableInBandTracks();
     syncFromDom();
     video.textTracks.addEventListener("change", syncFromDom);
-    return () => video.textTracks.removeEventListener("change", syncFromDom);
+    video.textTracks.addEventListener("addtrack", disableInBandTracks);
+    return () => {
+      video.textTracks.removeEventListener("change", syncFromDom);
+      video.textTracks.removeEventListener("addtrack", disableInBandTracks);
+    };
   }, [subtitles]);
 
   // Applies a choice made from *this* dropdown to the live TextTrack objects
   // - `<track>` display state isn't a DOM attribute React can set declaratively
-  // - and lets it win over whatever the browser had picked on its own.
+  // - and targets the exact `<track>` DOM element rather than indexing into
+  // `video.textTracks`, because Chromium inserts in-band MKV/WebM tracks at
+  // the start of `video.textTracks` and would otherwise shift every index.
   function selectSubtitle(id: string) {
     setActiveSubtitle(id);
     const video = videoRef.current;
     if (!video) return;
     const textTracks = video.textTracks;
     for (let index = 0; index < textTracks.length; index += 1) {
-      textTracks[index].mode = subtitles[index]?.id === id ? "showing" : "disabled";
+      textTracks[index].mode = "disabled";
+    }
+    if (id === SUBTITLES_OFF) {
+      setLoadingSubtitle(false);
+      return;
+    }
+    const trackElements = Array.from(
+      video.querySelectorAll<HTMLTrackElement>("track[data-track-id]"),
+    );
+    const matched = trackElements.find((el) => el.dataset.trackId === id);
+    if (matched?.track) {
+      setLoadingSubtitle(matched.readyState !== 2);
+      matched.track.mode = "showing";
+      return;
+    }
+    const fallbackIndex = subtitles.findIndex((track) => track.id === id);
+    if (fallbackIndex >= 0 && textTracks[fallbackIndex]) {
+      textTracks[fallbackIndex].mode = "showing";
     }
   }
 
@@ -711,7 +760,9 @@ export function VideoAttachmentPreview({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={toolbarButtonClass} title={t("previews.subtitles")}>
-              {activeLabel ? (
+              {loadingSubtitle ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : activeLabel ? (
                 <Captions className="size-3.5" aria-hidden="true" />
               ) : (
                 <CaptionsOff className="size-3.5" aria-hidden="true" />
@@ -854,10 +905,17 @@ export function VideoAttachmentPreview({
         {subtitles.map((track) => (
           <track
             key={track.id}
+            data-track-id={track.id}
             kind="subtitles"
             src={track.src ?? undefined}
             srcLang={track.language ?? undefined}
             label={track.label}
+            onLoad={() => {
+              if (activeSubtitle === track.id) setLoadingSubtitle(false);
+            }}
+            onError={() => {
+              if (activeSubtitle === track.id) setLoadingSubtitle(false);
+            }}
           />
         ))}
         Your browser does not support video playback.
