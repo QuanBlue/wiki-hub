@@ -207,7 +207,7 @@ function PickerBody({
       {connections.length > 1 ? (
         <Select value={connectionId ?? ""} onValueChange={setConnectionId}>
           <SelectTrigger aria-label={t("nas.chooseConnection")} className="w-full sm:w-64">
-            <SelectValue />
+            <SelectValue>{connection?.name}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {connections.map((item) => (

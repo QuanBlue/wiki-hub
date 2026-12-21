@@ -136,7 +136,7 @@ export function NasWorkspace({
       <div
         role="tablist"
         aria-label={t("nas.pageTitle")}
-        className="border-border flex gap-1 overflow-x-auto border-b"
+        className="border-border flex flex-wrap gap-1 border-b"
       >
         {tabs.map((item) => {
           const Icon = item.icon;
@@ -474,7 +474,7 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
             }}
           >
             <SelectTrigger aria-label={t("nas.chooseConnection")} className="w-full">
-              <SelectValue />
+              <SelectValue>{connection?.name}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {active.map((item) => (

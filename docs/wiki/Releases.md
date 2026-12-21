@@ -15,7 +15,7 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 
 ## v0.3.13 (2026-12-21)
 
-- **Streamlined NAS Sharing & Inline Connection Modals**: Create and copy NAS share links in one click, add people/groups/chats from a compact row with collapsible expiry & note options, and add or manage NAS connections directly inside `/nas` without redirecting to account settings.
+- **Streamlined NAS Sharing & Inline Connection Modals**: Create and copy NAS share links in one click, add people/groups/chats from a compact row with collapsible expiry & note options, and add or manage NAS connections directly inside `/nas` without redirecting to account settings. Also fixes the NAS connection dropdown showing a raw UUID before opening and removes the stray vertical scrollbar on the NAS tab bar.
 - **MKV Video Playback & Faster NAS Previews**: Stream `.mkv`, `.avi`, `.ts`, and incompatible video codecs on the fly as browser-compatible fragmented MP4 via FFmpeg, preview your own files inline from *My NAS*, and speed up opening/seeking with smaller initial SMB chunks and windowed byte ranges.
 - **Search Ranking Fixes**: Avoid matching compound document codes as space names, require minimum query coverage for named-space boosting, and prioritize stronger attached-file matches.
 

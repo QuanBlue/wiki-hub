@@ -21,6 +21,25 @@ function useSelectContext(component: string) {
   return context;
 }
 
+function extractSelectLabels(
+  nodes: React.ReactNode,
+  out: Record<string, string> = {},
+): Record<string, string> {
+  React.Children.forEach(nodes, (child) => {
+    if (!React.isValidElement(child)) return;
+    const props = child.props as { value?: unknown; children?: React.ReactNode };
+    if (child.type === SelectItem && typeof props.value === "string" && props.value) {
+      const text = getChildrenText(props.children);
+      out[props.value] = text || props.value;
+      return;
+    }
+    if (props.children) {
+      extractSelectLabels(props.children, out);
+    }
+  });
+  return out;
+}
+
 export function Select({
   value: valueProp,
   defaultValue,
@@ -35,8 +54,14 @@ export function Select({
 }>) {
   const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue);
   const [open, setOpen] = React.useState(false);
-  const [labels, setLabels] = React.useState<Record<string, string>>({});
+  const [registeredLabels, setRegisteredLabels] = React.useState<Record<string, string>>({});
   const value = valueProp ?? uncontrolledValue;
+
+  const extractedLabels = React.useMemo(() => extractSelectLabels(children), [children]);
+  const labels = React.useMemo(
+    () => ({ ...extractedLabels, ...registeredLabels }),
+    [extractedLabels, registeredLabels],
+  );
 
   const changeValue = React.useCallback(
     (nextValue: string) => {
@@ -46,7 +71,9 @@ export function Select({
     [onValueChange],
   );
   const registerLabel = React.useCallback((itemValue: string, label: string) => {
-    setLabels((current) => (current[itemValue] === label ? current : { ...current, [itemValue]: label }));
+    setRegisteredLabels((current) =>
+      current[itemValue] === label ? current : { ...current, [itemValue]: label },
+    );
   }, []);
 
   return (

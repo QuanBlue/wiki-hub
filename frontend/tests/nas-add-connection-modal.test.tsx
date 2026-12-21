@@ -130,7 +130,7 @@ describe("Add NAS connection modal", () => {
     expect(await screen.findByLabelText(/^name$/i)).toBeInTheDocument();
   });
 
-  it("keeps Add NAS and Manage connections inline when a connection already exists", async () => {
+  it("keeps Add NAS and Manage connections inline and shows the connection name before opening the dropdown", async () => {
     vi.mocked(nasApi.connections).mockResolvedValue([CREATED_CONNECTION]);
     const user = userEvent.setup();
     render(<NasWorkspace initialTab="mine" />);
@@ -138,6 +138,10 @@ describe("Add NAS connection modal", () => {
     const addButton = await screen.findByRole("button", { name: /add nas connection/i });
     const manageButton = screen.getByRole("button", { name: /manage connections/i });
     expect(screen.queryByRole("link", { name: /manage connections/i })).not.toBeInTheDocument();
+
+    const connectionTrigger = screen.getByRole("button", { name: /^connection$/i });
+    expect(connectionTrigger).toHaveTextContent("Office NAS");
+    expect(connectionTrigger).not.toHaveTextContent("conn-1");
 
     await user.click(addButton);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();

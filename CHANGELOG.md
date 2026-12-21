@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster NAS File Opening & Video Seeking**: Reduced initial SMB read chunk size to 64 KB (256 KB subsequent), capped open-ended `Range: bytes=N-` responses to 4 MB windows on large files, and switched inline NAS media to `Cache-Control: private, no-cache`.
 
 ### Fixed
+- **Select Trigger Label & NAS Tab Scrollbar**: Extract `SelectItem` labels synchronously in `Select` so dropdowns (such as the NAS connection selector) display the item's human-readable name immediately instead of its raw UUID until opened, and remove the stray 1px vertical scrollbar on the `/nas` tab bar.
 - **Search Space & Attachment Ranking**: Skip compound document codes (e.g. `QT.VTS.X`) when detecting named spaces, require minimum query coverage before promoting a named space's pages, and weight attached-file matches higher when an attachment covers more of the query than page text.
 
 ## [0.3.12] - 2026-12-18
