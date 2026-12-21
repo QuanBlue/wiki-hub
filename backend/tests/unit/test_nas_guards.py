@@ -10,6 +10,7 @@ from app.modules.nas import client as nas_client
 from app.modules.nas.content import (
     content_disposition,
     is_previewable,
+    needs_browser_remux,
     response_type,
     security_headers,
 )
@@ -107,9 +108,15 @@ class TestContent:
         assert not is_previewable(name)
         assert response_type(name, inline=False) == "application/octet-stream"
 
-    @pytest.mark.parametrize("name", ["a.png", "a.pdf", "a.mp4", "a.mp3", "a.txt", "a.csv"])
+    @pytest.mark.parametrize("name", ["a.png", "a.pdf", "a.mp4", "a.mkv", "a.avi", "a.mp3", "a.txt", "a.csv"])
     def test_safe_types_preview(self, name: str) -> None:
         assert is_previewable(name)
+
+    def test_non_native_video_containers_request_remux(self) -> None:
+        for name in ("clip.mkv", "clip.avi", "clip.ts", "clip.wmv"):
+            assert needs_browser_remux(name)
+        for name in ("clip.mp4", "clip.webm", "clip.mov", "photo.jpg"):
+            assert not needs_browser_remux(name)
 
     def test_text_is_served_as_plain_text(self) -> None:
         assert response_type("data.json", inline=True) == "text/plain; charset=utf-8"

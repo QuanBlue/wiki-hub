@@ -49,8 +49,16 @@ const EMPTY_FORM: NasConnectionInput = {
   require_encryption: false,
 };
 
-/** Account › NAS connections: add, check, pause and remove the user's own NAS connections. */
-export function NasConnectionsPanel() {
+/** Account › NAS connections (and inline modal in `/nas`): add, check, pause and remove NAS connections. */
+export function NasConnectionsPanel({
+  embedded = false,
+  onConnectionsChange,
+  onSelectConnection,
+}: {
+  embedded?: boolean;
+  onConnectionsChange?: (connections: NasConnection[]) => void;
+  onSelectConnection?: (connectionId: string) => void;
+} = {}) {
   const { t, locale, apiErrorText } = useTranslation();
   const [status, setStatus] = useState<NasStatus | null>(null);
   const [connections, setConnections] = useState<NasConnection[]>([]);
@@ -66,13 +74,15 @@ export function NasConnectionsPanel() {
     try {
       const nextStatus = await nasApi.status();
       setStatus(nextStatus);
-      setConnections(nextStatus.enabled && nextStatus.can_use ? await nasApi.connections() : []);
+      const found = nextStatus.enabled && nextStatus.can_use ? await nasApi.connections() : [];
+      setConnections(found);
+      onConnectionsChange?.(found);
     } catch (err) {
       setError(apiErrorText(err, "nas.loadError"));
     } finally {
       setLoading(false);
     }
-  }, [apiErrorText]);
+  }, [apiErrorText, onConnectionsChange]);
 
   useEffect(() => {
     const id = window.setTimeout(() => void load(), 0);
@@ -82,9 +92,11 @@ export function NasConnectionsPanel() {
   function replace(updated: NasConnection) {
     setConnections((current) => {
       const exists = current.some((item) => item.id === updated.id);
-      return exists
+      const next = exists
         ? current.map((item) => (item.id === updated.id ? updated : item))
         : [...current, updated].sort((a, b) => a.name.localeCompare(b.name));
+      onConnectionsChange?.(next);
+      return next;
     });
   }
 
@@ -121,7 +133,11 @@ export function NasConnectionsPanel() {
     setDeletePending(true);
     try {
       await nasApi.deleteConnection(deleting.id);
-      setConnections((current) => current.filter((item) => item.id !== deleting.id));
+      setConnections((current) => {
+        const next = current.filter((item) => item.id !== deleting.id);
+        onConnectionsChange?.(next);
+        return next;
+      });
       toast.success(t("nas.connections.deleted"));
       setDeleting(null);
     } catch (err) {
@@ -134,21 +150,30 @@ export function NasConnectionsPanel() {
   const unusable = status && (!status.enabled || !status.can_use);
 
   return (
-    <section className="max-w-4xl">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight">{t("nas.connections.title")}</h2>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
-            {t("nas.connections.description")}
-          </p>
+    <section className={embedded ? "mt-4" : "max-w-4xl"}>
+      {!embedded ? (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold tracking-tight">{t("nas.connections.title")}</h2>
+            <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
+              {t("nas.connections.description")}
+            </p>
+          </div>
+          {!unusable && !loading ? (
+            <Button onClick={() => setEditing("new")}>
+              <Plus />
+              {t("nas.connections.add")}
+            </Button>
+          ) : null}
         </div>
-        {!unusable && !loading ? (
-          <Button onClick={() => setEditing("new")}>
+      ) : !unusable && !loading && connections.length > 0 ? (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setEditing("new")}>
             <Plus />
             {t("nas.connections.add")}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="text-muted-foreground mt-6 flex items-center gap-2 text-sm">
@@ -243,12 +268,24 @@ export function NasConnectionsPanel() {
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Button variant="secondary" size="sm" asChild>
-                      <Link href={`/nas?tab=mine&connection=${connection.id}`}>
+                    {onSelectConnection ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!connection.is_active}
+                        onClick={() => onSelectConnection(connection.id)}
+                      >
                         <FolderOpen />
                         {t("nas.connections.browse")}
-                      </Link>
-                    </Button>
+                      </Button>
+                    ) : (
+                      <Button variant="secondary" size="sm" asChild>
+                        <Link href={`/nas?tab=mine&connection=${connection.id}`}>
+                          <FolderOpen />
+                          {t("nas.connections.browse")}
+                        </Link>
+                      </Button>
+                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button

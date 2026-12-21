@@ -4,6 +4,8 @@ import {
   Building2,
   CalendarClock,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Globe,
   KeyRound,
@@ -12,6 +14,7 @@ import {
   MessagesSquare,
   MoreHorizontal,
   Search,
+  SlidersHorizontal,
   Trash2,
   Users,
   X,
@@ -40,7 +43,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PasswordInput } from "@/components/ui/password-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/lib/i18n/context";
 import { formatDate } from "@/lib/i18n/format";
@@ -76,9 +78,10 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * Share a NAS file or folder: with people, groups and group chats, by link
- * inside WikiHub or by public link, each with its own permission and expiry -
- * plus the list of everyone who already has access, to change or remove it.
+ * Streamlined NAS share dialog:
+ * 1. Quick-add people, groups or chats (with optional expiry/note collapsed by default).
+ * 2. One-click link sharing (creates & copies on first click, copies/edits thereafter).
+ * 3. Active access list with inline permission change and revocation.
  */
 export function NasShareDialog({
   target,
@@ -140,6 +143,7 @@ function ShareBody({
   const [permission, setPermission] = useState<NasPermission>("view");
   const [expiry, setExpiry] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  const [showOptions, setShowOptions] = useState(false);
   const [sending, setSending] = useState(false);
   const [stopOpen, setStopOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -212,6 +216,7 @@ function ShareBody({
       }
       setSelected([]);
       setMessage("");
+      setShowOptions(false);
     } catch (err) {
       toast.error(apiErrorText(err, "nas.dialog.error"));
     } finally {
@@ -234,206 +239,236 @@ function ShareBody({
     }
   }
 
-  const people = (access?.grants ?? []).filter(
+  const allGrants = access?.grants ?? [];
+  const people = allGrants.filter(
     (grant) => grant.kind !== "organization" && grant.kind !== "public",
   );
-  const links = (access?.grants ?? []).filter(
-    (grant) => grant.kind === "organization" || grant.kind === "public",
+  const orgLinks = allGrants.filter((grant) => grant.kind === "organization");
+  const publicLinks = allGrants.filter((grant) => grant.kind === "public");
+  const primaryOrgLink = orgLinks.find((grant) => !grant.is_expired) ?? orgLinks[0] ?? null;
+  const primaryPublicLink = publicLinks.find((grant) => !grant.is_expired) ?? publicLinks[0] ?? null;
+  const extraLinks = allGrants.filter(
+    (grant) =>
+      (grant.kind === "organization" && grant.id !== primaryOrgLink?.id) ||
+      (grant.kind === "public" && grant.id !== primaryPublicLink?.id),
   );
+
   const visibleCandidates = candidates.filter(
     (candidate) => !selected.some((item) => candidateKey(item) === candidateKey(candidate)),
   );
 
   return (
-    <div className="mt-4 space-y-6">
-      {/* Who to share with */}
-      <section aria-labelledby="nas-share-people" className="space-y-3">
+    <div className="mt-4 space-y-5">
+      {/* 1. Quick-add people, groups or chats */}
+      <section aria-labelledby="nas-share-people" className="space-y-2.5">
         <Label id="nas-share-people" htmlFor="nas-share-search">
           {t("nas.dialog.addPeople")}
         </Label>
-        <div className="relative">
-          <div className="border-border bg-surface hover:border-border-strong focus-within:ring-ring flex flex-wrap items-center gap-1.5 rounded-md border px-2 py-1.5 transition-colors duration-150 focus-within:ring-2">
-            <Search className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            {selected.map((item) => (
-              <span
-                key={candidateKey(item)}
-                className="bg-surface-sunken border-border inline-flex max-w-[14rem] items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs"
-              >
-                <span className="truncate">{item.name}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelected((current) =>
-                      current.filter((other) => candidateKey(other) !== candidateKey(item)),
-                    )
-                  }
-                  className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring flex size-4 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                  aria-label={`${t("nas.dialog.remove")}: ${item.name}`}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+          <div className="relative min-w-0 flex-1">
+            <div className="border-border bg-surface hover:border-border-strong focus-within:ring-ring flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border px-2 py-1 transition-colors duration-150 focus-within:ring-2">
+              <Search className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              {selected.map((item) => (
+                <span
+                  key={candidateKey(item)}
+                  className="bg-surface-sunken border-border inline-flex max-w-[12rem] items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs"
                 >
-                  <X className="size-3" aria-hidden />
-                </button>
-              </span>
-            ))}
-            <input
-              ref={searchRef}
-              id="nas-share-search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setSearchOpen(true);
-              }}
-              onFocus={() => setSearchOpen(true)}
-              onBlur={() => window.setTimeout(() => setSearchOpen(false), 150)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && searchOpen) {
-                  event.stopPropagation();
-                  setSearchOpen(false);
-                } else if (event.key === "Enter") {
-                  event.preventDefault();
-                  if (visibleCandidates[0]) pick(visibleCandidates[0]);
-                } else if (event.key === "Backspace" && !query && selected.length > 0) {
-                  setSelected((current) => current.slice(0, -1));
-                }
-              }}
-              placeholder={selected.length === 0 ? t("nas.dialog.searchPlaceholder") : ""}
-              className="min-w-[8rem] flex-1 bg-transparent py-0.5 text-sm outline-none"
-              autoComplete="off"
-              role="combobox"
-              aria-expanded={searchOpen}
-              aria-controls="nas-share-candidates"
-              aria-autocomplete="list"
-            />
-          </div>
-          {searchOpen ? (
-            <ul
-              id="nas-share-candidates"
-              role="listbox"
-              className="border-border bg-surface-raised absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border p-1 shadow-lg"
-            >
-              {searching && visibleCandidates.length === 0 ? (
-                <li className="text-muted-foreground flex items-center gap-2 px-2.5 py-2 text-sm">
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                  {t("nas.loading")}
-                </li>
-              ) : visibleCandidates.length === 0 ? (
-                <li className="text-muted-foreground px-2.5 py-2 text-sm">{t("nas.dialog.noMatches")}</li>
-              ) : (
-                visibleCandidates.map((candidate) => (
-                  <li key={candidateKey(candidate)} role="option" aria-selected={false}>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => pick(candidate)}
-                      className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <PrincipalAvatar
-                        kind={candidate.kind}
-                        name={candidate.name}
-                        avatarUrl={candidate.avatar_url}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{candidate.name}</span>
-                        <span className="text-muted-foreground block truncate text-xs">
-                          {candidate.kind === "user"
-                            ? candidate.detail
-                            : candidate.kind === "group"
-                              ? t("nas.dialog.kindGroup", { count: candidate.detail || "0" })
-                              : t("nas.dialog.kindConversation")}
-                        </span>
-                      </span>
-                    </button>
+                  <span className="truncate">{item.name}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelected((current) =>
+                        current.filter((other) => candidateKey(other) !== candidateKey(item)),
+                      )
+                    }
+                    className="text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring flex size-4 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    aria-label={`${t("nas.dialog.remove")}: ${item.name}`}
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </span>
+              ))}
+              <input
+                ref={searchRef}
+                id="nas-share-search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setSearchOpen(true);
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => window.setTimeout(() => setSearchOpen(false), 150)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && searchOpen) {
+                    event.stopPropagation();
+                    setSearchOpen(false);
+                  } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (visibleCandidates[0]) pick(visibleCandidates[0]);
+                  } else if (event.key === "Backspace" && !query && selected.length > 0) {
+                    setSelected((current) => current.slice(0, -1));
+                  }
+                }}
+                placeholder={selected.length === 0 ? t("nas.dialog.searchPlaceholder") : ""}
+                className="min-w-[6rem] flex-1 bg-transparent py-0.5 text-sm outline-none"
+                autoComplete="off"
+                role="combobox"
+                aria-expanded={searchOpen}
+                aria-controls="nas-share-candidates"
+                aria-autocomplete="list"
+              />
+            </div>
+            {searchOpen ? (
+              <ul
+                id="nas-share-candidates"
+                role="listbox"
+                className="border-border bg-surface-raised absolute inset-x-0 top-full z-10 mt-1 max-h-60 overflow-y-auto rounded-md border p-1 shadow-lg"
+              >
+                {searching && visibleCandidates.length === 0 ? (
+                  <li className="text-muted-foreground flex items-center gap-2 px-2.5 py-2 text-sm">
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                    {t("nas.loading")}
                   </li>
-                ))
-              )}
-            </ul>
-          ) : null}
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>{t("nas.dialog.permission")}</Label>
-            <NasPermissionSelect value={permission} onChange={setPermission} className="w-full" />
-            <p className="text-muted-foreground text-xs">
-              {permission === "view" ? t("nas.permViewHint") : t("nas.permDownloadHint")}
-            </p>
+                ) : visibleCandidates.length === 0 ? (
+                  <li className="text-muted-foreground px-2.5 py-2 text-sm">
+                    {t("nas.dialog.noMatches")}
+                  </li>
+                ) : (
+                  visibleCandidates.map((candidate) => (
+                    <li key={candidateKey(candidate)} role="option" aria-selected={false}>
+                      <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => pick(candidate)}
+                        className="hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <PrincipalAvatar
+                          kind={candidate.kind}
+                          name={candidate.name}
+                          avatarUrl={candidate.avatar_url}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{candidate.name}</span>
+                          <span className="text-muted-foreground block truncate text-xs">
+                            {candidate.kind === "user"
+                              ? candidate.detail
+                              : candidate.kind === "group"
+                                ? t("nas.dialog.kindGroup", { count: candidate.detail || "0" })
+                                : t("nas.dialog.kindConversation")}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            ) : null}
           </div>
-          <div className="space-y-1.5">
-            <Label>{t("nas.dialog.expiry")}</Label>
-            <NasExpirySelect value={expiry} onChange={setExpiry} className="w-full" />
-          </div>
-        </div>
 
-        {selected.length > 0 ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="nas-share-message">{t("nas.dialog.message")}</Label>
-            <Textarea
-              id="nas-share-message"
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder={t("nas.dialog.messagePlaceholder")}
-              maxLength={2000}
-              rows={2}
+          <div className="flex shrink-0 items-center gap-2">
+            <NasPermissionSelect
+              value={permission}
+              onChange={setPermission}
+              compact
+              className="h-9 w-28 text-xs"
             />
+            <Button onClick={() => void share()} disabled={sending || selected.length === 0}>
+              {sending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              {sending ? t("nas.dialog.sending") : t("nas.dialog.send")}
+            </Button>
           </div>
-        ) : null}
+        </div>
 
-        <div className="flex justify-end">
-          <Button onClick={() => void share()} disabled={sending || selected.length === 0}>
-            {sending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            {sending ? t("nas.dialog.sending") : t("nas.dialog.send")}
-          </Button>
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowOptions((value) => !value)}
+            aria-expanded={showOptions}
+            className="text-muted-foreground hover:text-foreground hover:bg-surface-hover focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden />
+            {t("nas.dialog.moreOptions")}
+            {showOptions ? (
+              <ChevronUp className="size-3.5" aria-hidden />
+            ) : (
+              <ChevronDown className="size-3.5" aria-hidden />
+            )}
+          </button>
+          {showOptions ? (
+            <div className="border-border bg-surface-sunken/50 mt-2 space-y-3 rounded-md border p-3">
+              <div className="space-y-1.5">
+                <Label>{t("nas.dialog.expiry")}</Label>
+                <NasExpirySelect value={expiry} onChange={setExpiry} className="w-full sm:w-52" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="nas-share-message">{t("nas.dialog.message")}</Label>
+                <Textarea
+                  id="nas-share-message"
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  placeholder={t("nas.dialog.messagePlaceholder")}
+                  maxLength={2000}
+                  rows={2}
+                />
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
 
-      {/* Links */}
+      {/* 2. One-click link sharing */}
       <section aria-labelledby="nas-share-links" className="space-y-2">
         <h3 id="nas-share-links" className="text-sm font-semibold">
           {t("nas.dialog.links")}
         </h3>
-        <LinkCreator
-          kind="organization"
-          target={target}
-          enabled={status.organization_links_enabled}
-          maxDays={null}
-          onCreated={update}
-        />
-        <LinkCreator
-          kind="public"
-          target={target}
-          enabled={status.public_links_enabled}
-          maxDays={status.max_public_link_days}
-          onCreated={update}
-        />
+        <div className="border-border divide-border divide-y rounded-md border">
+          <QuickLinkRow
+            kind="organization"
+            target={target}
+            grant={primaryOrgLink}
+            enabled={status.organization_links_enabled}
+            maxDays={null}
+            onChanged={update}
+          />
+          <QuickLinkRow
+            kind="public"
+            target={target}
+            grant={primaryPublicLink}
+            enabled={status.public_links_enabled}
+            maxDays={status.max_public_link_days}
+            onChanged={update}
+          />
+        </div>
       </section>
 
-      {/* Who has access */}
-      <section aria-labelledby="nas-share-access" className="space-y-2">
-        <h3 id="nas-share-access" className="text-sm font-semibold">
-          {t("nas.dialog.access")}
-        </h3>
-        {loading ? (
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-            {t("nas.loading")}
-          </p>
-        ) : !access || access.grants.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("nas.dialog.noAccess")}</p>
-        ) : (
-          <ul className="border-border divide-border divide-y rounded-md border">
-            {[...people, ...links].map((grant) => (
-              <GrantRow
-                key={grant.id}
-                grant={grant}
-                maxPublicDays={status.max_public_link_days}
-                onChanged={update}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* 3. People & extra links with access */}
+      {(loading || people.length > 0 || extraLinks.length > 0) ? (
+        <section aria-labelledby="nas-share-access" className="space-y-2">
+          <h3 id="nas-share-access" className="text-sm font-semibold">
+            {t("nas.dialog.access")}
+          </h3>
+          {loading ? (
+            <p className="text-muted-foreground flex items-center gap-2 text-sm">
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+              {t("nas.loading")}
+            </p>
+          ) : (
+            <ul className="border-border divide-border divide-y rounded-md border">
+              {[...people, ...extraLinks].map((grant) => (
+                <GrantRow
+                  key={grant.id}
+                  grant={grant}
+                  maxPublicDays={status.max_public_link_days}
+                  onChanged={update}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <DialogFooter className="justify-between">
-        {access && access.grants.length > 0 ? (
+        {access && allGrants.length > 0 ? (
           <Button variant="ghost" className="text-danger" onClick={() => setStopOpen(true)}>
             {t("nas.dialog.stopSharing")}
           </Button>
@@ -482,49 +517,59 @@ function PrincipalAvatar({
   );
 }
 
-function LinkCreator({
+/**
+ * One-click link row:
+ * - When no link exists yet: clicking "Copy link" creates it with sensible
+ *   defaults and copies the URL immediately.
+ * - Once active: shows Copy link, inline Permission select, and a `...` menu
+ *   for expiry, password (public), or turning the link off.
+ */
+function QuickLinkRow({
   kind,
   target,
+  grant,
   enabled,
   maxDays,
-  onCreated,
+  onChanged,
 }: {
   kind: NasLinkKind;
   target: NasShareTarget;
+  grant: NasGrant | null;
   enabled: boolean;
   maxDays: number | null;
-  onCreated: (access: NasItemAccess) => void;
+  onChanged: (access: NasItemAccess | null) => void;
 }) {
-  const { t, apiErrorText } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const [permission, setPermission] = useState<NasPermission>("view");
-  const [expiry, setExpiry] = useState<number | null>(kind === "public" ? defaultExpiry(maxDays) : null);
-  const [password, setPassword] = useState("");
+  const { t, locale, apiErrorText } = useTranslation();
   const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [password, setPassword] = useState("");
   const Icon = kind === "public" ? Globe : Building2;
   const title = kind === "public" ? t("nas.dialog.publicLink") : t("nas.dialog.orgLink");
   const hint = kind === "public" ? t("nas.dialog.publicLinkHint") : t("nas.dialog.orgLinkHint");
 
-  async function create() {
+  async function createAndCopy() {
     setPending(true);
     try {
       const access = await nasApi.createLink({
         connection_id: target.connectionId,
         path: target.path,
         kind,
-        permission,
-        expires_in_days: expiry,
-        password: kind === "public" && password ? password : undefined,
+        permission: "view",
+        expires_in_days: kind === "public" ? defaultExpiry(maxDays) : null,
       });
-      onCreated(access);
+      onChanged(access);
       const newest = access.grants
-        .filter((grant) => grant.kind === kind)
+        .filter((item) => item.kind === kind)
         .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
       const url = newest ? nasLinkUrl(newest) : null;
-      if (url && (await copyText(url))) toast.success(t("nas.dialog.linkCreated"));
-      else toast.success(t("nas.dialog.createLink"));
-      setExpanded(false);
-      setPassword("");
+      if (url && (await copyText(url))) {
+        setCopied(true);
+        toast.success(t("nas.dialog.linkCreated"));
+        window.setTimeout(() => setCopied(false), 1500);
+      } else {
+        toast.success(t("nas.dialog.createLink"));
+      }
     } catch (err) {
       toast.error(apiErrorText(err, "nas.dialog.error"));
     } finally {
@@ -532,70 +577,232 @@ function LinkCreator({
     }
   }
 
+  async function copyExisting() {
+    if (!grant) return;
+    const url = nasLinkUrl(grant);
+    if (url && (await copyText(url))) {
+      setCopied(true);
+      toast.success(t("nas.dialog.copied"));
+      window.setTimeout(() => setCopied(false), 1500);
+    }
+  }
+
+  async function change(body: Parameters<typeof nasApi.updateGrant>[1]) {
+    if (!grant) return false;
+    setPending(true);
+    try {
+      onChanged(await nasApi.updateGrant(grant.id, body));
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, "nas.dialog.updateError"));
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function revoke() {
+    if (!grant) return;
+    setPending(true);
+    try {
+      onChanged(await nasApi.revokeGrant(grant.id));
+      toast.success(t("nas.dialog.removed"));
+    } catch (err) {
+      toast.error(apiErrorText(err, "nas.dialog.updateError"));
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
-    <div className="border-border rounded-md border">
-      <div className="flex items-center gap-3 p-3">
+    <div className="p-3">
+      <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden
-          className="bg-surface-sunken text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full"
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-full",
+            grant && !grant.is_expired
+              ? "bg-primary-subtle text-primary"
+              : "bg-surface-sunken text-muted-foreground",
+          )}
         >
           <Icon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{title}</p>
-          <p className="text-muted-foreground text-xs">{enabled ? hint : t("nas.dialog.linksDisabled")}</p>
+          {grant ? (
+            <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              {grant.is_expired ? (
+                <Badge variant="danger" className="py-0">
+                  {t("nas.dialog.expired")}
+                </Badge>
+              ) : grant.expires_at ? (
+                <span className="inline-flex items-center gap-1">
+                  <CalendarClock className="size-3" aria-hidden />
+                  {t("nas.expires", { date: formatDate(grant.expires_at, locale) })}
+                </span>
+              ) : (
+                <span>{t("nas.noExpiry")}</span>
+              )}
+              {grant.has_password ? (
+                <span className="inline-flex items-center gap-1">
+                  <KeyRound className="size-3" aria-hidden />
+                  {t("nas.dialog.passwordSet")}
+                </span>
+              ) : null}
+              {grant.view_count > 0 ? (
+                <span>{t("nas.dialog.views", { count: grant.view_count })}</span>
+              ) : null}
+            </p>
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              {enabled ? hint : t("nas.dialog.linksDisabled")}
+            </p>
+          )}
         </div>
-        {enabled ? (
+
+        {grant ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void copyExisting()}
+              disabled={pending}
+            >
+              {copied ? <Check className="text-success" /> : <Copy />}
+              {t("nas.dialog.copyLink")}
+            </Button>
+            <NasPermissionSelect
+              value={grant.permission}
+              onChange={(next) => void change({ permission: next })}
+              disabled={pending}
+              compact
+              className="h-8 w-auto min-w-[6.5rem] text-xs"
+            />
+            <GrantOverflowMenu
+              grant={grant}
+              maxDays={maxDays}
+              pending={pending}
+              onChange={change}
+              onRevoke={revoke}
+              onOpenPassword={() => setPasswordOpen(true)}
+            />
+          </div>
+        ) : enabled ? (
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setExpanded((value) => !value)}
-            aria-expanded={expanded}
+            onClick={() => void createAndCopy()}
+            disabled={pending}
           >
-            <Link2 />
-            {t("nas.dialog.createLink")}
+            {pending ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : copied ? (
+              <Check className="text-success" aria-hidden />
+            ) : (
+              <Link2 aria-hidden />
+            )}
+            {t("nas.dialog.copyLink")}
           </Button>
         ) : null}
       </div>
-      {enabled && expanded ? (
-        <div className="border-border bg-surface-sunken/50 space-y-3 border-t p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>{t("nas.dialog.permission")}</Label>
-              <NasPermissionSelect value={permission} onChange={setPermission} className="w-full" />
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t("nas.dialog.expiry")}</Label>
-              <NasExpirySelect value={expiry} onChange={setExpiry} maxDays={maxDays} className="w-full" />
-              {kind === "public" && maxDays !== null ? (
-                <p className="text-muted-foreground text-xs">{t("nas.dialog.maxDays", { days: maxDays })}</p>
-              ) : null}
-            </div>
-          </div>
-          {kind === "public" ? (
-            <div className="space-y-1.5">
-              <Label htmlFor={`nas-link-password-${kind}`}>{t("nas.dialog.linkPassword")}</Label>
-              <PasswordInput
-                id={`nas-link-password-${kind}`}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="new-password"
-                maxLength={256}
-              />
-            </div>
-          ) : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setExpanded(false)} disabled={pending}>
-              {t("common.cancel")}
-            </Button>
-            <Button size="sm" onClick={() => void create()} disabled={pending}>
-              {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              {t("nas.dialog.createLink")}
-            </Button>
-          </div>
-        </div>
+
+      {passwordOpen && grant ? (
+        <form
+          className="mt-3 flex items-center gap-2 pl-11"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!password) return;
+            void change({ password }).then((ok) => {
+              if (ok) {
+                setPassword("");
+                setPasswordOpen(false);
+              }
+            });
+          }}
+        >
+          <Input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder={t("nas.dialog.linkPassword")}
+            aria-label={t("nas.dialog.linkPassword")}
+            autoComplete="new-password"
+            className="h-8 flex-1"
+            maxLength={256}
+            autoFocus
+          />
+          <Button type="button" size="sm" variant="ghost" onClick={() => setPasswordOpen(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" size="sm" disabled={!password || pending}>
+            {t("common.save")}
+          </Button>
+        </form>
       ) : null}
     </div>
+  );
+}
+
+function GrantOverflowMenu({
+  grant,
+  maxDays,
+  pending,
+  onChange,
+  onRevoke,
+  onOpenPassword,
+}: {
+  grant: NasGrant;
+  maxDays: number | null;
+  pending: boolean;
+  onChange: (body: Parameters<typeof nasApi.updateGrant>[1]) => Promise<boolean>;
+  onRevoke: () => Promise<void>;
+  onOpenPassword: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={t("nas.moreActions")} disabled={pending}>
+          {pending ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[13rem]">
+        <DropdownMenuLabel>{t("nas.dialog.expiry")}</DropdownMenuLabel>
+        {maxDays === null ? (
+          <DropdownMenuItem onSelect={() => void onChange({ clear_expiration: true })}>
+            <CalendarClock aria-hidden />
+            {t("nas.dialog.expiryNever")}
+          </DropdownMenuItem>
+        ) : null}
+        {NAS_EXPIRY_CHOICES.filter((days) => maxDays === null || days <= maxDays).map((days) => (
+          <DropdownMenuItem key={days} onSelect={() => void onChange({ expires_in_days: days })}>
+            <CalendarClock aria-hidden />
+            {t("nas.dialog.expiryDays", { days })}
+          </DropdownMenuItem>
+        ))}
+        {grant.kind === "public" ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onOpenPassword}>
+              <KeyRound aria-hidden />
+              {t("nas.dialog.changePassword")}
+            </DropdownMenuItem>
+            {grant.has_password ? (
+              <DropdownMenuItem onSelect={() => void onChange({ clear_password: true })}>
+                <KeyRound aria-hidden />
+                {t("nas.dialog.clearPassword")}
+              </DropdownMenuItem>
+            ) : null}
+          </>
+        ) : null}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem destructive onSelect={() => void onRevoke()}>
+          <Trash2 aria-hidden />
+          {t("nas.dialog.remove")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -710,50 +917,16 @@ function GrantRow({
           onChange={(next) => void change({ permission: next })}
           disabled={pending}
           compact
-          className="h-8 w-auto min-w-[7rem] text-xs"
+          className="h-8 w-auto min-w-[6.5rem] text-xs"
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={t("nas.moreActions")} disabled={pending}>
-              {pending ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[13rem]">
-            <DropdownMenuLabel>{t("nas.dialog.expiry")}</DropdownMenuLabel>
-            {maxDays === null ? (
-              <DropdownMenuItem onSelect={() => void change({ clear_expiration: true })}>
-                <CalendarClock aria-hidden />
-                {t("nas.dialog.expiryNever")}
-              </DropdownMenuItem>
-            ) : null}
-            {NAS_EXPIRY_CHOICES.filter((days) => maxDays === null || days <= maxDays).map((days) => (
-              <DropdownMenuItem key={days} onSelect={() => void change({ expires_in_days: days })}>
-                <CalendarClock aria-hidden />
-                {t("nas.dialog.expiryDays", { days })}
-              </DropdownMenuItem>
-            ))}
-            {grant.kind === "public" ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>
-                  <KeyRound aria-hidden />
-                  {t("nas.dialog.changePassword")}
-                </DropdownMenuItem>
-                {grant.has_password ? (
-                  <DropdownMenuItem onSelect={() => void change({ clear_password: true })}>
-                    <KeyRound aria-hidden />
-                    {t("nas.dialog.clearPassword")}
-                  </DropdownMenuItem>
-                ) : null}
-              </>
-            ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem destructive onSelect={() => void revoke()}>
-              <Trash2 aria-hidden />
-              {t("nas.dialog.remove")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <GrantOverflowMenu
+          grant={grant}
+          maxDays={maxDays}
+          pending={pending}
+          onChange={change}
+          onRevoke={revoke}
+          onOpenPassword={() => setPasswordOpen(true)}
+        />
       </div>
       {passwordOpen ? (
         <form

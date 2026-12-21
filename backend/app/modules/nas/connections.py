@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError, ValidationError
 from app.models.nas import NasConnection, NasSharedItem, NasShareGrant
 from app.models.user import User
-from app.modules.nas.client import NasError, NasTarget, get_backend
-from app.modules.nas.content import guess_content_type
+from app.modules.nas.client import NasEntry, NasError, NasTarget, get_backend
+from app.modules.nas.content import guess_content_type, is_previewable
 from app.modules.nas.crypto import CredentialUnreadableError, decrypt_password, encrypt_password
 from app.modules.nas.hosts import resolve_allowed, validate_host
 from app.modules.nas.paths import normalize, validate_share_name
@@ -320,3 +320,22 @@ class NasConnectionService:
             ],
             truncated=listing.truncated,
         )
+
+    async def open_content(
+        self, connection_id: uuid.UUID, path: str | None, *, download: bool
+    ) -> tuple[NasTarget, NasEntry, bool]:
+        """Stream a file directly from the owner's own NAS connection."""
+        await self.settings.require_use(self.user)
+        connection = await self.get_owned(connection_id)
+        if not connection.is_active:
+            raise BadRequestError("This NAS connection is paused.", code="nas_connection_paused")
+        relative = normalize(path)
+        target = await target_for(self.session, connection)
+        try:
+            entry = await get_backend().stat(target, relative)
+        except NasError as exc:
+            raise nas_error(exc) from exc
+        if entry.is_dir:
+            raise BadRequestError("That item is a folder, not a file.", code="nas_is_a_directory")
+        inline = not download and is_previewable(entry.name)
+        return target, entry, inline

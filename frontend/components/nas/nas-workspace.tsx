@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  Check,
   ChevronRight,
+  Copy,
   HardDrive,
   Inbox,
   Loader2,
@@ -13,17 +15,18 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { NasItemIcon } from "@/components/nas/nas-common";
-import { NasConnectionDialog } from "@/components/nas/nas-connections-panel";
+import { NasConnectionDialog, NasConnectionsPanel } from "@/components/nas/nas-connections-panel";
 import { NasListingTable } from "@/components/nas/nas-listing-table";
+import { NasFilePreview } from "@/components/nas/nas-preview";
 import { NasShareDialog, type NasShareTarget } from "@/components/nas/nas-share-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -36,8 +39,11 @@ import { useTranslation } from "@/lib/i18n/context";
 import { formatDate } from "@/lib/i18n/format";
 import {
   nasApi,
+  nasConnectionContentUrl,
   nasCrumbs,
+  nasLinkUrl,
   type NasConnection,
+  type NasEntry,
   type NasItemAccess,
   type NasListing,
   type NasSharedWithMe,
@@ -309,7 +315,6 @@ function SharedWithMe() {
 
 function MyNas({ status, initialConnection }: { status: NasStatus; initialConnection?: string }) {
   const { t, apiErrorText } = useTranslation();
-  const router = useRouter();
   const [connections, setConnections] = useState<NasConnection[] | null>(null);
   const [connectionId, setConnectionId] = useState<string | null>(initialConnection ?? null);
   const [path, setPath] = useState("");
@@ -317,7 +322,9 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<NasShareTarget | null>(null);
+  const [previewEntry, setPreviewEntry] = useState<NasEntry | null>(null);
   const [addingConnection, setAddingConnection] = useState(false);
+  const [managingConnections, setManagingConnections] = useState(false);
 
   const loadConnections = useCallback(async () => {
     setError(null);
@@ -362,9 +369,68 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
     return () => window.clearTimeout(id);
   }, [browse, connectionId]);
 
+  const handleConnectionSaved = useCallback(
+    (saved: NasConnection) => {
+      setConnections((current) => {
+        const base = current ?? [];
+        const exists = base.some((item) => item.id === saved.id);
+        return exists
+          ? base.map((item) => (item.id === saved.id ? saved : item))
+          : [...base, saved].sort((a, b) => a.name.localeCompare(b.name));
+      });
+      if (saved.is_active) {
+        setConnectionId(saved.id);
+        setPath("");
+        setListing(null);
+      }
+      setAddingConnection(false);
+      toast.success(t("nas.connections.saved"));
+    },
+    [t],
+  );
+
+  const handleConnectionsChange = useCallback((next: NasConnection[]) => {
+    setConnections(next);
+    setConnectionId((current) =>
+      next.some((item) => item.id === current && item.is_active)
+        ? current
+        : (next.find((item) => item.is_active)?.id ?? null),
+    );
+  }, []);
+
   if (connections === null) return error ? <ErrorRow message={error} onRetry={() => void loadConnections()} /> : <LoadingRow />;
 
   const active = connections.filter((item) => item.is_active);
+  const connectionDialogs = (
+    <>
+      <NasConnectionDialog
+        connection={addingConnection ? "new" : null}
+        onOpenChange={(open) => !open && setAddingConnection(false)}
+        onSaved={handleConnectionSaved}
+      />
+      <Dialog open={managingConnections} onOpenChange={setManagingConnections}>
+        {managingConnections ? (
+          <DialogContent
+            className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto"
+            title={t("nas.connections.title")}
+            description={t("nas.connections.description")}
+          >
+            <NasConnectionsPanel
+              embedded
+              onConnectionsChange={handleConnectionsChange}
+              onSelectConnection={(id) => {
+                setConnectionId(id);
+                setPath("");
+                setListing(null);
+                setManagingConnections(false);
+              }}
+            />
+          </DialogContent>
+        ) : null}
+      </Dialog>
+    </>
+  );
+
   if (active.length === 0) {
     return (
       <>
@@ -373,32 +439,21 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
           title={t("nas.noConnectionsTitle")}
           hint={!status.has_allowed_hosts ? t("nas.noHostsHint") : t("nas.noConnectionsHint")}
           action={
-            <Button onClick={() => setAddingConnection(true)}>
-              <Plus />
-              {t("nas.addConnection")}
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button onClick={() => setAddingConnection(true)}>
+                <Plus />
+                {t("nas.addConnection")}
+              </Button>
+              {connections.length > 0 ? (
+                <Button variant="secondary" onClick={() => setManagingConnections(true)}>
+                  <Settings2 />
+                  {t("nas.manageConnections")}
+                </Button>
+              ) : null}
+            </div>
           }
         />
-        <NasConnectionDialog
-          connection={addingConnection ? "new" : null}
-          onOpenChange={(open) => !open && setAddingConnection(false)}
-          onSaved={(saved) => {
-            setConnections((current) => {
-              const base = current ?? [];
-              const exists = base.some((item) => item.id === saved.id);
-              return exists
-                ? base.map((item) => (item.id === saved.id ? saved : item))
-                : [...base, saved].sort((a, b) => a.name.localeCompare(b.name));
-            });
-            if (saved.is_active) {
-              setConnectionId(saved.id);
-              setPath("");
-              setListing(null);
-            }
-            setAddingConnection(false);
-            toast.success(t("nas.connections.saved"));
-          }}
-        />
+        {connectionDialogs}
       </>
     );
   }
@@ -441,11 +496,13 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
           <RefreshCw className={cn(loading && "motion-safe:animate-spin")} />
         </Button>
         <span className="flex-1" />
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/account?tab=nas">
-            <Settings2 />
-            {t("nas.manageConnections")}
-          </Link>
+        <Button variant="secondary" size="sm" onClick={() => setAddingConnection(true)}>
+          <Plus />
+          {t("nas.addConnection")}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setManagingConnections(true)}>
+          <Settings2 />
+          {t("nas.manageConnections")}
         </Button>
       </div>
 
@@ -481,21 +538,13 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
           onOpenFolder={(entryPath) => void browse(entryPath)}
           onOpenFile={(entryPath) => {
             const entry = listing.entries.find((item) => item.path === entryPath);
-            if (entry?.shared_item_id) router.push(`/nas/shared/${entry.shared_item_id}`);
-            else if (entry && connectionId)
-              setShareTarget({
-                connectionId,
-                path: entry.path,
-                name: entry.name,
-                isDir: false,
-                contentType: entry.content_type,
-              });
+            if (entry) setPreviewEntry(entry);
           }}
           actions={(entry) => (
             <Button
               variant="ghost"
               size="sm"
-              className="opacity-80 group-hover:opacity-100"
+              className="opacity-85 group-hover:opacity-100"
               onClick={() =>
                 connectionId &&
                 setShareTarget({
@@ -514,6 +563,46 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
           )}
         />
       ) : null}
+
+      <Dialog open={previewEntry !== null} onOpenChange={(open) => !open && setPreviewEntry(null)}>
+        {previewEntry && connectionId ? (
+          <DialogContent
+            className="max-h-[calc(100dvh-2rem)] max-w-4xl overflow-y-auto"
+            title={previewEntry.name}
+          >
+            <div className="mt-3 space-y-3">
+              <div className="flex justify-end">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const current = previewEntry;
+                    setPreviewEntry(null);
+                    setShareTarget({
+                      connectionId,
+                      path: current.path,
+                      name: current.name,
+                      isDir: false,
+                      contentType: current.content_type,
+                    });
+                  }}
+                >
+                  <Share2 />
+                  {t("nas.share")}
+                </Button>
+              </div>
+              <NasFilePreview
+                name={previewEntry.name}
+                size={previewEntry.size}
+                contentType={previewEntry.content_type}
+                permission="download"
+                contentUrl={nasConnectionContentUrl(connectionId, previewEntry.path)}
+                downloadUrl={nasConnectionContentUrl(connectionId, previewEntry.path, { download: true })}
+              />
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
 
       <NasShareDialog
         open={shareTarget !== null}
@@ -536,6 +625,8 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
           );
         }}
       />
+
+      {connectionDialogs}
     </div>
   );
 }
@@ -545,6 +636,7 @@ function SharedByMe({ status }: { status: NasStatus }) {
   const [items, setItems] = useState<NasItemAccess[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<NasShareTarget | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -559,6 +651,22 @@ function SharedByMe({ status }: { status: NasStatus }) {
     const id = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(id);
   }, [load]);
+
+  async function copyItemLink(item: NasItemAccess) {
+    const linkGrant = item.grants.find(
+      (grant) => (grant.kind === "public" || grant.kind === "organization") && !grant.is_expired,
+    );
+    const url = linkGrant ? nasLinkUrl(linkGrant) : null;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(item.id);
+      toast.success(t("nas.dialog.copied"));
+      window.setTimeout(() => setCopiedId((cur) => (cur === item.id ? null : cur)), 1500);
+    } catch {
+      toast.error(t("nas.dialog.error"));
+    }
+  }
 
   if (error) return <ErrorRow message={error} onRetry={() => void load()} />;
   if (!items) return <LoadingRow />;
@@ -583,6 +691,9 @@ function SharedByMe({ status }: { status: NasStatus }) {
                 ? t("nas.dialog.orgLink")
                 : (grant.principal?.name ?? "—"),
           );
+          const hasActiveLink = item.grants.some(
+            (grant) => (grant.kind === "public" || grant.kind === "organization") && !grant.is_expired,
+          );
           return (
             <li
               key={item.id}
@@ -604,22 +715,35 @@ function SharedByMe({ status }: { status: NasStatus }) {
                   {names.length > 3 ? ` +${names.length - 3}` : ""}
                 </p>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  setShareTarget({
-                    connectionId: item.connection_id,
-                    path: item.path,
-                    name: item.name,
-                    isDir: item.is_dir,
-                    contentType: item.content_type,
-                  })
-                }
-              >
-                <Share2 />
-                <span className="hidden sm:inline">{t("nas.viewer.manageAccess")}</span>
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {hasActiveLink ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => void copyItemLink(item)}
+                    aria-label={t("nas.dialog.copyLink")}
+                    title={t("nas.dialog.copyLink")}
+                  >
+                    {copiedId === item.id ? <Check className="text-success" /> : <Copy />}
+                  </Button>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setShareTarget({
+                      connectionId: item.connection_id,
+                      path: item.path,
+                      name: item.name,
+                      isDir: item.is_dir,
+                      contentType: item.content_type,
+                    })
+                  }
+                >
+                  <Share2 />
+                  <span className="hidden sm:inline">{t("nas.viewer.manageAccess")}</span>
+                </Button>
+              </div>
             </li>
           );
         })}

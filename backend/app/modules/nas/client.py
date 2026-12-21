@@ -32,7 +32,9 @@ from app.modules.nas.paths import is_hidden, join, name_of, unc_path
 
 logger = get_logger(__name__)
 
-CHUNK_SIZE = 1024 * 1024
+#: First read is small so HTTP headers and video range probes return fast.
+FIRST_CHUNK_SIZE = 64 * 1024
+CHUNK_SIZE = 256 * 1024
 #: Close pooled SMB connections nobody has used for this long.
 _IDLE_SECONDS = 600
 #: A folder with more entries than this is cut off (and says so).
@@ -381,9 +383,12 @@ class SmbBackend:
     ) -> AsyncIterator[bytes]:
         handle = await asyncio.to_thread(self._open_sync, target, path, start)
         remaining = None if end is None else end - start + 1
+        first_read = True
         try:
             while remaining is None or remaining > 0:
-                size = CHUNK_SIZE if remaining is None else min(CHUNK_SIZE, remaining)
+                target_size = FIRST_CHUNK_SIZE if first_read else CHUNK_SIZE
+                first_read = False
+                size = target_size if remaining is None else min(target_size, remaining)
                 try:
                     chunk: bytes = await asyncio.to_thread(handle.read, size)
                 except Exception as exc:

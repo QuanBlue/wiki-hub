@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NasChatPickerDialog } from "@/components/nas/nas-chat-picker-dialog";
+import { NasShareDialog } from "@/components/nas/nas-share-dialog";
 import { NasWorkspace } from "@/components/nas/nas-workspace";
 import { cachedNasStatus, nasApi, type NasConnection, type NasStatus } from "@/lib/nas";
 
@@ -29,6 +30,8 @@ vi.mock("@/lib/nas", async (importOriginal) => {
       browse: vi.fn(),
       sharedWithMe: vi.fn(),
       sharedByMe: vi.fn(),
+      lookup: vi.fn(),
+      createLink: vi.fn(),
     },
   };
 });
@@ -125,5 +128,87 @@ describe("Add NAS connection modal", () => {
     await user.click(addButton);
 
     expect(await screen.findByLabelText(/^name$/i)).toBeInTheDocument();
+  });
+
+  it("keeps Add NAS and Manage connections inline when a connection already exists", async () => {
+    vi.mocked(nasApi.connections).mockResolvedValue([CREATED_CONNECTION]);
+    const user = userEvent.setup();
+    render(<NasWorkspace initialTab="mine" />);
+
+    const addButton = await screen.findByRole("button", { name: /add nas connection/i });
+    const manageButton = screen.getByRole("button", { name: /manage connections/i });
+    expect(screen.queryByRole("link", { name: /manage connections/i })).not.toBeInTheDocument();
+
+    await user.click(addButton);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(manageButton);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("creates and copies a share link in one click in NasShareDialog", async () => {
+    const linkStatus: NasStatus = {
+      ...STATUS,
+      organization_links_enabled: true,
+      public_links_enabled: true,
+    };
+    vi.mocked(nasApi.lookup).mockResolvedValue(null);
+    vi.mocked(nasApi.createLink).mockResolvedValue({
+      id: "item-1",
+      connection_id: "conn-1",
+      name: "demo.mkv",
+      path: "demo.mkv",
+      is_dir: false,
+      size_bytes: 1024,
+      modified_at: null,
+      content_type: "video/x-matroska",
+      owner: { id: "u-1", username: "alice", full_name: "Alice", avatar_url: null },
+      connection_name: "Office NAS",
+      created_at: "2026-12-21T00:00:00Z",
+      grants: [
+        {
+          id: "grant-1",
+          kind: "organization",
+          permission: "view",
+          principal: null,
+          link_path: "/nas/link/tok-123",
+          has_password: false,
+          expires_at: null,
+          is_expired: false,
+          view_count: 0,
+          created_at: "2026-12-21T00:00:00Z",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(
+      <NasShareDialog
+        open
+        onOpenChange={() => {}}
+        status={linkStatus}
+        target={{
+          connectionId: "conn-1",
+          path: "demo.mkv",
+          name: "demo.mkv",
+          isDir: false,
+          contentType: "video/x-matroska",
+        }}
+      />,
+    );
+
+    const copyButtons = await screen.findAllByRole("button", { name: /copy link/i });
+    await user.click(copyButtons[0]!);
+
+    await waitFor(() => {
+      expect(nasApi.createLink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connection_id: "conn-1",
+          path: "demo.mkv",
+          kind: "organization",
+          permission: "view",
+        }),
+      );
+    });
   });
 });

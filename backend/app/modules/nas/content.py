@@ -47,12 +47,23 @@ _EXTRA_TYPES = {
     "webm": "video/webm",
     "m4v": "video/mp4",
     "mov": "video/quicktime",
+    "avi": "video/x-msvideo",
+    "flv": "video/x-flv",
+    "wmv": "video/x-ms-wmv",
+    "ts": "video/mp2t",
+    "m2ts": "video/mp2t",
     "flac": "audio/flac",
     "m4a": "audio/mp4",
     "heic": "image/heic",
     "webp": "image/webp",
     "avif": "image/avif",
 }
+_REMUX_VIDEO_EXTENSIONS = {"mkv", "avi", "flv", "wmv", "ts", "m2ts"}
+
+
+def needs_browser_remux(name: str) -> bool:
+    """Video containers browsers cannot natively play (or reject under ``nosniff``)."""
+    return extension_of(name) in _REMUX_VIDEO_EXTENSIONS
 
 
 def extension_of(name: str) -> str:
@@ -109,7 +120,9 @@ def security_headers(name: str, *, inline: bool) -> dict[str, str]:
     framed, and only by WikiHub's own origin; everything else keeps the API's
     blanket "never framed".
     """
-    pdf = inline and guess_content_type(name) == "application/pdf"
+    content_type = guess_content_type(name)
+    pdf = inline and content_type == "application/pdf"
+    media = inline and content_type.startswith(_INLINE_PREFIXES)
     if pdf:
         csp = "default-src 'none'; object-src 'self'; frame-ancestors 'self'"
         frame = "SAMEORIGIN"
@@ -120,6 +133,6 @@ def security_headers(name: str, *, inline: bool) -> dict[str, str]:
         "Content-Security-Policy": csp,
         "X-Frame-Options": frame,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store",
+        "Cache-Control": "private, no-cache" if media else "private, no-store",
         "Accept-Ranges": "bytes",
     }

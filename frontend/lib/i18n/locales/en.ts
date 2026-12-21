@@ -5457,6 +5457,7 @@ export const en = {
       expiry: "Expires",
       expiryNever: "Never",
       expiryDays: "In {days} days",
+      moreOptions: "Expiry & note",
       message: "Message (optional)",
       messagePlaceholder: "Add a note for the people you share with",
       send: "Share",
@@ -5514,7 +5515,10 @@ export const en = {
       notFoundTitle: "This share is not available",
       notFoundHint: "It was removed, has expired, or you do not have access.",
       manageAccess: "Manage access",
-      loadingText: "Loading preview…"
+      loadingText: "Loading preview…",
+      videoConverting: "Preparing video for browser playback…",
+      videoErrorTitle: "Could not play this video in the browser",
+      videoErrorHint: "The video format or codec may not be supported. Try again or download it to play locally."
     },
     public: {
       eyebrow: "Shared from a NAS",

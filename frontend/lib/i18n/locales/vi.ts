@@ -5025,6 +5025,7 @@ export const vi: Dictionary = {
       "expiry": "Hết hạn",
       "expiryNever": "Không bao giờ",
       "expiryDays": "Sau {days} ngày",
+      "moreOptions": "Hết hạn & lời nhắn",
       "message": "Lời nhắn (không bắt buộc)",
       "messagePlaceholder": "Thêm ghi chú cho người nhận",
       "send": "Chia sẻ",
@@ -5082,7 +5083,10 @@ export const vi: Dictionary = {
       "notFoundTitle": "Chia sẻ này không khả dụng",
       "notFoundHint": "Nó đã bị gỡ, đã hết hạn hoặc bạn không có quyền truy cập.",
       "manageAccess": "Quản lý quyền truy cập",
-      "loadingText": "Đang tải bản xem trước…"
+      "loadingText": "Đang tải bản xem trước…",
+      "videoConverting": "Đang chuyển định dạng video để phát trên trình duyệt…",
+      "videoErrorTitle": "Không thể phát video này trên trình duyệt",
+      "videoErrorHint": "Định dạng hoặc codec của video có thể chưa được hỗ trợ. Hãy thử lại hoặc tải xuống để xem trên máy."
     },
     "public": {
       "eyebrow": "Chia sẻ từ NAS",

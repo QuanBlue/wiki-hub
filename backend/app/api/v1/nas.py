@@ -21,10 +21,16 @@ from app.modules.attachments.byte_ranges import UnsatisfiableRange, parse_byte_r
 from app.modules.messages.service import MessageService
 from app.modules.nas.client import NasEntry, NasError, NasTarget, get_backend
 from app.modules.nas.connections import NasConnectionService
-from app.modules.nas.content import content_disposition, response_type, security_headers
+from app.modules.nas.content import (
+    content_disposition,
+    needs_browser_remux,
+    response_type,
+    security_headers,
+)
 from app.modules.nas.public import PublicNasService
 from app.modules.nas.settings import NasSettingsService
 from app.modules.nas.sharing import NasSharingService
+from app.modules.nas.transcode import ffmpeg_available, stream_compat_mp4
 from app.schemas.message import ChatMessageRead
 from app.schemas.nas import (
     NasChatShareCreate,
@@ -77,24 +83,54 @@ ConnectionsDep = Annotated[NasConnectionService, Depends(get_connections)]
 SharingDep = Annotated[NasSharingService, Depends(get_sharing)]
 
 
+#: Cap open-ended ``Range: bytes=N-`` responses on large files so a browser's
+#: initial probe/seek does not saturate the NAS link streaming gigabytes.
+_OPEN_RANGE_WINDOW = 4 * 1024 * 1024
+
+
+def _is_open_ended_range(header: str | None) -> bool:
+    if not header:
+        return False
+    value = header.strip().lower()
+    if not value.startswith("bytes="):
+        return False
+    spec = value[6:].strip()
+    return "," not in spec and spec.endswith("-") and not spec.startswith("-")
+
+
 async def stream_file(
-    request: Request, target: NasTarget, entry: NasEntry, *, inline: bool
+    request: Request,
+    target: NasTarget,
+    entry: NasEntry,
+    *,
+    inline: bool,
+    compat: bool = False,
 ) -> Response:
     """Stream one NAS file, honouring a single ``Range`` like the attachment reader."""
+    backend = get_backend()
+    if inline and (compat or needs_browser_remux(entry.name)) and ffmpeg_available():
+        return await stream_compat_mp4(backend, target, entry)
+
     headers = {
         **security_headers(entry.name, inline=inline),
         "Content-Disposition": content_disposition(entry.name, inline=inline),
     }
     media_type = response_type(entry.name, inline=inline)
     size = entry.size
-    requested = parse_byte_range(request.headers.get("range"), size)
+    range_header = request.headers.get("range")
+    requested = parse_byte_range(range_header, size)
     if isinstance(requested, UnsatisfiableRange):
         return Response(
             status_code=status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE,
             headers={**headers, "Content-Range": f"bytes */{size}"},
         )
-    start, end = (requested.start, requested.end) if requested else (0, max(size - 1, 0))
-    backend = get_backend()
+    if requested is not None:
+        start = requested.start
+        end = requested.end
+        if _is_open_ended_range(range_header) and end - start + 1 > _OPEN_RANGE_WINDOW:
+            end = start + _OPEN_RANGE_WINDOW - 1
+    else:
+        start, end = 0, max(size - 1, 0)
 
     # Open the file before answering: a NAS that went away should produce a
     # proper error response, not a 200 with a truncated body.
@@ -228,6 +264,25 @@ async def browse_connection(
     return await service.browse(connection_id, path)
 
 
+@router.get(
+    "/connections/{connection_id}/content",
+    response_class=Response,
+    summary="Preview or download a file directly from my NAS",
+)
+async def connection_content(
+    connection_id: uuid.UUID,
+    request: Request,
+    service: ConnectionsDep,
+    user: CurrentUser,
+    path: PathQuery = None,
+    download: bool = False,
+    compat: bool = False,
+) -> Response:
+    await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
+    target, entry, inline = await service.open_content(connection_id, path, download=download)
+    return await stream_file(request, target, entry, inline=inline, compat=compat)
+
+
 # --- sharing (owner) -----------------------------------------------------------
 
 
@@ -344,12 +399,13 @@ async def item_content(
     path: PathQuery = None,
     link: Annotated[str | None, Query(max_length=64)] = None,
     download: bool = False,
+    compat: bool = False,
 ) -> Response:
     await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
     target, entry, inline = await service.open_content(
         item_id, path, download=download, link_token=link
     )
-    return await stream_file(request, target, entry, inline=inline)
+    return await stream_file(request, target, entry, inline=inline, compat=compat)
 
 
 # --- public links ----------------------------------------------------------------
@@ -392,13 +448,14 @@ async def public_content(
     path: PathQuery = None,
     key: Annotated[str | None, Query(max_length=1024)] = None,
     download: bool = False,
+    compat: bool = False,
 ) -> Response:
     await rate_limit.enforce(f"nas-public:{_client_key(request)}", "600/minute")
     audit = AuditService(session, actor=None, client=client)
     target, entry, inline = await PublicNasService(session).open_content(
         token, path, key=key, download=download, audit=audit
     )
-    return await stream_file(request, target, entry, inline=inline)
+    return await stream_file(request, target, entry, inline=inline, compat=compat)
 
 
 # --- Messenger -------------------------------------------------------------------

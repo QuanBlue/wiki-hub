@@ -266,12 +266,30 @@ function apiUrl(path: string, query: Record<string, string | undefined | null>):
 export function nasContentUrl(
   itemId: string,
   path: string,
-  { download = false, link }: { download?: boolean; link?: string | null } = {},
+  {
+    download = false,
+    link,
+    compat = false,
+  }: { download?: boolean; link?: string | null; compat?: boolean } = {},
 ): string {
   return apiUrl(`/api/v1/nas/items/${enc(itemId)}/content`, {
     path,
     link,
     download: download ? "true" : undefined,
+    compat: compat ? "true" : undefined,
+  });
+}
+
+/** Direct preview/download URL for a file on the owner's own NAS connection. */
+export function nasConnectionContentUrl(
+  connectionId: string,
+  path: string,
+  { download = false, compat = false }: { download?: boolean; compat?: boolean } = {},
+): string {
+  return apiUrl(`/api/v1/nas/connections/${enc(connectionId)}/content`, {
+    path,
+    download: download ? "true" : undefined,
+    compat: compat ? "true" : undefined,
   });
 }
 
@@ -279,13 +297,31 @@ export function publicNasContentUrl(
   token: string,
   path: string,
   key: string | null,
-  { download = false }: { download?: boolean } = {},
+  { download = false, compat = false }: { download?: boolean; compat?: boolean } = {},
 ): string {
   return apiUrl(`/api/v1/public/nas/${enc(token)}/content`, {
     path,
     key,
     download: download ? "true" : undefined,
+    compat: compat ? "true" : undefined,
   });
+}
+
+const REMUX_VIDEO_EXTENSIONS = new Set(["mkv", "avi", "flv", "wmv", "ts", "m2ts"]);
+
+export function nasNeedsCompatVideo(name: string): boolean {
+  const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
+  return REMUX_VIDEO_EXTENSIONS.has(ext);
+}
+
+export function nasWithCompatUrl(url: string): string {
+  try {
+    const parsed = new URL(url, typeof window !== "undefined" ? window.location.origin : "http://localhost");
+    parsed.searchParams.set("compat", "true");
+    return parsed.toString();
+  } catch {
+    return url.includes("?") ? `${url}&compat=true` : `${url}?compat=true`;
+  }
 }
 
 /** A grant's link as an absolute URL people can paste anywhere. */
@@ -311,13 +347,26 @@ const TEXT_EXTENSIONS = new Set([
   "xml",
 ]);
 
+const VIDEO_EXTENSIONS = new Set([
+  "mp4",
+  "webm",
+  "mkv",
+  "mov",
+  "m4v",
+  "avi",
+  "flv",
+  "wmv",
+  "ts",
+  "m2ts",
+]);
+
 /** Mirrors `app/modules/nas/content.py::is_previewable` - what may render inline. */
 export function nasPreviewKind(name: string, contentType?: string | null): NasPreviewKind {
   const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
   const type = (contentType ?? "").toLowerCase();
   if (ext === "svg" || type === "image/svg+xml") return null;
   if (type.startsWith("image/")) return "image";
-  if (type.startsWith("video/")) return "video";
+  if (type.startsWith("video/") || VIDEO_EXTENSIONS.has(ext)) return "video";
   if (type.startsWith("audio/")) return "audio";
   if (type === "application/pdf" || ext === "pdf") return "pdf";
   if (TEXT_EXTENSIONS.has(ext)) return "text";
