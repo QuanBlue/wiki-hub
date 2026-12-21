@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-21
+
+### Fixed
+- **MKV Subtitle Rendering in Video Preview**: Match converted WebVTT `<track>` elements directly via `data-track-id` and `HTMLTrackElement.track` instead of indexing into `video.textTracks`, preventing Chromium's unrendered in-band Matroska ASS/SSA tracks at index `0` from shadowing the selected WebVTT subtitle; disable in-band tracks automatically (including on `addtrack`), show a loading spinner while subtitles are fetched, and drain `ffmpeg` stdout/stderr concurrently with `-vn -an -dn` when extracting embedded NAS subtitles.
+
 ## [0.3.14] - 2026-12-21
 
 ### Added
