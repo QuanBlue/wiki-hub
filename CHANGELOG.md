@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-21
+
+### Added
+- **Subtitles & Audio Tracks for NAS Videos**: Added `media-tracks` and `subtitle-track` endpoints for My NAS connections (`/api/v1/nas/connections/{id}/...`), signed-in shares (`/api/v1/nas/items/{id}/...`), and public NAS links (`/api/v1/public/nas/{token}/...`), loading both sibling `.srt`/`.vtt` files in the same folder (converted to WebVTT) and embedded MKV/MP4 subtitle and audio streams (probed with `ffprobe` and extracted on demand with `ffmpeg` with in-memory caching).
+- **Full Keyboard Controls for Video Previews**: Added `K` (play/pause), `←`/`→` (±5s), `J`/`L` (±10s), `↑`/`↓` (volume ±5%), `M` (mute), `F` (fullscreen), and `0`–`9` (jump to 0%–90%) alongside `Space` in `VideoAttachmentPreview`, applying across page attachments, the editor, and NAS previews.
+
+### Changed
+- **Shared Video Player Across Pages & NAS**: Reused `VideoAttachmentPreview` inside `NasFilePreview` so NAS videos gain playback speed controls, Picture-in-Picture (including Document PiP with captions and modal auto-close), subtitle/audio track pickers, and clean unmount teardown.
+
+### Fixed
+- **Seekable MKV Playback in NAS**: Probe the first 256 KB of `.mkv` files (cached per file version) and stream browser-compatible codecs (`H.264`/`VP8`/`VP9`/`AV1` + `AAC`/`Opus`/`Vorbis`/`MP3`/`FLAC`) directly as `video/webm` with `206 Partial Content` byte-range seeking so timeline scrubbing works instantaneously, automatically falling back to `?compat=true` FFmpeg MP4 only when codecs or browsers require it.
+
 ## [0.3.13] - 2026-12-21
 
 ### Added
