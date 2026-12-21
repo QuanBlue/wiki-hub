@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-21
+
+### Added
+- **Direct Owner NAS File Preview**: Clicking a file in *My NAS* now opens an inline preview modal backed by `GET /api/v1/nas/connections/{connection_id}/content` with a one-click *Share* action, avoiding extra page redirects and redundant SMB roundtrips.
+- **Browser-Compatible NAS Video Streaming (MKV & Non-Native Formats)**: Added on-the-fly FFmpeg streaming to fragmented MP4 (`backend/app/modules/nas/transcode.py`) for `.mkv`, `.avi`, `.flv`, `.wmv`, `.ts`, and `.m2ts` files (remuxing H.264 video with `-c:v copy` when possible), plus automatic `?compat=true` fallback and clear loading/error states in `NasFilePreview`.
+
+### Changed
+- **Simplified NAS Sharing Dialog**: One-click *Copy link* creates (with default view permission) and copies internal or public links immediately without nested sub-forms; people/group/chat sharing fits on a single row with expiry and note collapsed under *Expiry & note*; and *Shared by me* rows now include a quick *Copy link* button.
+- **Inline NAS Connection Setup & Management**: *Add NAS connection* and *Manage connections* in *My NAS* (and the Messenger *From NAS* picker) now open inline modals instead of redirecting to *Account → NAS connections*.
+- **Faster NAS File Opening & Video Seeking**: Reduced initial SMB read chunk size to 64 KB (256 KB subsequent), capped open-ended `Range: bytes=N-` responses to 4 MB windows on large files, and switched inline NAS media to `Cache-Control: private, no-cache`.
+
+### Fixed
+- **Search Space & Attachment Ranking**: Skip compound document codes (e.g. `QT.VTS.X`) when detecting named spaces, require minimum query coverage before promoting a named space's pages, and weight attached-file matches higher when an attachment covers more of the query than page text.
+
 ## [0.3.12] - 2026-12-18
 
 ### Added
