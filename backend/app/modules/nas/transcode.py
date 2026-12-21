@@ -16,7 +16,9 @@ import asyncio
 import contextlib
 import json
 import shutil
+from collections import OrderedDict
 from collections.abc import AsyncIterator
+from datetime import datetime
 
 from fastapi import Response
 from fastapi.responses import StreamingResponse
@@ -28,13 +30,57 @@ from app.modules.nas.content import content_disposition, security_headers
 logger = get_logger(__name__)
 
 _PROBE_BYTES = 512 * 1024
+_MKV_PROBE_BYTES = 256 * 1024
 _OUTPUT_CHUNK = 64 * 1024
 _BROWSER_VIDEO_CODECS = {"h264"}
 _BROWSER_AUDIO_CODECS = {"aac"}
+_DIRECT_MKV_VIDEO_CODECS = {"h264", "vp8", "vp9", "av1"}
+_DIRECT_MKV_AUDIO_CODECS = {"aac", "opus", "vorbis", "mp3", "flac"}
+_PROBE_CACHE_MAX = 256
+
+_mkv_remux_cache: OrderedDict[tuple[str, str, int, datetime | None], bool] = OrderedDict()
 
 
 def ffmpeg_available() -> bool:
     return shutil.which("ffmpeg") is not None
+
+
+async def mkv_needs_remux(backend: NasBackend, target: NasTarget, entry: NasEntry) -> bool:
+    """Return True when an ``.mkv`` carries codecs browsers cannot play natively.
+
+    Cached by ``(connection, path, size, mtime)`` so subsequent Range requests
+    while scrubbing the timeline pay zero probe overhead.
+    """
+    cache_key = (target.key, entry.path, entry.size, entry.modified_at)
+    cached = _mkv_remux_cache.get(cache_key)
+    if cached is not None:
+        _mkv_remux_cache.move_to_end(cache_key)
+        return cached
+
+    if entry.size <= 0 or shutil.which("ffprobe") is None:
+        return False
+
+    end = min(entry.size - 1, _MKV_PROBE_BYTES - 1)
+    chunks = backend.read(target, entry.path, 0, end)
+    try:
+        head = await _read_head(chunks, _MKV_PROBE_BYTES)
+    except NasError:
+        return False
+    finally:
+        await chunks.aclose()  # type: ignore[attr-defined]
+
+    video_codec, audio_codec = await _probe_codecs(head)
+    if video_codec is None:
+        # Unprobed / unknown header: let direct streaming + client onError fallback decide.
+        return False
+    direct_ok = video_codec in _DIRECT_MKV_VIDEO_CODECS and (
+        audio_codec is None or audio_codec in _DIRECT_MKV_AUDIO_CODECS
+    )
+    needs_remux = not direct_ok
+    _mkv_remux_cache[cache_key] = needs_remux
+    if len(_mkv_remux_cache) > _PROBE_CACHE_MAX:
+        _mkv_remux_cache.popitem(last=False)
+    return needs_remux
 
 
 async def _probe_codecs(head: bytes) -> tuple[str | None, str | None]:

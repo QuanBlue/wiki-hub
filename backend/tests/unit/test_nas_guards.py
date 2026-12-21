@@ -9,6 +9,7 @@ from app.core.exceptions import ValidationError
 from app.modules.nas import client as nas_client
 from app.modules.nas.content import (
     content_disposition,
+    is_matroska,
     is_previewable,
     needs_browser_remux,
     response_type,
@@ -113,9 +114,11 @@ class TestContent:
         assert is_previewable(name)
 
     def test_non_native_video_containers_request_remux(self) -> None:
-        for name in ("clip.mkv", "clip.avi", "clip.ts", "clip.wmv"):
+        for name in ("clip.avi", "clip.ts", "clip.wmv"):
             assert needs_browser_remux(name)
-        for name in ("clip.mp4", "clip.webm", "clip.mov", "photo.jpg"):
+        assert is_matroska("clip.mkv")
+        assert response_type("clip.mkv", inline=True) == "video/webm"
+        for name in ("clip.mp4", "clip.webm", "clip.mov", "clip.mkv", "photo.jpg"):
             assert not needs_browser_remux(name)
 
     def test_text_is_served_as_plain_text(self) -> None:
@@ -169,3 +172,156 @@ def test_only_inline_pdf_may_be_framed_and_only_by_wikihub() -> None:
         assert headers["X-Frame-Options"] == "DENY"
         assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
         assert "sandbox" in headers["Content-Security-Policy"]
+
+
+class _MemoryNas:
+    def __init__(self, files: dict[str, bytes]) -> None:
+        self.files = files
+
+    async def check(self, target: nas_client.NasTarget) -> None:
+        return None
+
+    async def list_dir(self, target: nas_client.NasTarget, path: str) -> nas_client.NasListing:
+        prefix = f"{path}/" if path else ""
+        entries = []
+        for key, data in self.files.items():
+            if not key.startswith(prefix):
+                continue
+            rest = key[len(prefix) :]
+            if "/" in rest:
+                continue
+            entries.append(
+                nas_client.NasEntry(
+                    name=rest, path=key, is_dir=False, size=len(data), modified_at=None
+                )
+            )
+        return nas_client.NasListing(entries=entries, truncated=False)
+
+    async def stat(self, target: nas_client.NasTarget, path: str) -> nas_client.NasEntry:
+        data = self.files[path]
+        name = path.rsplit("/", 1)[-1]
+        return nas_client.NasEntry(
+            name=name, path=path, is_dir=False, size=len(data), modified_at=None
+        )
+
+    async def read(
+        self, target: nas_client.NasTarget, path: str, start: int = 0, end: int | None = None
+    ):
+        for chunk in nas_client.iter_bytes(self.files[path], start, end):
+            yield chunk
+
+
+class TestNasSubtitles:
+    async def test_lists_and_converts_sibling_srt_and_rejects_traversal(self) -> None:
+        from app.core.exceptions import BadRequestError
+        from app.modules.nas.subtitles import list_nas_media_tracks, read_sibling_subtitle
+
+        srt = b"1\n00:00:01,000 --> 00:00:03,500\nHello NAS\n"
+        backend = _MemoryNas(
+            {
+                "Videos/movie.mkv": b"not-a-real-mkv",
+                "Videos/movie.vi.srt": srt,
+                "Videos/other.vtt": b"WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n",
+                "Videos/readme.txt": b"ignore",
+            }
+        )
+        target = nas_client.NasTarget(
+            key="sub-test",
+            server="10.0.0.5",
+            port=445,
+            share="Data",
+            base_path="",
+            username="u",
+            password="p",
+        )
+        entry = await backend.stat(target, "Videos/movie.mkv")
+
+        tracks = await list_nas_media_tracks(
+            backend,
+            target,
+            entry,
+            allow_siblings=True,
+            subtitle_url_for=lambda extra: f"/sub?{next(iter(extra.items()))[0]}={next(iter(extra.items()))[1]}",
+        )
+        assert [t.label for t in tracks.subtitles] == ["movie.vi.srt", "other.vtt"]
+        assert tracks.subtitles[0].src == "/sub?file=movie.vi.srt"
+
+        # Single-file shares must not list sibling files.
+        single_tracks = await list_nas_media_tracks(
+            backend,
+            target,
+            entry,
+            allow_siblings=False,
+            subtitle_url_for=lambda extra: "/sub",
+        )
+        assert single_tracks.subtitles == []
+
+        vtt = await read_sibling_subtitle(backend, target, entry, "movie.vi.srt")
+        assert vtt.startswith(b"WEBVTT\n\n")
+        assert b"00:00:01.000 --> 00:00:03.500" in vtt
+
+        with pytest.raises(BadRequestError):
+            await read_sibling_subtitle(backend, target, entry, "../secret.srt")
+
+    async def test_probes_and_extracts_embedded_mkv_subtitle(self, tmp_path) -> None:
+        import asyncio
+        import shutil
+
+        from app.modules.nas.subtitles import extract_nas_embedded_subtitle, list_nas_media_tracks
+
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            pytest.skip("ffmpeg/ffprobe not installed")
+
+        srt = tmp_path / "vi.srt"
+        srt.write_text("1\n00:00:00,200 --> 00:00:01,400\nPhụ đề tiếng Việt\n", encoding="utf-8")
+        mkv = tmp_path / "clip.mkv"
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=duration=2:size=320x240:rate=24",
+            "-i",
+            str(srt),
+            "-c:v",
+            "libx264",
+            "-c:s",
+            "subrip",
+            "-metadata:s:s:0",
+            "language=vie",
+            "-metadata:s:s:0",
+            "title=Vietnamese",
+            "-f",
+            "matroska",
+            str(mkv),
+        )
+        assert await proc.wait() == 0
+        backend = _MemoryNas({"clip.mkv": mkv.read_bytes()})
+        target = nas_client.NasTarget(
+            key="emb-test",
+            server="10.0.0.5",
+            port=445,
+            share="Data",
+            base_path="",
+            username="u",
+            password="p",
+        )
+        entry = await backend.stat(target, "clip.mkv")
+
+        tracks = await list_nas_media_tracks(
+            backend,
+            target,
+            entry,
+            allow_siblings=False,
+            subtitle_url_for=lambda extra: f"/sub?stream={extra['stream']}",
+        )
+        assert len(tracks.subtitles) == 1
+        assert tracks.subtitles[0].label == "Vietnamese (vie)"
+        assert tracks.subtitles[0].src == "/sub?stream=1"
+
+        vtt = await extract_nas_embedded_subtitle(backend, target, entry, 1)
+        assert vtt.startswith(b"WEBVTT")
+        assert "Phụ đề tiếng Việt".encode() in vtt

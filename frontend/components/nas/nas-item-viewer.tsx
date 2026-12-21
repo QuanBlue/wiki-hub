@@ -16,6 +16,7 @@ import {
   nasApi,
   nasContentUrl,
   nasCrumbs,
+  nasMediaTracksPath,
   type NasStatus,
   type NasView,
 } from "@/lib/nas";
@@ -229,6 +230,7 @@ export function NasItemViewer({
                 ? nasContentUrl(item.id, path, { download: true, link })
                 : null
             }
+            mediaTracksUrl={nasMediaTracksPath(item.id, path, { link })}
           />
         </div>
       ) : null}

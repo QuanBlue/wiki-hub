@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import urllib.parse
 import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -17,12 +18,14 @@ from app.api.deps import (
     Impersonator,
 )
 from app.core import rate_limit
+from app.core.exceptions import BadRequestError, NotFoundError
 from app.modules.attachments.byte_ranges import UnsatisfiableRange, parse_byte_range
 from app.modules.messages.service import MessageService
 from app.modules.nas.client import NasEntry, NasError, NasTarget, get_backend
 from app.modules.nas.connections import NasConnectionService
 from app.modules.nas.content import (
     content_disposition,
+    is_matroska,
     needs_browser_remux,
     response_type,
     security_headers,
@@ -30,7 +33,13 @@ from app.modules.nas.content import (
 from app.modules.nas.public import PublicNasService
 from app.modules.nas.settings import NasSettingsService
 from app.modules.nas.sharing import NasSharingService
-from app.modules.nas.transcode import ffmpeg_available, stream_compat_mp4
+from app.modules.nas.subtitles import (
+    NasMediaTracksRead,
+    extract_nas_embedded_subtitle,
+    list_nas_media_tracks,
+    read_sibling_subtitle,
+)
+from app.modules.nas.transcode import ffmpeg_available, mkv_needs_remux, stream_compat_mp4
 from app.schemas.message import ChatMessageRead
 from app.schemas.nas import (
     NasChatShareCreate,
@@ -108,8 +117,11 @@ async def stream_file(
 ) -> Response:
     """Stream one NAS file, honouring a single ``Range`` like the attachment reader."""
     backend = get_backend()
-    if inline and (compat or needs_browser_remux(entry.name)) and ffmpeg_available():
-        return await stream_compat_mp4(backend, target, entry)
+    if inline and ffmpeg_available():
+        if compat or needs_browser_remux(entry.name):
+            return await stream_compat_mp4(backend, target, entry)
+        if is_matroska(entry.name) and await mkv_needs_remux(backend, target, entry):
+            return await stream_compat_mp4(backend, target, entry)
 
     headers = {
         **security_headers(entry.name, inline=inline),
@@ -168,6 +180,44 @@ async def stream_file(
     return StreamingResponse(
         body(), media_type=media_type, headers={**headers, "Content-Length": str(size)}
     )
+
+
+def _vtt_response(body: bytes) -> Response:
+    return Response(
+        content=body,
+        media_type="text/vtt; charset=utf-8",
+        headers={
+            "Cache-Control": "private, no-cache",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _build_subtitle_url(
+    base_path: str, base_params: dict[str, str | None], extra: dict[str, str]
+) -> str:
+    params = {k: v for k, v in base_params.items() if v}
+    params.update(extra)
+    query = urllib.parse.urlencode(params)
+    return f"{base_path}?{query}" if query else base_path
+
+
+async def _serve_subtitle_track(
+    target: NasTarget,
+    entry: NasEntry,
+    *,
+    allow_siblings: bool,
+    stream: int | None,
+    file: str | None,
+) -> Response:
+    backend = get_backend()
+    if stream is not None:
+        return _vtt_response(await extract_nas_embedded_subtitle(backend, target, entry, stream))
+    if file is not None:
+        if not allow_siblings:
+            raise NotFoundError("Subtitle file not found.")
+        return _vtt_response(await read_sibling_subtitle(backend, target, entry, file))
+    raise BadRequestError("Specify either a subtitle stream or filename.")
 
 
 # --- status and administration ----------------------------------------------
@@ -281,6 +331,49 @@ async def connection_content(
     await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
     target, entry, inline = await service.open_content(connection_id, path, download=download)
     return await stream_file(request, target, entry, inline=inline, compat=compat)
+
+
+@router.get(
+    "/connections/{connection_id}/media-tracks",
+    response_model=NasMediaTracksRead,
+    summary="List subtitle and audio tracks for a video on my NAS",
+)
+async def connection_media_tracks(
+    connection_id: uuid.UUID,
+    service: ConnectionsDep,
+    user: CurrentUser,
+    path: PathQuery = None,
+) -> NasMediaTracksRead:
+    await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
+    target, entry, _inline = await service.open_content(connection_id, path, download=False)
+    base_url = f"/api/v1/nas/connections/{connection_id}/subtitle-track"
+    return await list_nas_media_tracks(
+        get_backend(),
+        target,
+        entry,
+        allow_siblings=True,
+        subtitle_url_for=lambda extra: _build_subtitle_url(base_url, {"path": path}, extra),
+    )
+
+
+@router.get(
+    "/connections/{connection_id}/subtitle-track",
+    response_class=Response,
+    summary="Read a subtitle track from my NAS as WebVTT",
+)
+async def connection_subtitle_track(
+    connection_id: uuid.UUID,
+    service: ConnectionsDep,
+    user: CurrentUser,
+    path: PathQuery = None,
+    stream: int | None = None,
+    file: Annotated[str | None, Query(max_length=255)] = None,
+) -> Response:
+    await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
+    target, entry, _inline = await service.open_content(connection_id, path, download=False)
+    return await _serve_subtitle_track(
+        target, entry, allow_siblings=True, stream=stream, file=file
+    )
 
 
 # --- sharing (owner) -----------------------------------------------------------
@@ -408,6 +501,53 @@ async def item_content(
     return await stream_file(request, target, entry, inline=inline, compat=compat)
 
 
+@router.get(
+    "/items/{item_id}/media-tracks",
+    response_model=NasMediaTracksRead,
+    summary="List subtitle and audio tracks for a shared NAS video",
+)
+async def item_media_tracks(
+    item_id: uuid.UUID,
+    service: SharingDep,
+    user: CurrentUser,
+    path: PathQuery = None,
+    link: Annotated[str | None, Query(max_length=64)] = None,
+) -> NasMediaTracksRead:
+    await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
+    target, entry, allow_siblings = await service.open_media(item_id, path, link_token=link)
+    base_url = f"/api/v1/nas/items/{item_id}/subtitle-track"
+    return await list_nas_media_tracks(
+        get_backend(),
+        target,
+        entry,
+        allow_siblings=allow_siblings,
+        subtitle_url_for=lambda extra: _build_subtitle_url(
+            base_url, {"path": path, "link": link}, extra
+        ),
+    )
+
+
+@router.get(
+    "/items/{item_id}/subtitle-track",
+    response_class=Response,
+    summary="Read a subtitle track for a shared NAS video as WebVTT",
+)
+async def item_subtitle_track(
+    item_id: uuid.UUID,
+    service: SharingDep,
+    user: CurrentUser,
+    path: PathQuery = None,
+    link: Annotated[str | None, Query(max_length=64)] = None,
+    stream: int | None = None,
+    file: Annotated[str | None, Query(max_length=255)] = None,
+) -> Response:
+    await rate_limit.enforce(f"nas-read:{user.id}", "600/minute")
+    target, entry, allow_siblings = await service.open_media(item_id, path, link_token=link)
+    return await _serve_subtitle_track(
+        target, entry, allow_siblings=allow_siblings, stream=stream, file=file
+    )
+
+
 # --- public links ----------------------------------------------------------------
 
 
@@ -456,6 +596,57 @@ async def public_content(
         token, path, key=key, download=download, audit=audit
     )
     return await stream_file(request, target, entry, inline=inline, compat=compat)
+
+
+@public_router.get(
+    "/{token}/media-tracks",
+    response_model=NasMediaTracksRead,
+    summary="List subtitle and audio tracks for a public NAS video",
+)
+async def public_media_tracks(
+    token: str,
+    request: Request,
+    session: DbSession,
+    path: PathQuery = None,
+    key: Annotated[str | None, Query(max_length=1024)] = None,
+) -> NasMediaTracksRead:
+    await rate_limit.enforce(f"nas-public:{_client_key(request)}", "600/minute")
+    target, entry, allow_siblings = await PublicNasService(session).open_media(
+        token, path, key=key
+    )
+    base_url = f"/api/v1/public/nas/{token}/subtitle-track"
+    return await list_nas_media_tracks(
+        get_backend(),
+        target,
+        entry,
+        allow_siblings=allow_siblings,
+        subtitle_url_for=lambda extra: _build_subtitle_url(
+            base_url, {"path": path, "key": key}, extra
+        ),
+    )
+
+
+@public_router.get(
+    "/{token}/subtitle-track",
+    response_class=Response,
+    summary="Read a subtitle track for a public NAS video as WebVTT",
+)
+async def public_subtitle_track(
+    token: str,
+    request: Request,
+    session: DbSession,
+    path: PathQuery = None,
+    key: Annotated[str | None, Query(max_length=1024)] = None,
+    stream: int | None = None,
+    file: Annotated[str | None, Query(max_length=255)] = None,
+) -> Response:
+    await rate_limit.enforce(f"nas-public:{_client_key(request)}", "600/minute")
+    target, entry, allow_siblings = await PublicNasService(session).open_media(
+        token, path, key=key
+    )
+    return await _serve_subtitle_track(
+        target, entry, allow_siblings=allow_siblings, stream=stream, file=file
+    )
 
 
 # --- Messenger -------------------------------------------------------------------

@@ -1,9 +1,21 @@
 "use client";
 
-import { Captions, CaptionsOff, Check, Gauge, PictureInPicture2, Volume2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Captions,
+  CaptionsOff,
+  Check,
+  Download,
+  Gauge,
+  Loader2,
+  PictureInPicture2,
+  RefreshCw,
+  TriangleAlert,
+  Volume2,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -166,13 +178,32 @@ export function VideoAttachmentPreview({
   contentUrl,
   contentType,
   filename,
+  mediaTracksUrl,
+  compatUrl,
+  startInCompat = false,
+  downloadUrl,
+  disableDownload = false,
+  videoClassName,
   toolbarContainer,
   onEnterPictureInPicture,
 }: {
-  attachmentId: string;
+  /** Page attachment id (enables media-tracks fetch and PiP modal reopen). */
+  attachmentId?: string;
   contentUrl: string;
   contentType?: string;
   filename: string;
+  /** Override media-tracks endpoint; `null` disables fetching tracks. */
+  mediaTracksUrl?: string | null;
+  /** Optional browser-compatible fallback stream (e.g. `?compat=true`) retried once on load error. */
+  compatUrl?: string | null;
+  /** Start directly on `compatUrl` (for containers no browser demuxes natively). */
+  startInCompat?: boolean;
+  /** Optional download link shown in the playback-error fallback. */
+  downloadUrl?: string | null;
+  /** Hides native download control (e.g. view-only NAS shares). */
+  disableDownload?: boolean;
+  /** Override `<video>` className (defaults to filling a flex preview container). */
+  videoClassName?: string;
   /** Where the track controls belong: the Preview header, beside Download. */
   toolbarContainer?: HTMLElement | null;
   /**
@@ -189,6 +220,10 @@ export function VideoAttachmentPreview({
   const [activeSubtitle, setActiveSubtitle] = useState<string>(SUBTITLES_OFF);
   const [audioTracks, setAudioTracks] = useState<SwitchableAudioTrack[]>([]);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [compatMode, setCompatMode] = useState(Boolean(startInCompat && compatUrl));
+  const [converting, setConverting] = useState(Boolean(startInCompat && compatUrl));
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Set the instant the video is manually moved into a Document
   // Picture-in-Picture window (see enterDocumentPip below) - the unmount
   // cleanup reads this to know the element now belongs to that window and
@@ -198,13 +233,28 @@ export function VideoAttachmentPreview({
   // from a Picture-in-Picture handoff (see the resume effect below).
   const pendingSubtitleRef = useRef<string | null>(null);
   const supportsDocumentPip = documentPip() !== null;
+  const instanceKey = attachmentId ?? contentUrl;
+  const resolvedTracksUrl =
+    mediaTracksUrl !== undefined
+      ? mediaTracksUrl
+      : attachmentId
+        ? `/api/v1/attachments/${attachmentId}/media-tracks`
+        : null;
+  const activeUrl = compatMode && compatUrl ? compatUrl : contentUrl;
+  const activeType =
+    compatMode && compatUrl
+      ? "video/mp4"
+      : contentType === "video/x-matroska"
+        ? undefined
+        : contentType;
 
   // Mounted with a key of the attachment id, so a different attachment gets a
   // fresh component rather than needing its state cleared here.
   useEffect(() => {
+    if (!resolvedTracksUrl) return;
     let cancelled = false;
     api
-      .get<MediaTracks>(`/api/v1/attachments/${attachmentId}/media-tracks`)
+      .get<MediaTracks>(resolvedTracksUrl)
       .then((result) => {
         if (!cancelled) setTracks(result);
       })
@@ -214,7 +264,7 @@ export function VideoAttachmentPreview({
     return () => {
       cancelled = true;
     };
-  }, [attachmentId]);
+  }, [resolvedTracksUrl]);
 
   // Only tracks with a source are rendered, and the browser lists its
   // TextTrack objects in that same order - so this one array is what keeps the
@@ -241,6 +291,7 @@ export function VideoAttachmentPreview({
   // has already finished (and gets cancelled by the spurious cleanup before
   // it can even fire), so this only ever does real work on the settled mount.
   useEffect(() => {
+    if (!attachmentId) return;
     const timeoutId = window.setTimeout(() => {
       const resume = pipResumeState.get(attachmentId);
       if (!resume) return;
@@ -391,7 +442,7 @@ export function VideoAttachmentPreview({
         () => {
           const snapshot = snapshotPlaybackState(video, subtitles);
           detectFocusReturned((focusReturned) => {
-            if (!focusReturned) {
+            if (!focusReturned && attachmentId) {
               pipResumeState.set(attachmentId, snapshot);
               reopenPreview(attachmentId);
             }
@@ -430,7 +481,7 @@ export function VideoAttachmentPreview({
         () => {
           const snapshot = snapshotPlaybackState(video, subtitles);
           detectFocusReturned((focusReturned) => {
-            if (!focusReturned) {
+            if (!focusReturned && attachmentId) {
               pipResumeState.set(attachmentId, snapshot);
               reopenPreview(attachmentId);
             }
@@ -463,7 +514,7 @@ export function VideoAttachmentPreview({
       video.removeAttribute("src");
       video.load();
     };
-  }, [attachmentId]);
+  }, [instanceKey]);
 
   // Restores the subtitle a Picture-in-Picture handoff was showing, once the
   // reopened preview's own track list has actually loaded back in.
@@ -539,7 +590,7 @@ export function VideoAttachmentPreview({
     sync();
     video.addEventListener("ratechange", sync);
     return () => video.removeEventListener("ratechange", sync);
-  }, [attachmentId]);
+  }, [instanceKey]);
 
   function selectPlaybackRate(rate: number) {
     const video = videoRef.current;
@@ -547,36 +598,104 @@ export function VideoAttachmentPreview({
     setPlaybackRate(rate);
   }
 
-  // Space toggles play/pause anywhere in the preview, matching the usual
-  // video-player convention - not just when the video (or its native
-  // controls) happens to have focus, which is the only time the browser's
-  // own built-in handling of it would otherwise kick in.
+  const handleMediaError = useCallback(() => {
+    if (compatUrl && !compatMode) {
+      setCompatMode(true);
+      setConverting(true);
+      setAttempt((n) => n + 1);
+      window.setTimeout(() => videoRef.current?.load(), 0);
+    } else if (compatUrl) {
+      setConverting(false);
+      setFailed(true);
+    }
+  }, [compatMode, compatUrl]);
+
+  // Standard video-player keyboard controls anywhere in the preview - not only
+  // when the <video> element itself has focus:
+  //   Space / K : play / pause
+  //   ← / →     : seek ±5s  (J / L: ±10s)
+  //   ↑ / ↓     : volume ±5%
+  //   M         : mute / unmute
+  //   F         : fullscreen
+  //   0–9       : jump to 0%–90%
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    const clampTime = (next: number) => {
+      const duration = Number.isFinite(video.duration) ? video.duration : Infinity;
+      return Math.min(duration, Math.max(0, next));
+    };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!matchesShortcut("video.playPause", event)) return;
       const target = event.target;
-      // Already toggles natively when the video itself is focused - don't
-      // fight that - and don't hijack the key from a focused button, form
-      // field, or anything else that legitimately uses Space.
-      if (
-        target === video ||
-        target instanceof HTMLButtonElement ||
+      const isEditable =
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
-        (target instanceof HTMLElement && target.isContentEditable)
-      ) {
+        (target instanceof HTMLElement &&
+          (target.isContentEditable || Boolean(target.closest('[role="menu"], [role="listbox"]'))));
+      if (isEditable) return;
+
+      if (matchesShortcut("video.playPause", event)) {
+        // Already toggles natively when the video itself is focused - don't
+        // fight that - and don't hijack Space from a focused button.
+        if (target === video || target instanceof HTMLButtonElement) return;
+        event.preventDefault();
+        if (video.paused) void video.play().catch(() => {});
+        else video.pause();
         return;
       }
-      event.preventDefault();
-      if (video.paused) void video.play().catch(() => {});
-      else video.pause();
+
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const key = event.key;
+      const lower = key.toLowerCase();
+
+      if (lower === "k") {
+        event.preventDefault();
+        if (video.paused) void video.play().catch(() => {});
+        else video.pause();
+      } else if (key === "ArrowLeft" && target !== video) {
+        event.preventDefault();
+        video.currentTime = clampTime(video.currentTime - 5);
+      } else if (key === "ArrowRight" && target !== video) {
+        event.preventDefault();
+        video.currentTime = clampTime(video.currentTime + 5);
+      } else if (lower === "j") {
+        event.preventDefault();
+        video.currentTime = clampTime(video.currentTime - 10);
+      } else if (lower === "l") {
+        event.preventDefault();
+        video.currentTime = clampTime(video.currentTime + 10);
+      } else if (key === "ArrowUp" && target !== video) {
+        event.preventDefault();
+        video.muted = false;
+        video.volume = Math.min(1, Math.round((video.volume + 0.05) * 100) / 100);
+      } else if (key === "ArrowDown" && target !== video) {
+        event.preventDefault();
+        video.volume = Math.max(0, Math.round((video.volume - 0.05) * 100) / 100);
+      } else if (lower === "m") {
+        event.preventDefault();
+        video.muted = !video.muted;
+      } else if (lower === "f") {
+        event.preventDefault();
+        if (document.fullscreenElement) {
+          void document.exitFullscreen?.().catch(() => {});
+        } else {
+          void video.requestFullscreen?.().catch(() => {});
+        }
+      } else if (
+        /^[0-9]$/.test(key) &&
+        !(target instanceof HTMLButtonElement) &&
+        Number.isFinite(video.duration) &&
+        video.duration > 0
+      ) {
+        event.preventDefault();
+        video.currentTime = (Number(key) / 10) * video.duration;
+      }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [attachmentId]);
+  }, [instanceKey]);
 
   const activeLabel =
     subtitles.find((track) => track.id === activeSubtitle)?.label ?? null;
@@ -674,18 +793,64 @@ export function VideoAttachmentPreview({
     </>
   );
 
+  if (failed) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <TriangleAlert className="text-warning size-8" aria-hidden />
+        <p className="font-medium">{t("nas.viewer.videoErrorTitle")}</p>
+        <p className="text-muted-foreground max-w-md text-sm">{t("nas.viewer.videoErrorHint")}</p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setFailed(false);
+              setConverting(Boolean(compatMode));
+              setAttempt((n) => n + 1);
+            }}
+          >
+            <RefreshCw />
+            {t("nas.retry")}
+          </Button>
+          {downloadUrl ? (
+            <Button size="sm" asChild>
+              <a href={downloadUrl} download={filename}>
+                <Download />
+                {t("nas.viewer.download")}
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex h-full w-full flex-col gap-2">
+    <div className="relative flex h-full w-full flex-col gap-2">
       {toolbarContainer ? createPortal(trackControls, toolbarContainer) : null}
+      {converting ? (
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center">
+          <span className="bg-background/85 text-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs shadow-sm backdrop-blur-sm">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            {t("nas.viewer.videoConverting")}
+          </span>
+        </div>
+      ) : null}
       <video
         ref={videoRef}
+        key={`${activeUrl}:${attempt}`}
         controls
+        playsInline
         preload="metadata"
         disablePictureInPicture={supportsDocumentPip}
-        className="min-h-0 w-full flex-1 bg-black object-contain"
+        controlsList={disableDownload ? "nodownload" : undefined}
+        className={videoClassName ?? "min-h-0 w-full flex-1 bg-black object-contain"}
         aria-label={`Preview video: ${filename}`}
+        onLoadedMetadata={() => setConverting(false)}
+        onCanPlay={() => setConverting(false)}
+        onError={handleMediaError}
       >
-        <source src={contentUrl} type={contentType} />
+        <source src={activeUrl} type={activeType} onError={handleMediaError} />
         {subtitles.map((track) => (
           <track
             key={track.id}

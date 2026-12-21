@@ -307,7 +307,36 @@ export function publicNasContentUrl(
   });
 }
 
-const REMUX_VIDEO_EXTENSIONS = new Set(["mkv", "avi", "flv", "wmv", "ts", "m2ts"]);
+function relativeApiPath(path: string, query: Record<string, string | undefined | null>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value) params.set(key, value);
+  }
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+export function nasMediaTracksPath(
+  itemId: string,
+  path: string,
+  { link }: { link?: string | null } = {},
+): string {
+  return relativeApiPath(`/api/v1/nas/items/${enc(itemId)}/media-tracks`, { path, link });
+}
+
+export function nasConnectionMediaTracksPath(connectionId: string, path: string): string {
+  return relativeApiPath(`/api/v1/nas/connections/${enc(connectionId)}/media-tracks`, { path });
+}
+
+export function publicNasMediaTracksPath(
+  token: string,
+  path: string,
+  key: string | null,
+): string {
+  return relativeApiPath(`/api/v1/public/nas/${enc(token)}/media-tracks`, { path, key });
+}
+
+const REMUX_VIDEO_EXTENSIONS = new Set(["avi", "flv", "wmv", "ts", "m2ts"]);
 
 export function nasNeedsCompatVideo(name: string): boolean {
   const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";

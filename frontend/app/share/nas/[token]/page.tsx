@@ -15,7 +15,13 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useTranslation } from "@/lib/i18n/context";
 import { formatDate } from "@/lib/i18n/format";
-import { nasApi, nasCrumbs, publicNasContentUrl, type PublicNasView } from "@/lib/nas";
+import {
+  nasApi,
+  nasCrumbs,
+  publicNasContentUrl,
+  publicNasMediaTracksPath,
+  type PublicNasView,
+} from "@/lib/nas";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -264,6 +270,7 @@ export default function PublicNasSharePage({ params }: PageProps) {
             permission={view.permission}
             contentUrl={contentUrl(path)}
             downloadUrl={view.permission === "download" ? contentUrl(path, true) : null}
+            mediaTracksUrl={publicNasMediaTracksPath(token ?? "", path, key)}
           />
         ) : null}
       </div>

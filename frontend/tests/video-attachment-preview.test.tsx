@@ -516,4 +516,58 @@ describe("VideoAttachmentPreview in Picture-in-Picture", () => {
     expect(video().pause).toHaveBeenCalled();
     window.removeEventListener("wikihub:open-attachment-modal", reopened);
   });
+
+  it("supports keyboard seek, mute, volume and play/pause shortcuts and NAS compat fallback", async () => {
+    render(
+      <VideoAttachmentPreview
+        contentUrl="/nas/demo.mkv"
+        contentType="video/x-matroska"
+        filename="demo.mkv"
+        mediaTracksUrl={null}
+        compatUrl="/nas/demo.mkv?compat=true"
+      />,
+    );
+
+    expect(api.get).not.toHaveBeenCalled();
+    const el = video();
+    // video/x-matroska is omitted on <source> so Chromium uses the server's Content-Type.
+    expect(el.querySelector("source")).toHaveAttribute("src", "/nas/demo.mkv");
+    expect(el.querySelector("source")).not.toHaveAttribute("type");
+
+    Object.defineProperty(el, "duration", { configurable: true, value: 120 });
+    el.currentTime = 20;
+    el.volume = 0.5;
+    el.muted = false;
+
+    fireEvent.keyDown(document, { key: "ArrowRight" });
+    expect(el.currentTime).toBe(25);
+
+    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    expect(el.currentTime).toBe(20);
+
+    fireEvent.keyDown(document, { key: "l" });
+    expect(el.currentTime).toBe(30);
+
+    fireEvent.keyDown(document, { key: "j" });
+    expect(el.currentTime).toBe(20);
+
+    fireEvent.keyDown(document, { key: "ArrowUp" });
+    expect(el.volume).toBeCloseTo(0.55);
+
+    fireEvent.keyDown(document, { key: "ArrowDown" });
+    expect(el.volume).toBeCloseTo(0.5);
+
+    fireEvent.keyDown(document, { key: "m" });
+    expect(el.muted).toBe(true);
+
+    fireEvent.keyDown(document, { key: "k" });
+    expect(el.play).toHaveBeenCalled();
+
+    // Media load error switches once to the browser-compatible MP4 fallback.
+    fireEvent.error(el.querySelector("source")!);
+    await waitFor(() => {
+      expect(video().querySelector("source")).toHaveAttribute("src", "/nas/demo.mkv?compat=true");
+      expect(video().querySelector("source")).toHaveAttribute("type", "video/mp4");
+    });
+  });
 });

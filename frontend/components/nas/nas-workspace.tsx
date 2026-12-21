@@ -40,6 +40,7 @@ import { formatDate } from "@/lib/i18n/format";
 import {
   nasApi,
   nasConnectionContentUrl,
+  nasConnectionMediaTracksPath,
   nasCrumbs,
   nasLinkUrl,
   type NasConnection,
@@ -598,6 +599,8 @@ function MyNas({ status, initialConnection }: { status: NasStatus; initialConnec
                 permission="download"
                 contentUrl={nasConnectionContentUrl(connectionId, previewEntry.path)}
                 downloadUrl={nasConnectionContentUrl(connectionId, previewEntry.path, { download: true })}
+                mediaTracksUrl={nasConnectionMediaTracksPath(connectionId, previewEntry.path)}
+                onEnterPictureInPicture={() => setPreviewEntry(null)}
               />
             </div>
           </DialogContent>

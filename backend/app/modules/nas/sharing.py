@@ -995,6 +995,26 @@ class NasSharingService:
             )
         return target, entry, inline
 
+    async def open_media(
+        self,
+        item_id: uuid.UUID,
+        sub_path: str | None,
+        *,
+        link_token: str | None = None,
+    ) -> tuple[NasTarget, NasEntry, bool]:
+        """Resolve a shared video file for subtitle/audio track inspection.
+
+        Returns ``(target, entry, allow_siblings)``; sibling ``.srt``/``.vtt``
+        files are only accessible when the shared root itself is a folder.
+        """
+        usable, permission, _ = await self._readable(item_id, link_token)
+        if link_token and not (await self.settings.get()).organization_links_enabled:
+            raise NotFoundError("Shared item not found.")
+        target, entry, _inline = await open_for_reading(
+            self.session, usable, permission, sub_path, download=False
+        )
+        return target, entry, bool(usable.item.is_dir)
+
 
 def _target_path(item: NasSharedItem, sub_path: str | None) -> str:
     sub = normalize(sub_path)

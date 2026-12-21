@@ -179,3 +179,23 @@ class PublicNasService:
                 details={"path": entry.path, "via": "public_link", "grant": str(grant.id)},
             )
         return target, entry, inline
+
+    async def open_media(
+        self,
+        token: str,
+        sub_path: str | None,
+        *,
+        key: str | None,
+    ) -> tuple[NasTarget, NasEntry, bool]:
+        """Resolve a publicly shared video for subtitle/audio track inspection."""
+        grant = await self._grant(token)
+        if not _key_valid(grant, key):
+            raise AuthenticationError("Open the link again to continue.", code="nas_link_locked")
+        item = await self.session.get(_Item, grant.item_id)
+        if item is None:
+            raise NotFoundError(_GONE, code="nas_link_unavailable")
+        usable = await self.access.usable(item)
+        target, entry, _inline = await open_for_reading(
+            self.session, usable, grant.permission, sub_path, download=False
+        )
+        return target, entry, bool(item.is_dir)

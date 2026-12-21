@@ -58,11 +58,19 @@ _EXTRA_TYPES = {
     "webp": "image/webp",
     "avif": "image/avif",
 }
-_REMUX_VIDEO_EXTENSIONS = {"mkv", "avi", "flv", "wmv", "ts", "m2ts"}
+# Containers no browser can demux natively. Matroska (.mkv) is handled
+# separately: Chromium demuxes it natively as video/webm with full byte-range
+# seeking whenever its codecs are browser-compatible, falling back to ffmpeg
+# only for incompatible codecs (e.g. HEVC/AC3/DTS) or browsers without MKV.
+_REMUX_VIDEO_EXTENSIONS = {"avi", "flv", "wmv", "ts", "m2ts"}
+
+
+def is_matroska(name: str) -> bool:
+    return extension_of(name) == "mkv"
 
 
 def needs_browser_remux(name: str) -> bool:
-    """Video containers browsers cannot natively play (or reject under ``nosniff``)."""
+    """Video containers browsers cannot natively demux at all."""
     return extension_of(name) in _REMUX_VIDEO_EXTENSIONS
 
 
@@ -98,6 +106,11 @@ def response_type(name: str, *, inline: bool) -> str:
     """The ``Content-Type`` to send: the real one only for safe inline types."""
     if inline and extension_of(name) in _TEXT_EXTENSIONS:
         return "text/plain; charset=utf-8"
+    if inline and is_matroska(name):
+        # Chromium's FFmpegDemuxer plays Matroska with full 206 byte-range
+        # seeking when served as video/webm, but rejects video/x-matroska under
+        # X-Content-Type-Options: nosniff.
+        return "video/webm"
     if inline:
         return guess_content_type(name)
     return "application/octet-stream"
