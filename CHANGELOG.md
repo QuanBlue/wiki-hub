@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.18] - 2026-12-23
+
 ### Fixed
-- **Administrator Emails Arriving Empty**: Some company mail filters showed WikiHub emails (account requests, new or reset passwords, issues, admin and space access, two-factor codes) as an empty coloured header bar. The inline font list used quotes inside the  attribute, which strict filters treat as unsafe and strip together with the text. The emails now use font names without quotes and look the same everywhere.
+- **Administrator Emails Arriving Empty**: Some company mail filters showed WikiHub emails (account requests, new or reset passwords, issues, admin and space access, two-factor codes) as an empty coloured header bar. The inline font list used quotes inside the `style` attribute, which strict filters treat as unsafe and strip together with the text. The emails now use font names without quotes and look the same everywhere.
 
 ## [0.3.17] - 2026-12-23
 
