@@ -29,9 +29,12 @@ from app.modules.attachments.byte_ranges import UnsatisfiableRange, parse_byte_r
 from app.modules.attachments.onlyoffice import (
     preview_editor_config,
     preview_extension,
-    require_enabled as require_onlyoffice_enabled,
     verify_preview_ticket,
 )
+from app.modules.attachments.onlyoffice import (
+    require_enabled as require_onlyoffice_enabled,
+)
+from app.modules.nas.content import content_disposition
 from app.services.storage import ObjectStorage, S3ObjectStorage, StoredObject
 
 router = APIRouter(prefix="/storage", tags=["storage"])
@@ -269,10 +272,9 @@ async def read_storage_object(
         raise NotFoundError(f"Object '{key}' was not found in storage.")
     filename = (unquote(download_as) if download_as else key.rsplit("/", 1)[-1])
     filename = filename.replace("\r", "").replace("\n", "").replace('"', "").replace("\\", "")
-    disposition = "inline" if inline else "attachment"
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     headers = {
-        "Content-Disposition": f'{disposition}; filename="{filename}"',
+        "Content-Disposition": content_disposition(filename, inline=inline),
         "Accept-Ranges": "bytes",
     }
     requested = parse_byte_range(request.headers.get("range"), size)
@@ -355,7 +357,7 @@ async def read_storage_object_for_office(
     filename = key.rsplit("/", 1)[-1]
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     content_length, chunks = await storage.get_stream(key)
-    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    headers = {"Content-Disposition": content_disposition(filename, inline=False)}
     if content_length:
         headers["Content-Length"] = str(content_length)
     return StreamingResponse(chunks, media_type=media_type, headers=headers)

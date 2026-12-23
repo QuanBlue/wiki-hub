@@ -275,6 +275,28 @@ class TestReadAttachmentForOffice:
         assert response.body == b"docx bytes"
         assert response.media_type == attachment.content_type
 
+    async def test_a_vietnamese_filename_does_not_break_the_download(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Headers are latin-1: a raw "ế" raised UnicodeEncodeError, and the
+        # Document Server reported the resulting 500 as "Download failed."
+        _enable_onlyoffice(monkeypatch)
+        attachment = _attachment()
+        attachment.filename = 'Kế hoạch "quý 4".docx'
+        token = _ticket(attachment, purpose="content")
+        session = AsyncMock(get=AsyncMock(return_value=attachment))
+        storage = AsyncMock(get=AsyncMock(return_value=b"docx bytes"))
+
+        response = await attachments.read_attachment_for_office(
+            attachment.id, token, session, storage
+        )
+
+        assert response.body == b"docx bytes"
+        assert response.headers["content-disposition"] == (
+            'attachment; filename="K_ ho_ch qu_ 4.docx"; '
+            "filename*=UTF-8''K%E1%BA%BF%20ho%E1%BA%A1ch%20qu%C3%BD%204.docx"
+        )
+
     async def test_missing_attachment_404s(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _enable_onlyoffice(monkeypatch)
         attachment = _attachment()

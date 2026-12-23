@@ -280,6 +280,26 @@ class TestOfficePreviewConfig:
 
 class TestReadStorageObjectForOffice:
     @pytest.mark.asyncio
+    async def test_a_vietnamese_object_name_can_be_served(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(f"{MODULE}.require_onlyoffice_enabled", Mock())
+        monkeypatch.setattr(f"{MODULE}.verify_preview_ticket", Mock())
+        storage = AsyncMock(
+            exists=AsyncMock(return_value=True),
+            get_stream=AsyncMock(return_value=(9, iter([b"docx bytes"]))),
+        )
+
+        response = await read_storage_object_for_office(
+            storage, key="attachments/p1/Kế hoạch.docx", token="t"
+        )
+
+        assert (
+            "filename*=UTF-8''K%E1%BA%BF%20ho%E1%BA%A1ch.docx"
+            in response.headers["content-disposition"]
+        )
+
+    @pytest.mark.asyncio
     async def test_disabled_raises_service_unavailable(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

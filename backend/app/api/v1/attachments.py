@@ -55,6 +55,7 @@ from app.modules.attachments.store import (
 )
 from app.modules.attachments.text import readable
 from app.modules.attachments.text import signature as text_signature
+from app.modules.nas.content import content_disposition
 from app.modules.pages.service import PageService
 from app.modules.spaces.service import SpaceService
 from app.services.site_settings import SiteSettingsService
@@ -241,11 +242,11 @@ async def read_attachment(
     filename = re.sub(r'[\r\n\\"]+', "", attachment.filename)
     ascii_filename = re.sub(r"[^\x20-\x7e]", "_", filename).replace('"', "")
     encoded_filename = urllib.parse.quote(filename, encoding="utf-8")
-    content_disposition = (
+    disposition_header = (
         f"{disposition}; filename=\"{ascii_filename}\"; filename*=UTF-8''{encoded_filename}"
     )
     headers = {
-        "Content-Disposition": content_disposition,
+        "Content-Disposition": disposition_header,
         "Accept-Ranges": "bytes",
         "Cache-Control": "private, no-cache",
     }
@@ -474,7 +475,7 @@ async def read_attachment_for_office(
     return Response(
         content=await storage.get(attachment.object_key),
         media_type=attachment.content_type,
-        headers={"Content-Disposition": f'attachment; filename="{attachment.filename}"'},
+        headers={"Content-Disposition": content_disposition(attachment.filename, inline=False)},
     )
 
 

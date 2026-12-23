@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Office Editing for Files with Vietnamese Names**: Editing a `.docx`, `.xlsx` or `.pptx` attachment whose name contains characters outside Latin-1 (for example `Kế hoạch.docx`) no longer fails with "Download failed." The download route used by ONLYOFFICE put the raw name in the `Content-Disposition` header and crashed; it now sends an encoded name, as do the Object Storage Office preview and object download routes.
+
 ## [0.3.16] - 2026-12-23
 
 ### Fixed
