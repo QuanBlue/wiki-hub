@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Events = {
+  onAppReady?: () => void;
   onDocumentReady?: () => void;
   onError?: (event: { data?: { errorDescription?: string } }) => void;
 };
@@ -151,5 +152,50 @@ describe("OfficePreviewViewer", () => {
     });
 
     await waitFor(() => expect(editors).toHaveLength(1));
+  });
+
+  it("gives a document its own time to load once the viewer has started", async () => {
+    vi.useFakeTimers();
+    try {
+      installDocsApi();
+      await mount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50_000);
+      });
+      act(() => editors[0]!.config.events.onAppReady?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(170_000);
+      });
+      expect(screen.queryByText(/took too long/i)).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(screen.getByText(/document took too long to load/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops timing once the document is ready, and ignores a start after removal", async () => {
+    vi.useFakeTimers();
+    try {
+      installDocsApi();
+      const { unmount } = await mount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      const { events } = editors[0]!.config;
+      act(() => events.onAppReady?.());
+      act(() => events.onDocumentReady?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300_000);
+      });
+      expect(screen.queryByText(/took too long/i)).toBeNull();
+      unmount();
+      events.onAppReady?.();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

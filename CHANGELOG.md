@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Office Editor Giving Up Too Early**: Editing a `.docx`, `.xlsx` or `.pptx` attachment no longer fails with "The document editor took too long to respond" while ONLYOFFICE is still loading. The single 15-second limit is now 60 seconds for the editor to start and a further 180 seconds for the document to load, each with its own message; the Object Storage preview uses the same limits.
+
 ## [0.3.15] - 2026-12-21
 
 ### Fixed

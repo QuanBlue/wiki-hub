@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Events = {
+  onAppReady?: () => void;
   onDocumentReady?: () => void;
   onDocumentStateChange?: (event: { data?: boolean }) => void;
   onError?: (event: { data?: { errorDescription?: string } }) => void;
@@ -192,7 +193,7 @@ describe("OfficeAttachmentEditor", () => {
     expect(scripts).toHaveLength(1);
   });
 
-  it("mounts OnlyOffice inside a non-React child node and shows a Retry action after the 15s load timeout", async () => {
+  it("mounts OnlyOffice inside a non-React child node and shows a Retry action when the editor never starts", async () => {
     vi.useFakeTimers();
     try {
       okConfig();
@@ -208,7 +209,12 @@ describe("OfficeAttachmentEditor", () => {
       expect(hostChild?.parentElement).not.toBe(container);
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15_000);
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      // A healthy but slow Document Server is not reported as a failure.
+      expect(screen.queryByText(/took too long/i)).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
       });
       expect(
         screen.getByText(/took too long to respond/i),
@@ -217,6 +223,53 @@ describe("OfficeAttachmentEditor", () => {
       // Unmounting never throws React removeChild NotFoundError even after DocsAPI mutated hostChild.
       hostChild?.appendChild(document.createElement("iframe"));
       expect(() => unmount()).not.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives a document its own time to load once the editor has started", async () => {
+    vi.useFakeTimers();
+    try {
+      okConfig();
+      installDocsApi();
+      await mount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50_000);
+      });
+      act(() => editors[0]!.config.events.onAppReady?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(170_000);
+      });
+      expect(screen.queryByText(/took too long/i)).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(screen.getByText(/document took too long to load/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops timing once the document is ready, and ignores a start after removal", async () => {
+    vi.useFakeTimers();
+    try {
+      okConfig();
+      installDocsApi();
+      const { unmount } = await mount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      const { events } = editors[0]!.config;
+      act(() => events.onAppReady?.());
+      act(() => events.onDocumentReady?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300_000);
+      });
+      expect(screen.queryByText(/took too long/i)).toBeNull();
+      unmount();
+      events.onAppReady?.();
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

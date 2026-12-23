@@ -4,9 +4,12 @@ import { Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DOCUMENT_LOAD_TIMEOUT_MS,
+  EDITOR_START_TIMEOUT_MS,
+} from "@/lib/onlyoffice-timeouts";
 import type { OnlyOfficeConfig, OnlyOfficeEditor } from "@/types/onlyoffice";
 
-const LOAD_TIMEOUT_MS = 15_000;
 let documentServerScript: Promise<void> | null = null;
 
 function documentServerUrl() {
@@ -75,6 +78,12 @@ export function OfficeAttachmentEditor({
         loadTimer = null;
       }
     };
+    const startLoadTimer = (timeoutMs: number, message: string) => {
+      clearLoadTimer();
+      loadTimer = window.setTimeout(() => {
+        if (!cancelled) setError(message);
+      }, timeoutMs);
+    };
     const hostElement = hostRef.current;
     const serverUrl = documentServerUrl();
 
@@ -107,18 +116,22 @@ export function OfficeAttachmentEditor({
         mountNode.className = "h-full w-full";
         hostElement.replaceChildren(mountNode);
 
-        loadTimer = window.setTimeout(() => {
-          if (!cancelled) {
-            setError(
-              "The document editor took too long to respond. Make sure the Document Server is reachable and try again.",
-            );
-          }
-        }, LOAD_TIMEOUT_MS);
+        startLoadTimer(
+          EDITOR_START_TIMEOUT_MS,
+          "The document editor took too long to respond. Make sure the Document Server is reachable and try again.",
+        );
 
         const config: OnlyOfficeConfig = {
           ...result.config,
           events: {
             ...result.config.events,
+            onAppReady: () => {
+              if (cancelled) return;
+              startLoadTimer(
+                DOCUMENT_LOAD_TIMEOUT_MS,
+                "The document took too long to load. Make sure the Document Server can reach WikiHub and try again.",
+              );
+            },
             onDocumentReady: () => {
               clearLoadTimer();
               if (!cancelled) setReady(true);

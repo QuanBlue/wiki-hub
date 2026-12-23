@@ -314,9 +314,9 @@ describe("OfficePreviewViewer coverage edges", () => {
     });
     expect(editors).toHaveLength(1);
 
-    // Advance past 15s load timeout
+    // Advance past the 60s start timeout
     await act(async () => {
-      vi.advanceTimersByTime(15_001);
+      vi.advanceTimersByTime(60_001);
     });
     expect(screen.getByText(/took too long to respond/)).toBeInTheDocument();
 
