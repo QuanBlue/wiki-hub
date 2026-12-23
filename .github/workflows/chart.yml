@@ -74,8 +74,19 @@ jobs:
           set -euo pipefail
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           printf '%s' "$REGISTRY_TOKEN" | helm registry login ghcr.io --username "$REGISTRY_USER" --password-stdin
-          out="$(helm push "$RUNNER_TEMP/chart/wiki-hub-${TAG#v}.tgz" "oci://ghcr.io/$owner/charts" 2>&1)"
-          echo "$out"
+          # Print helm's output on failure too: `set -e` would otherwise exit before the echo.
+          pushed=0
+          for attempt in 1 2 3; do
+            if out="$(helm push "$RUNNER_TEMP/chart/wiki-hub-${TAG#v}.tgz" "oci://ghcr.io/$owner/charts" 2>&1)"; then
+              echo "$out"
+              pushed=1
+              break
+            fi
+            echo "$out" >&2
+            echo "helm push attempt $attempt failed; retrying in $((attempt * 5))s" >&2
+            sleep $((attempt * 5))
+          done
+          [ "$pushed" = 1 ] || exit 1
           digest="$(sed -n 's/^Digest: //p' <<<"$out")"
           [[ "$digest" == sha256:* ]] || { echo "no digest in the helm push output"; exit 1; }
           printf '%s' "$REGISTRY_TOKEN" | cosign login ghcr.io --username "$REGISTRY_USER" --password-stdin
