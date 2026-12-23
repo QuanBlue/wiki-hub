@@ -26,11 +26,15 @@ _SURFACE = "#ffffff"
 _BORDER = "#e2e5eb"
 _TEXT = "#161b24"
 _MUTED = "#6b7484"
-_FONT = (
-    "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,"
-    "'Noto Sans',sans-serif"
-)
-_MONO = "SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace"
+# No quotes anywhere in these stacks (multi-word family names are valid CSS
+# unquoted). Some corporate mail filters treat a quote inside a `style`
+# attribute as an injection attempt and drop the *whole element with its
+# content*: seen first-hand, a password-reset email arrived as nothing but an
+# empty header bar - the logo, site name, card and footer, every element whose
+# style carried `'Segoe UI'`, gone - while Gmail showed the same message intact.
+# `test_no_style_attribute_contains_a_quote` keeps it that way.
+_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,Noto Sans,sans-serif"
+_MONO = "SFMono-Regular,Consolas,Liberation Mono,Menlo,monospace"
 
 # The brand palettes the admin can choose in Theme & Branding: the 600 shade
 # (buttons, links, header), the 700 (hover/dark) and the 50 (tint).
@@ -100,8 +104,6 @@ class Brand:
     @property
     def initial(self) -> str:
         return (self.site_name.strip()[:1] or "W").upper()
-
-
 
 
 @dataclass(frozen=True)
@@ -239,7 +241,7 @@ def _icon_html(brand: Brand, *, size: int, invert: bool) -> str:
         f'cellspacing="0" style="width:{size}px;height:{size}px;"><tr>'
         f'<td align="center" valign="middle" width="{size}" height="{size}" '
         f'bgcolor="{box_bg}" style="background:{box_bg};border-radius:{radius}px;'
-        f'font-family:{_FONT};font-size:{font_size}px;font-weight:700;line-height:1;'
+        f"font-family:{_FONT};font-size:{font_size}px;font-weight:700;line-height:1;"
         f'color:{text_color};">{_e(brand.initial)}</td></tr></table>'
     )
 
@@ -311,9 +313,9 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
             f'<tr><td bgcolor="{brand.primary}" style="background:{brand.primary};'
             f'border-radius:8px;">'
             f'<a href="{_e(url)}" style="display:inline-block;padding:9px 21px;'
-            f'font-family:{_FONT};font-size:14px;'
+            f"font-family:{_FONT};font-size:14px;"
             f"font-weight:700;line-height:20px;color:#ffffff;text-decoration:none;"
-            f'border-radius:8px;background:{brand.primary};'
+            f"border-radius:8px;background:{brand.primary};"
             f'border:1px solid {brand.dark};">{_e(label)}</a></td></tr></table>'
         )
         # Plain-text fallback right under it: some webmail clients drop the

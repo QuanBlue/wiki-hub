@@ -245,6 +245,73 @@ class TestSimpleLook:
         assert "ACCOUNT REQUEST" not in text
 
 
+def _every_template() -> list[str]:
+    """One HTML body from each message type, fed values that contain quotes."""
+    brand = Brand.from_settings("O'Hub", "#86100f")
+    sig = Signature(name="Ann O'Neil", title="Admin", email="ann@example.org", url="https://w.test")
+    url = "https://w.test/login?x='1'"
+    common = {"name": "Jo O'Brien", "username": "jo"}
+    return [
+        _notification(brand, name="Jo O'Brien", message='It\'s "urgent"')[1],
+        templates.account_details(
+            brand, created=False, password="p'w\"d", login_url=url, signature=sig, **common
+        )[1],
+        templates.account_details(
+            brand, created=True, password="pw", login_url=url, signature=sig, **common
+        )[1],
+        templates.admin_granted(brand, login_url=url, signature=sig, **common)[1],
+        templates.space_access_changed(
+            brand, space_name="Dev's", added=True, login_url=url, signature=sig, **common
+        )[1],
+        templates.issue_closed(
+            brand,
+            issue_title="It's broken",
+            closed_by="A",
+            taken_by="B",
+            note="Fixed 'it'",
+            issues_url=url,
+            signature=sig,
+            **common,
+        )[1],
+        templates.issue_created(
+            brand, reporter="R'x", issue_title="T", description="D's", issue_url=url, **common
+        )[1],
+        templates.issue_assigned(
+            brand,
+            assigned_by="A",
+            issue_title="T",
+            description="D",
+            labels=["a'b"],
+            issue_url=url,
+            signature=sig,
+            **common,
+        )[1],
+        templates.two_factor_otp(
+            brand,
+            code="123456",
+            expires_minutes=10,
+            requested_at=NOW,
+            ip_address="1.2.3.4",
+            app_url=url,
+            **common,
+        )[1],
+    ]
+
+
+class TestStrictMailFilters:
+    @pytest.mark.parametrize("html", _every_template())
+    def test_no_style_attribute_contains_a_quote(self, html: str) -> None:
+        # A corporate mail filter dropped every element whose style held a
+        # quote (the font stack's 'Segoe UI'), leaving a reset email that was
+        # nothing but an empty header bar.
+        import re
+
+        styles = re.findall(r'style="([^"]*)"', html)
+        assert styles
+        offenders = [s for s in styles if "'" in s or "&#x27;" in s or "&quot;" in s]
+        assert offenders == []
+
+
 class TestRemainingBranches:
     def test_a_colour_that_is_not_six_hex_digits_falls_back_to_the_default(self) -> None:
         assert Brand.from_settings("WikiHub", "#12345").primary == Brand().primary
