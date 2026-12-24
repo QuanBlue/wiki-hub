@@ -96,8 +96,8 @@ function switchLists(raw: Storage, userId: string, keyId: string): void {
 
 /** Seal what of this person was written before there was a lock. */
 function sealWhatIsOpen(raw: Storage, userId: string): void {
-  const store = sealedStorage(raw);
-  if (!store) return;
+  // Only called with the key just set, so there is a store.
+  const store = sealedStorage(raw)!;
   const mine = chatKey(userId, "");
   const names = Array.from({ length: raw.length }, (_, at) => raw.key(at));
   for (const name of names) {

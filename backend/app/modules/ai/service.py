@@ -997,10 +997,10 @@ class AIService:
             )
 
         is_initial = (from_version == 0) or (to_version == 1)
-        is_custom_content = payload.from_content is not None or payload.to_content is not None
 
         # Fast path for trivial / minor diffs (few words, test placeholders, minor formatting)
-        if not is_custom_content and not is_initial and not title_changed and not prompt_override:
+        # (``cache_key`` is only set for saved revisions, not for content sent along).
+        if cache_key and not is_initial and not title_changed and not prompt_override:
             total_changed_lines = len(deleted_lines) + len(added_lines)
             total_changed_chars = (
                 sum(len(line.strip()) for line in deleted_lines)
@@ -1023,8 +1023,7 @@ class AIService:
                     to_version=to_version,
                     cached=False,
                 )
-                if cache_key:
-                    await self._write(redis, cache_key, minor_result.model_dump_json())
+                await self._write(redis, cache_key, minor_result.model_dump_json())
                 return minor_result
 
         await rate_limit.enforce(f"ai:{self.user.id}", await ai_rate_limit())

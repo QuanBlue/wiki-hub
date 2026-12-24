@@ -41,6 +41,10 @@ _EXTRA_EMOJI_CODEPOINTS: frozenset[int] = frozenset({
 
 def _is_emoji_base(ch: str) -> bool:
     cp = ord(ch)
+    # Lone regional indicators and skin tones sit inside the wide range below
+    # but are not emoji on their own, so they are ruled out first.
+    if 0x1F1E6 <= cp <= 0x1F1FF or 0x1F3FB <= cp <= 0x1F3FF:
+        return False
     if (
         0x1F000 <= cp <= 0x1FAFF
         or 0x2600 <= cp <= 0x27BF
@@ -49,9 +53,6 @@ def _is_emoji_base(ch: str) -> bool:
         or cp in _EXTRA_EMOJI_CODEPOINTS
     ):
         return True
-    # Exclude standalone regional indicators / modifiers from generic base check.
-    if 0x1F1E6 <= cp <= 0x1F1FF or 0x1F3FB <= cp <= 0x1F3FF:
-        return False
     return unicodedata.category(ch) == "So" and cp >= 0x2190
 
 
@@ -575,8 +576,6 @@ class PollCreate(BaseModel):
             cleaned.append(item)
         if len(cleaned) < MIN_POLL_OPTIONS:
             raise ValueError(f"Provide at least {MIN_POLL_OPTIONS} distinct non-empty options.")
-        if len(cleaned) > MAX_INITIAL_POLL_OPTIONS:
-            raise ValueError(f"Provide at most {MAX_INITIAL_POLL_OPTIONS} initial options.")
         return cleaned
 
 

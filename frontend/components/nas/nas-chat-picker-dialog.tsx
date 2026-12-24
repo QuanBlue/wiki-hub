@@ -1,14 +1,10 @@
 "use client";
 
 import { ChevronRight, FolderOpen, HardDrive, Loader2, Plus, Send } from "lucide-react";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
-import {
-  NasExpirySelect,
-  NasPermissionSelect,
-  useNasStatus,
-} from "@/components/nas/nas-common";
+import { NasExpirySelect, NasPermissionSelect } from "@/components/nas/nas-common";
 import { NasConnectionDialog } from "@/components/nas/nas-connections-panel";
 import { NasListingTable } from "@/components/nas/nas-listing-table";
 import { Button } from "@/components/ui/button";
@@ -28,7 +24,7 @@ import {
   nasCrumbs,
   type NasConnection,
   type NasEntry,
-  type NasListing,
+  type NasFolderView,
   type NasPermission,
 } from "@/lib/nas";
 import type { ChatMessage } from "@/types/api";
@@ -82,11 +78,11 @@ function PickerBody({
   onCreated?: (message: ChatMessage) => void;
 }) {
   const { t, apiErrorText } = useTranslation();
-  const status = useNasStatus();
   const [connections, setConnections] = useState<NasConnection[] | null>(null);
-  const [connectionId, setConnectionId] = useState<string | null>(null);
-  const [path, setPath] = useState("");
-  const [listing, setListing] = useState<NasListing | null>(null);
+  // `null` only while loading or when there is no active connection at all.
+  const [connection, setConnection] = useState<NasConnection | null>(null);
+  const connectionId = connection?.id;
+  const [view, setView] = useState<NasFolderView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<NasEntry | null>(null);
@@ -95,6 +91,7 @@ function PickerBody({
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [addingConnection, setAddingConnection] = useState(false);
+  const latestBrowse = useRef(0);
 
   useEffect(() => {
     nasApi
@@ -102,7 +99,7 @@ function PickerBody({
       .then((found) => {
         const active = found.filter((item) => item.is_active);
         setConnections(active);
-        setConnectionId(active[0]?.id ?? null);
+        setConnection(active[0] ?? null);
       })
       .catch((err: unknown) => {
         setConnections([]);
@@ -111,36 +108,36 @@ function PickerBody({
   }, [apiErrorText]);
 
   const browse = useCallback(
-    async (nextPath: string) => {
-      if (!connectionId) return;
+    async (connectionId: string, nextPath: string) => {
+      const request = ++latestBrowse.current;
       setLoading(true);
       setError(null);
       try {
-        setListing(await nasApi.browse(connectionId, nextPath));
-        setPath(nextPath);
+        const listing = await nasApi.browse(connectionId, nextPath);
+        if (request !== latestBrowse.current) return;
+        setView({ connectionId, path: nextPath, listing });
         setSelected(null);
       } catch (err) {
-        setError(apiErrorText(err, "nas.loadError"));
+        if (request === latestBrowse.current) setError(apiErrorText(err, "nas.loadError"));
       } finally {
-        setLoading(false);
+        if (request === latestBrowse.current) setLoading(false);
       }
     },
-    [apiErrorText, connectionId],
+    [apiErrorText],
   );
 
   useEffect(() => {
     if (!connectionId) return;
-    const id = window.setTimeout(() => void browse(""), 0);
+    const id = window.setTimeout(() => void browse(connectionId, ""), 0);
     return () => window.clearTimeout(id);
   }, [browse, connectionId]);
 
-  async function send() {
-    if (!connectionId || !selected) return;
+  async function send(connectionId: string, entry: NasEntry) {
     setSending(true);
     try {
       const message = await nasApi.shareIntoConversation(conversationId, {
         connection_id: connectionId,
-        path: selected.path,
+        path: entry.path,
         permission,
         expires_in_days: expiry,
         body: note.trim() || undefined,
@@ -154,7 +151,7 @@ function PickerBody({
     }
   }
 
-  if (connections === null || (status === null && !error)) {
+  if (connections === null) {
     return (
       <p className="text-muted-foreground mt-4 flex items-center gap-2 text-sm">
         <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -163,7 +160,7 @@ function PickerBody({
     );
   }
 
-  if (connections.length === 0) {
+  if (!connection) {
     return (
       <>
         <div className="border-border mt-4 rounded-lg border border-dashed p-8 text-center">
@@ -182,13 +179,11 @@ function PickerBody({
           onOpenChange={(open) => !open && setAddingConnection(false)}
           onSaved={(saved) => {
             if (saved.is_active) {
-              setConnections((current) =>
-                [...(current ?? []), saved].sort((a, b) => a.name.localeCompare(b.name)),
+              setConnections(
+                (current) =>
+                  current && [...current, saved].sort((a, b) => a.name.localeCompare(b.name)),
               );
-              setConnectionId(saved.id);
-              setPath("");
-              setListing(null);
-              setSelected(null);
+              setConnection(saved);
               setError(null);
             }
             setAddingConnection(false);
@@ -199,15 +194,24 @@ function PickerBody({
     );
   }
 
-  const crumbs = nasCrumbs(path);
-  const connection = connections.find((item) => item.id === connectionId);
+  // A listing only counts for the connection it was read from: its paths mean
+  // something else, or another file, on any other one.
+  const current = view?.connectionId === connection.id ? view : null;
+  const listing = current?.listing ?? null;
+  const crumbs = nasCrumbs(current?.path ?? "");
 
   return (
     <div className="mt-4 space-y-4">
       {connections.length > 1 ? (
-        <Select value={connectionId ?? ""} onValueChange={setConnectionId}>
+        <Select
+          value={connection.id}
+          onValueChange={(id) => {
+            setConnection(connections.find((item) => item.id === id)!);
+            setSelected(null);
+          }}
+        >
           <SelectTrigger aria-label={t("nas.chooseConnection")} className="w-full sm:w-64">
-            <SelectValue>{connection?.name}</SelectValue>
+            <SelectValue>{connection.name}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {connections.map((item) => (
@@ -222,18 +226,18 @@ function PickerBody({
       <nav aria-label={t("nas.chooseConnection")} className="flex flex-wrap items-center gap-1 text-sm">
         <button
           type="button"
-          onClick={() => void browse("")}
+          onClick={() => void browse(connection.id, "")}
           className="hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring text-muted-foreground inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
         >
           <HardDrive className="size-3.5" aria-hidden />
-          {connection?.name ?? t("nas.root")}
+          {connection.name}
         </button>
         {crumbs.map((crumb, index) => (
           <span key={crumb.path} className="flex items-center gap-1">
             <ChevronRight className="text-muted-foreground size-3.5" aria-hidden />
             <button
               type="button"
-              onClick={() => void browse(crumb.path)}
+              onClick={() => void browse(connection.id, crumb.path)}
               aria-current={index === crumbs.length - 1 ? "page" : undefined}
               className="hover:bg-surface-hover hover:text-foreground focus-visible:ring-ring aria-[current=page]:text-foreground aria-[current=page]:font-medium text-muted-foreground cursor-pointer rounded px-1.5 py-0.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
             >
@@ -255,7 +259,7 @@ function PickerBody({
           <NasListingTable
             listing={listing}
             compact
-            onOpenFolder={(entryPath) => void browse(entryPath)}
+            onOpenFolder={(entryPath) => void browse(connection.id, entryPath)}
             selectedPath={selected?.path ?? null}
             onSelect={setSelected}
             actions={(entry) =>
@@ -263,7 +267,7 @@ function PickerBody({
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => void browse(entry.path)}
+                  onClick={() => void browse(connection.id, entry.path)}
                   aria-label={`${t("nas.open")}: ${entry.name}`}
                   title={t("nas.open")}
                 >
@@ -300,7 +304,10 @@ function PickerBody({
         <Button variant="secondary" onClick={onClose} disabled={sending}>
           {t("common.cancel")}
         </Button>
-        <Button onClick={() => void send()} disabled={!selected || sending}>
+        <Button
+          onClick={() => selected && void send(connection.id, selected)}
+          disabled={!selected || sending}
+        >
           {sending ? <Loader2 className="animate-spin" aria-hidden /> : <Send />}
           {sending ? t("nas.chat.sending") : t("nas.chat.pick")}
         </Button>

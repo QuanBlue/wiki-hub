@@ -319,7 +319,7 @@ export function UserProfileTrigger({
                   >
                 {displayProfile.avatar_url ? (
                   <CroppedAvatarImage
-                    src={effectiveAvatarUrl ?? displayProfile.avatar_url}
+                    src={effectiveAvatarUrl!}
                     crop={displayProfile.avatar_crop}
                     contentType={displayProfile.avatar_content_type}
                   />

@@ -54,15 +54,9 @@ function descendantIds(pages: WikiPage[], rootId: string): Set<string> {
   }
 
   const descendants = new Set<string>([rootId]);
-  const pending = [rootId];
-  while (pending.length > 0) {
-    const pageId = pending.pop();
-    if (!pageId) continue;
-    for (const childId of childrenByParent.get(pageId) ?? []) {
-      if (descendants.has(childId)) continue;
-      descendants.add(childId);
-      pending.push(childId);
-    }
+  // A Set also visits what is added while it is being walked, each id once.
+  for (const pageId of descendants) {
+    for (const childId of childrenByParent.get(pageId) ?? []) descendants.add(childId);
   }
   return descendants;
 }

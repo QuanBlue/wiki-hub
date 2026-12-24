@@ -106,7 +106,6 @@ type PrefixedFullscreenDocument = Document & {
 };
 
 function currentFullscreenElement(): Element | null {
-  if (typeof document === "undefined") return null;
   const doc = document as PrefixedFullscreenDocument;
   return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
 }
@@ -166,8 +165,7 @@ function SpeakerNotesRichEditor({
   const lastSlideIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const el = editorRef.current;
-    if (!el) return;
+    const el = editorRef.current!;
     // Sync DOM only when switching slides or hydrating initial saved value
     if (lastSlideIdRef.current !== slideId || (el.innerHTML === "" && value)) {
       lastSlideIdRef.current = slideId;
@@ -176,15 +174,14 @@ function SpeakerNotesRichEditor({
   }, [slideId, value]);
 
   const execFormat = (cmd: string) => {
-    const el = editorRef.current;
-    if (!el) return;
+    const el = editorRef.current!;
     el.focus();
     try {
       document.execCommand(cmd, false);
     } catch {
       // ignore unsupported command
     }
-    const text = (el.textContent ?? "").trim();
+    const text = el.textContent.trim();
     onChange(text ? el.innerHTML : "");
   };
 
@@ -269,7 +266,7 @@ function SpeakerNotesRichEditor({
             const parentEl = node.parentElement;
             if (parentEl?.closest("li")) return;
 
-            const textBefore = (node.textContent ?? "").slice(
+            const textBefore = (node as Text).data.slice(
               0,
               range.startOffset,
             );
@@ -293,13 +290,13 @@ function SpeakerNotesRichEditor({
             }
             const el = editorRef.current;
             if (el) {
-              const text = (el.textContent ?? "").trim();
+              const text = el.textContent.trim();
               onChange(text ? el.innerHTML : "");
             }
           }}
           onInput={(e) => {
             const el = e.currentTarget;
-            const text = (el.textContent ?? "").trim();
+            const text = el.textContent.trim();
             onChange(text ? el.innerHTML : "");
           }}
           className="text-foreground min-h-[150px] max-h-[320px] overflow-y-auto p-3 text-xs leading-relaxed outline-none [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:my-0.5"
@@ -396,7 +393,6 @@ function getSavedMotionStyle(): SlideMotionStyle {
 }
 
 function saveMotionStyle(style: SlideMotionStyle): void {
-  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(MOTION_STORAGE_KEY, style);
   } catch {
@@ -438,9 +434,7 @@ function AutoFitSlideBody({
   const [scale, setScale] = useState(1);
 
   useLayoutEffect(() => {
-    const outer = outerRef.current;
-    const inner = innerRef.current;
-    if (!outer || !inner) return;
+    const inner = innerRef.current!;
 
     const recompute = () => {
       const natH = inner.scrollHeight;
@@ -503,9 +497,8 @@ function AutoFitSlideBlock({
   });
 
   useLayoutEffect(() => {
-    const outer = outerRef.current;
-    const inner = innerRef.current;
-    if (!outer || !inner) return;
+    const outer = outerRef.current!;
+    const inner = innerRef.current!;
 
     const recompute = () => {
       const availW = outer.clientWidth;
@@ -1352,8 +1345,7 @@ export function PagePresentationModal({
   // Fixed 1920x1080 stage uniform scaling (`viewport-base.css` + `setupStageScale()`)
   useEffect(() => {
     if (!open) return;
-    const viewportEl = viewportBoxRef.current;
-    if (!viewportEl) return;
+    const viewportEl = viewportBoxRef.current!;
 
     const updateScale = () => {
       const rect = viewportEl.getBoundingClientRect();
@@ -1561,11 +1553,9 @@ export function PagePresentationModal({
     [baseSlides, slideEdits],
   );
 
-  const safeIndex = Math.min(
-    Math.max(0, activeIndex),
-    Math.max(0, slides.length - 1),
-  );
-  const currentSlide = slides[safeIndex] ?? slides[0]!;
+  // Every deck starts with its cover, so there is always a slide to show.
+  const safeIndex = Math.min(Math.max(0, activeIndex), slides.length - 1);
+  const currentSlide = slides[safeIndex];
   const nextSlide = slides[safeIndex + 1] ?? null;
 
   useEffect(() => {
@@ -1578,10 +1568,10 @@ export function PagePresentationModal({
     if (!bulletReveal) {
       setRevealedCount(999);
     } else {
-      const total = currentSlide?.bullets.length ?? 0;
+      const total = currentSlide.bullets.length;
       setRevealedCount(total > 0 ? 1 : 999);
     }
-  }, [safeIndex, bulletReveal, currentSlide?.id, currentSlide?.bullets.length]);
+  }, [safeIndex, bulletReveal, currentSlide.id, currentSlide.bullets.length]);
 
   useEffect(() => {
     if (!open || !timerRunning) return;
@@ -1659,10 +1649,10 @@ export function PagePresentationModal({
   }, []);
 
   const stepForward = useCallback(() => {
-    const totalBullets = currentSlide?.bullets.length ?? 0;
+    const totalBullets = currentSlide.bullets.length;
     if (
       bulletReveal &&
-      currentSlide?.layout !== "cover" &&
+      currentSlide.layout !== "cover" &&
       totalBullets > 1 &&
       revealedCount < totalBullets
     ) {
@@ -1673,10 +1663,10 @@ export function PagePresentationModal({
   }, [bulletReveal, currentSlide, revealedCount, slides.length]);
 
   const stepBackward = useCallback(() => {
-    const totalBullets = currentSlide?.bullets.length ?? 0;
+    const totalBullets = currentSlide.bullets.length;
     if (
       bulletReveal &&
-      currentSlide?.layout !== "cover" &&
+      currentSlide.layout !== "cover" &&
       totalBullets > 1 &&
       revealedCount > 1 &&
       revealedCount <= totalBullets
@@ -2044,8 +2034,7 @@ export function PagePresentationModal({
   // a gentle scroll notch moves 1 slide, a fast flick runs through up to 5 slides proportionally.
   useEffect(() => {
     if (!open) return;
-    const el = viewportBoxRef.current;
-    if (!el) return;
+    const el = viewportBoxRef.current!;
 
     const PER_SLIDE = 80;
     const MAX_STEPS = 5;
@@ -2101,8 +2090,7 @@ export function PagePresentationModal({
   // Wheel navigation inside the Theme Sample Preview Modal (matching main stage speed)
   useEffect(() => {
     if (!previewThemeId) return;
-    const el = previewModalStageRef.current;
-    if (!el) return;
+    const el = previewModalStageRef.current!;
 
     const PER_SLIDE = 80;
     const MAX_STEPS = 3;
@@ -2380,7 +2368,7 @@ export function PagePresentationModal({
   const handlePointerUp = () => {
     if (isDrawing) {
       const finished = activeStrokeRef.current;
-      const slideId = currentSlide?.id;
+      const slideId = currentSlide.id;
       setIsDrawing(false);
       activeStrokeRef.current = null;
       erasedInGestureRef.current = false;
@@ -4003,7 +3991,7 @@ export function PagePresentationModal({
                             >
                               {currentSlide.eyebrow}
                             </span>
-                            {currentSlide.partTotal ? (
+                            {currentSlide.partIndex && currentSlide.partTotal ? (
                               <span
                                 className="rounded-md border px-2.5 py-0.5 text-sm font-semibold"
                                 style={{
@@ -4013,7 +4001,7 @@ export function PagePresentationModal({
                                 }}
                               >
                                 {t("present.partOf", {
-                                  part: currentSlide.partIndex ?? 1,
+                                  part: currentSlide.partIndex,
                                   total: currentSlide.partTotal,
                                 })}
                               </span>

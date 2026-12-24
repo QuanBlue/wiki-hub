@@ -286,11 +286,9 @@ export function getSeasonalGreeting({
       ? EVENT_GREETINGS[eventId].vi
       : EVENT_GREETINGS[eventId].en;
   }
-  if (eventNameVi || eventNameEn) {
-    return locale === "vi"
-      ? eventNameVi || eventNameEn || ""
-      : eventNameEn || eventNameVi || "";
-  }
+  const eventName =
+    locale === "vi" ? eventNameVi || eventNameEn : eventNameEn || eventNameVi;
+  if (eventName) return eventName;
   const fallback = PRESET_GREETINGS[preset];
   return locale === "vi" ? fallback.vi : fallback.en;
 }

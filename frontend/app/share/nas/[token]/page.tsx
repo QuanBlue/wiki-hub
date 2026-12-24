@@ -35,7 +35,7 @@ export default function PublicNasSharePage({ params }: PageProps) {
   const themeSettings = useThemeSettings();
   const siteName = themeSettings?.siteName || "WikiHub";
 
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState("");
   const [key, setKey] = useState<string | null>(null);
   const [path, setPath] = useState("");
   const [view, setView] = useState<PublicNasView | null>(null);
@@ -63,7 +63,6 @@ export default function PublicNasSharePage({ params }: PageProps) {
 
   const load = useCallback(
     async (nextPath: string, accessKey: string | null) => {
-      if (!token) return;
       setLoading(true);
       try {
         const next = await nasApi.publicView(token, nextPath, accessKey);
@@ -97,7 +96,7 @@ export default function PublicNasSharePage({ params }: PageProps) {
 
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token || !password) return;
+    if (!password) return;
     setUnlocking(true);
     setPasswordError(null);
     try {
@@ -208,7 +207,7 @@ export default function PublicNasSharePage({ params }: PageProps) {
   } else {
     const crumbs = view.is_dir ? nasCrumbs(path) : [];
     const contentUrl = (entryPath: string, download = false) =>
-      publicNasContentUrl(token ?? "", entryPath, key, { download });
+      publicNasContentUrl(token, entryPath, key, { download });
     body = (
       <div className="space-y-5 py-8">
         <header className="border-border flex items-start gap-4 border-b pb-5">
@@ -270,7 +269,7 @@ export default function PublicNasSharePage({ params }: PageProps) {
             permission={view.permission}
             contentUrl={contentUrl(path)}
             downloadUrl={view.permission === "download" ? contentUrl(path, true) : null}
-            mediaTracksUrl={publicNasMediaTracksPath(token ?? "", path, key)}
+            mediaTracksUrl={publicNasMediaTracksPath(token, path, key)}
           />
         ) : null}
       </div>

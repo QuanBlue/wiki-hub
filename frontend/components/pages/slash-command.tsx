@@ -1215,8 +1215,7 @@ function createSlashHintPlugin() {
 }
 
 function slashHintValuesEqual(a: SlashHintState, b: SlashHintState) {
-  if (a === b) return true;
-  if (!a || !b) return false;
+  if (!a || !b) return a === b;
   return a.to === b.to && a.query === b.query;
 }
 
@@ -1268,7 +1267,7 @@ export const SlashCommand = Extension.create({
               >(SlashCommandList, {
                 props: {
                   items: props.items,
-                  command: (item: SlashCommandItem) => props.command(item),
+                  command: props.command,
                 },
                 editor: props.editor,
               });

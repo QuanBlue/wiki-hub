@@ -113,8 +113,8 @@ function inlineMarkdownToHtml(text: string): string {
     .replace(/_(.+?)_/g, "<em>$1</em>");
 }
 
-function cleanText(el: Element | null | undefined): string {
-  return (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+function cleanText(el: Element): string {
+  return el.textContent.replace(/\s+/g, " ").trim();
 }
 
 function isHeadingBoundary(tagName: string, granularity: Exclude<SlideGranularity, "ai">): boolean {
@@ -328,8 +328,8 @@ function extractVisualFromElement(el: Element, idx: number): SlideVisualBlock | 
   if (tag === "PRE") {
     const codeEl = el.querySelector("code");
     const cls = codeEl?.className || "";
-    if (/language-mermaid/i.test(cls)) {
-      const code = (codeEl?.textContent ?? "").trim();
+    if (codeEl && /language-mermaid/i.test(cls)) {
+      const code = codeEl.textContent.trim();
       if (code) {
         return {
           id: `vis-mermaid-${idx}`,
@@ -408,7 +408,7 @@ function computeDensity(charCount: number, bulletCount: number, visualCount: num
 
 interface RawSection {
   title: string;
-  eyebrow?: string;
+  eyebrow: string;
   headingLevel: number;
   nodes: Element[];
 }
@@ -421,7 +421,7 @@ function ownDirectTextLength(el: Element): number {
   let len = 0;
   for (const child of Array.from(el.childNodes)) {
     if (child.nodeType === 3) {
-      len += (child.textContent ?? "").replace(/\s+/g, " ").trim().length;
+      len += (child as Text).data.replace(/\s+/g, " ").trim().length;
     } else if (child.nodeType === 1) {
       const tag = (child as Element).tagName.toUpperCase();
       if (tag !== "UL" && tag !== "OL") {
@@ -484,7 +484,6 @@ function splitLongListNode(listEl: Element): Element[] {
         let groupLines = 0;
 
         const flushGroup = () => {
-          if (group.length === 0) return;
           const wrapperLi = doc.createElement("li");
           for (const ln of leadNodes) {
             wrapperLi.appendChild(ln.cloneNode(true));
@@ -533,11 +532,10 @@ function splitLongListNode(listEl: Element): Element[] {
     currentLines += liLines;
   }
 
-  if (currentList.children.length > 0) {
-    result.push(currentList);
-  }
+  // Never empty: there is at least one <li>, and each lands in the current list.
+  result.push(currentList);
 
-  return result.length > 0 ? result : [listEl];
+  return result;
 }
 
 interface SlideChunk {
@@ -548,7 +546,6 @@ interface SlideChunk {
 function finalizeSectionSlides(
   section: RawSection,
   startIndex: number,
-  spaceLabel: string,
 ): PresentationSlide[] {
   const speakerNotes: string[] = [];
   const items: Array<{ kind: "node"; node: Element } | { kind: "visual"; visual: SlideVisualBlock }> = [];
@@ -590,7 +587,7 @@ function finalizeSectionSlides(
         id: `slide-${startIndex}`,
         index: startIndex,
         title: section.title,
-        eyebrow: section.eyebrow || spaceLabel,
+        eyebrow: section.eyebrow,
         layout: "section",
         bodyHtml: "",
         bullets: [],
@@ -707,7 +704,7 @@ function finalizeSectionSlides(
       id: `slide-${startIndex + partIdx}`,
       index: startIndex + partIdx,
       title: section.title,
-      eyebrow: section.eyebrow || spaceLabel,
+      eyebrow: section.eyebrow,
       layout,
       bodyHtml,
       bullets,
@@ -755,7 +752,7 @@ export function buildSlidesFromPage(input: BuildSlidesInput): PresentationSlide[
     `<div>${sanitizeContentHtml(rawHtml)}</div>`,
     "text/html",
   );
-  const root = doc.body.firstElementChild ?? doc.body;
+  const root = doc.body.firstElementChild!;
   const children = Array.from(root.children);
 
   let coverSubtitle = "";
@@ -793,7 +790,7 @@ export function buildSlidesFromPage(input: BuildSlidesInput): PresentationSlide[
 
     if (isHeadingBoundary(tag, input.granularity)) {
       const headingText = cleanText(child) || input.title;
-      const level = Number(tag.slice(1)) || 2;
+      const level = Number(tag.slice(1));
       if (level === 1) {
         lastH1Title = headingText;
       }
@@ -860,7 +857,7 @@ export function buildSlidesFromPage(input: BuildSlidesInput): PresentationSlide[
   });
 
   for (const section of sections) {
-    const built = finalizeSectionSlides(section, slides.length, spaceLabel);
+    const built = finalizeSectionSlides(section, slides.length);
     slides.push(...built);
   }
 

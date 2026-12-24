@@ -57,6 +57,14 @@ interface WhiteboardScene {
   elements: WhiteboardElement[];
 }
 
+interface TextEdit {
+  mode: "create" | "edit";
+  targetId?: string;
+  x: number;
+  y: number;
+  value: string;
+}
+
 const DEFAULT_SCENE: WhiteboardScene = {
   width: 800,
   height: 420,
@@ -118,9 +126,8 @@ function parseScene(raw: unknown): WhiteboardScene {
   }
 }
 
+/** The curve through a pen stroke's points, of which there are at least two. */
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
-  if (!points.length) return "";
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
   let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
   for (let i = 1; i < points.length - 1; i++) {
     const midX = (points[i].x + points[i + 1].x) / 2;
@@ -214,6 +221,13 @@ function WhiteboardNodeView({
     [node.attrs.scene],
   );
   const [scene, setScene] = useState<WhiteboardScene>(initialScene);
+  // What is shown, without waiting for a render: a pointer can be released
+  // before its last move has been drawn, and that move must be saved too.
+  const latestScene = useRef(scene);
+  const showScene = useCallback((next: WhiteboardScene) => {
+    latestScene.current = next;
+    setScene(next);
+  }, []);
   const [history, setHistory] = useState<WhiteboardScene[]>([initialScene]);
   const [historyIdx, setHistoryIdx] = useState(0);
   const [tool, setTool] = useState<ToolKind>("rect");
@@ -221,31 +235,24 @@ function WhiteboardNodeView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [caption, setCaption] = useState(String(node.attrs.caption || ""));
-  const [textEdit, setTextEdit] = useState<{
-    mode: "create" | "edit";
-    targetId?: string;
-    x: number;
-    y: number;
-    value: string;
-  } | null>(null);
+  const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drawingRef = useRef<{
     id: string;
     startX: number;
     startY: number;
-    dragging?: boolean;
-    origX?: number;
-    origY?: number;
+    /** Where the shape was when a drag of it began; absent while drawing a new one. */
+    origin?: { x: number; y: number };
   } | null>(null);
 
   useEffect(() => {
-    setScene(initialScene);
-  }, [initialScene]);
+    showScene(initialScene);
+  }, [initialScene, showScene]);
 
   const commitScene = useCallback(
     (next: WhiteboardScene) => {
-      setScene(next);
+      showScene(next);
       setHistory((prev) => {
         const sliced = prev.slice(0, historyIdx + 1);
         return [...sliced, next].slice(-30);
@@ -258,13 +265,11 @@ function WhiteboardNodeView({
         svg: encodeSvgDataUri(staticSvg),
       });
     },
-    [historyIdx, updateAttributes],
+    [historyIdx, showScene, updateAttributes],
   );
 
   function getSvgPoint(e: React.PointerEvent<SVGSVGElement>) {
-    const svg = svgRef.current;
-    if (!svg) return { x: 0, y: 0 };
-    const rect = svg.getBoundingClientRect();
+    const rect = svgRef.current!.getBoundingClientRect();
     return {
       x: ((e.clientX - rect.left) / Math.max(rect.width, 1)) * scene.width,
       y: ((e.clientY - rect.top) / Math.max(rect.height, 1)) * scene.height,
@@ -308,7 +313,7 @@ function WhiteboardNodeView({
           };
 
     drawingRef.current = { id, startX: pt.x, startY: pt.y };
-    setScene((prev) => ({ ...prev, elements: [...prev.elements, newEl] }));
+    showScene({ ...scene, elements: [...scene.elements, newEl] });
     setSelectedId(id);
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -317,11 +322,12 @@ function WhiteboardNodeView({
     const active = drawingRef.current;
     if (!active || !editable) return;
     const pt = getSvgPoint(e);
-    setScene((prev) => ({
-      ...prev,
-      elements: prev.elements.map((el) => {
+    const current = latestScene.current;
+    showScene({
+      ...current,
+      elements: current.elements.map((el) => {
         if (el.id !== active.id) return el;
-        if (active.dragging) {
+        if (active.origin) {
           const dx = pt.x - active.startX;
           const dy = pt.y - active.startY;
           if (el.type === "pen" && el.points) {
@@ -329,12 +335,12 @@ function WhiteboardNodeView({
           }
           return {
             ...el,
-            x: (active.origX ?? el.x) + dx,
-            y: (active.origY ?? el.y) + dy,
+            x: active.origin.x + dx,
+            y: active.origin.y + dy,
           };
         }
-        if (el.type === "pen") {
-          return { ...el, points: [...(el.points ?? []), pt] };
+        if (el.type === "pen" && el.points) {
+          return { ...el, points: [...el.points, pt] };
         }
         return {
           ...el,
@@ -342,21 +348,20 @@ function WhiteboardNodeView({
           h: pt.y - active.startY,
         };
       }),
-    }));
+    });
   }
 
   function handlePointerUp() {
     if (!drawingRef.current) return;
     drawingRef.current = null;
-    commitScene(scene);
+    commitScene(latestScene.current);
   }
 
   function handleUndo() {
-    if (historyIdx <= 0) return;
     const prevIdx = historyIdx - 1;
     const target = history[prevIdx];
     setHistoryIdx(prevIdx);
-    setScene(target);
+    showScene(target);
     updateAttributes({
       scene: JSON.stringify(target),
       svg: encodeSvgDataUri(renderSceneToStaticSvg(target)),
@@ -364,11 +369,10 @@ function WhiteboardNodeView({
   }
 
   function handleRedo() {
-    if (historyIdx >= history.length - 1) return;
     const nextIdx = historyIdx + 1;
     const target = history[nextIdx];
     setHistoryIdx(nextIdx);
-    setScene(target);
+    showScene(target);
     updateAttributes({
       scene: JSON.stringify(target),
       svg: encodeSvgDataUri(renderSceneToStaticSvg(target)),
@@ -397,8 +401,7 @@ function WhiteboardNodeView({
     });
   }
 
-  function commitTextEdit() {
-    if (!textEdit) return;
+  function commitTextEdit(textEdit: TextEdit) {
     const trimmed = textEdit.value.trim();
     if (textEdit.mode === "create") {
       if (trimmed) {
@@ -655,9 +658,7 @@ function WhiteboardNodeView({
                 id: el.id,
                 startX: pt.x,
                 startY: pt.y,
-                dragging: true,
-                origX: el.x,
-                origY: el.y,
+                origin: { x: el.x, y: el.y },
               };
             };
 
@@ -744,14 +745,12 @@ function WhiteboardNodeView({
               type="text"
               value={textEdit.value}
               onChange={(e) =>
-                setTextEdit((prev) =>
-                  prev ? { ...prev, value: e.target.value } : null,
-                )
+                setTextEdit({ ...textEdit, value: e.target.value })
               }
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  commitTextEdit();
+                  commitTextEdit(textEdit);
                 } else if (e.key === "Escape") {
                   setTextEdit(null);
                 }
@@ -762,7 +761,7 @@ function WhiteboardNodeView({
             />
             <button
               type="button"
-              onClick={commitTextEdit}
+              onClick={() => commitTextEdit(textEdit)}
               className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded px-2 py-1 text-xs font-medium transition-colors"
             >
               {isVi ? "Lưu" : "OK"}

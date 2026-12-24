@@ -706,14 +706,11 @@ export function WelcomeEffectDialog({
   const previewAvatarRef = useRef<HTMLSpanElement | null>(null);
 
   // Stacked Home preview modal state
-  const [previewEffect, setPreviewEffect] = useState<WelcomeEffect | null>(null);
+  const [previewEffect, setPreviewEffect] = useState<Exclude<WelcomeEffect, ""> | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewRunId, setPreviewRunId] = useState(0);
 
-  const presetKey = (id: WelcomeEffect) => (id === "" ? "none" : id);
-
-  function openThemePreview(effect: WelcomeEffect) {
-    if (!effect) return;
+  function openThemePreview(effect: Exclude<WelcomeEffect, "">) {
     setPreviewEffect(effect);
     setPreviewPlaying(true);
     setPreviewRunId((prev) => prev + 1);
@@ -776,7 +773,7 @@ export function WelcomeEffectDialog({
   }
 
   const previewLabel = previewEffect
-    ? t(`welcomeEffect.presets.${presetKey(previewEffect)}.label`)
+    ? t(`welcomeEffect.presets.${previewEffect}.label`)
     : "";
 
   return (

@@ -105,6 +105,13 @@ export function NasShareDialog({
           className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto"
           title={t("nas.dialog.title", { name: target.name })}
           description={target.isDir ? t("nas.dialog.folderNote") : undefined}
+          onEscapeKeyDown={(event) => {
+            // With the suggestions showing, Escape closes only them (the field
+            // does that itself) and leaves the dialog open.
+            if ((event.target as Element).matches('#nas-share-search[aria-expanded="true"]')) {
+              event.preventDefault();
+            }
+          }}
         >
           <ShareBody
             key={`${target.connectionId}:${target.path}`}
@@ -197,7 +204,6 @@ function ShareBody({
   }
 
   async function share() {
-    if (selected.length === 0) return;
     setSending(true);
     try {
       const result = await nasApi.share({
@@ -224,11 +230,10 @@ function ShareBody({
     }
   }
 
-  async function stopSharing() {
-    if (!access) return;
+  async function stopSharing(itemId: string) {
     setStopping(true);
     try {
-      await nasApi.stopSharing(access.id);
+      await nasApi.stopSharing(itemId);
       update(null);
       setStopOpen(false);
       toast.success(t("nas.dialog.stopped"));
@@ -300,7 +305,6 @@ function ShareBody({
                 onBlur={() => window.setTimeout(() => setSearchOpen(false), 150)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape" && searchOpen) {
-                    event.stopPropagation();
                     setSearchOpen(false);
                   } else if (event.key === "Enter") {
                     event.preventDefault();
@@ -489,7 +493,7 @@ function ShareBody({
         cancelLabel={t("common.cancel")}
         destructive
         pending={stopping}
-        onConfirm={() => void stopSharing()}
+        onConfirm={() => access && void stopSharing(access.id)}
       />
     </div>
   );
@@ -577,8 +581,7 @@ function QuickLinkRow({
     }
   }
 
-  async function copyExisting() {
-    if (!grant) return;
+  async function copyExisting(grant: NasGrant) {
     const url = nasLinkUrl(grant);
     if (url && (await copyText(url))) {
       setCopied(true);
@@ -587,22 +590,20 @@ function QuickLinkRow({
     }
   }
 
-  async function change(body: Parameters<typeof nasApi.updateGrant>[1]) {
-    if (!grant) return false;
+  async function change(grant: NasGrant, body: Parameters<typeof nasApi.updateGrant>[1]) {
+    let ok = true;
     setPending(true);
     try {
       onChanged(await nasApi.updateGrant(grant.id, body));
-      return true;
     } catch (err) {
       toast.error(apiErrorText(err, "nas.dialog.updateError"));
-      return false;
-    } finally {
-      setPending(false);
+      ok = false;
     }
+    setPending(false);
+    return ok;
   }
 
-  async function revoke() {
-    if (!grant) return;
+  async function revoke(grant: NasGrant) {
     setPending(true);
     try {
       onChanged(await nasApi.revokeGrant(grant.id));
@@ -666,7 +667,7 @@ function QuickLinkRow({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => void copyExisting()}
+              onClick={() => void copyExisting(grant)}
               disabled={pending}
             >
               {copied ? <Check className="text-success" /> : <Copy />}
@@ -674,7 +675,7 @@ function QuickLinkRow({
             </Button>
             <NasPermissionSelect
               value={grant.permission}
-              onChange={(next) => void change({ permission: next })}
+              onChange={(next) => void change(grant, { permission: next })}
               disabled={pending}
               compact
               className="h-8 w-auto min-w-[6.5rem] text-xs"
@@ -683,8 +684,8 @@ function QuickLinkRow({
               grant={grant}
               maxDays={maxDays}
               pending={pending}
-              onChange={change}
-              onRevoke={revoke}
+              onChange={(body) => change(grant, body)}
+              onRevoke={() => revoke(grant)}
               onOpenPassword={() => setPasswordOpen(true)}
             />
           </div>
@@ -713,7 +714,7 @@ function QuickLinkRow({
           onSubmit={(event) => {
             event.preventDefault();
             if (!password) return;
-            void change({ password }).then((ok) => {
+            void change(grant, { password }).then((ok) => {
               if (ok) {
                 setPassword("");
                 setPasswordOpen(false);
@@ -838,16 +839,16 @@ function GrantRow({
           : null;
 
   async function change(body: Parameters<typeof nasApi.updateGrant>[1]) {
+    let ok = true;
     setPending(true);
     try {
       onChanged(await nasApi.updateGrant(grant.id, body));
-      return true;
     } catch (err) {
       toast.error(apiErrorText(err, "nas.dialog.updateError"));
-      return false;
-    } finally {
-      setPending(false);
+      ok = false;
     }
+    setPending(false);
+    return ok;
   }
 
   async function revoke() {

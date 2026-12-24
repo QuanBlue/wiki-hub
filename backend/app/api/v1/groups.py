@@ -47,14 +47,12 @@ ServiceDep = Annotated[PermissionService, Depends(get_service)]
 
 
 async def _safe_refresh(session: Any, instance: Any) -> None:
-    refresh = getattr(session, "refresh", None)
-    if refresh is not None:
-        try:
-            res = refresh(instance)
-            if inspect.isawaitable(res):
-                await res
-        except Exception:
-            pass
+    try:
+        res = session.refresh(instance)
+        if inspect.isawaitable(res):
+            await res
+    except Exception:
+        pass
 
 
 def _is_uuid(val: Any) -> bool:

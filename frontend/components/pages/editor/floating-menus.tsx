@@ -361,8 +361,7 @@ export function TableSelectionHandles({ editor }: { editor: Editor | null }) {
   );
 }
 
-function clearTableTextStyle(editor: Editor | null) {
-  if (!editor) return;
+function clearTableTextStyle(editor: Editor) {
   const markType = editor.schema.marks.textStyle;
   const { selection } = editor.state;
   const chain = editor.chain().focus();
@@ -1106,7 +1105,7 @@ export function TableActionsMenu({ editor }: { editor: Editor | null }) {
           <TableActionButton
             editor={editor}
             label={t("editor.clearTextColourHighlight")}
-            onClick={() => clearTableTextStyle(editor)}
+            onClick={() => clearTableTextStyle(editor!)}
           >
             <RemoveFormatting aria-hidden />
           </TableActionButton>
@@ -1473,7 +1472,7 @@ export function LinkFloatingToolbar({
       keepToolbar();
       const rect = link.getBoundingClientRect();
       const href = link.getAttribute("href") || "";
-      const text = link.textContent || "";
+      const text = link.textContent;
       const title = link.getAttribute("title") || "";
       const targetAttr = link.getAttribute("target") || "_self";
       const pos = editor.view.posAtDOM(link, 0);
@@ -1523,7 +1522,7 @@ export function LinkFloatingToolbar({
       keepToolbar();
       const rect = link.getBoundingClientRect();
       const href = link.getAttribute("href") || "";
-      const text = link.textContent || "";
+      const text = link.textContent;
       const title = link.getAttribute("title") || "";
       const targetAttr = link.getAttribute("target") || "_self";
       setPosition({

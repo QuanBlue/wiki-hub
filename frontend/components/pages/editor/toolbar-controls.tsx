@@ -169,12 +169,11 @@ export function HeadingMenu({ editor }: { editor: Editor | null }) {
 
 export function AlignmentMenu({ editor }: { editor: Editor | null }) {
   const { t } = useTranslation();
-  const alignment =
-    useEditorState({
-      editor,
-      selector: ({ editor: currentEditor }) =>
-        currentEditor?.getAttributes("paragraph").textAlign ?? "left",
-    }) ?? "left";
+  const alignment = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor?.getAttributes("paragraph").textAlign ?? "left",
+  });
   const Icon =
     alignment === "center"
       ? AlignCenter
@@ -756,7 +755,7 @@ export function FormatPainterButton({
         currentEditor
           ? getFormatPainterState(currentEditor.state).mode
           : "idle",
-    }) ?? "idle";
+    });
 
   const active = mode !== "idle";
   const label =

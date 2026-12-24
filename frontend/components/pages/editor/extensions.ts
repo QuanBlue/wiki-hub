@@ -265,7 +265,7 @@ function createIdleCollabCaretExtension(awareness: Awareness) {
         lastSelection?: Record<string, AwarenessLastSelectionEntry> | null;
         lastCursor?: AwarenessLastSelectionEntry | null;
       };
-      const user: Record<string, unknown> = { ...(aw.user ?? {}) };
+      const user: Record<string, unknown> = { ...aw.user };
       const userId =
         typeof user.id === "string" && user.id ? user.id : String(clientId);
       clientToUserId.set(clientId, userId);
@@ -330,14 +330,13 @@ function createIdleCollabCaretExtension(awareness: Awareness) {
           },
           props: {
             decorations: (state) =>
-              idleCollabCaretPluginKey.getState(state) ?? DecorationSet.empty,
+              idleCollabCaretPluginKey.getState(state),
           },
           view: (view) => {
             let lastPublishedKey = "";
             const publishLastCursor = (
               editorView: import("@tiptap/pm/view").EditorView,
             ) => {
-              if (editorView.isDestroyed) return;
               const ystate = ySyncPluginKey.getState(editorView.state);
               if (
                 !ystate ||

@@ -49,15 +49,13 @@ const KNOWN_ENTITY_TYPES = [
 ] as const;
 
 function initials(name: string): string {
-  return (
-    name
-      .trim()
-      .split(/[\s_.-]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]!.toUpperCase())
-      .join("") || "?"
-  );
+  return name
+    .trim()
+    .split(/[\s_.-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
 }
 
 function actionBadgeVariant(action: string): BadgeProps["variant"] {

@@ -214,7 +214,7 @@ type HastNode =
   | { type: "text"; value: string }
   | {
       type: "element";
-      properties?: { className?: string[] };
+      properties: { className: string[] };
       children: HastNode[];
     };
 
@@ -231,7 +231,7 @@ function flattenHast(nodes: HastNode[], classes: string[] = []): CodeToken[] {
         ? [{ text: node.value, className: classes.join(" ") }]
         : [{ text: node.value, className: null }];
     }
-    const nextClasses = [...classes, ...(node.properties?.className ?? [])];
+    const nextClasses = [...classes, ...node.properties.className];
     return flattenHast(node.children, nextClasses);
   });
 }

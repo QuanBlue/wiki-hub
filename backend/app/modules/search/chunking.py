@@ -65,8 +65,7 @@ def _split_long(text: str) -> list[str]:
             current = sentence
         else:
             current = f"{current} {sentence}".strip()
-    if current:
-        pieces.append(current)
+    pieces.append(current)  # never empty: the text is trimmed, so its last sentence has words
     return pieces
 
 

@@ -266,7 +266,7 @@ export function parseEvents(buffer: string): {
 } {
   const events: ChatEvent[] = [];
   const blocks = buffer.replace(/\r\n/g, "\n").split("\n\n");
-  const rest = blocks.pop() ?? "";
+  const rest = blocks.pop()!;
   for (const block of blocks) {
     const data = block
       .split("\n")

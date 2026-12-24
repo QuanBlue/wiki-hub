@@ -234,7 +234,6 @@ function SearchableUserPicker({
                     type="button"
                     disabled={isAlreadyAdded}
                     onClick={() => {
-                      if (isAlreadyAdded) return;
                       onChange(u.id);
                       setOpen(false);
                       setQuery("");
@@ -396,7 +395,6 @@ export function EditGroupDialog({
     isNameChanged || isDescChanged || isOwnerChanged || isMembersChanged || isPermissionsChanged;
 
   function handleAddOwner(userId: string) {
-    if (!userId || ownerIds.includes(userId)) return;
     setOwnerIds((current) => [...current, userId]);
     // Also stage newly added owner as a group member if not already
     const existingMemberUserIds = new Set(members.map((m) => m.user_id));
@@ -412,7 +410,8 @@ export function EditGroupDialog({
   }
 
   function handleStageAddMember() {
-    if (!memberIdToAdd || pendingAddedUserIds.includes(memberIdToAdd)) return;
+    // Already staged when the same person was also just made an owner.
+    if (pendingAddedUserIds.includes(memberIdToAdd)) return;
     setPendingAddedUserIds((prev) => [memberIdToAdd, ...prev]);
     setPendingRemovedUserIds((prev) => prev.filter((id) => id !== memberIdToAdd));
     setMemberIdToAdd("");
@@ -433,14 +432,15 @@ export function EditGroupDialog({
   }
 
   async function handleSaveAll() {
-    // Save is disabled without changes, a name, or an owner.
-    if (!name.trim() || ownerIds.length === 0 || !group) return;
+    // Save is disabled without changes, a name, or an owner. As in
+    // `handleUsageChanged`, `group` is non-null here.
+    const current = group!;
     setPending(true);
     setError(null);
     try {
-      let updated = group;
+      let updated = current;
       if (isNameChanged || isDescChanged || isOwnerChanged) {
-        updated = await api.patch<Group>(`/api/v1/groups/${group.id}`, {
+        updated = await api.patch<Group>(`/api/v1/groups/${current.id}`, {
           name: name.trim(),
           description: description.trim(),
           owner_ids: ownerIds,
@@ -469,7 +469,7 @@ export function EditGroupDialog({
         await Promise.all(
           pendingAddedUserIds.map((userId) =>
             applyChange(`Add member`, () =>
-              api.put(`/api/v1/groups/${group.id}/members`, { user_id: userId }),
+              api.put(`/api/v1/groups/${current.id}/members`, { user_id: userId }),
             ),
           ),
         );
@@ -480,7 +480,7 @@ export function EditGroupDialog({
         await Promise.all(
           pendingRemovedUserIds.map((userId) =>
             applyChange(`Remove member`, () =>
-              api.delete(`/api/v1/groups/${group.id}/members/${userId}`),
+              api.delete(`/api/v1/groups/${current.id}/members/${userId}`),
             ),
           ),
         );
@@ -494,7 +494,7 @@ export function EditGroupDialog({
         await Promise.all(
           permsToAdd.map((p) =>
             applyChange(`Grant ${PERMISSION_CONFIG[p].label}`, () =>
-              api.put(`/api/v1/groups/${group.id}/global-permissions/${p}`),
+              api.put(`/api/v1/groups/${current.id}/global-permissions/${p}`),
             ),
           ),
         );
@@ -504,7 +504,7 @@ export function EditGroupDialog({
         await Promise.all(
           permsToRemove.map((p) =>
             applyChange(`Revoke ${PERMISSION_CONFIG[p].label}`, () =>
-              api.delete(`/api/v1/groups/${group.id}/global-permissions/${p}`),
+              api.delete(`/api/v1/groups/${current.id}/global-permissions/${p}`),
             ),
           ),
         );
@@ -514,8 +514,8 @@ export function EditGroupDialog({
       // optimistic state, so a partial failure above shows up as what
       // actually got saved, not what was merely attempted.
       const [nextMembers, freshGroup] = await Promise.all([
-        listGroupMembers(group.id),
-        api.get<Group>(`/api/v1/groups/${group.id}`),
+        listGroupMembers(current.id),
+        api.get<Group>(`/api/v1/groups/${current.id}`),
       ]);
       setMembers(nextMembers);
       setGlobalPermissions(freshGroup.global_permissions || []);

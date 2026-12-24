@@ -435,8 +435,7 @@ function ScaledPreview({
   const [scale, setScale] = useState(0.5);
 
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
+    const frame = frameRef.current!;
     const update = () => setScale(Math.min(1, frame.clientWidth / PREVIEW_WIDTH) || 0.5);
     update();
     if (typeof ResizeObserver === "undefined") return;

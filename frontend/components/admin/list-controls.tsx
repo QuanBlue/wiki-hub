@@ -73,7 +73,7 @@ export function ListFilters({
   filters?: FilterOption[];
 }) {
   const write = useParamWriter();
-  const isPending = (write as { isPending?: boolean }).isPending ?? false;
+  const { isPending } = write;
   const writeRef = useRef(write);
   writeRef.current = write;
 

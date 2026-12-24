@@ -46,8 +46,8 @@ export const START_HERE = [
   "importing-documents",
 ];
 
-export function categoryInfo(key: HelpCategory | string): CategoryInfo {
-  return HELP_CATEGORIES.find((category) => category.key === key) ?? HELP_CATEGORIES[0]!;
+export function categoryInfo(key: HelpCategory): CategoryInfo {
+  return HELP_CATEGORIES.find((category) => category.key === key)!;
 }
 
 /** Where a guide opens: its topic, scrolled to it. */
@@ -62,7 +62,7 @@ export function guideHref(section: Pick<HelpSection, "id" | "category">): string
 export function fold(text: string): string {
   return text
     .replace(/đ/gi, "d")
-    .replace(/[^\x00-\x7f]/g, (ch) => ch.normalize("NFD")[0] ?? ch)
+    .replace(/[^\x00-\x7f]/g, (ch) => ch.normalize("NFD")[0]!)
     .toLowerCase();
 }
 

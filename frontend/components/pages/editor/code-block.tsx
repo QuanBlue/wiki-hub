@@ -297,7 +297,7 @@ function CodeBlockWithLines({
   updateAttributes,
   deleteNode,
 }: NodeViewProps) {
-  const text = (node.textContent || "").replace(/\n$/, "");
+  const text = node.textContent.replace(/\n$/, "");
   const lineCount = text.split("\n").length;
   const lines = Array.from({ length: Math.max(1, lineCount) }, (_, i) => i + 1);
   const language: string = node.attrs.language || "";
@@ -452,8 +452,7 @@ function CodeBlockWithLines({
                       <SelectValue>
                         <span className="flex items-center gap-2">
                           <CodeThemeSwatch theme={themeDraft} />
-                          {CODE_THEMES.find((x) => x.key === themeDraft)
-                            ?.label ?? themeDraft}
+                          {CODE_THEMES.find((x) => x.key === themeDraft)!.label}
                         </span>
                       </SelectValue>
                     </SelectTrigger>
@@ -529,14 +528,13 @@ const CODE_INDENT = "  ";
 
 function shiftCodeBlockIndent(
   state: EditorState,
-  dispatch: ((tr: Transaction) => void) | undefined,
+  dispatch: (tr: Transaction) => void,
   codeBlockType: NodeType,
   direction: "indent" | "outdent",
 ): boolean {
   const { $from, $to, empty } = state.selection;
   if ($from.parent.type !== codeBlockType || $to.parent !== $from.parent)
     return false;
-  if (!dispatch) return true;
 
   const blockStart = $from.start();
   const text = $from.parent.textContent;
@@ -580,7 +578,7 @@ function shiftCodeBlockIndent(
 }
 export const CustomCodeBlock = CodeBlockLowlight.extend({
   addAttributes() {
-    const parentAttributes = (this.parent?.() ?? {}) as Record<
+    const parentAttributes = this.parent!() as Record<
       string,
       Record<string, unknown>
     >;
@@ -644,11 +642,11 @@ export const CustomCodeBlock = CodeBlockLowlight.extend({
       // false so lists and table cells keep their own Tab behaviour.
       Tab: () =>
         this.editor.commands.command(({ state, dispatch }) =>
-          shiftCodeBlockIndent(state, dispatch, this.type, "indent"),
+          shiftCodeBlockIndent(state, dispatch!, this.type, "indent"),
         ),
       "Shift-Tab": () =>
         this.editor.commands.command(({ state, dispatch }) =>
-          shiftCodeBlockIndent(state, dispatch, this.type, "outdent"),
+          shiftCodeBlockIndent(state, dispatch!, this.type, "outdent"),
         ),
     };
   },

@@ -46,9 +46,9 @@ const DEFAULT_POPULAR_EMOJIS: readonly string[] = [
 ];
 
 interface RawCompactEmoji {
-  unicode?: string;
-  hexcode?: string;
-  label?: string;
+  unicode: string;
+  hexcode: string;
+  label: string;
   tags?: string[];
   group?: number;
 }
@@ -87,23 +87,25 @@ const CATEGORIES: readonly CategoryDef[] = [
   { id: 9, labelKey: "messages.emojiCategoryFlags", Icon: Flag },
 ];
 
+function searchText({ label, tags }: RawCompactEmoji): string {
+  return `${label} ${(tags ?? []).join(" ")}`.toLowerCase();
+}
+
 export const CHAT_EMOJI_CATALOG: readonly EmojiCatalogEntry[] = (
   enCompact as RawCompactEmoji[]
 )
   .filter(
-    (item): item is Required<Pick<RawCompactEmoji, "unicode" | "label" | "group">> & RawCompactEmoji =>
-      Boolean(item.unicode) &&
-      Boolean(item.label) &&
+    (item): item is RawCompactEmoji & { group: number } =>
       item.group !== undefined &&
       item.group !== 2 &&
-      item.unicode!.length <= 16,
+      item.unicode.length <= 16,
   )
   .map((item) => ({
     unicode: item.unicode,
-    hexcode: item.hexcode ?? item.unicode,
+    hexcode: item.hexcode,
     group: item.group,
     label: item.label,
-    searchTextEn: `${item.label.toLowerCase()} ${(item.tags ?? []).join(" ").toLowerCase()}`,
+    searchTextEn: searchText(item),
   }));
 
 const CATALOG_BY_UNICODE = new Map<string, EmojiCatalogEntry>(
@@ -114,17 +116,15 @@ let cachedViMap: Map<string, ViLocaleEntry> | null = null;
 let viLoadPromise: Promise<Map<string, ViLocaleEntry>> | null = null;
 
 async function loadViEmojiMap(): Promise<Map<string, ViLocaleEntry>> {
-  if (cachedViMap) return cachedViMap;
   if (!viLoadPromise) {
     viLoadPromise = import("emojibase-data/vi/compact.json")
       .then((mod) => {
-        const rows = (mod.default ?? mod) as RawCompactEmoji[];
+        const rows = mod.default as RawCompactEmoji[];
         const map = new Map<string, ViLocaleEntry>();
         for (const row of rows) {
-          if (!row.unicode || !row.label) continue;
           map.set(row.unicode, {
             label: row.label,
-            searchTextVi: `${row.label.toLowerCase()} ${(row.tags ?? []).join(" ").toLowerCase()}`,
+            searchTextVi: searchText(row),
           });
         }
         cachedViMap = map;
@@ -136,7 +136,6 @@ async function loadViEmojiMap(): Promise<Map<string, ViLocaleEntry>> {
 }
 
 export function getRecentEmojis(): string[] {
-  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(RECENT_EMOJIS_KEY);
     if (!raw) return [];
@@ -231,8 +230,7 @@ export function ChatEmojiPicker({
     return CHAT_EMOJI_CATALOG.filter((entry) => entry.group === activeCategory);
   }, [activeCategory]);
 
-  const activeCategoryDef =
-    CATEGORIES.find((c) => c.id === activeCategory) ?? CATEGORIES[0]!;
+  const activeCategoryDef = CATEGORIES.find((c) => c.id === activeCategory)!;
 
   function handlePick(emoji: string) {
     setRecentList(recordRecentEmoji(emoji));

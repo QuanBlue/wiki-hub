@@ -391,7 +391,8 @@ export function SemanticSearchPanel({
   const requestId = useRef(0);
   const ollama = useOllama(source === "ollama" && visible);
 
-  const ollamaRunning = ollama.status?.state === "running";
+  const running = ollama.status?.state === "running" ? ollama.status : null;
+  const ollamaRunning = running !== null;
   const hasKey = Boolean(apiKey) || (saved.has_key && source === "custom");
 
   const loadModels = useCallback(
@@ -454,12 +455,9 @@ export function SemanticSearchPanel({
   const same = (a: string, b: string) => base(a) === base(b);
   // Recommended Ollama models that are not downloaded yet are offered in the same list.
   const notDownloaded =
-    source === "ollama" && ollamaRunning && models.state === "ok"
-      ? (ollama.status?.available_models ?? []).filter(
-          (choice) =>
-            !(ollama.status?.models ?? []).some((name) =>
-              same(name, choice.name),
-            ),
+    source === "ollama" && running && models.state === "ok"
+      ? running.available_models.filter(
+          (choice) => !running.models.some((name) => same(name, choice.name)),
         )
       : [];
   const options = [...ids, ...notDownloaded.map((choice) => choice.name)];
@@ -473,9 +471,8 @@ export function SemanticSearchPanel({
       : "";
   const chosen = dropped ? "" : model;
   const selectedOption = options.find((id) => same(id, chosen)) ?? chosen;
-  const needsDownload = notDownloaded.some((choice) =>
-    same(choice.name, chosen),
-  );
+  const toDownload = notDownloaded.find((choice) => same(choice.name, chosen));
+  const needsDownload = toDownload !== undefined;
 
   const canFetchCustom = baseUrl.trim() !== "" && hasKey;
   const tuningChanges = changesFrom(tuning, saved.tuning, saved.specs);
@@ -665,13 +662,9 @@ export function SemanticSearchPanel({
           <p role="status" className="text-muted-foreground">
             {t("adminAi.semanticDownloading", { model: awaiting })}
           </p>
-        ) : needsDownload ? (
+        ) : toDownload ? (
           <p className="text-muted-foreground">
-            {t("adminAi.semanticWillDownload", {
-              note:
-                notDownloaded.find((choice) => same(choice.name, chosen))
-                  ?.note ?? "",
-            })}
+            {t("adminAi.semanticWillDownload", { note: toDownload.note })}
           </p>
         ) : models.state === "ok" && options.length === 0 ? (
           <p className="text-muted-foreground">

@@ -400,11 +400,11 @@ async def stop_impersonation(
 ) -> LoginResponse:
     admin = await service.end_impersonation()
     identity = decode_token_identity(request.cookies.get(ACCESS_COOKIE_NAME, ""))
-    if service.actor is not None:
-        await SessionService(session).revoke(
-            user_id=service.actor.id,
-            token_jti=identity.jti,
-        )
+    assert service.actor is not None  # ActingAuthServiceDep always binds the caller
+    await SessionService(session).revoke(
+        user_id=service.actor.id,
+        token_jti=identity.jti,
+    )
     effective_settings = await SiteSettingsService(session).get_effective()
     ttl_seconds = effective_settings.session_ttl_hours * 3600
     token, expires_at = create_access_token(str(admin.id), expires_in=ttl_seconds)

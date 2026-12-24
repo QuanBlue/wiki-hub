@@ -220,9 +220,9 @@ def _extract_pdf_sync(source: Path) -> ExtractedDocument:
                 if numbered_paragraphs is not None:
                     _flush_pdf_list(parts, list_items, indent_positions)
                     previous_list_bbox = None
-                    if numbered_paragraphs:
-                        text_blocks += 1
-                        parts.extend(numbered_paragraphs)
+                    # Never empty: every "(N)" line it was split at has text.
+                    text_blocks += 1
+                    parts.extend(numbered_paragraphs)
                     continue
                 list_level = _pdf_list_marker_level(page, block)
                 rendered_text = _pdf_text_block(block, body_size, font_styles, underline_rects)

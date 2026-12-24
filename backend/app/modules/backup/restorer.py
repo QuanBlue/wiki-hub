@@ -228,13 +228,12 @@ async def restore_full_package(
     async def _report_progress() -> None:
         nonlocal processed_items
         processed_items += 1
-        if job is None or total_items == 0:
+        if job is None or files_log is None:
             return
-        if files_log is not None:
-            files_log.message = (
-                f"Copying {processed_items}/{total_items} attachments and profile images "
-                "into storage."
-            )
+        files_log.message = (
+            f"Copying {processed_items}/{total_items} attachments and profile images "
+            "into storage."
+        )
         # `checkpoint_backup_job` commits - and this loop can be running
         # inside `restore_savepoint`, a still-open SAVEPOINT that must
         # stay uncommitted until the loop finishes so a later failure can

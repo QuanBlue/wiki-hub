@@ -197,8 +197,8 @@ export function UpcomingHolidaysCard({
     );
   }
 
+  // The buttons that call these two are disabled while one of them runs.
   async function activateReminder(reminder: UpcomingSeasonalReminder) {
-    if (activating) return;
     const name = locale === "vi" ? reminder.name_vi : reminder.name_en;
     setActivating(true);
     try {
@@ -229,7 +229,6 @@ export function UpcomingHolidaysCard({
   }
 
   async function cancelEarlyStart(reminder: UpcomingSeasonalReminder) {
-    if (activating) return;
     const name = locale === "vi" ? reminder.name_vi : reminder.name_en;
     setActivating(true);
     try {

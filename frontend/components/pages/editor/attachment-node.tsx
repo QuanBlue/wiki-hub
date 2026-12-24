@@ -134,9 +134,9 @@ function AttachmentTile({
 }: NodeViewProps) {
   const filename = String(node.attrs.filename ?? "attachment");
   const href = String(node.attrs.href ?? "");
-  const displayMode = String(node.attrs.displayMode ?? "card");
+  const displayMode = String(node.attrs.displayMode);
   const diffKind = String(node.attrs.diffKind ?? "");
-  const caption = String(node.attrs.caption ?? "");
+  const caption = String(node.attrs.caption);
   const [hovered, setHovered] = useState(false);
   const [toolbarBelow, setToolbarBelow] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
@@ -688,9 +688,9 @@ export const AttachmentNode = TiptapNode.create({
         priority: 1100,
         getAttrs: (element) => {
           const el = element as HTMLElement;
-          const href = el.getAttribute("href") ?? "";
+          const href = el.getAttribute("href")!;
           if (!ATTACHMENT_HREF.test(href)) return false;
-          const text = el.textContent?.trim() ?? "";
+          const text = el.textContent.trim();
           if (!FILENAME_EXTENSION.test(text)) return false;
           const displayAttr = el.getAttribute("data-display-mode");
           return {
@@ -707,8 +707,8 @@ export const AttachmentNode = TiptapNode.create({
 
   renderHTML({ node }) {
     const filename = String(node.attrs.filename ?? "attachment");
-    const displayMode = String(node.attrs.displayMode ?? "card");
-    const caption = String(node.attrs.caption ?? "").trim();
+    const displayMode = String(node.attrs.displayMode);
+    const caption = String(node.attrs.caption).trim();
     const uploading = Boolean(node.attrs.uploading);
     return [
       "a",

@@ -30,7 +30,7 @@ const GROUP_KEYS: Record<string, string> = {
   "Attachment previews": "shortcuts.groupAttachmentPreviews",
 };
 
-const SCOPE_KEYS: Record<string, string> = {
+const SCOPE_KEYS: Record<ShortcutScope, string> = {
   global: "shortcuts.scopeGlobal",
   editor: "shortcuts.scopeEditor",
   preview: "shortcuts.scopePreview",
@@ -50,12 +50,12 @@ const ACTION_KEY_PARTS: Record<string, string> = {
 };
 
 function actionLabelKey(action: ShortcutAction): string {
-  const part = ACTION_KEY_PARTS[action.id] ?? action.id;
+  const part = ACTION_KEY_PARTS[action.id];
   return `shortcuts.action${part}Label`;
 }
 
 function actionDescriptionKey(action: ShortcutAction): string {
-  const part = ACTION_KEY_PARTS[action.id] ?? action.id;
+  const part = ACTION_KEY_PARTS[action.id];
   return `shortcuts.action${part}Description`;
 }
 
@@ -316,7 +316,7 @@ export function ShortcutSettings({ defaultEditing = false }: { defaultEditing?: 
       {groups.map(([group, actions]) => (
         <section key={group} className="space-y-2">
           <h3 className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
-            {t(GROUP_KEYS[group] ?? group)}
+            {t(GROUP_KEYS[group])}
           </h3>
           <ul className="border-border divide-border divide-y rounded-md border">
             {actions.map((action) => {
@@ -332,10 +332,10 @@ export function ShortcutSettings({ defaultEditing = false }: { defaultEditing?: 
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-foreground text-sm font-medium">{t(actionLabelKey(action))}</p>
                       <span
-                        title={t(SCOPE_KEYS[action.scope as ShortcutScope] ?? action.scope)}
+                        title={t(SCOPE_KEYS[action.scope])}
                         className="text-muted-foreground/80 bg-surface-sunken border-border/60 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-tight"
                       >
-                        {t(SCOPE_KEYS[action.scope as ShortcutScope] ?? action.scope)}
+                        {t(SCOPE_KEYS[action.scope])}
                       </span>
                     </div>
                     <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">

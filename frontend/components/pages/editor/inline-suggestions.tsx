@@ -38,7 +38,6 @@ export function setInlineSuggestionContext(
 }
 
 function activeLocale(): "en" | "vi" {
-  if (typeof document === "undefined") return "en";
   return document.documentElement.lang === "vi" ? "vi" : "en";
 }
 

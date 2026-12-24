@@ -183,7 +183,7 @@ function ResizableImageComponent({
   const savedWidth = normaliseImageWidth(node.attrs.width);
   const displayWidth = pendingWidth ?? savedWidth;
   const canResize = editor.isEditable;
-  const alignment = (node.attrs.alignment ?? "left") as ImageAlignment;
+  const alignment = node.attrs.alignment as ImageAlignment;
   const crop = parseImageCrop(node.attrs.crop);
   // Older documents stored the source image width after cropping.  New crops
   // store the width of the resulting (visible) crop instead.  Keep rendering

@@ -104,7 +104,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
     me?.global_permissions.includes("system_admin") ||
     me?.global_permissions.includes("manage_users");
 
-  if (!canManageUsers) {
+  if (!me || !canManageUsers) {
     return (
       <div className="border-border bg-surface rounded-xl border p-6 shadow-sm">
         <p className="font-semibold">{t("adminShared.permissionRequiredTitle")}</p>
@@ -224,7 +224,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         <AdministratorsTable
           admins={admins}
           meId={me?.id}
-          viewerIsProtected={me?.is_protected ?? false}
+          viewerIsProtected={me.is_protected}
           viewerIsSystemAdmin={!!viewerIsSystemAdmin}
         />
       </section>
@@ -242,7 +242,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         <PermissionOverridesTable
           users={overrideUsers}
           meId={me?.id}
-          viewerIsProtected={me?.is_protected ?? false}
+          viewerIsProtected={me.is_protected}
           viewerIsSystemAdmin={!!viewerIsSystemAdmin}
         />
       </section>
@@ -279,7 +279,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
               <td className="px-4 py-3"><Badge variant={user.is_active ? "success" : "warning"}>{user.is_active ? t("adminUsers.active") : t("adminUsers.disabled")}</Badge></td>
               <td className="px-4 py-3"><div className="flex items-center gap-1.5 text-xs font-medium"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", user.is_online ? "bg-online" : user.last_login_at ? "bg-muted-foreground/50" : "border-muted-foreground border")} />{user.is_online ? t("adminUsers.presenceOnline") : user.last_login_at ? t("adminUsers.presenceOffline") : t("adminUsers.presenceNever")}</div>{user.last_login_at ? <p className="text-muted-foreground mt-0.5 truncate text-xs" title={formatDateTime(user.last_login_at, locale)}>{formatDateTime(user.last_login_at, locale)}</p> : null}</td>
               <td className="px-4 py-3"><div className="flex items-center gap-1.5 text-xs font-medium"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", user.privacy_accepted_at ? "bg-online" : "border-muted-foreground border")} />{user.privacy_accepted_at ? t("adminUsers.privacyAccepted") : t("adminUsers.privacyNotAccepted")}</div>{user.privacy_accepted_at ? <p className="text-muted-foreground mt-0.5 truncate text-xs" title={formatDateTime(user.privacy_accepted_at, locale)}>{formatDateTime(user.privacy_accepted_at, locale)}</p> : null}</td>
-              <td className="px-4 py-3"><UserRowActions user={user} isSelf={me?.id === user.id} viewerIsProtected={me?.is_protected ?? false} viewerIsSystemAdmin={!!viewerIsSystemAdmin} /></td>
+              <td className="px-4 py-3"><UserRowActions user={user} isSelf={me?.id === user.id} viewerIsProtected={me.is_protected} viewerIsSystemAdmin={!!viewerIsSystemAdmin} /></td>
             </tr>)}</tbody></table>
           </div>
           <div className="border-border bg-surface-sunken shrink-0 border-t px-4 py-3"><Suspense fallback={null}><PaginationControls total={page.total} limit={page.limit} offset={page.offset} pageSizes={[...USER_PAGE_SIZES]} /></Suspense></div>

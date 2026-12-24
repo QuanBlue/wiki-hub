@@ -414,14 +414,9 @@ export function useChat(
         }
       } catch (error) {
         if (controller.signal.aborted) return; // stopped on purpose: stop() has tidied up
-        const failure =
-          error instanceof ChatStreamError ? error.failure : "error";
-        if (failure === "file_expired") {
-          expire(
-            tid,
-            error instanceof ChatStreamError ? error.fileId : undefined,
-          );
-        }
+        const known = error instanceof ChatStreamError ? error : null;
+        const failure = known ? known.failure : "error";
+        if (known?.failure === "file_expired") expire(tid, known.fileId);
         patchAssistant(tid, reply.id, () => ({
           status: "error",
           content: "",

@@ -55,7 +55,6 @@ export type DiagramAlignment = "left" | "center" | "right";
 let mermaidRenderQueue: Promise<void> = Promise.resolve();
 
 function cleanupMermaidTempNodes(elementId: string) {
-  if (typeof document === "undefined") return;
   document.getElementById(`d${elementId}`)?.remove();
   document.getElementById(elementId)?.remove();
 }
@@ -283,8 +282,7 @@ function DiagramFullscreenModal({
   // Mouse wheel zoom centered around mouse pointer
   useEffect(() => {
     if (!isOpen) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = canvasRef.current!;
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -752,10 +750,10 @@ export function DiagramBlockComponent({
     };
   }, [contextMenu]);
 
-  function getSafeFileName(ext = "") {
+  function getSafeFileName(ext: string) {
     const raw = captionDraft || caption || "diagram";
     const clean = raw.replace(/[^a-zA-Z0-9_\u00C0-\u024F\u1EA0-\u1EF9-]/g, "_");
-    return ext ? `${clean}.${ext}` : clean;
+    return `${clean}.${ext}`;
   }
 
   function downloadBlob(blob: Blob, fileName: string) {
@@ -907,12 +905,7 @@ export function DiagramBlockComponent({
 
   function downloadDiagramAsSvg() {
     try {
-      if (!svgOutput && !frameRef.current) return;
-      const svgEl = frameRef.current?.querySelector("svg") as SVGSVGElement | null;
-      const rawSvg = svgOutput || (svgEl ? new XMLSerializer().serializeToString(svgEl) : "");
-      if (!rawSvg) return;
-
-      const blob = new Blob([rawSvg], { type: "image/svg+xml;charset=utf-8" });
+      const blob = new Blob([svgOutput], { type: "image/svg+xml;charset=utf-8" });
       downloadBlob(blob, getSafeFileName("svg"));
       toast.success(t("editor.diagramSvgDownloaded"));
     } catch (err) {

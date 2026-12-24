@@ -629,8 +629,7 @@ def _render_pdf_list(items: list[tuple[int, str]]) -> str:
             html.append("</li><li>")
         html.append(content)
         current_level = level
-    if current_level >= 0:
-        html.append("</li></ul>" * (current_level + 1))
+    html.append("</li></ul>" * (current_level + 1))
     return "".join(html)
 
 

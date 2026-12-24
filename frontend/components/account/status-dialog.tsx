@@ -72,11 +72,11 @@ export const EMOJI_CATEGORIES = [
 ] as const;
 
 export const STATUS_PRESETS = [
-  { emoji: "🟢", textKey: "profile.statusPresetFree", defaultText: "Free to chat" },
-  { emoji: "⏰", textKey: "profile.statusPresetSlow", defaultText: "Slow to respond" },
-  { emoji: "🥳", textKey: "profile.statusPresetFriends", defaultText: "Hanging with friends" },
-  { emoji: "✈️", textKey: "profile.statusPresetTravelling", defaultText: "Travelling" },
-  { emoji: "🔥", textKey: "profile.statusPresetExcited", defaultText: "Excited!" },
+  { emoji: "🟢", textKey: "profile.statusPresetFree" },
+  { emoji: "⏰", textKey: "profile.statusPresetSlow" },
+  { emoji: "🥳", textKey: "profile.statusPresetFriends" },
+  { emoji: "✈️", textKey: "profile.statusPresetTravelling" },
+  { emoji: "🔥", textKey: "profile.statusPresetExcited" },
 ] as const;
 
 export type DurationOption = "1h" | "4h" | "24h" | "7d" | "never";
@@ -580,7 +580,7 @@ export function UserStatusDialog({
           {/* Presets List */}
           <div className="border-t border-border pt-2 space-y-1">
             {STATUS_PRESETS.map((preset) => {
-              const label = t(preset.textKey) || preset.defaultText;
+              const label = t(preset.textKey);
               return (
                 <button
                   key={preset.textKey}

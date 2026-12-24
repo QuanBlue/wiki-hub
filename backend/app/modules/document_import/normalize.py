@@ -187,16 +187,14 @@ def _normalize_task_lists(soup: BeautifulSoup) -> None:
     """GFM emits `<li><input type=checkbox>`; the editor wants its own shape."""
     for unordered in soup.find_all("ul"):
         items = unordered.find_all("li", recursive=False)
-        checkboxes = [item for item in items if _leading_checkbox(item) is not None]
+        checkboxes = [box for item in items if (box := _leading_checkbox(item)) is not None]
         if not checkboxes or len(checkboxes) != len(items):
             continue
 
         replacement = new_task_list(soup)
-        for item in items:
-            checkbox = _leading_checkbox(item)
-            checked = checkbox is not None and checkbox.has_attr("checked")
-            if checkbox is not None:
-                checkbox.extract()
+        for item, checkbox in zip(items, checkboxes, strict=True):
+            checked = checkbox.has_attr("checked")
+            checkbox.extract()
             # A single wrapping <p> is pandoc's doing, not the author's; keeping
             # it would put a block inside the inline task body.
             children = [c for c in item.contents if not _is_blank(c)]
@@ -306,8 +304,7 @@ def _split_leading_toc_title(soup: BeautifulSoup, paragraph: Tag) -> None:
         return
 
     for node in original:
-        if node.parent is not None:
-            node.extract()
+        node.extract()
 
     heading = soup.new_tag("h3")
     for node in head_nodes:
@@ -338,24 +335,18 @@ def _split_inline_nodes(
             head.append(node)
             remaining -= length
             continue
+        # The split point falls strictly inside this node, so both halves have text.
         if isinstance(node, NavigableString):
             value = str(node)
             head.append(NavigableString(value[:remaining]))
-            rest = value[remaining:]
-            if rest:
-                tail.append(NavigableString(rest))
+            tail.append(NavigableString(value[remaining:]))
         else:
             child_head, child_tail = _split_inline_nodes(soup, list(node.contents), remaining)
-            if child_head:
-                head_tag = soup.new_tag(node.name, attrs=dict(node.attrs))
-                for child in child_head:
-                    head_tag.append(child)
-                head.append(head_tag)
-            if child_tail:
-                tail_tag = soup.new_tag(node.name, attrs=dict(node.attrs))
-                for child in child_tail:
-                    tail_tag.append(child)
-                tail.append(tail_tag)
+            for half, children in ((head, child_head), (tail, child_tail)):
+                half_tag = soup.new_tag(node.name, attrs=dict(node.attrs))
+                for child in children:
+                    half_tag.append(child)
+                half.append(half_tag)
         remaining = 0
     return head, tail
 

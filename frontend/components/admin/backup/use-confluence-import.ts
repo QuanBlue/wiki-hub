@@ -430,7 +430,7 @@ export function useConfluenceImport({
         setUploadStats((current) => ({
           loaded:
             current?.total === candidateWithFile.fileSize
-              ? (current.loaded ?? 0)
+              ? current.loaded
               : 0,
           total: candidateWithFile.fileSize,
           bytesPerSecond: 0,
@@ -665,6 +665,7 @@ export function useConfluenceImport({
         }
         return;
       }
+      // Set whenever `resumeArchive` is.
       const resumeProgress = resumeArchive
         ? await apiFetch<ConfluenceUploadProgress>(
             `/api/v1/confluence-imports/archives/${resumeArchive.archiveId}/upload`,
@@ -689,12 +690,12 @@ export function useConfluenceImport({
         ? {
             archive_id: resumeArchive.archiveId,
             part_size_bytes: resumeArchive.partSize,
-            uploaded_parts: resumeProgress?.uploaded_parts ?? [],
-            status: resumeProgress?.status ?? "uploading",
+            uploaded_parts: resumeProgress!.uploaded_parts,
+            status: resumeProgress!.status,
             sha256: selectedSha256,
             reused:
-              resumeProgress?.status === "uploaded" ||
-              resumeProgress?.status === "scanned",
+              resumeProgress!.status === "uploaded" ||
+              resumeProgress!.status === "scanned",
           }
         : await apiFetch<ConfluenceUploadTarget>(
             "/api/v1/confluence-imports/uploads",

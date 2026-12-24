@@ -125,7 +125,7 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
                     "ring-surface relative flex size-full items-center justify-center overflow-hidden rounded-full text-3xl font-semibold ring-4 select-none sm:text-4xl",
                     effectiveAvatarUrl && !imgError
                       ? ""
-                      : getUserAvatarColor(user.username || user.full_name || ""),
+                      : getUserAvatarColor(user.username),
                   )}
                 >
                   {effectiveAvatarUrl && !imgError ? (
@@ -136,7 +136,7 @@ export function ProfileSummary({ user, onEdit }: { user: Me; onEdit: () => void 
                       onError={() => setImgError(true)}
                     />
                   ) : (
-                    initials(user.full_name, user.username) || <UserRound className="size-10" />
+                    initials(user.full_name, user.username)
                   )}
                 </span>
               </ProfileImageViewer>

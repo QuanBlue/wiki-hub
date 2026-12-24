@@ -111,15 +111,15 @@ export function useWikihubRestore({
   const [restoreSuccessReport, setRestoreSuccessReport] =
     useState<ImportReport | null>(null);
 
+  const archiveSpaces = backupArchive?.spaces ?? [];
   const selectedRestoreKeys =
     importSelectedSpaceKeys.length > 0 &&
-    importSelectedSpaceKeys.length < (backupArchive?.spaces.length ?? 0)
+    importSelectedSpaceKeys.length < archiveSpaces.length
       ? importSelectedSpaceKeys
-      : (backupArchive?.spaces.map((space) => space.key) ?? []);
-  const conflictingRestoreSpaces =
-    backupArchive?.spaces.filter(
-      (space) => space.conflict && selectedRestoreKeys.includes(space.key),
-    ) ?? [];
+      : archiveSpaces.map((space) => space.key);
+  const conflictingRestoreSpaces = archiveSpaces.filter(
+    (space) => space.conflict && selectedRestoreKeys.includes(space.key),
+  );
   const overwriteImportSpaceKeysSummary = [
     ...conflictingImportSpaceKeys.slice(0, 8),
     ...(conflictingImportSpaceKeys.length > 8
@@ -742,8 +742,7 @@ export function useWikihubRestore({
             body: {
               space_keys:
                 importSelectedSpaceKeys.length > 0 &&
-                importSelectedSpaceKeys.length <
-                  (backupArchive?.spaces.length ?? 0)
+                importSelectedSpaceKeys.length < backupArchive.spaces.length
                   ? importSelectedSpaceKeys
                   : [],
               overwrite_space_keys: overwriteSpaceKeys,

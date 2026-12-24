@@ -181,9 +181,9 @@ const PURPOSE: Record<string, [string, string]> = {
 /** Number of guides; the circular carousel needs it before the slides exist. */
 const SLIDE_COUNT = Object.keys(PURPOSE).length;
 
-/** Inline markup for guide text: `code`, **bold**, __underline__, *italic*. */
+/** Inline markup for guide text: `code`, **bold**, *italic*. */
 function Rich({ text }: { text: string }) {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*)/g);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return (
     <>
       {parts.map((part, i) => {
@@ -198,8 +198,6 @@ function Rich({ text }: { text: string }) {
           );
         if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
           return <strong key={i} className="text-foreground font-semibold">{part.slice(2, -2)}</strong>;
-        if (part.startsWith("__") && part.endsWith("__") && part.length > 4)
-          return <u key={i} className="underline-offset-2">{part.slice(2, -2)}</u>;
         if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
           return <em key={i}>{part.slice(1, -1)}</em>;
         return <span key={i}>{part}</span>;
@@ -1091,8 +1089,7 @@ export function FeatureDiscovery() {
   // runs through several.
   const trackRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
+    const el = trackRef.current!;
     const PER_SLIDE = 80;
     const MAX_STEPS = 5;
     let acc = 0;

@@ -199,7 +199,7 @@ function presenceOf(
     return {
       isOnline: false,
       label: t("userProfile.activeMinutesAgo", { count: elapsedMinutes }),
-      minutesAgo: elapsedMinutes < 60 ? elapsedMinutes : undefined,
+      minutesAgo: elapsedMinutes,
     };
   }
   return {
@@ -868,7 +868,6 @@ export function UserProfile({
 
   const playWelcomeEffect = useCallback(
     (effect: PlayableWelcomeEffect, message: string, isSeasonal: boolean) => {
-      if (!effect) return;
       setActiveWelcome((prev) => ({
         effect,
         message,
@@ -1278,7 +1277,7 @@ export function UserProfile({
                     knowledgeLabel.length === 0 || labeledPageKeys.has(key),
                 )
                 .map((key) => {
-                  const spaceKey = key.split("/")[0] ?? "";
+                  const spaceKey = key.split("/")[0]!;
                   return [
                     spaceKey,
                     savedSpaceNames[spaceKey] ?? spaceKey,
@@ -1328,7 +1327,7 @@ export function UserProfile({
   );
   const filteredSavedPageKeys = savedPageKeys.filter((key) => {
     const [spaceKey, ...parts] = key.split("/");
-    return matchesKnowledge(spaceKey ?? "", parts.join("/"));
+    return matchesKnowledge(spaceKey!, parts.join("/"));
   });
   const knowledgeItemCount =
     knowledgeSection === "favourites"
@@ -1380,8 +1379,7 @@ export function UserProfile({
   // taller than the window.
   const layoutRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = layoutRef.current;
-    if (!el) return;
+    const el = layoutRef.current!;
     const desktop = window.matchMedia("(min-width: 1024px)");
     const root = document.documentElement;
     const fit = () => {
@@ -1395,8 +1393,8 @@ export function UserProfile({
       // for the content column's own bottom padding, so the page is never taller
       // than the window. Otherwise it can end up scrolled a few pixels with no
       // way back (overflow is hidden), sliding the header under the banner.
-      const parent = el.parentElement;
-      const padBottom = parent ? parseFloat(getComputedStyle(parent).paddingBottom) || 0 : 0;
+      const padBottom =
+        parseFloat(getComputedStyle(el.parentElement!).paddingBottom) || 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
       el.style.height = `${Math.max(320, window.innerHeight - top - padBottom)}px`;
       if (window.scrollY !== 0) window.scrollTo(0, 0);
@@ -1922,7 +1920,7 @@ export function UserProfile({
                                   return (
                                     <li key={key}>
                                       <Link
-                                        href={`/spaces/${encodeURIComponent(spaceKey ?? "")}/pages/${encodeURIComponent(slug)}`}
+                                        href={`/spaces/${encodeURIComponent(spaceKey!)}/pages/${encodeURIComponent(slug)}`}
                                         className="hover:bg-surface-hover focus-visible:ring-ring flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
                                       >
                                         <span className="text-primary flex size-4 shrink-0 items-center justify-center">
@@ -1941,7 +1939,7 @@ export function UserProfile({
                                                   "userProfile.noLongerAvailable",
                                                 )
                                               : (savedSpaceNames[
-                                                  spaceKey ?? ""
+                                                  spaceKey!
                                                 ] ?? spaceKey)}
                                           </span>
                                         </span>
@@ -2100,9 +2098,9 @@ export function UserProfile({
         <section className="border-border bg-surface relative shrink-0 rounded-lg border">
           <div className="bg-primary-subtle aspect-[15/4] overflow-hidden rounded-t-lg">
             {user.cover_url ? (
-              <ProfileImageViewer src={versionedAvatarUrl(user.cover_url, user.cover_updated_at) ?? user.cover_url} kind="cover" ownerName={user.full_name} ownerUsername={user.username} updatedAt={user.cover_updated_at} crop={user.cover_crop} contentType={user.cover_content_type} className="relative size-full overflow-hidden">
+              <ProfileImageViewer src={versionedAvatarUrl(user.cover_url, user.cover_updated_at)!} kind="cover" ownerName={user.full_name} ownerUsername={user.username} updatedAt={user.cover_updated_at} crop={user.cover_crop} contentType={user.cover_content_type} className="relative size-full overflow-hidden">
                 <CroppedAvatarImage
-                  src={versionedAvatarUrl(user.cover_url, user.cover_updated_at) ?? user.cover_url}
+                  src={versionedAvatarUrl(user.cover_url, user.cover_updated_at)!}
                   crop={user.cover_crop}
                   contentType={user.cover_content_type}
                   viewportRatio={15 / 4}
@@ -2115,8 +2113,10 @@ export function UserProfile({
           <div className="absolute top-2 right-2 z-30 flex items-center gap-1.5">
             {hasBothWelcomeEffects ? (
               (() => {
-                const seasonalBadge = EFFECT_BADGE[seasonalEffect];
-                const SeasonalIcon = seasonalBadge?.Icon ?? Play;
+                // Every festival scene has a badge (a test checks it); a member's
+                // own effect may come from a newer server.
+                const seasonalBadge = EFFECT_BADGE[seasonalEffect]!;
+                const SeasonalIcon = seasonalBadge.Icon;
                 const personalBadge = EFFECT_BADGE[effectiveWelcomeEffect];
                 const PersonalIcon = personalBadge?.Icon ?? Play;
                 return (
@@ -2144,7 +2144,7 @@ export function UserProfile({
                         <SeasonalIcon
                           className={cn(
                             "mt-0.5 size-4 shrink-0",
-                            seasonalBadge?.badgeIconClass,
+                            seasonalBadge.badgeIconClass,
                           )}
                           aria-hidden
                         />
@@ -2249,7 +2249,7 @@ export function UserProfile({
                   >
                     {user.avatar_url ? (
                       <CroppedAvatarImage
-                        src={versionedAvatarUrl(user.avatar_url, user.avatar_updated_at) ?? user.avatar_url}
+                        src={versionedAvatarUrl(user.avatar_url, user.avatar_updated_at)!}
                         crop={user.avatar_crop}
                         contentType={user.avatar_content_type}
                         syncKey={gifSync.syncKey}

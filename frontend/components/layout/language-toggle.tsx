@@ -29,8 +29,7 @@ const LOCALES: { value: Locale; labelKey: string; badge: string }[] = [
  */
 export function LanguageToggle() {
   const { locale, setLocale, t } = useTranslation();
-  const activeBadge =
-    LOCALES.find((option) => option.value === locale)?.badge ?? "EN";
+  const activeBadge = LOCALES.find((option) => option.value === locale)!.badge;
 
   return (
     <DropdownMenu modal={false}>

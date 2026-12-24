@@ -182,8 +182,13 @@ function filterTree(nodes: TreeNode[], query: string): TreeNode[] {
 // File icon helper
 // ---------------------------------------------------------------------------
 
+/** What follows the last dot, in lower case; the whole name when it has no dot. */
+function extensionOf(name: string): string {
+  return name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+}
+
 function FileIcon({ name }: { name: string }) {
-  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const ext = extensionOf(name);
   if (["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext))
     return <FileImage className="text-primary size-4 shrink-0" />;
   if (["zip", "tar", "gz"].includes(ext))
@@ -234,12 +239,11 @@ const MEDIA_MIME_TYPES: Record<string, string> = {
 };
 
 function guessMediaType(name: string): string | undefined {
-  const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  return MEDIA_MIME_TYPES[ext];
+  return MEDIA_MIME_TYPES[extensionOf(name)];
 }
 
 function previewKind(name: string): PreviewKind {
-  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const ext = extensionOf(name);
   if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "svg", "ico"].includes(ext)) {
     return "image";
   }
@@ -856,7 +860,7 @@ export function StoragePanel() {
           {/* Per-kind breakdown: doubles as a shortcut for the Type filter. */}
           {KIND_ORDER.map((kind) => {
             const { label, icon: Icon } = KIND_META[kind];
-            const stats = breakdown.get(kind) ?? { count: 0, size: 0 };
+            const stats = breakdown.get(kind)!;
             const active = kindFilters.includes(kind);
             return (
               <button
@@ -1098,30 +1102,30 @@ export function StoragePanel() {
               <div className="border-danger/30 bg-danger/10 text-danger flex h-full items-center justify-center rounded-lg border px-4 py-8 text-center text-sm">
                 {previewError}
               </div>
-            ) : activePreviewKind === "image" && previewUrl ? (
+            ) : previewNode && activePreviewKind === "image" && previewUrl ? (
               <div className="bg-surface-sunken flex h-full items-center justify-center rounded-lg p-4">
                 <img
                   src={previewUrl}
-                  alt={previewNode?.name ?? "Object preview"}
+                  alt={previewNode.name}
                   className="max-h-full max-w-full object-contain"
                 />
               </div>
-            ) : activePreviewKind === "video" && previewUrl ? (
+            ) : previewNode && activePreviewKind === "video" && previewUrl ? (
               <div className="flex h-full items-center justify-center overflow-hidden rounded-lg bg-black">
                 <video
                   controls
                   preload="metadata"
                   className="max-h-full max-w-full"
-                  aria-label={`Preview video: ${previewNode?.name ?? ""}`}
+                  aria-label={`Preview video: ${previewNode.name}`}
                 >
                   <source
                     src={previewUrl}
-                    type={previewNode ? guessMediaType(previewNode.name) : undefined}
+                    type={guessMediaType(previewNode.name)}
                   />
                   Your browser does not support video playback.
                 </video>
               </div>
-            ) : activePreviewKind === "audio" && previewUrl ? (
+            ) : previewNode && activePreviewKind === "audio" && previewUrl ? (
               <div className="bg-surface-sunken flex h-full flex-col items-center justify-center gap-4 rounded-lg p-6">
                 <span className="bg-primary-subtle text-primary flex size-12 shrink-0 items-center justify-center rounded-full">
                   <FileAudio className="size-6" aria-hidden="true" />
@@ -1130,11 +1134,11 @@ export function StoragePanel() {
                   controls
                   preload="metadata"
                   className="w-full max-w-md"
-                  aria-label={`Preview audio: ${previewNode?.name ?? ""}`}
+                  aria-label={`Preview audio: ${previewNode.name}`}
                 >
                   <source
                     src={previewUrl}
-                    type={previewNode ? guessMediaType(previewNode.name) : undefined}
+                    type={guessMediaType(previewNode.name)}
                   />
                   Your browser does not support audio playback.
                 </audio>

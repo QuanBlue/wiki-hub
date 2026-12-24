@@ -159,8 +159,7 @@ function ToastItem({
   // Every toast reports its natural height so the column can be laid out (and
   // animated to) without measuring the DOM mid-transition.
   useEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
+    const el = innerRef.current!;
     const report = () => onHeight(t.id, el.offsetHeight + 2);
     report();
     if (typeof ResizeObserver === "undefined") return;

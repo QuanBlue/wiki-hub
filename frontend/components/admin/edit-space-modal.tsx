@@ -571,7 +571,6 @@ function EditSpaceModalContent({
     const currentSet = new Set(
       assignments.map((a) => `${a.principal_type}:${a.principal_id}:${[...a.permissions].sort().join(",")}`),
     );
-    if (initialSet.size !== currentSet.size) return true;
     for (const val of currentSet) {
       if (!initialSet.has(val)) return true;
     }
@@ -748,8 +747,9 @@ function EditSpaceModalContent({
 
   function groupPermissions(groupId: string): SpacePermission[] {
     return (
-      assignments.find((a) => a.principal_type === "group" && a.principal_id === groupId)
-        ?.permissions ?? []
+      // Only asked about groups that hold a grant, unlike an Owner's row below.
+      assignments.find((a) => a.principal_type === "group" && a.principal_id === groupId)!
+        .permissions
     );
   }
 
@@ -878,21 +878,13 @@ function EditSpaceModalContent({
   }
 
   function handleAddOwner(userId: string) {
-    if (!userId || ownerIds.includes(userId)) return;
     setOwnerIds((current) => [...current, userId]);
   }
 
   function handleRemoveOwner(userId: string) {
-    // The picker/UI already keeps this from firing at zero, but the
-    // authoritative "at least one Owner" guard is the backend's - this is
-    // just to stop the draft from ever visibly reaching an empty state.
-    if (ownerIds.length <= 1) return;
-    // Nor can anyone remove *themselves* here in one click, or remove a
-    // system administrator - both chips already hide their own remove
-    // button (below); this is just the matching backstop against firing
-    // the action some other way (e.g. a future keyboard shortcut).
-    if (userId === currentUserId) return;
-    if (users.find((u) => u.id === userId)?.is_superuser) return;
+    // The chips below only offer this while another Owner remains, and never
+    // for yourself or a system administrator. The authoritative "at least one
+    // Owner" guard is the backend's.
     setOwnerIds((current) => current.filter((id) => id !== userId));
   }
 
@@ -900,8 +892,7 @@ function EditSpaceModalContent({
    * and floats the row to the top of the table (see `recentGroupIds`) -
    * there is no separate "+ Add" click any more. */
   function handlePickGroup(groupId: string) {
-    const targetGroup = groups.find((g) => g.id === groupId);
-    if (!targetGroup) return;
+    const targetGroup = groups.find((g) => g.id === groupId)!;
     toggleGroupPermission(targetGroup, "view", true);
     setRecentGroupIds((current) => [groupId, ...current.filter((id) => id !== groupId)]);
   }
@@ -963,8 +954,7 @@ function EditSpaceModalContent({
    * and floats the row to the top of the table (see `recentUserIds`) -
    * there is no separate "+ Add" click any more. */
   function handlePickUser(userId: string) {
-    const targetUser = users.find((u) => u.id === userId);
-    if (!targetUser) return;
+    const targetUser = users.find((u) => u.id === userId)!;
     toggleUserPermission(targetUser, "view", true);
     setRecentUserIds((current) => [userId, ...current.filter((id) => id !== userId)]);
   }
@@ -1196,7 +1186,7 @@ function EditSpaceModalContent({
                       .map((u) => ({
                         value: u.id,
                         label: `${u.full_name || u.username} (@${u.username})`,
-                        searchText: `${u.full_name ?? ""} ${u.username}`,
+                        searchText: `${u.full_name} ${u.username}`,
                       }))}
                   />
                 ) : null
@@ -1546,7 +1536,7 @@ function EditSpaceModalContent({
                       return {
                         value: u.id,
                         label: `${u.full_name || u.username} (@${u.username})`,
-                        searchText: `${u.full_name ?? ""} ${u.username}`,
+                        searchText: `${u.full_name} ${u.username}`,
                         disabled: isOwner || isAdded,
                         badge: isOwner ? (
                           <Badge variant="neutral" className="text-[10px] text-muted-foreground px-1.5 py-0 font-normal">

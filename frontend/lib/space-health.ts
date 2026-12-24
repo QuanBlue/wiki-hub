@@ -161,7 +161,7 @@ export function pageBlocks(html: string): PageBlock[] {
   };
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
-      const value = node.textContent ?? "";
+      const value = (node as Text).data;
       text += value;
       md += value;
       return;
@@ -198,7 +198,7 @@ export function pageBlocks(html: string): PageBlock[] {
     }
     if (tag === "PRE") {
       flush();
-      const code = (el.textContent ?? "").replace(/\n+$/, "");
+      const code = el.textContent.replace(/\n+$/, "");
       const plain = code.replace(/\s+/g, " ").trim();
       if (plain) blocks.push({ text: plain, md: "```\n" + code + "\n```" });
       return;
@@ -206,7 +206,7 @@ export function pageBlocks(html: string): PageBlock[] {
     if (tag === "STRONG" || tag === "B") return wrap("**", el);
     if (tag === "EM" || tag === "I") return wrap("_", el);
     if (tag === "CODE") {
-      const value = el.textContent ?? "";
+      const value = el.textContent;
       text += value;
       if (value.trim()) md += "`" + value.replace(/`/g, "'") + "`";
       return;
@@ -458,19 +458,19 @@ export function rowsToRevisionDiff(
   let oldLine = 0;
   let newLine = 0;
   const lines: PageRevisionDiff["lines"] = rows.map((row) => {
-    const a = row.a?.text ?? null;
-    const b = row.b?.text ?? null;
     if (row.kind === "same") {
       return {
         operation: "equal",
         old_line_number: ++oldLine,
         new_line_number: ++newLine,
-        old_text: a,
-        new_text: b,
-        old_segments: [{ operation: "equal", text: a ?? "" }],
-        new_segments: [{ operation: "equal", text: b ?? "" }],
+        old_text: row.a.text,
+        new_text: row.b.text,
+        old_segments: [{ operation: "equal", text: row.a.text }],
+        new_segments: [{ operation: "equal", text: row.b.text }],
       };
     }
+    const a = row.a?.text ?? null;
+    const b = row.b?.text ?? null;
     if (a !== null && b !== null) {
       const segments = wordSegments(a, b);
       return {
@@ -500,7 +500,7 @@ export function rowsToRevisionDiff(
           old_text: null,
           new_text: b,
           old_segments: [],
-          new_segments: [{ operation: "add", text: b ?? "" }],
+          new_segments: [{ operation: "add", text: b! }], // a change has at least one side
         };
   });
   return {

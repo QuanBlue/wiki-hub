@@ -364,7 +364,8 @@ export function drawEarthGlobe(ctx: CanvasRenderingContext2D, x: number, y: numb
       let px = cx;
       let py = cy;
       if (cz < 0) {
-        const len = Math.hypot(px, py) || 1;
+        // Never 0: no continent point sits at the latitude (20.05°S) that turns through the far pole.
+        const len = Math.hypot(px, py);
         px /= len;
         py /= len;
       }

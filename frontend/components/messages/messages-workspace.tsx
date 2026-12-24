@@ -271,7 +271,8 @@ export function MessagesWorkspace({
   const [titleDraft, setTitleDraft] = useState("");
   const [removeTarget, setRemoveTarget] = useState<{
     id: string;
-    name: string;
+    /** Who to name when asking; not needed for leaving yourself. */
+    name?: string;
     isSelf: boolean;
   } | null>(null);
   const [removePending, setRemovePending] = useState(false);
@@ -281,6 +282,8 @@ export function MessagesWorkspace({
   const dragDepthRef = useRef(0);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const highlightTimerRef = useRef<number | null>(null);
+  /** The message to open the next chat at, set by a click on a search hit. */
+  const pendingJumpRef = useRef<{ conversationId: string; messageId: string } | null>(null);
   const initUserHandledRef = useRef(false);
   const selectedIdRef = useRef(selectedId);
   useEffect(() => {
@@ -368,14 +371,37 @@ export function MessagesWorkspace({
     }
   }, [chatEnabled, conversations, selectedId, upsertConversation]);
 
+  const pulseMessage = useCallback((messageId: string) => {
+    setHighlightedId(messageId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedId(null);
+    }, 2000);
+  }, []);
+
   const loadConversationMessages = useCallback(
     async (convId: string) => {
+      const target = pendingJumpRef.current;
+      pendingJumpRef.current = null;
       setLoadingMessages(true);
       try {
-        const page = await listMessages(convId, { limit: 40 });
+        const around =
+          target?.conversationId === convId
+            ? await listMessages(convId, { around: target.messageId, limit: 40 }).catch(
+                () => null, // the message is gone: open the chat at the end instead
+              )
+            : null;
+        const page = around ?? (await listMessages(convId, { limit: 40 }));
         if (selectedIdRef.current !== convId) return;
         setMessages(page.items);
         setHasMoreBefore(page.has_more_before);
+        if (around && target) {
+          pulseMessage(target.messageId);
+          void markConversationRead(convId);
+          return;
+        }
         const last = page.items[page.items.length - 1];
         if (last) {
           void markConversationRead(convId, last.id);
@@ -386,7 +412,7 @@ export function MessagesWorkspace({
         if (selectedIdRef.current === convId) setLoadingMessages(false);
       }
     },
-    [markConversationRead],
+    [markConversationRead, pulseMessage],
   );
 
   const loadMedia = useCallback(
@@ -620,22 +646,16 @@ export function MessagesWorkspace({
     });
   }, [conversations, currentUser?.id, filter, searchQuery]);
 
-  function pulseMessage(messageId: string) {
-    setHighlightedId(messageId);
-    if (highlightTimerRef.current !== null) {
-      window.clearTimeout(highlightTimerRef.current);
-    }
-    highlightTimerRef.current = window.setTimeout(() => {
-      setHighlightedId(null);
-    }, 2000);
-  }
-
   async function jumpToMessage(conversationId: string, messageId: string) {
     if (conversationId !== selectedId) {
+      // Opening the chat loads its messages; it starts at this one.
+      pendingJumpRef.current = { conversationId, messageId };
       setSelectedId(conversationId);
       setMobilePanel("chat");
       router.replace(`/messages?c=${encodeURIComponent(conversationId)}`);
-    } else if (messages.some((m) => m.id === messageId)) {
+      return;
+    }
+    if (messages.some((m) => m.id === messageId)) {
       pulseMessage(messageId);
       return;
     }
@@ -645,6 +665,7 @@ export function MessagesWorkspace({
         around: messageId,
         limit: 40,
       });
+      if (selectedIdRef.current !== conversationId) return;
       setMessages(page.items);
       setHasMoreBefore(page.has_more_before);
       pulseMessage(messageId);
@@ -782,6 +803,7 @@ export function MessagesWorkspace({
       mergeUpdatedMessage(updatedMsg);
     } catch (err) {
       toast.error(describeApiError(err, t("messages.pollVoteError")));
+      throw err; // the poll keeps the typed text for another try
     }
   }
 
@@ -837,17 +859,19 @@ export function MessagesWorkspace({
     }
   }
 
-  function applyMuteDuration(hours: number | null) {
+  async function applyMuteDuration(hours: number | null) {
     if (!activeConv) return;
-    if (hours === null) {
-      void toggleMute(activeConv.id, null);
-      return;
+    const until =
+      hours === null
+        ? null
+        : hours === -1
+          ? new Date("9999-12-31T23:59:59Z").toISOString()
+          : new Date(Date.now() + hours * 3600 * 1000).toISOString();
+    try {
+      await toggleMute(activeConv.id, until);
+    } catch (err) {
+      toast.error(describeApiError(err, t("messages.muteError")));
     }
-    const targetDate =
-      hours === -1
-        ? new Date("9999-12-31T23:59:59Z")
-        : new Date(Date.now() + hours * 3600 * 1000);
-    void toggleMute(activeConv.id, targetDate.toISOString());
   }
 
   const participantNicknames = useMemo(() => {
@@ -1481,12 +1505,10 @@ export function MessagesWorkspace({
                         className={cn(
                           "inline-flex shrink-0 items-center justify-center rounded-full leading-none",
                           !isStackedGroupAvatar &&
-                            (welcomeTheme
-                              ? cn("ring-2", welcomeTheme.ringClass)
-                              : convTheme &&
-                                (isLightHeader
-                                  ? "ring-2 ring-black/15 dark:ring-white/25"
-                                  : "ring-2 ring-white/35")),
+                            convTheme &&
+                            (isLightHeader
+                              ? "ring-2 ring-black/15 dark:ring-white/25"
+                              : "ring-2 ring-white/35"),
                         )}
                       >
                         <ConversationAvatar
@@ -1498,40 +1520,9 @@ export function MessagesWorkspace({
                       </div>
 
                       <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <h2
-                            className={cn(
-                              "truncate text-[15px] leading-tight font-semibold",
-                              welcomeTheme?.mono && "font-mono",
-                            )}
-                          >
-                            {activeTitle}
-                          </h2>
-                          {welcomeTheme ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span
-                                  tabIndex={0}
-                                  aria-label={t(welcomeTheme.effectLabelKey)}
-                                  className={cn(
-                                    "inline-flex shrink-0 items-center justify-center rounded-full p-0.5",
-                                    welcomeTheme.isLight
-                                      ? "bg-black/[0.08] text-rose-950 dark:bg-white/15 dark:text-pink-100"
-                                      : "bg-white/20 text-white",
-                                  )}
-                                >
-                                  <welcomeTheme.Icon
-                                    className="size-3.5"
-                                    aria-hidden
-                                  />
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {t(welcomeTheme.effectLabelKey)}
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : null}
-                        </div>
+                        <h2 className="truncate text-[15px] leading-tight font-semibold">
+                          {activeTitle}
+                        </h2>
                         <p
                           className={cn(
                             "truncate text-xs",
@@ -2237,8 +2228,6 @@ export function MessagesWorkspace({
                           onClick={() =>
                             setRemoveTarget({
                               id: currentUser.id,
-                              name:
-                                currentUser.full_name || currentUser.username,
                               isSelf: true,
                             })
                           }

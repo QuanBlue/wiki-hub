@@ -167,8 +167,7 @@ def parse_questions(reply: str) -> list[ClarifyQuestion]:
             question = ClarifyQuestion.model_validate(item)
         except ValidationError:
             continue
-        if len(question.options) >= 2:
-            questions.append(_order_options(question))
+        questions.append(_order_options(question))
         if len(questions) == MAX_QUESTIONS:
             break
     return questions
@@ -202,8 +201,7 @@ def parse_deep_clarify(reply: str) -> tuple[bool, str, list[ClarifyQuestion]]:
             question = ClarifyQuestion.model_validate(item)
         except ValidationError:
             continue
-        if len(question.options) >= 2:
-            return False, summary, [_order_options(question)]
+        return False, summary, [_order_options(question)]
     return True, summary, []
 
 

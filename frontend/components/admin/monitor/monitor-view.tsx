@@ -261,6 +261,7 @@ export function MonitorView({ initial }: { initial: MonitorOverview | null }) {
   }
 
   const host = data?.host;
+  const machineMemory = host?.memory_total ?? Infinity;
   const memoryPercent =
     host && host.memory_total
       ? (host.memory_used / host.memory_total) * 100
@@ -499,13 +500,13 @@ export function MonitorView({ initial }: { initial: MonitorOverview | null }) {
                             {formatBytes(container.memory_bytes)}
                             {container.memory_limit &&
                             container.memory_limit <
-                              (host?.memory_total ?? Infinity) * 0.999
+                              machineMemory * 0.999
                               ? ` / ${formatBytes(container.memory_limit)}`
                               : ""}
                           </span>
                           {container.memory_limit &&
                           container.memory_limit <
-                            (host?.memory_total ?? Infinity) * 0.999 ? (
+                            machineMemory * 0.999 ? (
                             <Meter
                               percent={memoryShare}
                               label={`${container.name} ${t("adminMonitor.colMemory")}`}

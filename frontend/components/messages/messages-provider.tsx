@@ -256,7 +256,6 @@ function loadDockState(userId: string): {
   openIds: string[];
   minimizedIds: string[];
 } {
-  if (typeof window === "undefined") return { openIds: [], minimizedIds: [] };
   try {
     const raw = window.localStorage.getItem(dockStorageKey(userId));
     if (!raw) return { openIds: [], minimizedIds: [] };
@@ -282,7 +281,6 @@ function saveDockState(
   openIds: string[],
   minimizedIds: string[],
 ): void {
-  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(
       dockStorageKey(userId),
@@ -1011,12 +1009,12 @@ export function MessagesProvider({
             });
           const mentionedMe = directlyMentionedMe || allMentionedInMsg;
 
-          const notifyAndAutoOpen = (conv: ChatConversation | undefined) => {
+          const notifyAndAutoOpen = (conv: ChatConversation) => {
             if (!isFromOther || msg.kind !== "text") return;
             if (mentionedMe) {
               refreshNotificationsRef.current();
             }
-            const muted = conv?.is_muted ?? false;
+            const muted = conv.is_muted;
             if ((muted && !mentionedMe) || activelyViewing) return;
 
             if (soundEnabledRef.current) {
@@ -1046,11 +1044,9 @@ export function MessagesProvider({
               const senderName =
                 msg.sender?.full_name.trim() ||
                 msg.sender?.username ||
-                (conv
-                  ? getConversationDisplayName(conv, user.id)
-                  : "WikiHub");
+                getConversationDisplayName(conv, user.id);
               const title = mentionedMe
-                ? conv?.kind === "group" && conv.title
+                ? conv.kind === "group" && conv.title
                   ? tRef.current(
                       allMentionedInMsg && !directlyMentionedMe
                         ? "messages.mentionedAllInGroup"
@@ -1063,7 +1059,7 @@ export function MessagesProvider({
                   : tRef.current("messages.mentionedYouTitle", {
                       sender: senderName,
                     })
-                : conv?.kind === "group" && conv.title
+                : conv.kind === "group" && conv.title
                   ? `${senderName} · ${conv.title}`
                   : senderName;
               const bodyText =

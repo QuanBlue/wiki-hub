@@ -54,8 +54,8 @@ export function CreateGroupDialog({
           .includes(normalizedMemberQuery),
   );
 
+  // The owner's own checkbox is disabled: they are always a member.
   function toggleMember(userId: string) {
-    if (userId === ownerId) return;
     setSelectedUserIds((current) =>
       current.includes(userId)
         ? current.filter((id) => id !== userId)

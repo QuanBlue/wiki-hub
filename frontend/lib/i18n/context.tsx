@@ -65,7 +65,7 @@ export function LocaleProvider({
   useEffect(() => {
     const stored = readStoredLocale();
     if (stored && stored !== DEFAULT_LOCALE) {
-      setLocaleState((current) => (current === stored ? current : stored));
+      setLocaleState(stored);
     }
   }, []);
 

@@ -328,7 +328,7 @@ export function AddAdminDialog({
                     items={members.map((m) => ({
                       value: m.id,
                       label: `${m.full_name || m.username} (@${m.username})`,
-                      searchText: `${m.full_name ?? ""} ${m.username} ${m.email}`,
+                      searchText: `${m.full_name} ${m.username} ${m.email}`,
                     }))}
                   />
                 )}

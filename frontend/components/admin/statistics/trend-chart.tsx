@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 
 import { useTranslation } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/core";
 import { cn } from "@/lib/utils";
 
 export interface TrendPoint {
@@ -15,7 +16,7 @@ const WIDTH = 600;
 const HEIGHT = 160;
 const PAD = { top: 8, right: 0, bottom: 8, left: 0 };
 
-const INTL_LOCALE: Record<string, string> = { en: "en-US", vi: "vi-VN" };
+const INTL_LOCALE: Record<Locale, string> = { en: "en-US", vi: "vi-VN" };
 
 /** A round upper bound so the tallest point never touches the top edge. */
 export function niceMax(value: number): number {
@@ -72,8 +73,8 @@ export function TrendChart({
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
 
-  const number = new Intl.NumberFormat(INTL_LOCALE[locale] ?? "en-US");
-  const dayFormat = new Intl.DateTimeFormat(INTL_LOCALE[locale] ?? "en-US", {
+  const number = new Intl.NumberFormat(INTL_LOCALE[locale]);
+  const dayFormat = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     month: "short",
     day: "numeric",
     timeZone: "UTC",

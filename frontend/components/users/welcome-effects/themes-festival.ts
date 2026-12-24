@@ -207,7 +207,6 @@ function makeTreeLayer() {
   let layer: HTMLCanvasElement | null = null;
   let key = "";
   return (ctx: CanvasRenderingContext2D, w: number, h: number, treeH: number, clock: number): boolean => {
-    if (typeof document === "undefined") return false;
     const sc = ctx.getTransform?.()?.a || 1;
     const k = `${w}|${h}|${treeH}|${sc}`;
     if (!layer || key !== k) {

@@ -99,7 +99,7 @@ function Donut({
               />
             );
           }
-          const gap = arcs.length > 1 ? Math.min(gapTurns, (to - from) / 3) : 0;
+          const gap = Math.min(gapTurns, (to - from) / 3);
           return (
             <path
               key={slice.key}
@@ -190,57 +190,56 @@ function UsageCard({
           ))}
         </div>
       </div>
-      {chart.slices.length === 0 ? null : (
-        <div className="flex flex-col items-center gap-4 @md:flex-row @md:items-center @md:justify-center">
-          <Donut
-            chart={chart}
-            active={active}
-            onActive={setActive}
-            centre={centre}
-            ariaLabel={
-              scope === "whole"
-                ? `${title}: ${usedLabel} ${percentText(chart.used / chart.total)}`
-                : `${title}: ${t("adminMonitor.usageScopeAmong")}`
-            }
-          />
-          <ul className="w-full min-w-0 text-[13px] leading-5 @md:max-w-96 @md:flex-1">
-            {chart.slices.map((slice) => (
-              <li key={slice.key}>
-                <button
-                  type="button"
-                  aria-pressed={active === slice.key}
-                  onPointerEnter={() => setActive(slice.key)}
-                  onPointerLeave={() => setActive(null)}
-                  onFocus={() => setActive(slice.key)}
-                  onBlur={() => setActive(null)}
+      {/* Without any reading yet, only the empty ring is shown. */}
+      <div className="flex flex-col items-center gap-4 @md:flex-row @md:items-center @md:justify-center">
+        <Donut
+          chart={chart}
+          active={active}
+          onActive={setActive}
+          centre={centre}
+          ariaLabel={
+            scope === "whole"
+              ? `${title}: ${usedLabel} ${percentText(chart.used / chart.total)}`
+              : `${title}: ${t("adminMonitor.usageScopeAmong")}`
+          }
+        />
+        <ul className="w-full min-w-0 text-[13px] leading-5 @md:max-w-96 @md:flex-1">
+          {chart.slices.map((slice) => (
+            <li key={slice.key}>
+              <button
+                type="button"
+                aria-pressed={active === slice.key}
+                onPointerEnter={() => setActive(slice.key)}
+                onPointerLeave={() => setActive(null)}
+                onFocus={() => setActive(slice.key)}
+                onBlur={() => setActive(null)}
+                className={cn(
+                  "hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-default items-center gap-2 rounded-sm px-1.5 py-px text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                  active === slice.key && "bg-surface-hover",
+                )}
+              >
+                <span
+                  aria-hidden
                   className={cn(
-                    "hover:bg-surface-hover active:bg-surface-selected focus-visible:ring-ring flex w-full cursor-default items-center gap-2 rounded-sm px-1.5 py-px text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
-                    active === slice.key && "bg-surface-hover",
+                    "size-2.5 shrink-0 rounded-full",
+                    slice.kind === "free" && "border-border-strong border",
                   )}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-2.5 shrink-0 rounded-full",
-                      slice.kind === "free" && "border-border-strong border",
-                    )}
-                    style={{ background: colourOf(slice) }}
-                  />
-                  <span className="min-w-0 flex-1 truncate" title={slice.label}>
-                    {slice.label}
-                  </span>
-                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                    {format(slice.value)}
-                  </span>
-                  <span className="w-12 shrink-0 text-right text-xs font-medium tabular-nums">
-                    {percentText(slice.share)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                  style={{ background: colourOf(slice) }}
+                />
+                <span className="min-w-0 flex-1 truncate" title={slice.label}>
+                  {slice.label}
+                </span>
+                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                  {format(slice.value)}
+                </span>
+                <span className="w-12 shrink-0 text-right text-xs font-medium tabular-nums">
+                  {percentText(slice.share)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

@@ -3127,7 +3127,7 @@ function createKoiRenderer(initW: number, initH: number): FrameRenderer {
         const [px0, py0] = spine[Math.max(0, i - 1)]!;
         const tx = px0 - nx;
         const ty = py0 - ny;
-        const len = Math.hypot(tx, ty) || 1;
+        const len = Math.hypot(tx, ty);
         const off = Math.sin(elapsedMs * 0.007 - i * 0.55) * L * 0.05 * (i / N) * 2;
         return [x + (-ty / len) * off, y + (tx / len) * off, tx / len, ty / len] as [number, number, number, number];
       });
@@ -3733,8 +3733,7 @@ export function WelcomeEffectOverlay({
   useEffect(() => {
     if (!effect || reducedMotion) return;
     const meta = EFFECT_META[effect] ?? EFFECT_META.aurora;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 

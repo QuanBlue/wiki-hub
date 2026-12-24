@@ -89,7 +89,7 @@ export function buildUsage({
     kind: "container",
     value: item.value,
     share: share(item.value),
-    slot: slots[item.key] ?? null,
+    slot: slots[item.key],
   }));
   if (rest.length) {
     const value = rest.reduce((sum, item) => sum + item.value, 0);
@@ -114,7 +114,7 @@ export function buildUsage({
       slot: null,
     });
   }
-  const free = Math.max(whole - used - system, 0);
+  const free = Math.max(total - used - system, 0);
   if (free > 0) {
     slices.push({
       key: "__free",

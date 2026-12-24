@@ -62,7 +62,8 @@ export function NotificationsProvider({
   const queryClient = useQueryClient();
   const router = useRouter();
   const { t } = useTranslation();
-  const { data } = useQuery({
+  // Never without data: the initial summary stands until a newer one is read.
+  const { data: summary } = useQuery({
     queryKey: NOTIFICATIONS_QUERY_KEY,
     queryFn: () => api.get<NotificationSummary>("/api/v1/notifications/summary"),
     initialData: initial,
@@ -78,7 +79,6 @@ export function NotificationsProvider({
     void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
   }, [queryClient]);
 
-  const summary = data ?? initial;
   const latest = summary.latest_at;
 
   // The newest notification already accounted for. The first value seen is only

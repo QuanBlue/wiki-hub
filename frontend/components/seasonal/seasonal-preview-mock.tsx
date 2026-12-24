@@ -145,7 +145,7 @@ export function SeasonalPreviewMock({
 
       <div className="relative">
         <ScaledViewport
-          label={tabs.find((tab) => tab.id === view)?.label ?? ""}
+          label={tabs.find((tab) => tab.id === view)!.label}
         >
           {view === "app" ? (
             <AppHomeMock
@@ -194,8 +194,7 @@ function ScaledViewport({
   const [scale, setScale] = useState(0.5);
 
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
+    const frame = frameRef.current!;
     const update = () => {
       const width = frame.clientWidth;
       if (width > 0) setScale(width / VIEW_W);

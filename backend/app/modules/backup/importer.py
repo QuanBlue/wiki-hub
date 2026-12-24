@@ -121,7 +121,7 @@ async def import_document(
     else:
         if dry_run:
             await savepoint.rollback()
-        elif savepoint.is_active:
+        else:
             await savepoint.commit()
 
     result = ImportReport(
@@ -279,14 +279,13 @@ async def apply_document(
             page_url=issue_entry.page_url,
             resolved_at=issue_entry.resolved_at,
         )
-        # Same idiom as spaces: keep the original timestamps and, when it is
-        # free, the original id, so links and notifications still line up.
+        # Keep the original timestamps and id, so links and notifications still
+        # line up. The id is free: an issue that has it was skipped above.
         if issue_entry.created_at:
             restored_issue.created_at = issue_entry.created_at
         if issue_entry.updated_at:
             restored_issue.updated_at = issue_entry.updated_at
-        if await service.session.get(Issue, issue_entry.id) is None:
-            restored_issue.id = issue_entry.id
+        restored_issue.id = issue_entry.id
         service.session.add(restored_issue)
         await service.session.flush()
         for note_entry in issue_entry.notes:

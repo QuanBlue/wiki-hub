@@ -61,9 +61,9 @@ function renderMentionsSegment(
   let idx = 0;
 
   for (const match of segment.matchAll(MENTION_MATCH_RE)) {
-    const start = match.index ?? 0;
-    const prefix = match[1] ?? "";
-    const token = match[2] ?? "";
+    const start = match.index;
+    const prefix = match[1]!;
+    const token = match[2]!;
     const rawName = token.slice(1);
     const trimmedName = rawName.replace(/[.-]+$/, "");
     const trailingPunct = rawName.slice(trimmedName.length);
@@ -153,7 +153,6 @@ function renderInline(
   keyPrefix: string,
   depth = 0,
 ): ReactNode {
-  if (!text) return text;
   if (depth >= 2) {
     return renderMentionsSegment(
       text,
@@ -170,8 +169,8 @@ function renderInline(
   let idx = 0;
 
   for (const match of text.matchAll(INLINE_MARKDOWN_RE)) {
-    const start = match.index ?? 0;
-    const token = match[0] ?? "";
+    const start = match.index;
+    const token = match[0];
 
     if (match[7]) {
       const { url, trailing } = splitUrlAndTrailingPunct(token);
@@ -444,7 +443,7 @@ function parseBlocks(body: string): MdBlock[] {
         flushPara();
         blocks.push({
           kind: "code",
-          language: fenceOpen[1] ?? "",
+          language: fenceOpen[1]!,
           code: lines.slice(i + 1, closeIdx).join("\n"),
         });
         i = closeIdx + 1;

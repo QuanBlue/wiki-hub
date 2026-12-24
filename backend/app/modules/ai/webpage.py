@@ -158,13 +158,9 @@ def split_excerpt(text: str, query: str, chars: int = 3000) -> tuple[str, str]:
         )
 
     room = max(1, chars // size)
-    chosen: set[int] = set()
-    for best in sorted(range(len(stretches)), key=score, reverse=True):
-        for index in (best, best + 1):
-            if index < len(stretches) and len(chosen) < room:
-                chosen.add(index)
-        if len(chosen) >= room:
-            break
+    best_first = sorted(range(len(stretches)), key=score, reverse=True)
+    wanted = [i for best in best_first for i in (best, best + 1) if i < len(stretches)]
+    chosen = set(list(dict.fromkeys(wanted))[:room])
     left = [index for index in range(len(stretches)) if index not in chosen]
     return _joined(stretches, sorted(chosen))[:chars], _joined(stretches, left)
 

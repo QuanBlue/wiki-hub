@@ -274,7 +274,10 @@ async def extract_nas_embedded_subtitle(
         stderr=asyncio.subprocess.PIPE,
     )
 
+    read_error: NasError | None = None
+
     async def feed() -> None:
+        nonlocal read_error
         assert proc.stdin is not None
         try:
             if first:
@@ -283,7 +286,9 @@ async def extract_nas_embedded_subtitle(
             async for chunk in chunks:
                 proc.stdin.write(chunk)
                 await proc.stdin.drain()
-        except (BrokenPipeError, ConnectionResetError, NasError):
+        except NasError as exc:
+            read_error = exc
+        except (BrokenPipeError, ConnectionResetError):
             pass
         finally:
             with contextlib.suppress(Exception):
@@ -327,6 +332,10 @@ async def extract_nas_embedded_subtitle(
             await proc.wait()
         await chunks.aclose()  # type: ignore[attr-defined]
 
+    if read_error is not None:
+        # ffmpeg ends normally on the part it was given; keeping that would
+        # serve a cut-off track from the cache from now on.
+        raise ServiceUnavailableError("The NAS stopped answering while the subtitles were read.")
     if proc.returncode != 0:
         logger.warning(
             "nas.subtitle_extract_failed",

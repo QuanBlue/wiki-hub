@@ -19,7 +19,7 @@ export function linkNavigationTarget(
   if (!(link instanceof HTMLAnchorElement)) return null;
   if (link.target && link.target !== "_self") return null;
   if (link.hasAttribute("download")) return null;
-  if (ignoreHref?.(link.getAttribute("href") ?? "")) return null;
+  if (ignoreHref?.(link.getAttribute("href")!)) return null;
 
   const destination = new URL(link.href, window.location.href);
   if (destination.href === window.location.href) return null;

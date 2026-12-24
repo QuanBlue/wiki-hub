@@ -55,7 +55,6 @@ export function BarList({
       ) : (
         <ul className="mt-3 space-y-3">
           {rows.map((row, index) => {
-            const pct = total > 0 ? Math.round((row.value / total) * 100) : 0;
             return (
               <li key={row.key} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -74,7 +73,7 @@ export function BarList({
                     {format(row.value)}
                     {showShare && total > 0 ? (
                       <span className="text-muted-foreground ml-1 text-xs font-normal">
-                        ({pct}%)
+                        ({Math.round((row.value / total) * 100)}%)
                       </span>
                     ) : null}
                     {row.detail ? (

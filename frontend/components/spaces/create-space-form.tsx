@@ -117,7 +117,6 @@ export function CreateSpaceForm({ users = [] }: { users?: User[] }) {
   }
 
   function toggleMember(userId: string) {
-    if (userId === ownerId) return;
     setSelectedUserIds((current) =>
       current.includes(userId)
         ? current.filter((id) => id !== userId)

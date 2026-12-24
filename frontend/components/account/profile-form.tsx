@@ -454,10 +454,10 @@ export function ProfileForm({
       const msg = apiErrorText(err, "profile.couldNotUpdateProfile");
       setError(msg);
       toast.error(msg);
-      return false;
     } finally {
       setPending(false);
     }
+    return false;
   }
 
   useEffect(() => {
@@ -700,7 +700,7 @@ export function ProfileForm({
                   "ring-border relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full text-xl font-bold shadow-xs ring-1 select-none sm:size-16 sm:text-2xl",
                   displayAvatar && !imgError
                     ? ""
-                    : getUserAvatarColor(user.username || fullName || ""),
+                    : getUserAvatarColor(user.username),
                 )}
               >
                 {displayAvatar && !imgError ? (
@@ -711,7 +711,7 @@ export function ProfileForm({
                     onError={() => setImgError(true)}
                   />
                 ) : (
-                  initials(fullName, user.username) || <UserRound className="size-7" />
+                  initials(fullName, user.username)
                 )}
               </ImageActions>
               <div>

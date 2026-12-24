@@ -59,7 +59,8 @@ export function MailSummaryProvider({
   children: React.ReactNode;
 }) {
   const queryClient = useQueryClient();
-  const { data } = useQuery({
+  // Never without data: the initial summary stands until a newer one is read.
+  const { data: summary } = useQuery({
     queryKey: MAIL_SUMMARY_QUERY_KEY,
     queryFn: () => api.get<MailSummary>("/api/v1/admin-mail/summary"),
     initialData: initial,
@@ -75,8 +76,6 @@ export function MailSummaryProvider({
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: MAIL_SUMMARY_QUERY_KEY });
   }, [queryClient]);
-
-  const summary = data ?? initial;
 
   const value = useMemo(() => ({ summary, refresh }), [summary, refresh]);
 

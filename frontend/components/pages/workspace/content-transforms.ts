@@ -73,7 +73,7 @@ export function htmlToMarkdown(html: string): string {
   const inline = (element: Element): string => {
     const content = Array.from(element.childNodes)
       .map((node) => {
-        if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+        if (node instanceof Text) return node.data;
         if (!(node instanceof Element)) return "";
         const text = inline(node);
         if (node.tagName === "STRONG" || node.tagName === "B")

@@ -250,7 +250,7 @@ export function SwitchAccountMenu({
                       onClick={() => setSearchQuery("")}
                       className="text-primary hover:underline mt-1 text-[11px] cursor-pointer"
                     >
-                      {t("switchAccount.clearSearch") || "Clear search"}
+                      {t("switchAccount.clearSearch")}
                     </button>
                   </div>
                 ) : (

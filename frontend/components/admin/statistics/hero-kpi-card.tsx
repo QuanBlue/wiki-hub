@@ -53,7 +53,6 @@ function Sparkline({
   tone: KpiTone;
 }) {
   const id = useId();
-  if (values.length < 2) return null;
   const max = Math.max(1, ...values);
   const w = 120;
   const h = 32;

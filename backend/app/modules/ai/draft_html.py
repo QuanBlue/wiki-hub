@@ -176,8 +176,8 @@ def _leading_mark(li: Tag) -> re.Match[str] | None:
 
 def _strip_mark(li: Tag) -> None:
     node = _first_text(li)
-    if node is not None:
-        node.replace_with(_TASK_MARK.sub("", str(node), count=1))
+    assert node is not None  # only called on an item whose mark was just found
+    node.replace_with(_TASK_MARK.sub("", str(node), count=1))
 
 
 def _split_first_line(p: Tag, soup: BeautifulSoup) -> tuple[Tag, Tag] | None:
@@ -346,9 +346,10 @@ def _status_badges(soup: BeautifulSoup) -> None:
 
 def _diagram_blocks(soup: BeautifulSoup) -> None:
     """Convert ```mermaid code blocks into rich Diagram nodes."""
-    for code_tag in list(soup.find_all("code", class_=re.compile(r"\blanguage-mermaid\b"))):
-        pre_tag = code_tag.parent
-        if pre_tag and pre_tag.name == "pre":
+    mermaid = re.compile(r"\blanguage-mermaid\b")
+    for pre_tag in list(soup.find_all("pre")):
+        code_tag = pre_tag.find("code", class_=mermaid, recursive=False)
+        if code_tag is not None:
             code_text = code_tag.get_text().strip()
             diag = soup.new_tag(
                 "div",

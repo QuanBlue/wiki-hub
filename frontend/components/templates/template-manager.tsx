@@ -106,13 +106,11 @@ const EMPTY_FORM: EditorFormState = {
 };
 
 function renderPreviewHtml(content: string, format: PageContentFormat): string {
-  if (!content.trim()) return "";
   return format === "markdown" ? markdownToHtml(content) : content;
 }
 
 function formatCategoryLabel(category: string): string {
   const trimmed = category.trim();
-  if (!trimmed) return "";
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
@@ -342,18 +340,20 @@ export function TemplateManager({
   }
 
   async function handleDelete() {
-    if (!deleteTarget || deleting) return;
+    // Only the confirmation calls this: it is open while there is a target, and its button is
+    // disabled while a delete is running.
+    const target = deleteTarget!;
     setDeleting(true);
     try {
       if (mode === "space" && spaceKey) {
-        await deleteSpaceTemplate(spaceKey, deleteTarget.id);
+        await deleteSpaceTemplate(spaceKey, target.id);
       } else {
-        await deleteGlobalTemplate(deleteTarget.id);
+        await deleteGlobalTemplate(target.id);
       }
       setTemplates((current) =>
-        current.filter((item) => item.id !== deleteTarget.id),
+        current.filter((item) => item.id !== target.id),
       );
-      toast.success(t("templates.deletedToast", { name: deleteTarget.name }));
+      toast.success(t("templates.deletedToast", { name: target.name }));
       setDeleteTarget(null);
     } catch (error) {
       toast.error(describeApiError(error, t("templates.deleteError")));

@@ -21,10 +21,10 @@ function computeOffsetLabel(timeZone: string): string {
       timeZone,
       timeZoneName: "shortOffset",
     }).formatToParts(new Date());
-    const raw = parts.find((part) => part.type === "timeZoneName")?.value ?? "";
+    const raw = parts.find((part) => part.type === "timeZoneName")!.value;
     // Intl reports "GMT+7"/"GMT" - "UTC" is the more familiar spelling for
     // anyone comparing this against a schedule's other displayed times.
-    return raw ? raw.replace("GMT", "UTC") : "UTC+0";
+    return raw.replace("GMT", "UTC");
   } catch {
     return "";
   }

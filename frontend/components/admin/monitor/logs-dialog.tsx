@@ -62,7 +62,6 @@ export function LogsDialog({
   }, [name, tail, apiErrorText]);
 
   useEffect(() => {
-    if (!name) return;
     // Deferred a tick: the first load sets state, which an effect may not do synchronously.
     const first = setTimeout(() => void load(), 0);
     const timer = follow
@@ -99,7 +98,7 @@ export function LogsDialog({
   return (
     <Dialog
       open={container !== null}
-      onOpenChange={(open) => (open ? undefined : onClose())}
+      onOpenChange={() => onClose()}
     >
       <DialogContent
         className="max-w-4xl"

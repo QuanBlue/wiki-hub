@@ -366,7 +366,7 @@ export function RequestActions({
             // so there is nothing real to split into first/last here.
             firstName: noAccountForReset
               ? ""
-              : (item.requester_name.trim().split(/\s+/)[0] ?? ""),
+              : item.requester_name.trim().split(/\s+/)[0]!,
             lastName: noAccountForReset
               ? ""
               : item.requester_name.trim().split(/\s+/).slice(1).join(" "),

@@ -371,20 +371,20 @@ export function IssuesList({ openId }: { openId?: string }) {
     request: () => Promise<Issue>,
     onDone: (issue: Issue) => string,
   ) {
+    let done = false;
     setBusy(true);
     try {
       const updated = await request();
       applyUpdated(updated);
       toast.success(onDone(updated));
-      return true;
+      done = true;
     } catch (error) {
       toast.error(apiErrorText(error, "adminIssues.actionError"));
       // The rules may have changed under us (someone else took it): re-read.
       setReloadTick((tick) => tick + 1);
-      return false;
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
+    return done;
   }
 
   const claim = (issue: Issue) =>

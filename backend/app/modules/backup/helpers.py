@@ -317,10 +317,8 @@ def _parents_first(
             current = by_id.get(parent_id) if parent_id is not None else None
             if current is not None and any(key(current) == key(seen) for seen in chain):
                 break  # a cycle cannot happen, but must not loop forever
-        for item in reversed(chain):
-            if key(item) not in placed:
-                placed.add(key(item))
-                ordered.append(item)
+        placed.update(key(item) for item in chain)
+        ordered.extend(reversed(chain))
     return ordered
 
 

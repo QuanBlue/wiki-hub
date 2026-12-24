@@ -19,7 +19,7 @@ const AVATAR_COLORS = [
 
 /** Consistent deterministic avatar background color for initials across the app. */
 export function getUserAvatarColor(identifier: string): string {
-  const trimmed = (identifier ?? "").trim();
+  const trimmed = identifier.trim();
   if (!trimmed) return AVATAR_COLORS[0]!;
   let hash = 0;
   for (let i = 0; i < trimmed.length; i++) {
@@ -37,8 +37,7 @@ export function avatarInitials(
   const source = (name ?? "").trim() || (username ?? "").trim();
   if (!source) return "?";
   const parts = source.split(/\s+/).filter(Boolean).slice(0, 2);
-  const initials = parts.map((part) => part[0]!.toUpperCase()).join("");
-  return initials || "?";
+  return parts.map((part) => part[0]!.toUpperCase()).join("");
 }
 
 /**

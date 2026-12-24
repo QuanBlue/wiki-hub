@@ -1035,8 +1035,7 @@ def _set_tc_border_specs(
             el.set(qn("w:space"), "0")
             el.set(qn("w:color"), color_hex)
         borders.append(el)
-    if len(borders) > 0:
-        tc_pr.insert_element_before(borders, "w:shd", "w:vAlign")
+    tc_pr.insert_element_before(borders, "w:shd", "w:vAlign")
 
 
 def _set_tc_borders(tc: Any, hex_color: str) -> None:
@@ -1131,13 +1130,12 @@ def _extract_html_col_widths(
 
 def _apply_col_widths(doc_table: Any, col_widths: list[int]) -> None:
     tbl_grid = doc_table._tbl.tblGrid
-    if tbl_grid is not None:
-        for grid_col in list(tbl_grid.findall(qn("w:gridCol"))):
-            tbl_grid.remove(grid_col)
-        for width in col_widths:
-            gc = OxmlElement("w:gridCol")
-            gc.set(qn("w:w"), str(width))
-            tbl_grid.append(gc)
+    for grid_col in list(tbl_grid.findall(qn("w:gridCol"))):
+        tbl_grid.remove(grid_col)
+    for width in col_widths:
+        gc = OxmlElement("w:gridCol")
+        gc.set(qn("w:w"), str(width))
+        tbl_grid.append(gc)
 
     tbl_pr = doc_table._tbl.tblPr
     existing_layout = tbl_pr.find(qn("w:tblLayout"))

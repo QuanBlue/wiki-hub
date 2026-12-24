@@ -224,7 +224,7 @@ export function MailDeliveryLogs({
           <TriangleAlert className="size-3" aria-hidden />
           {t("adminMail.logsStatusPartial", {
             sent: String(sentCount),
-            total: String(list.length || 0),
+            total: String(list.length),
           })}
         </Badge>
       );

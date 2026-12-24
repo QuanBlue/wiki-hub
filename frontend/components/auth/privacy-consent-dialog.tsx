@@ -146,7 +146,7 @@ export function PrivacyConsentDialog({
 
   const [reachedEnd, setReachedEnd] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [activeId, setActiveId] = useState(copy.sections[0]?.id ?? "");
+  const [activeId, setActiveId] = useState(copy.sections[0]!.id);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const syncScrollState = useCallback(() => {
@@ -168,7 +168,7 @@ export function PrivacyConsentDialog({
 
     // Track whichever section heading has most recently crossed near the top of the viewport.
     const containerTop = el.getBoundingClientRect().top;
-    let current = copy.sections[0]?.id ?? "";
+    let current = copy.sections[0]!.id;
     for (const section of copy.sections) {
       const node = el.querySelector<HTMLElement>(`#${CSS.escape(section.id)}`);
       if (!node) continue;
@@ -210,7 +210,7 @@ export function PrivacyConsentDialog({
     if (!open) {
       setReachedEnd(false);
       setProgress(0);
-      setActiveId(copy.sections[0]?.id ?? "");
+      setActiveId(copy.sections[0]!.id);
       return;
     }
     const frame = requestAnimationFrame(syncScrollState);
@@ -349,7 +349,7 @@ export function PrivacyConsentDialog({
                 </h2>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {copy.highlights.map((highlight, index) => {
-                    const Icon = HIGHLIGHT_ICONS[index] ?? ShieldCheck;
+                    const Icon = HIGHLIGHT_ICONS[index]!;
                     return (
                       <div
                         key={highlight.title}

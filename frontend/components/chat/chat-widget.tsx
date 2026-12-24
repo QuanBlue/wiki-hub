@@ -1430,8 +1430,7 @@ function ChatPanel({
 
   // The box grows with what is typed, up to a few lines.
   useEffect(() => {
-    const box = inputRef.current;
-    if (!box) return;
+    const box = inputRef.current!;
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 128)}px`;
     // A question brought back with the arrows: the caret goes to its end, ready to edit.

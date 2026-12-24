@@ -219,10 +219,10 @@ function RunLog({ run }: { run: HistoryRun }) {
   }, [fetchPage, filter]);
 
   async function loadMore() {
-    if (nextOffset === null) return;
     setLoadingMore(true);
     try {
-      const page = await fetchPage(nextOffset, filter);
+      // The button is only there while there is a next page.
+      const page = await fetchPage(nextOffset!, filter);
       setLines((current) => [...current, ...page.items]);
       setNextOffset(page.next_offset);
     } catch {

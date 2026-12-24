@@ -55,7 +55,7 @@ const BLOCKS = "p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre,figcaption";
 
 function formatRowCells(row: HTMLTableRowElement): string {
   const values = Array.from(row.cells).map((cell) =>
-    (cell.textContent ?? "").replace(/\s+/g, " ").trim(),
+    cell.textContent.replace(/\s+/g, " ").trim(),
   );
   return `| ${values.join(" | ")} |`;
 }
@@ -94,15 +94,15 @@ function extractTableSelection(
     if (index === 0) includesFirstRow = true;
     selectedCellCount += rowCells.length;
     const textValues = rowCells.map((cell) =>
-      (cell.textContent ?? "").replace(/\s+/g, " ").trim(),
+      cell.textContent.replace(/\s+/g, " ").trim(),
     );
     selectedRows.push(`| ${textValues.join(" | ")} |`);
   });
 
   if (selectedCellCount < 2 || selectedRows.length === 0) return null;
-  const headerRow = table.tHead?.rows[0] ?? table.rows[0] ?? null;
-  const headerContext =
-    !includesFirstRow && headerRow ? formatRowCells(headerRow) : "";
+  const headerContext = includesFirstRow
+    ? ""
+    : formatRowCells(table.tHead?.rows[0] ?? table.rows[0]);
   return {
     text: selectedRows.join("\n"),
     context: headerContext.slice(0, 1600),
@@ -179,7 +179,7 @@ export function SelectionAssistant({
   const [selection, setSelection] = useState<Selection | null>(null);
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // What the answer is written in, or what Translate turns the words into.
@@ -199,7 +199,7 @@ export function SelectionAssistant({
   const close = useCallback(() => {
     setOpen(false);
     setAction(null);
-    setResult(null);
+    setResult("");
     setError(null);
     setPending(false);
     request.current += 1;
@@ -211,14 +211,12 @@ export function SelectionAssistant({
     if (!enabled) return;
     let timer: number | undefined;
     const refresh = () => {
-      const root = rootRef.current;
-      if (!root) return;
-      const found = readSelection(root);
+      const found = readSelection(rootRef.current!);
       if (!found) {
         if (
           open &&
           (menuOpenRef.current ||
-            panelRef.current?.contains(document.activeElement ?? null))
+            panelRef.current?.contains(document.activeElement))
         ) {
           return;
         }
@@ -252,8 +250,9 @@ export function SelectionAssistant({
       const rects = range.getClientRects();
       const last = rects[rects.length - 1];
       if (last) {
-        setSelection((value) =>
-          value ? { ...value, right: last.right, bottom: last.bottom } : value,
+        setSelection(
+          (value) =>
+            value && { ...value, right: last.right, bottom: last.bottom },
         );
       }
     };
@@ -286,7 +285,7 @@ export function SelectionAssistant({
       return;
     }
     const id = ++request.current;
-    setResult(null);
+    setResult("");
     setPending(true);
     try {
       const response = await api.post<{ result: string }>(
@@ -481,7 +480,7 @@ export function SelectionAssistant({
                     </p>
                   ) : (
                     <IssueMarkdown
-                      source={result ?? ""}
+                      source={result}
                       autolink
                       className="text-xs leading-5"
                     />

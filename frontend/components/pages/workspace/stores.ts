@@ -14,8 +14,6 @@ let savedPageKeysSnapshot: string[] = [];
 export const EMPTY_SAVED_PAGE_KEYS: string[] = [];
 
 export function getSavedPageKeys(): string[] {
-  if (typeof window === "undefined") return savedPageKeysSnapshot;
-
   try {
     const value: unknown = JSON.parse(
       window.localStorage.getItem(SAVED_PAGE_KEYS_STORAGE) ?? "[]",
@@ -37,7 +35,6 @@ export function getSavedPageKeys(): string[] {
 }
 
 export function subscribeToSavedPages(onStoreChange: () => void) {
-  if (typeof window === "undefined") return () => undefined;
   window.addEventListener("storage", onStoreChange);
   window.addEventListener(SAVED_PAGE_KEYS_EVENT, onStoreChange);
   return () => {

@@ -127,8 +127,7 @@ function useListWidth() {
 }
 
 /** Text with the found words marked. */
-function Marked({ text, at }: { text: string; at?: [number, number] }) {
-  if (!at) return <>{text}</>;
+function Marked({ text, at }: { text: string; at: [number, number] }) {
   return (
     <>
       {text.slice(0, at[0])}
@@ -279,7 +278,7 @@ function ThreadItem({
             />
           ) : null}
         </span>
-        {match?.snippet ? (
+        {match?.snippet && match.at ? (
           <span className="text-muted-foreground line-clamp-2 text-xs">
             <Marked text={match.snippet} at={match.at} />
           </span>

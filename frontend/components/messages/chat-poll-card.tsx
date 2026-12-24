@@ -48,11 +48,11 @@ export function ChatPollCard({
       ? t("messages.pollSingleVote")
       : t("messages.pollVoteCount", { count: poll.total_votes });
 
+  // The options are disabled without ``onVote``, once closed, and while a vote is being sent.
   async function handleVote(optionId: string) {
-    if (poll.is_closed || busyOptionId || !onVote) return;
     setBusyOptionId(optionId);
     try {
-      await onVote(poll.id, optionId);
+      await onVote!(poll.id, optionId);
     } finally {
       setBusyOptionId(null);
     }
@@ -66,16 +66,18 @@ export function ChatPollCard({
     try {
       await onAddOption(poll.id, trimmed);
       setNewOptionText("");
+    } catch {
+      // The caller has said what went wrong; keep the text for another try.
     } finally {
       setAddingOption(false);
     }
   }
 
+  // Its button is there only with ``onClosePoll``, and disabled while the poll is being closed.
   async function handleClose() {
-    if (closing || poll.is_closed || !onClosePoll) return;
     setClosing(true);
     try {
-      await onClosePoll(poll.id);
+      await onClosePoll!(poll.id);
     } finally {
       setClosing(false);
     }

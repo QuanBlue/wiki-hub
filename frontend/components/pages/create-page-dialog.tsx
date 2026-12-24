@@ -886,14 +886,10 @@ export function CreatePageDialog({
                       </p>
                     ) : null}
                     <AiClarifyQuestions
-                      key={
-                        clarifyMode === "deep"
-                          ? `${clarifyHistory.length}-${clarify.questions[0]?.question ?? ""}`
-                          : "batch"
-                      }
+                      key={`${clarifyHistory.length}-${clarify.questions[0].question}`}
                       questions={clarify.questions}
                       busy={aiBusy}
-                      adaptive={clarifyMode === "deep"}
+                      adaptive
                       questionNumber={clarifyHistory.length + 1}
                       maxQuestions={clarify.max_questions ?? 10}
                       canGoBack={true}
@@ -901,8 +897,6 @@ export function CreatePageDialog({
                       onAnswer={(ans) => void handleDeepAnswer(ans)}
                       onBack={handleDeepBack}
                       onWriteNow={(ans) => void handleWriteNow(ans)}
-                      onSubmit={() => void handleWriteNow()}
-                      onSkip={() => void handleWriteNow()}
                     />
                   </div>
                 ) : (

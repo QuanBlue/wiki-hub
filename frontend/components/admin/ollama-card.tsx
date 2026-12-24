@@ -57,20 +57,23 @@ function formatLimit(bytes: number): string {
   return gb >= 1 ? `${Number(gb.toFixed(1))} GB` : formatBytes(bytes);
 }
 
-/** The container's memory cap in bytes: what is applied, else the configured "3g" style value. */
+/**
+ * The container's memory cap in bytes: what is applied, else the configured "3g" style
+ * value. `null` when there is none to show: "0" (no cap) or text that cannot be read.
+ */
 function memoryLimitBytes(status: {
   applied_memory_mb: number | null;
   memory_limit: string;
-}): number {
+}): number | null {
   if (status.applied_memory_mb) return status.applied_memory_mb * 1024 * 1024;
   const match = /^(\d+(?:\.\d+)?)\s*([kmg])?b?$/i.exec(
     status.memory_limit.trim(),
   );
-  if (!match) return 1;
+  if (!match) return null;
   const unit = { k: 1024, m: 1024 ** 2, g: 1024 ** 3 }[
     (match[2] ?? "m").toLowerCase() as "k" | "m" | "g"
   ];
-  return Number(match[1]) * unit;
+  return Number(match[1]) * unit || null;
 }
 
 const POLL_WHILE_BUSY_MS = 1500;
@@ -195,7 +198,7 @@ export function OllamaCard({
   const { t, apiErrorText } = useTranslation();
   const [model, setModel] = useState<string>("bge-m3");
   const [busy, setBusy] = useState(false);
-  const [dismissedNotice, setDismissedNotice] = useState("");
+  const [dismissedNotice, setDismissedNotice] = useState<string>();
   const [confirm, setConfirm] = useState<"disable" | "delete" | null>(null);
 
   async function run(action: () => Promise<OllamaStatus>, errorKey: string) {
@@ -260,6 +263,7 @@ export function OllamaCard({
     },
   };
   const badge = stateBadge[status.state] ?? stateBadge.not_installed!;
+  const memoryLimit = memoryLimitBytes(status);
   const missingModels = status.available_models.filter(
     (choice) =>
       !status.models.some(
@@ -313,7 +317,7 @@ export function OllamaCard({
             <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             {status.error}
           </p>
-          <Button variant="secondary" size="sm" onClick={onRefresh}>
+          <Button type="button" variant="secondary" size="sm" onClick={onRefresh}>
             <RotateCw aria-hidden />
             {t("adminAi.ollamaRetry")}
           </Button>
@@ -334,6 +338,7 @@ export function OllamaCard({
           {modelNote}
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              type="button"
               variant="primary"
               onClick={() => void enable(target)}
               disabled={busy}
@@ -347,6 +352,7 @@ export function OllamaCard({
             </Button>
             {status.state === "stopped" && status.volume_present ? (
               <Button
+                type="button"
                 variant="ghost"
                 onClick={() => setConfirm("delete")}
                 disabled={busy}
@@ -397,6 +403,7 @@ export function OllamaCard({
               {t("adminAi.ollamaInstallHint")}
             </p>
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               disabled={busy}
@@ -431,6 +438,7 @@ export function OllamaCard({
             {status.error}
           </p>
           <Button
+            type="button"
             variant="secondary"
             size="sm"
             onClick={() => void enable(target)}
@@ -457,9 +465,10 @@ export function OllamaCard({
                 {status.notice}
               </p>
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setDismissedNotice(status.notice ?? "")}
+                onClick={() => setDismissedNotice(status.notice)}
               >
                 {t("adminAi.ollamaDismiss")}
               </Button>
@@ -472,14 +481,19 @@ export function OllamaCard({
                   {t("adminAi.ollamaMemory")}
                 </dt>
                 <dd className="max-w-sm tabular-nums">
-                  {formatBytes(status.memory_bytes)} /{" "}
-                  {formatLimit(memoryLimitBytes(status))}
-                  <UsageBar
-                    percent={Math.round(
-                      (status.memory_bytes / memoryLimitBytes(status)) * 100,
-                    )}
-                    label={t("adminAi.ollamaMemory")}
-                  />
+                  {formatBytes(status.memory_bytes)}
+                  {memoryLimit ? (
+                    <>
+                      {" / "}
+                      {formatLimit(memoryLimit)}
+                      <UsageBar
+                        percent={Math.round(
+                          (status.memory_bytes / memoryLimit) * 100,
+                        )}
+                        label={t("adminAi.ollamaMemory")}
+                      />
+                    </>
+                  ) : null}
                 </dd>
               </>
             ) : null}
@@ -528,6 +542,7 @@ export function OllamaCard({
                 })}
               </p>
               <Button
+                type="button"
                 variant="secondary"
                 size="sm"
                 disabled={busy}
@@ -547,6 +562,7 @@ export function OllamaCard({
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              type="button"
               variant="secondary"
               onClick={() => setConfirm("disable")}
               disabled={busy}
@@ -561,7 +577,7 @@ export function OllamaCard({
 
       <ConfirmDialog
         open={confirm === "disable"}
-        onOpenChange={(open) => setConfirm(open ? "disable" : null)}
+        onOpenChange={() => setConfirm(null)}
         title={t("adminAi.ollamaDisableTitle")}
         description={t("adminAi.ollamaDisableBody")}
         confirmLabel={t("adminAi.ollamaDisable")}
@@ -577,7 +593,7 @@ export function OllamaCard({
       />
       <ConfirmDialog
         open={confirm === "delete"}
-        onOpenChange={(open) => setConfirm(open ? "delete" : null)}
+        onOpenChange={() => setConfirm(null)}
         title={t("adminAi.ollamaDeleteTitle")}
         description={t("adminAi.ollamaDeleteBody")}
         confirmLabel={t("adminAi.ollamaDeleteModels")}

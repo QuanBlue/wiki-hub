@@ -383,12 +383,13 @@ export function OfficeAttachmentPreview({
         const scrollViewportRight = contentRect.left + content.clientWidth;
         const emptyWidth = Math.max(0, scrollViewportRight - tableRight);
         const columnWidth = Math.max(1, xlsxZoom);
-        const headerCells = Array.from(
+        const headerElements = Array.from(
           table.querySelectorAll<HTMLElement>("thead .fv-xlsx__col-header"),
-        ).map((cell) => {
+        );
+        const headerCells = headerElements.map((cell) => {
           const cellRect = cell.getBoundingClientRect();
           return {
-            label: cell.textContent?.trim() ?? "",
+            label: cell.textContent.trim(),
             left: cellRect.left - cardRect.left,
             width: cellRect.width,
           };
@@ -396,9 +397,7 @@ export function OfficeAttachmentPreview({
         // Individual header cells are sticky while <thead> itself scrolls out
         // of view. Use the first sticky cell as the source of truth so the
         // overlay remains exactly above the header after vertical scrolling.
-        const stickyHeaderRect = table
-          .querySelector<HTMLElement>("thead .fv-xlsx__col-header")
-          ?.getBoundingClientRect();
+        const stickyHeaderRect = headerElements[0]?.getBoundingClientRect();
         const extraHeaderCount =
           emptyWidth > 1 ? Math.ceil(emptyWidth / columnWidth) + 1 : 0;
         const extraColumnHeaders = Array.from(
@@ -428,12 +427,12 @@ export function OfficeAttachmentPreview({
             return {
               top: cellRect.top - cardRect.top,
               height: cellRect.height,
-              label: cell.textContent?.trim() ?? "",
+              label: cell.textContent.trim(),
             };
           })
           .filter((row) => row.height > 0);
         const nextEmptyGrid: XlsxEmptyGrid | null =
-          headerCells.length > 0 && firstRowHeaderRect
+          stickyHeaderRect && firstRowHeaderRect
             ? {
                 labels: Array.from(
                   { length: extraHeaderCount },
@@ -442,11 +441,8 @@ export function OfficeAttachmentPreview({
                 columnHeaders: [...headerCells, ...extraColumnHeaders],
                 left: Math.max(0, tableRight - cardRect.left),
                 width: emptyWidth,
-                headerTop: Math.max(
-                  0,
-                  (stickyHeaderRect?.top ?? contentRect.top) - cardRect.top,
-                ),
-                headerHeight: Math.max(1, stickyHeaderRect?.height ?? 0),
+                headerTop: Math.max(0, stickyHeaderRect.top - cardRect.top),
+                headerHeight: Math.max(1, stickyHeaderRect.height),
                 rows,
                 rowHeaderLeft: Math.max(0, firstRowHeaderRect.left - cardRect.left),
                 rowHeaderWidth: firstRowHeaderRect.width,

@@ -56,7 +56,6 @@ export function usePagePresence({
       usePolling = true;
 
       const poll = async () => {
-        if (!active) return;
         try {
           const res = await api.post<PresenceHeartbeatResponse>(
             `/api/v1/spaces/${encodeURIComponent(spaceKey!)}/pages/${encodeURIComponent(pageSlug!)}/presence/heartbeat`,
@@ -108,9 +107,7 @@ export function usePagePresence({
 
     // Try WebSocket connection first
     try {
-      const base =
-        (typeof apiBaseUrl === "function" ? apiBaseUrl() : apiBaseUrl) ||
-        (typeof window !== "undefined" ? window.location.origin : "");
+      const base = apiBaseUrl() || window.location.origin;
       const wsProtocol = base.startsWith("https") ? "wss:" : "ws:";
       const host = base.replace(/^https?:\/\//, "");
       const wsUrl = `${wsProtocol}//${host}/api/v1/spaces/${encodeURIComponent(

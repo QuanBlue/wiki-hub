@@ -41,7 +41,7 @@ function pushRun(runs: MarkdownRun[], text: string, tone: MarkdownTone) {
 function inline(runs: MarkdownRun[], text: string, base: MarkdownTone) {
   let cursor = 0;
   for (const match of text.matchAll(INLINE)) {
-    const start = match.index ?? 0;
+    const start = match.index;
     pushRun(runs, text.slice(cursor, start), base);
     const [whole, code, bold, italic, link] = match;
     if (code) {

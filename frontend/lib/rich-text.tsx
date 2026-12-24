@@ -19,7 +19,7 @@ export function richText(text: string): ReactNode {
   let last = 0;
   let key = 0;
   for (const match of text.matchAll(PATTERN)) {
-    const index = match.index ?? 0;
+    const index = match.index;
     if (index > last) nodes.push(text.slice(last, index));
     const [, bold, code, italic] = match;
     if (bold !== undefined) nodes.push(<strong key={key++}>{bold}</strong>);

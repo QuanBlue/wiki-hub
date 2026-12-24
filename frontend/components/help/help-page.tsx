@@ -204,12 +204,13 @@ function StillStuck() {
 
 // ---------------------------------------------------------------------- a topic, a guide
 
+/** The guide named in the address, else the first one. ``guides`` is never empty: every topic has some. */
 function useGuideFromHash(guides: HelpSection[]): [string, (id: string) => void] {
-  const [activeId, setActiveId] = useState(guides[0]?.id ?? "");
+  const [activeId, setActiveId] = useState(guides[0]!.id);
   useEffect(() => {
     const read = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
-      setActiveId(guides.some((guide) => guide.id === id) ? id : (guides[0]?.id ?? ""));
+      setActiveId(guides.some((guide) => guide.id === id) ? id : guides[0]!.id);
     };
     read();
     window.addEventListener("hashchange", read);

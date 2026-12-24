@@ -86,16 +86,15 @@ export function CommentComposer({
 
   useEffect(() => {
     if (!autoFocus) return;
-    const box = ref.current;
-    if (!box) return;
+    // The textarea is always rendered, so the ref is set by the time an effect runs.
+    const box = ref.current!;
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
   }, [autoFocus]);
 
   // Grow with the text, up to a cap, instead of showing a scrollbar early.
   useEffect(() => {
-    const box = ref.current;
-    if (!box) return;
+    const box = ref.current!;
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 240)}px`;
     // Only scroll once the cap is hit; a one-line box must not show arrows.

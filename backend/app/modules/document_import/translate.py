@@ -174,6 +174,7 @@ def _skeleton(html: str) -> tuple[list[tuple[str, str]], list[str]]:
 
 
 def _batches(units: list[Unit]) -> list[list[int]]:
+    """The units, by index, in groups one call can take. ``units`` is never empty."""
     batches: list[list[int]] = []
     current: list[int] = []
     size = 0
@@ -185,8 +186,7 @@ def _batches(units: list[Unit]) -> list[list[int]]:
             current, size = [], 0
         current.append(index)
         size += len(unit.html)
-    if current:
-        batches.append(current)
+    batches.append(current)
     return batches
 
 

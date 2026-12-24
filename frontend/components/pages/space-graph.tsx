@@ -365,7 +365,6 @@ export function SpaceGraphDialog({
       (5 + Math.sqrt(node.degree) * 2.2) * unit;
     for (const node of nodes) {
       const point = positions[node.id];
-      if (!point) continue;
       const r = radiusOf(node);
       taken.push([point.x - r, point.x + r, point.y - r, point.y + r]);
     }
@@ -388,7 +387,7 @@ export function SpaceGraphDialog({
       );
     for (const node of ordered) {
       const point = positions[node.id];
-      if (!point || (lit !== null && !lit.has(node.id))) continue;
+      if (lit !== null && !lit.has(node.id)) continue;
       const own = nodes.indexOf(node);
       const full =
         node.title.length > 32 ? `${node.title.slice(0, 30)}…` : node.title;
@@ -664,7 +663,7 @@ export function SpaceGraphDialog({
                   </Button>
                 </div>
               </div>
-            ) : nodes.length === 0 || (graph?.edges.length ?? 0) === 0 ? (
+            ) : nodes.length === 0 || !graph?.edges.length ? (
               <div className="absolute inset-0 grid place-items-center p-6 text-center">
                 <div className="max-w-sm">
                   <p className="font-medium">{t("graph.emptyTitle")}</p>
@@ -757,7 +756,6 @@ export function SpaceGraphDialog({
                     })}
                     {nodes.map((node) => {
                       const point = positions[node.id];
-                      if (!point) return null;
                       const dim = lit !== null && !lit.has(node.id);
                       // Sizes are in screen pixels, whatever the map's size or zoom.
                       const radius = (5 + Math.sqrt(node.degree) * 2.2) * unit;

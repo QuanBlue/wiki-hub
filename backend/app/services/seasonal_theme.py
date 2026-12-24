@@ -570,7 +570,7 @@ def start_event_early(
         )
     today = _today_vn(now)
     occurrence = _next_occurrence(event, today)
-    if occurrence is None:
+    if occurrence is None:  # pragma: no cover - next year's date is always a candidate
         raise SeasonalEarlyStartError(
             "seasonal_event_unavailable", "That holiday has no upcoming date."
         )

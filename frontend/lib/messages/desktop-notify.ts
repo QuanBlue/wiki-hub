@@ -14,7 +14,6 @@ const LAST_NOTIFIED_MSG_KEY = "wikihub:chat-last-notified-msg";
 const APP_NOTIFIED_IDS_KEY = "wikihub:app-notified-ids";
 
 function dispatchDesktopNotifyChange(): void {
-  if (typeof window === "undefined") return;
   try {
     window.dispatchEvent(new Event(DESKTOP_NOTIFY_CHANGE_EVENT));
   } catch {

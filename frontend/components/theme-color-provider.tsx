@@ -422,15 +422,12 @@ export function ThemeColorProvider({
 
   // Update dynamic browser tab favicon safely in-place
   useEffect(() => {
-    if (typeof document === "undefined") return;
-
     let cancelled = false;
 
     const applyFavicon = async () => {
-      const primaryColor = palette[600] || "#216fc0";
       const pngHref = await renderFaviconPngDataUrl(
         logoIcon,
-        primaryColor,
+        palette[600],
         customLogoUrl,
       );
 

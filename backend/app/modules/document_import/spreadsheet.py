@@ -405,15 +405,14 @@ def _rgb(color: Any) -> str | None:
 def _read_cell(cell: Any) -> _Cell:
     result = _Cell(text=format_cell_value(cell.value, cell.number_format or "General"))
     font = cell.font
-    if font is not None:
-        result.bold = bool(font.b)
-        result.italic = bool(font.i)
-        result.underline = bool(font.u) and font.u != "none"
-        result.strike = bool(font.strike)
-        color = _rgb(font.color)
-        # Black is every cell's default; writing it out would pin the text
-        # black in dark mode too.
-        result.font_color = color if color not in {"#000000"} else None
+    result.bold = bool(font.b)
+    result.italic = bool(font.i)
+    result.underline = bool(font.u) and font.u != "none"
+    result.strike = bool(font.strike)
+    color = _rgb(font.color)
+    # Black is every cell's default; writing it out would pin the text
+    # black in dark mode too.
+    result.font_color = color if color not in {"#000000"} else None
     fill = cell.fill
     if fill is not None and getattr(fill, "fill_type", None) == "solid":
         color = _rgb(fill.fgColor)
@@ -463,8 +462,7 @@ def _cell_html(cell: _Cell, tag: str, width: list[int]) -> str:
         attributes += f' colspan="{cell.colspan}"'
     if cell.rowspan > 1:
         attributes += f' rowspan="{cell.rowspan}"'
-    if width:
-        attributes += f' colwidth="{",".join(str(w) for w in width)}"'
+    attributes += f' colwidth="{",".join(str(w) for w in width)}"'
     if styles:
         attributes += f' style="{"; ".join(styles)}"'
     return f"<{tag}{attributes}><p>{content}</p></{tag}>"

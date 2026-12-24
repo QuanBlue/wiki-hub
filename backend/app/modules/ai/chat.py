@@ -546,7 +546,8 @@ class ChatTurn:
         live on a longer question: ``ai_empty_reply`` after half a minute). Nothing has been
         shown by then, so asking again with twice the budget costs the person only the wait.
         """
-        for attempt in (1, 2):
+        attempt = 1
+        while True:
             received = False
             try:
                 async for piece in chat_stream(
@@ -559,6 +560,7 @@ class ChatTurn:
                 if received or attempt == 2:
                     raise
                 logger.info("ai_chat_retry_empty")
+                attempt += 1
 
     async def _pass(
         self,

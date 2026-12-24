@@ -558,10 +558,9 @@ export function Sidebar({
   );
   const adminItems = ADMIN_NAV.filter(
     (item) =>
-      (!item.requiresInbox || mail.has_inbox) &&
-      ((permissions[item.permission] ?? ["admin"]).includes(role) ||
-        (item.extraGlobalPermission &&
-          user.global_permissions.includes(item.extraGlobalPermission))),
+      (permissions[item.permission] ?? ["admin"]).includes(role) ||
+      (item.extraGlobalPermission &&
+        user.global_permissions.includes(item.extraGlobalPermission)),
   );
   const showFavoriteSpaces = (
     permissions.favorites ??

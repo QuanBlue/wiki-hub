@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Internal NAS Links**: Turning off organisation links now also stops people who kept the address of an opened item from seeing its details and folder listing. What was shared with them directly stays open.
+
+### Fixed
+- **NAS Files from the Wrong Connection**: Switching NAS connection while a folder was still loading, in "My NAS" or in the chat file picker, could offer or share a file of the previous connection. A listing is now only used with the connection it came from.
+- **NAS Connections**: Editing a saved connection no longer fails with a server error, browsing the connection that is already open no longer loads forever, and the chat file picker opens even when the NAS status cannot be read.
+- **NAS Downloads and Subtitles**: Reading a file for more than 10 minutes is no longer cut off, and a subtitle track that could only be read in part is no longer kept and shown again.
+- **NAS Share Dialog**: Escape closes the list of suggested people first, not the whole dialog.
+- **Messages**: A search result from another chat opens at that message, a failed mute shows an error, a poll option that could not be added keeps its text, and reactions accept only real emoji.
+- **Video Preview**: Keyboard shortcuts, speed, audio and subtitle menus keep working after the switch to the compatible version, and the subtitle spinner stops when the file has loaded or failed.
+- **Resizing Tables Together**: Dragging a column or row edge while someone else edits the page above the table, or deletes it, no longer loses the new size or leaves the resize cursor stuck.
+- **Ollama Buttons**: "Try again", "Enable and download" and the other Ollama buttons no longer also save the search settings form.
+- **Whiteboard**: The last bit of a quick drag or pen stroke is no longer lost when the pointer is released.
+- **Ollama Memory and Monitor Charts**: An Ollama memory limit that is off or cannot be read is no longer shown as "1 B", and the container charts no longer show "Free 1 B" before the first reading.
+- **Group Owners**: Making an existing co-owner the main owner through the API no longer fails.
+
 ## [0.4.0] - 2026-12-24
 
 ### Upgrade notes

@@ -88,7 +88,7 @@ export function NasItemViewer({
     };
   }, [ownedItemId]);
 
-  if (loading && !view) {
+  if (!view && !error) {
     return (
       <div className="text-muted-foreground flex items-center gap-2 py-10 text-sm">
         <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -102,7 +102,7 @@ export function NasItemViewer({
       <div className="border-border mx-auto mt-10 max-w-md rounded-lg border p-6 text-center">
         <TriangleAlert className="text-muted-foreground mx-auto size-6" aria-hidden />
         <h1 className="mt-3 text-lg font-semibold">{t("nas.viewer.notFoundTitle")}</h1>
-        <p className="text-muted-foreground mt-1 text-sm">{error ?? t("nas.viewer.notFoundHint")}</p>
+        <p className="text-muted-foreground mt-1 text-sm">{error}</p>
         <Button variant="secondary" className="mt-4" asChild>
           <Link href="/nas">{t("nas.viewer.back")}</Link>
         </Button>

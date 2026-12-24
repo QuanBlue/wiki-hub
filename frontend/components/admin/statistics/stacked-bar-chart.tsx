@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { DeltaBadge } from "@/components/admin/statistics/hero-kpi-card";
 import { niceMax } from "@/components/admin/statistics/trend-chart";
 import { useTranslation } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/core";
 import { cn } from "@/lib/utils";
 
 export interface StackedBarPoint {
@@ -16,7 +17,7 @@ export interface StackedBarPoint {
 const WIDTH = 640;
 const HEIGHT = 180;
 const PAD = { top: 10, right: 0, bottom: 2, left: 0 };
-const INTL_LOCALE: Record<string, string> = { en: "en-US", vi: "vi-VN" };
+const INTL_LOCALE: Record<Locale, string> = { en: "en-US", vi: "vi-VN" };
 
 /**
  * Pure SVG daily stacked bar chart (e.g. AI Prompt vs Completion tokens).
@@ -39,8 +40,8 @@ export function StackedBarChart({
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
 
-  const number = new Intl.NumberFormat(INTL_LOCALE[locale] ?? "en-US");
-  const dayFormat = new Intl.DateTimeFormat(INTL_LOCALE[locale] ?? "en-US", {
+  const number = new Intl.NumberFormat(INTL_LOCALE[locale]);
+  const dayFormat = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     month: "short",
     day: "numeric",
     timeZone: "UTC",

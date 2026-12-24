@@ -26,11 +26,9 @@ class IncrementalSha256 {
   private buffer = new Uint8Array(64);
   private bufferLength = 0;
   private bytesHashed = 0;
-  private finished = false;
   private readonly words = new Uint32Array(64);
 
   update(data: Uint8Array): void {
-    if (this.finished) throw new Error("SHA-256 digest is already finalized.");
     let position = 0;
     this.bytesHashed += data.length;
     while (position < data.length) {
@@ -48,9 +46,8 @@ class IncrementalSha256 {
     }
   }
 
+  /** Pads and finishes the hash: call it once, after the last `update`. */
   digest(): string {
-    if (this.finished) throw new Error("SHA-256 digest is already finalized.");
-    this.finished = true;
     const bitLengthHigh = Math.floor((this.bytesHashed * 8) / 0x100000000);
     const bitLengthLow = (this.bytesHashed * 8) >>> 0;
     this.buffer[this.bufferLength++] = 0x80;

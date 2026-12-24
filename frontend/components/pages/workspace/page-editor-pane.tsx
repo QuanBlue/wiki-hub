@@ -282,8 +282,7 @@ export function PageEditorPane({
                     )
                   )
                     return;
-                  const container = event.currentTarget.parentElement;
-                  if (!container) return;
+                  const container = event.currentTarget.parentElement!;
                   const bounds = container.getBoundingClientRect();
                   const next = Math.round(
                     ((event.clientX - bounds.left) / bounds.width) *

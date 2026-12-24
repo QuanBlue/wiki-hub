@@ -256,8 +256,8 @@ function selectionCoversEntireSingleCell(state: EditorState): boolean {
     -1,
     true,
   );
-  if (!firstSel || !lastSel) return true;
-  return selection.from <= firstSel.from && selection.to >= lastSel.to;
+  // The selection's own ends are text positions inside this very cell.
+  return selection.from <= firstSel!.from && selection.to >= lastSel!.to;
 }
 
 function findFirstTextMarksAndBlockInNode(container: PMNode): {
@@ -363,8 +363,9 @@ export function captureFormatFromState(state: EditorState): CopiedFormat {
     const rowHeaderLevels: TableHeaderLevel[] = [];
 
     for (let r = top; r < bottom; r += 1) {
-      const rowNode = r >= 0 && r < table.childCount ? table.child(r) : null;
-      rowHeaderLevels.push(normaliseTableHeaderLevel(rowNode?.attrs.headerLevel));
+      rowHeaderLevels.push(
+        normaliseTableHeaderLevel(table.child(r).attrs.headerLevel),
+      );
       const rowCells: CopiedCellFormat[] = [];
       for (let c = left; c < right; c += 1) {
         const offset = map.map[r * map.width + c]!;
@@ -466,7 +467,6 @@ function applyInlineMarksToRange(
 ): void {
   const from = tr.mapping.map(origFrom);
   const to = tr.mapping.map(origTo);
-  if (to <= from) return;
 
   for (const markName of FORMATTING_MARK_NAMES) {
     const markType = schema.marks[markName];
@@ -702,8 +702,8 @@ export function applyFormatToView(
         }
 
         const nextCellType = patCell.isHeaderCell
-          ? (schema.nodes.tableHeader ?? cellNode.type)
-          : (schema.nodes.tableCell ?? cellNode.type);
+          ? schema.nodes.tableHeader
+          : schema.nodes.tableCell;
 
         tr.setNodeMarkup(tr.mapping.map(cellPos), nextCellType, nextAttrs);
         applyInlineMarksToRange(

@@ -505,22 +505,21 @@ class PageService:
     ) -> WikiPage:
         await self.require_page_editor(page, user)
         if payload.base_updated_at is not None and not payload.force and not payload.from_collab:
-            if page.updated_at is not None:
-                delta = (page.updated_at - payload.base_updated_at).total_seconds()
-                if delta > 1.0:
-                    raise ConflictError(
-                        "This page has been updated by someone else while you were editing.",
-                        code="page_conflict",
-                        details={
-                            "current_updated_at": page.updated_at.isoformat(),
-                            "base_updated_at": payload.base_updated_at.isoformat(),
-                            "updated_by": (
-                                page.updated_by.full_name or page.updated_by.username
-                                if page.updated_by
-                                else None
-                            ),
-                        },
-                    )
+            delta = (page.updated_at - payload.base_updated_at).total_seconds()
+            if delta > 1.0:
+                raise ConflictError(
+                    "This page has been updated by someone else while you were editing.",
+                    code="page_conflict",
+                    details={
+                        "current_updated_at": page.updated_at.isoformat(),
+                        "base_updated_at": payload.base_updated_at.isoformat(),
+                        "updated_by": (
+                            page.updated_by.full_name or page.updated_by.username
+                            if page.updated_by
+                            else None
+                        ),
+                    },
+                )
         previous_content = page.content
         previous_format = page.content_format
         data = payload.model_dump(exclude_unset=True)
@@ -836,29 +835,28 @@ class PageService:
                         PageRevisionDiffSegment(operation="equal", text=new_text[new_start:new_end])
                     )
                 elif char_tag in {"delete", "replace"}:
-                    if old_start != old_end:
-                        old_segments.append(
-                            PageRevisionDiffSegment(
-                                operation="delete", text=old_text[old_start:old_end]
-                            )
+                    old_segments.append(
+                        PageRevisionDiffSegment(
+                            operation="delete", text=old_text[old_start:old_end]
                         )
+                    )
                     if new_start != new_end:
                         new_segments.append(
                             PageRevisionDiffSegment(
                                 operation="add", text=new_text[new_start:new_end]
                             )
                         )
-                elif char_tag == "insert" and new_start != new_end:
+                else:  # insert
                     new_segments.append(
                         PageRevisionDiffSegment(operation="add", text=new_text[new_start:new_end])
                     )
             return old_segments, new_segments
 
+        # Only the coarse "replace" of an oversized comparison can have an empty side.
         for tag, i1, i2, j1, j2 in opcodes:
             if tag == "equal":
                 text = "\n".join(from_lines[i1:i2])
-                if text:
-                    chunks.append(PageRevisionDiffChunk(operation="equal", text=text))
+                chunks.append(PageRevisionDiffChunk(operation="equal", text=text))
                 for offset, line_text in enumerate(from_lines[i1:i2]):
                     lines.append(
                         PageRevisionDiffLine(
@@ -924,9 +922,8 @@ class PageService:
                     )
             elif tag == "delete":
                 deleted_text = "\n".join(from_lines[i1:i2])
-                if deleted_text:
-                    deleted_count += i2 - i1
-                    chunks.append(PageRevisionDiffChunk(operation="delete", text=deleted_text))
+                deleted_count += i2 - i1
+                chunks.append(PageRevisionDiffChunk(operation="delete", text=deleted_text))
                 for offset, line_text in enumerate(from_lines[i1:i2]):
                     lines.append(
                         PageRevisionDiffLine(
@@ -938,11 +935,10 @@ class PageService:
                             ],
                         )
                     )
-            elif tag == "insert":
+            else:  # insert
                 added_text = "\n".join(to_lines[j1:j2])
-                if added_text:
-                    added_count += j2 - j1
-                    chunks.append(PageRevisionDiffChunk(operation="add", text=added_text))
+                added_count += j2 - j1
+                chunks.append(PageRevisionDiffChunk(operation="add", text=added_text))
                 for offset, line_text in enumerate(to_lines[j1:j2]):
                     lines.append(
                         PageRevisionDiffLine(

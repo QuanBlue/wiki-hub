@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type { Locale } from "@/lib/i18n/core";
 import { cn } from "@/lib/utils";
 
-const NUMBER_FORMAT_LOCALE: Record<string, string> = { en: "en-US", vi: "vi-VN" };
+const NUMBER_FORMAT_LOCALE: Record<Locale, string> = { en: "en-US", vi: "vi-VN" };
 
 export interface SummaryMetricItem {
   icon: LucideIcon;
@@ -76,7 +76,7 @@ export function SummaryMetrics({
               {itemLabel}
             </p>
             <p className="text-foreground text-base leading-tight font-semibold tracking-tight">
-              {new Intl.NumberFormat(NUMBER_FORMAT_LOCALE[locale] ?? "en-US").format(value)}
+              {new Intl.NumberFormat(NUMBER_FORMAT_LOCALE[locale]).format(value)}
             </p>
           </div>
         </div>

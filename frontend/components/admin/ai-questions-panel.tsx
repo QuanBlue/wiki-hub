@@ -423,11 +423,12 @@ export function AiQuestionsPanel() {
   }
 
   async function answer(page: SearchResultPage | null) {
-    if (!answering) return;
+    // Only the dialog calls this, and it is open while there is a question.
+    const { key } = answering!;
     setPending(true);
     try {
-      await resolveQuestion(answering.key, "answered", page);
-      drop(answering.key);
+      await resolveQuestion(key, "answered", page);
+      drop(key);
       toast.success(
         page ? t("adminAi.questionsAnsweredWithPage") : t("adminAi.questionsAnswered"),
       );
@@ -440,11 +441,12 @@ export function AiQuestionsPanel() {
   }
 
   async function remove() {
-    if (!deleting) return;
+    // Only the confirmation calls this, and it is open while there is a question.
+    const { key } = deleting!;
     setPending(true);
     try {
-      await deleteQuestion(deleting.key);
-      drop(deleting.key);
+      await deleteQuestion(key);
+      drop(key);
       toast.success(t("adminAi.questionsDeleted"));
       setDeleting(null);
     } catch (error) {
@@ -455,7 +457,6 @@ export function AiQuestionsPanel() {
   }
 
   async function toggleRecording() {
-    if (recording === null) return;
     const next = !recording;
     setRecording(next);
     try {

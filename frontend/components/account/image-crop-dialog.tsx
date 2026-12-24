@@ -121,9 +121,9 @@ export function ImageCropDialog({
     drawImageCrop(context, image, geometry, canvas.width, canvas.height);
   }, [geometry, viewportSize, imageUrl, isAnimatedGif]);
 
+  /** Only reached with a geometry, so the picture and the frame have been measured. */
   function moveTo(next: ImageOffset) {
-    if (!imageSize || !viewportSize) return;
-    const bounds = cropGeometry(imageSize, viewportSize, zoom, next);
+    const bounds = cropGeometry(imageSize!, viewportSize!, zoom, next);
     setOffset({ x: bounds.x, y: bounds.y });
   }
 
@@ -160,15 +160,17 @@ export function ImageCropDialog({
     moveTo({ x: geometry.x + delta.x, y: geometry.y + delta.y });
   }
 
+  /** The button is enabled only with a geometry (picture loaded, frame measured) and while not saving. */
   async function apply() {
-    if (!imageRef.current || !viewportSize || saving) return;
+    const { x, y } = geometry!;
+    const frame = viewportSize!;
     setSaving(true);
     setError(null);
     try {
       const nextCrop = {
         zoom,
-        x: (geometry?.x ?? 0) / viewportSize.width || 0,
-        y: (geometry?.y ?? 0) / viewportSize.height || 0,
+        x: x / frame.width || 0,
+        y: y / frame.height || 0,
       };
       if (isAnimatedGif) {
         if (file.size > MAX_IMAGE_BYTES) {
@@ -187,10 +189,10 @@ export function ImageCropDialog({
       }
       const cropped = await cropImageFile(
         file,
-        imageRef.current,
-        viewportSize,
+        imageRef.current!,
+        frame,
         zoom,
-        { x: geometry?.x ?? 0, y: geometry?.y ?? 0 },
+        { x, y },
         kind,
       );
       if (cropped.size > MAX_IMAGE_BYTES) {

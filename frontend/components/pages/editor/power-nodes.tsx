@@ -154,7 +154,6 @@ function StatusBadgeView({
         <PopoverContent
           align="start"
           className="w-64 space-y-3 p-3 text-xs"
-          onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <div className="space-y-1">
             <label className="text-muted-foreground block font-medium">

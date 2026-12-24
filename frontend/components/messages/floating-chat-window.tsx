@@ -450,6 +450,7 @@ export function FloatingChatWindow({
       mergeUpdatedMessage(updatedMsg);
     } catch (err) {
       toast.error(describeApiError(err, t("messages.pollVoteError")));
+      throw err; // the poll keeps the typed text for another try
     }
   }
 

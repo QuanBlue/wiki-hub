@@ -33,7 +33,6 @@ export function WikiPageQuickViewDialog({
     if (!open || !page.space_key || !page.slug) return;
     let active = true;
     const resetTimer = window.setTimeout(() => {
-      if (!active) return;
       setLoading(true);
       setErrorKind("none");
       void api

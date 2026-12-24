@@ -43,7 +43,6 @@ import { ignoreNodeViewChrome } from "./content-normalize";
 export const StyledListItem = ListItem.extend({
   addAttributes() {
     return {
-      ...this.parent?.(),
       textAlign: {
         default: null,
         parseHTML: (element) => element.style.textAlign || null,
@@ -135,7 +134,7 @@ export const UnderlineMark = Mark.create({
   },
 });
 function CalloutComponent({ node }: NodeViewProps) {
-  const type = (node.attrs.type || "info").toLowerCase();
+  const type = node.attrs.type.toLowerCase();
 
   const config = useMemo(() => {
     switch (type) {
@@ -290,7 +289,7 @@ export const CustomCalloutNode = TiptapNode.create({
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-type": "callout",
-        class: `callout callout-${HTMLAttributes["data-callout-type"] || "info"}`,
+        class: `callout callout-${HTMLAttributes["data-callout-type"]}`,
       }),
       0,
     ];
@@ -522,12 +521,11 @@ function TableOfContentsComponent({ editor }: NodeViewProps) {
   const headingSnapshot = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
-      if (!currentEditor) return "[]";
       const headings: TableOfContentsHeading[] = [];
       currentEditor.state.doc.descendants((node, pos) => {
         if (node.type.name === "heading") {
           headings.push({
-            level: Number(node.attrs.level) || 1,
+            level: Number(node.attrs.level),
             pos,
             text: node.textContent.trim() || "Untitled section",
           });
@@ -537,7 +535,7 @@ function TableOfContentsComponent({ editor }: NodeViewProps) {
     },
   });
   const headings = useMemo<TableOfContentsHeading[]>(
-    () => JSON.parse(headingSnapshot ?? "[]") as TableOfContentsHeading[],
+    () => JSON.parse(headingSnapshot) as TableOfContentsHeading[],
     [headingSnapshot],
   );
   const numberedHeadings = useMemo(
@@ -697,10 +695,10 @@ export const DiagramNode = TiptapNode.create({
       mergeAttributes(HTMLAttributes, {
         "data-type": "diagram",
         "data-engine": "mermaid",
-        "data-look": HTMLAttributes.look || "classic",
+        "data-look": HTMLAttributes.look,
         "data-caption": HTMLAttributes.caption || undefined,
         "data-width": HTMLAttributes.width || undefined,
-        "data-alignment": HTMLAttributes.alignment || "center",
+        "data-alignment": HTMLAttributes.alignment,
         "data-code": code,
       }),
       [
@@ -1042,7 +1040,7 @@ export const AnchorAwareLink = Link.extend({
       Record<string, unknown>,
       number,
     ];
-    if (!String(HTMLAttributes.href ?? "").startsWith("#")) return rendered;
+    if (!String(HTMLAttributes.href).startsWith("#")) return rendered;
     const { target: _target, rel: _rel, ...attrs } = rendered[1];
     return ["a", attrs, 0];
   },

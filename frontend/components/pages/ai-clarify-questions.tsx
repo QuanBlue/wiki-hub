@@ -43,8 +43,9 @@ export function AiClarifyQuestions({
 }: {
   questions: ClarifyQuestion[];
   busy: boolean;
-  onSubmit: (answers: PageAnswer[]) => void;
-  onSkip: () => void;
+  /** Fixed-list mode only: all the answers, and going on without any. */
+  onSubmit?: (answers: PageAnswer[]) => void;
+  onSkip?: () => void;
   adaptive?: boolean;
   questionNumber?: number;
   maxQuestions?: number;
@@ -75,7 +76,6 @@ export function AiClarifyQuestions({
   }
 
   function toggle(label: string) {
-    if (locked) return;
     if (question.multi_select) {
       update({
         ...pick,
@@ -107,11 +107,11 @@ export function AiClarifyQuestions({
       setStep(activeIndex + 1);
       return;
     }
-    onSubmit(
+    onSubmit?.(
       questions
         .map((item, index) => ({
           question: item.question,
-          answer: answerText(picks[index] ?? EMPTY),
+          answer: answerText(picks[index]),
         }))
         .filter((item) => item.answer),
     );

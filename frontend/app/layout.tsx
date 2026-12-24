@@ -329,7 +329,7 @@ export default async function RootLayout({
   }
 
   const palette = getPresetOrCustomPalette(initialThemeColor);
-  const primaryColor = palette[600] || "#216fc0";
+  const primaryColor = palette[600];
   const initialFaviconSvg = generateFaviconSvg(initialLogoIcon, primaryColor);
   const initialFaviconHref =
     initialCustomLogoUrl ||

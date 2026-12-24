@@ -202,10 +202,8 @@ export function BackupPanel() {
   // Keep the administrator's session alive while this panel is open.
   useEffect(() => {
     let timer: number | null = null;
-    let cancelled = false;
 
     const runHeartbeat = () => {
-      if (cancelled) return;
       void renewUploadSession().catch(() => {
         // Transient network issues should not break the panel.
       });
@@ -227,7 +225,6 @@ export function BackupPanel() {
     window.addEventListener("focus", onFocus);
 
     return () => {
-      cancelled = true;
       if (timer !== null) {
         window.clearInterval(timer);
       }

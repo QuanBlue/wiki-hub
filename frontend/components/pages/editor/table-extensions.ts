@@ -477,8 +477,7 @@ export function applyTableBorder(
           for (const offset of map.map) {
             if (seen.has(offset)) continue;
             seen.add(offset);
-            const cellNode = tableNode.nodeAt(offset);
-            if (!cellNode) continue;
+            const cellNode = tableNode.nodeAt(offset)!;
             const cellPos = tableStart + offset;
             const cellEnd = cellPos + cellNode.nodeSize - 1;
             const matches = selection.empty
@@ -526,8 +525,7 @@ export function applyTableBorder(
         );
 
       for (const offset of targetOffsets) {
-        const cellNode = tableNode.nodeAt(offset);
-        if (!cellNode) continue;
+        const cellNode = tableNode.nodeAt(offset)!;
         const r = map.findCell(offset);
 
         let borderAttrs: Record<string, string | null>;
@@ -663,7 +661,6 @@ export function normaliseTableHeaderLevel(value: unknown): TableHeaderLevel {
 export const TableRowWithHeight = TableRow.extend({
   addAttributes() {
     return {
-      ...this.parent?.(),
       height: {
         default: null,
         parseHTML: (element) => normaliseTableRowHeight(element.style.height),
@@ -814,7 +811,7 @@ function createFormattedEmptyCell(
     );
     return cellType.create(cellAttrs, paragraph);
   }
-  return cellType.createAndFill(cellAttrs) ?? cellType.create(cellAttrs);
+  return cellType.createAndFill(cellAttrs)!;
 }
 
 function readSavedTableColumnWidths(
@@ -827,14 +824,13 @@ function readSavedTableColumnWidths(
   for (const offset of map.map) {
     if (seen.has(offset)) continue;
     seen.add(offset);
-    const cell = table.nodeAt(offset);
-    if (!cell) continue;
+    const cell = table.nodeAt(offset)!;
     const colwidth = Array.isArray(cell.attrs.colwidth)
       ? (cell.attrs.colwidth as unknown[])
       : null;
     if (!colwidth) continue;
     const startCol = map.colCount(offset);
-    const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+    const span = Number(cell.attrs.colspan);
     for (let j = 0; j < span; j += 1) {
       const raw = Number(colwidth[j]);
       if (Number.isFinite(raw) && raw > 0 && startCol + j < map.width) {
@@ -874,13 +870,12 @@ function readSavedTableWidthPercents(
   for (const offset of map.map) {
     if (seen.has(offset)) continue;
     seen.add(offset);
-    const cell = table.nodeAt(offset);
-    if (!cell) continue;
+    const cell = table.nodeAt(offset)!;
     const pct = parsePercentWidth(cell.attrs.widthPercent);
     if (pct === null) continue;
     hasWidthPercent = true;
     const startCol = map.colCount(offset);
-    const span = Math.max(1, Number(cell.attrs.colspan) || 1);
+    const span = Number(cell.attrs.colspan);
     if (span === 1 && startCol < map.width) {
       if (percents[startCol] === null) percents[startCol] = pct;
     } else {
@@ -1061,8 +1056,7 @@ function insertTableColumn(
     for (const offset of map.map) {
       if (seen.has(offset)) continue;
       seen.add(offset);
-      const cell = table.nodeAt(offset);
-      if (!cell) continue;
+      const cell = table.nodeAt(offset)!;
       const startCol = map.colCount(offset);
       const span = Math.max(1, Number(cell.attrs.colspan) || 1);
       const existing = Array.isArray(cell.attrs.colwidth)
@@ -1092,8 +1086,7 @@ function insertTableColumn(
     for (const offset of map.map) {
       if (seen.has(offset)) continue;
       seen.add(offset);
-      const cell = table.nodeAt(offset);
-      if (!cell) continue;
+      const cell = table.nodeAt(offset)!;
       const startCol = map.colCount(offset);
       const span = Math.max(1, Number(cell.attrs.colspan) || 1);
       let rawPct = parsePercentWidth(cell.attrs.widthPercent);
@@ -1210,8 +1203,6 @@ export const CustomTable = Table.extend({
 
 type TableColumnResizeState = {
   table: HTMLTableElement;
-  tableNode: ReturnType<Editor["state"]["doc"]["nodeAt"]>;
-  tableStart: number;
   leftColumn: number;
   startX: number;
   startLeftWidth: number;
@@ -1346,7 +1337,6 @@ function columnHeaderTargetOffsets(
   left: number,
   right: number,
 ): number[] {
-  const seen = new Set<number>();
   const offsets: number[] = [];
   for (const offset of map.cellsInRect({
     left,
@@ -1354,8 +1344,6 @@ function columnHeaderTargetOffsets(
     top: 0,
     bottom: map.height,
   })) {
-    if (seen.has(offset)) continue;
-    seen.add(offset);
     const cellRect = map.findCell(offset);
     if (cellRect.left >= left && cellRect.right <= right) {
       offsets.push(offset);
@@ -1370,12 +1358,10 @@ export function getTableColumnHeaderState(
   if (!editor || !isInTable(editor.state)) return false;
   const rect = selectedRect(editor.state);
   const offsets = columnHeaderTargetOffsets(rect.map, rect.left, rect.right);
-  if (offsets.length === 0) return false;
   let allOn = true;
   let allOff = true;
   for (const offset of offsets) {
-    const cell = rect.table.nodeAt(offset);
-    if (!cell) continue;
+    const cell = rect.table.nodeAt(offset)!;
     if (cell.attrs.colHeader) allOff = false;
     else allOn = false;
   }
@@ -1393,14 +1379,12 @@ export function setTableColumnHeader(
   const rect = selectedRect(state);
   const { map, table, tableStart } = rect;
   const offsets = columnHeaderTargetOffsets(map, rect.left, rect.right);
-  if (offsets.length === 0) return false;
   const rowLevels = resolveTableRowHeaderLevels(table);
   const types = tableNodeTypes(table.type.schema);
   const tr = state.tr;
 
   for (const offset of offsets) {
-    const cell = table.nodeAt(offset);
-    if (!cell) continue;
+    const cell = table.nodeAt(offset)!;
     const cellRect = map.findCell(offset);
     let inHeaderRow = false;
     for (let r = cellRect.top; r < cellRect.bottom; r += 1) {
@@ -1530,10 +1514,16 @@ export function selectTableColumn(
 
 function persistTableColumnWidths(
   view: Editor["view"],
-  table: NonNullable<TableColumnResizeState["tableNode"]>,
-  tableStart: number,
+  tableElement: HTMLTableElement,
   widths: number[],
 ) {
+  // Looked up now, not when the drag began: a co-editor may have moved the
+  // table since, or deleted it.
+  if (!view.dom.contains(tableElement)) return;
+  const { node: table, start: tableStart } = tableContextAtCell(
+    view,
+    tableElement.querySelector<HTMLTableCellElement>("th, td")!,
+  );
   const map = TableMap.get(table);
   const transaction = view.state.tr;
   const seen = new Set<number>();
@@ -1541,12 +1531,12 @@ function persistTableColumnWidths(
   for (const cellOffset of map.map) {
     if (seen.has(cellOffset)) continue;
     seen.add(cellOffset);
-    const cell = table.nodeAt(cellOffset);
-    if (!cell) continue;
+    const cell = table.nodeAt(cellOffset)!;
     const attributes = cell.attrs;
     const startColumn = map.colCount(cellOffset);
     const span = Math.max(1, Number(attributes.colspan) || 1);
     const columnWidths = widths.slice(startColumn, startColumn + span);
+    // A column added while dragging has no measured width.
     if (columnWidths.length !== span) continue;
 
     const currentWidths = Array.isArray(attributes.colwidth)
@@ -1613,10 +1603,9 @@ export const TableColumnResize = Extension.create({
           const offset = map.map[row * map.width + leftColumn];
           if (seen.has(offset)) continue;
           seen.add(offset);
-          const cellNode = context.node.nodeAt(offset);
+          const cellNode = context.node.nodeAt(offset)!;
           // Only a cell that *ends* at this boundary has a real edge here; one
           // that merely spans across it has no line to grab, or to light up.
-          if (!cellNode) continue;
           if (
             map.colCount(offset) + cellNode.attrs.colspan - 1 !==
             leftColumn
@@ -1764,7 +1753,6 @@ export const TableColumnResize = Extension.create({
               if (!view.editable || event.button !== 0) return false;
               const target = resizeTarget(view, event);
               if (!target) return false;
-              const { context } = target;
 
               const columns = Array.from(target.table.querySelectorAll("col"));
               const widths = gridColumnWidths(view, target);
@@ -1782,8 +1770,6 @@ export const TableColumnResize = Extension.create({
 
               activeResize = {
                 table: target.table,
-                tableNode: context.node,
-                tableStart: context.start,
                 leftColumn: target.leftColumn,
                 startX: event.clientX,
                 startLeftWidth: widths[target.leftColumn],
@@ -1813,22 +1799,14 @@ export const TableColumnResize = Extension.create({
               };
               const end = () => {
                 if (!activeResize) return;
-                const { tableNode, tableStart, widths } = activeResize;
-                const currentTable =
-                  view.state.doc.nodeAt(tableStart - 1) ?? tableNode;
-                if (currentTable) {
-                  persistTableColumnWidths(
-                    view,
-                    currentTable,
-                    tableStart,
-                    widths,
-                  );
-                }
+                const { table, widths } = activeResize;
                 activeResize = undefined;
-                document.body.style.cursor = initialCursor;
                 disposeDrag();
+                persistTableColumnWidths(view, table, widths);
               };
               disposeDrag = () => {
+                disposeDrag = () => undefined;
+                document.body.style.cursor = initialCursor;
                 window.removeEventListener("mousemove", move);
                 window.removeEventListener("mouseup", end);
               };
@@ -1855,11 +1833,14 @@ function tableRowPosition(view: Editor["view"], row: HTMLTableRowElement) {
 /** Commits a finished row drag. Called once, on release. */
 function persistTableRowHeight(
   view: Editor["view"],
-  position: number,
+  row: HTMLTableRowElement,
   height: number | null,
 ) {
-  const node = view.state.doc.nodeAt(position);
-  if (!node || (node.attrs.height ?? null) === height) return;
+  // Looked up now for the same reason as in `persistTableColumnWidths`.
+  if (!view.dom.contains(row)) return;
+  const position = tableRowPosition(view, row);
+  const node = view.state.doc.nodeAt(position)!;
+  if ((node.attrs.height ?? null) === height) return;
   view.dispatch(
     view.state.tr.setNodeMarkup(position, undefined, {
       ...node.attrs,
@@ -1903,7 +1884,6 @@ export const TableRowResize = Extension.create({
     let activeResize:
       | {
           row: HTMLTableRowElement;
-          position: number;
           startY: number;
           startHeight: number;
           minHeight: number;
@@ -1959,14 +1939,12 @@ export const TableRowResize = Extension.create({
               if (!target) return false;
 
               const upperRow = target.rows[target.upperRowIndex];
-              const position = tableRowPosition(view, upperRow);
 
               event.preventDefault();
 
               const bounds = upperRow.getBoundingClientRect();
               activeResize = {
                 row: upperRow,
-                position,
                 startY: event.clientY,
                 // Start from what the row currently shows, so the boundary
                 // sits under the pointer from the very first frame.
@@ -2001,12 +1979,10 @@ export const TableRowResize = Extension.create({
                 if (!activeResize) return;
                 const {
                   row: resizedRow,
-                  position: rowPosition,
                   dragged,
                   resetToAuto,
                 } = activeResize;
                 activeResize = undefined;
-                document.body.style.cursor = initialCursor;
                 disposeDrag();
 
                 // A press that never moved the boundary must leave the
@@ -2014,13 +1990,15 @@ export const TableRowResize = Extension.create({
                 // row happened to be rendering.
                 if (!dragged) return;
                 if (resetToAuto) {
-                  persistTableRowHeight(view, rowPosition, null);
+                  persistTableRowHeight(view, resizedRow, null);
                   return;
                 }
                 const height = normaliseTableRowHeight(resizedRow.style.height);
-                if (height) persistTableRowHeight(view, rowPosition, height);
+                if (height) persistTableRowHeight(view, resizedRow, height);
               };
               disposeDrag = () => {
+                disposeDrag = () => undefined;
+                document.body.style.cursor = initialCursor;
                 window.removeEventListener("mousemove", move);
                 window.removeEventListener("mouseup", end);
               };
@@ -2788,7 +2766,6 @@ function hasSublistAfterInListItem(
   $pos: ResolvedPos,
   itemDepth: number,
 ): boolean {
-  if (itemDepth < 0) return false;
   const listItem = $pos.node(itemDepth);
   const nextChild = listItem.maybeChild($pos.index(itemDepth) + 1);
   if (!nextChild) return false;
@@ -2967,18 +2944,15 @@ function sliceIsTableCells(slice: Slice): boolean {
     openEnd = Math.max(0, openEnd - 1);
     content = content.child(0).content;
   }
-  const first = content.firstChild;
-  if (!first) return false;
-  const role = first.type.spec.tableRole;
+  const role = content.firstChild?.type.spec.tableRole;
   return role === "row" || role === "cell" || role === "header_cell";
 }
 
 function fitSliceToCellContent(cellType: NodeType, slice: Slice): Fragment {
   if (slice.size === 0) {
-    return cellType.createAndFill()?.content ?? Fragment.empty;
+    return cellType.createAndFill()!.content;
   }
-  const empty = cellType.createAndFill();
-  if (!empty) return Fragment.empty;
+  const empty = cellType.createAndFill()!;
   const fitted = new Transform(empty).replace(0, empty.content.size, slice).doc;
   return fitted.content;
 }

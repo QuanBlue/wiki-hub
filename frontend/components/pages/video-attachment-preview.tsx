@@ -250,6 +250,9 @@ export function VideoAttachmentPreview({
         ? `/api/v1/attachments/${attachmentId}/media-tracks`
         : null;
   const activeUrl = compatMode && compatUrl ? compatUrl : contentUrl;
+  // Changes whenever a new <video> element replaces the old one (another file,
+  // or the switch to the compatible stream); listeners must follow it.
+  const playerKey = `${instanceKey}:${activeUrl}:${attempt}`;
   const activeType =
     compatMode && compatUrl
       ? "video/mp4"
@@ -279,7 +282,10 @@ export function VideoAttachmentPreview({
   // TextTrack objects in that same order - so this one array is what keeps the
   // menu, the `<track>` elements and `video.textTracks` index-aligned.
   const subtitles = useMemo(
-    () => tracks.subtitles.filter((track) => track.src),
+    () =>
+      tracks.subtitles.filter(
+        (track): track is MediaTrack & { src: string } => Boolean(track.src),
+      ),
     [tracks.subtitles],
   );
 
@@ -504,7 +510,7 @@ export function VideoAttachmentPreview({
     };
     video.addEventListener("enterpictureinpicture", handleEnterPip);
     return () => video.removeEventListener("enterpictureinpicture", handleEnterPip);
-  }, [attachmentId, onEnterPictureInPicture, supportsDocumentPip, subtitles]);
+  }, [attachmentId, onEnterPictureInPicture, playerKey, supportsDocumentPip, subtitles]);
 
   // Closing the modal unmounts this component, but React detaching the
   // <video> node from the DOM does not stop playback on its own. Explicitly
@@ -523,7 +529,7 @@ export function VideoAttachmentPreview({
       video.removeAttribute("src");
       video.load();
     };
-  }, [instanceKey]);
+  }, [playerKey]);
 
   // Restores the subtitle a Picture-in-Picture handoff was showing, once the
   // reopened preview's own track list has actually loaded back in.
@@ -572,7 +578,7 @@ export function VideoAttachmentPreview({
       video.textTracks.removeEventListener("change", syncFromDom);
       video.textTracks.removeEventListener("addtrack", disableInBandTracks);
     };
-  }, [subtitles]);
+  }, [playerKey, subtitles]);
 
   // Applies a choice made from *this* dropdown to the live TextTrack objects
   // - `<track>` display state isn't a DOM attribute React can set declaratively
@@ -613,15 +619,14 @@ export function VideoAttachmentPreview({
     sync();
     video.addEventListener("loadedmetadata", sync);
     return () => video.removeEventListener("loadedmetadata", sync);
-  }, [tracks.audio]);
+  }, [playerKey, tracks.audio]);
 
   function selectAudioTrack(index: number) {
-    const video = videoRef.current;
-    if (!video) return;
-    const list = (video as HTMLVideoElement & { audioTracks?: unknown }).audioTracks as
-      | ArrayLike<{ enabled?: boolean }>
-      | undefined;
-    if (!list) return;
+    // The menu is only there beside a player whose browser lists audio tracks.
+    const video = videoRef.current as HTMLVideoElement & {
+      audioTracks: ArrayLike<{ enabled?: boolean }>;
+    };
+    const list = video.audioTracks;
     for (let position = 0; position < list.length; position += 1) {
       list[position].enabled = position === index;
     }
@@ -639,7 +644,7 @@ export function VideoAttachmentPreview({
     sync();
     video.addEventListener("ratechange", sync);
     return () => video.removeEventListener("ratechange", sync);
-  }, [instanceKey]);
+  }, [playerKey]);
 
   function selectPlaybackRate(rate: number) {
     const video = videoRef.current;
@@ -744,7 +749,7 @@ export function VideoAttachmentPreview({
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [instanceKey]);
+  }, [playerKey]);
 
   const activeLabel =
     subtitles.find((track) => track.id === activeSubtitle)?.label ?? null;
@@ -889,7 +894,7 @@ export function VideoAttachmentPreview({
       ) : null}
       <video
         ref={videoRef}
-        key={`${activeUrl}:${attempt}`}
+        key={playerKey}
         controls
         playsInline
         preload="metadata"
@@ -907,14 +912,23 @@ export function VideoAttachmentPreview({
             key={track.id}
             data-track-id={track.id}
             kind="subtitles"
-            src={track.src ?? undefined}
+            src={track.src}
             srcLang={track.language ?? undefined}
             label={track.label}
-            onLoad={() => {
-              if (activeSubtitle === track.id) setLoadingSubtitle(false);
-            }}
-            onError={() => {
-              if (activeSubtitle === track.id) setLoadingSubtitle(false);
+            ref={(node) => {
+              // React attaches no load/error listeners to <track>, and the
+              // events do not bubble, so they are listened to directly. The
+              // cleanup returned below is called in place of a null ref.
+              const element = node!;
+              const settled = () => {
+                if (activeSubtitle === track.id) setLoadingSubtitle(false);
+              };
+              element.addEventListener("load", settled);
+              element.addEventListener("error", settled);
+              return () => {
+                element.removeEventListener("load", settled);
+                element.removeEventListener("error", settled);
+              };
             }}
           />
         ))}

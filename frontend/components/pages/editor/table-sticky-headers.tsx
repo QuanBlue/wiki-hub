@@ -231,12 +231,6 @@ function measureStickyChromeBottom(container: HTMLElement): number {
   candidates.forEach((el) => {
     const style = window.getComputedStyle(el);
     if (style.display === "none" || style.visibility === "hidden") return;
-    const isTopStickyCandidate =
-      el.dataset.stickyChrome === "true" ||
-      style.position === "sticky" ||
-      style.position === "fixed" ||
-      el.tagName === "HEADER";
-    if (!isTopStickyCandidate) return;
 
     const rect = el.getBoundingClientRect();
     if (rect.height <= 0 || rect.width <= 0) return;
@@ -283,12 +277,10 @@ function measureTableColumnWidths(
     if (widths.every((w) => w > 0)) return widths;
   }
 
-  const firstRow = rows[0];
-  if (!firstRow) return [];
-  const cells = directRowCells(firstRow);
+  const cells = directRowCells(rows[0]!);
   const resolved: number[] = [];
   cells.forEach((cell) => {
-    const span = Math.max(1, Number(cell.colSpan) || 1);
+    const span = cell.colSpan;
     const rectWidth = cell.getBoundingClientRect().width;
     const perCol =
       rectWidth > 0
@@ -372,8 +364,8 @@ function annotateStickyOverlayColumns(
     let c = 0;
     directRowCells(row).forEach((cell) => {
       while (occupied.has(`${r}:${c}`)) c += 1;
-      const colSpan = Math.max(1, Number(cell.colSpan) || 1);
-      const rowSpan = Math.max(1, Number(cell.rowSpan) || 1);
+      const colSpan = cell.colSpan;
+      const rowSpan = Math.max(1, cell.rowSpan);
       for (let dr = 0; dr < rowSpan; dr += 1) {
         for (let dc = 0; dc < colSpan; dc += 1) {
           occupied.add(`${r + dr}:${c + dc}`);
@@ -453,8 +445,7 @@ function StickyTableOverlay({
   const trackRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const targetTable = tableRef.current;
-    if (!targetTable) return;
+    const targetTable = tableRef.current!;
 
     const allSourceRows = directTableRows(entry.table);
     const fragment = document.createDocumentFragment();
@@ -470,8 +461,6 @@ function StickyTableOverlay({
     }
 
     const tbody = document.createElement("tbody");
-    const h1Count = entry.h1Height > 0 ? entry.rowIndices.filter((_, i) => i < entry.rowIndices.length).length : 0;
-    void h1Count;
 
     let cursorY = 0;
     entry.rowIndices.forEach((origIdx, i) => {
@@ -485,9 +474,9 @@ function StickyTableOverlay({
               .reduce((a, b) => a + b, 0);
             return hSum <= entry.h1Height + 0.5 ? idx : acc;
           }, origIdx)
-        : entry.rowIndices[entry.rowIndices.length - 1] ?? origIdx;
+        : entry.rowIndices[entry.rowIndices.length - 1]!;
 
-      const rowHeight = entry.rowHeights[i] ?? 0;
+      const rowHeight = entry.rowHeights[i]!;
       cursorY += rowHeight;
       tbody.appendChild(buildClonedStickyRow(src, origIdx, blockEnd, rowHeight));
     });
@@ -511,8 +500,9 @@ function StickyTableOverlay({
   }, [entry.wrapper, entry.translateY]);
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const target = event.target instanceof Element ? event.target : null;
-    const clickedCell = target?.closest(
+    // React reports clicks on elements only, never on their text nodes.
+    const target = event.target as Element;
+    const clickedCell = target.closest(
       "[data-orig-row-index][data-orig-cell-index]",
     ) as HTMLElement | null;
     if (!clickedCell) return;
@@ -525,7 +515,7 @@ function StickyTableOverlay({
     if (!realRow || !realCell) return;
 
     if (!editable) {
-      const clickedLink = target?.closest("a");
+      const clickedLink = target.closest("a");
       if (clickedLink) {
         const clonedLinks = Array.from(clickedCell.querySelectorAll("a"));
         const linkIdx = clonedLinks.indexOf(clickedLink as HTMLAnchorElement);
@@ -638,8 +628,7 @@ export function TableStickyHeaders({
     const nextOverlays: OverlayEntry[] = [];
 
     tables.forEach((table, tableIdx) => {
-      const wrapper = table.closest(".tableWrapper") as HTMLElement | null;
-      if (!wrapper) return;
+      const wrapper = table.closest(".tableWrapper") as HTMLElement;
 
       const rows = directTableRows(table);
       if (rows.length === 0) return;
@@ -697,7 +686,7 @@ export function TableStickyHeaders({
           cells.every((c) => c.getAttribute("data-header-col") === "true");
         const maxRowSpan = Math.max(
           1,
-          ...cells.map((c) => Math.max(1, Number(c.rowSpan) || 1)),
+          ...cells.map((c) => c.rowSpan),
         );
         return {
           index,
@@ -714,8 +703,6 @@ export function TableStickyHeaders({
       });
 
       const { blocks } = classifyTableHeaderBlocks(rowMetas);
-      if (blocks.length === 0) return;
-
       const active = computeActiveStickyHeaders(tableRect, blocks, stickyTop);
       if (!active.h1 && !active.h2) return;
 

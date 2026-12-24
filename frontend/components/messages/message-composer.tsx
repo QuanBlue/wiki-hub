@@ -267,7 +267,7 @@ export const MessageComposer = forwardRef<
   function resizeTextarea() {
     const el = textareaRef.current;
     if (!el) return;
-    const surfaceHeight = rootRef.current?.parentElement?.clientHeight ?? 0;
+    const surfaceHeight = rootRef.current!.parentElement!.clientHeight;
     // The box adds 8px of vertical padding around the textarea.
     const maxHeight =
       surfaceHeight > 0
@@ -467,12 +467,12 @@ export const MessageComposer = forwardRef<
     }
   }
 
-  function trackMention(nextBody: string, caret: number | null) {
+  function trackMention(nextBody: string, caret: number) {
     if (mentionableMembers.length === 0) {
       setMention(null);
       return;
     }
-    const found = mentionQueryAt(nextBody, caret ?? nextBody.length);
+    const found = mentionQueryAt(nextBody, caret);
     setMention(found);
     setMentionIndex(0);
   }
@@ -482,7 +482,7 @@ export const MessageComposer = forwardRef<
     if (!el || !mention) return;
     const username =
       candidate.kind === "all" ? candidate.username : candidate.user.username;
-    const caret = el.selectionStart ?? body.length;
+    const caret = el.selectionStart;
     const next = `${body.slice(0, mention.start)}@${username} ${body.slice(caret)}`;
     const nextPos = mention.start + username.length + 2;
     pendingMentionCaretRef.current = nextPos;
@@ -959,7 +959,7 @@ export const MessageComposer = forwardRef<
               if (e.target.selectionStart > 0 || e.target.value.length === 0) {
                 lastCaretRef.current = {
                   start: e.target.selectionStart,
-                  end: e.target.selectionEnd ?? e.target.selectionStart,
+                  end: e.target.selectionEnd,
                 };
               }
               setBody(e.target.value);
@@ -968,23 +968,23 @@ export const MessageComposer = forwardRef<
             }}
             onClick={(e) => {
               lastCaretRef.current = {
-                start: e.currentTarget.selectionStart ?? e.currentTarget.value.length,
-                end: e.currentTarget.selectionEnd ?? e.currentTarget.value.length,
+                start: e.currentTarget.selectionStart,
+                end: e.currentTarget.selectionEnd,
               };
               trackMention(body, e.currentTarget.selectionStart);
             }}
             onSelect={(e) => {
               if (document.activeElement === e.currentTarget) {
                 lastCaretRef.current = {
-                  start: e.currentTarget.selectionStart ?? 0,
-                  end: e.currentTarget.selectionEnd ?? 0,
+                  start: e.currentTarget.selectionStart,
+                  end: e.currentTarget.selectionEnd,
                 };
               }
             }}
             onKeyUp={(e) => {
               lastCaretRef.current = {
-                start: e.currentTarget.selectionStart ?? 0,
-                end: e.currentTarget.selectionEnd ?? 0,
+                start: e.currentTarget.selectionStart,
+                end: e.currentTarget.selectionEnd,
               };
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                 trackMention(

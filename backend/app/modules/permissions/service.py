@@ -720,7 +720,7 @@ class PermissionService:
         # then re-promote must point at the re-promotion, not the original
         # grant.
         grantable_ids = [u.id for u, source in result if source in ("superuser", "override")]
-        grant_rows: dict[UUID, list[AuditLog]] = {}
+        grant_rows: dict[UUID | None, list[AuditLog]] = {}
         if grantable_ids:
             rows = list(
                 (
@@ -742,8 +742,7 @@ class PermissionService:
                 ).all()
             )
             for row in rows:
-                if row.entity_id is not None:
-                    grant_rows.setdefault(row.entity_id, []).append(row)
+                grant_rows.setdefault(row.entity_id, []).append(row)
 
         # `granted_via_group`, for the one path with no per-user actor to
         # name: every currently-active group that grants `system_admin` and
@@ -981,7 +980,7 @@ class PermissionService:
         }
         new_owner_usernames: list[str] | None = None
         if "owner_ids" in data and data["owner_ids"] is not None:
-            new_owner_ids = data["owner_ids"]
+            new_owner_ids = list(dict.fromkeys(data["owner_ids"]))
             if not new_owner_ids:
                 raise ConflictError("Group must have at least one owner.")
             await self.session.execute(
@@ -1012,7 +1011,12 @@ class PermissionService:
                 )
             ):
                 self.session.add(GroupMember(group_id=group.id, user_id=owner.id))
-            self.session.add(GroupOwner(group_id=group.id, user_id=owner.id))
+            if not await self.session.scalar(
+                select(GroupOwner).where(
+                    GroupOwner.group_id == group.id, GroupOwner.user_id == owner.id
+                )
+            ):
+                self.session.add(GroupOwner(group_id=group.id, user_id=owner.id))
             group.owner_id = owner.id
         if data.get("name") is not None:
             next_name = str(data["name"]).strip()
@@ -1887,7 +1891,7 @@ class PermissionService:
         would open it to people it never let in."""
         ancestors = (await self._page_chain(page))[:-1]
         ancestor_ids = [ancestor.id for ancestor in ancestors]
-        flags = await self._view_restricted_flags(ancestor_ids) if ancestor_ids else {}
+        flags = await self._view_restricted_flags(ancestor_ids)
         nearest_restricted = next(
             (ancestor.id for ancestor in reversed(ancestors) if flags.get(ancestor.id)), None
         )
@@ -1905,14 +1909,13 @@ class PermissionService:
                 ).all()
             }
             source: list[tuple[uuid.UUID, PageRestrictionPermission, bool]] = []
-            if ancestor_ids:
-                source += (
-                    await self.session.execute(
-                        select(principal, model.permission, model.denied).where(
-                            model.page_id.in_(ancestor_ids), model.denied.is_(True)
-                        )
+            source += (
+                await self.session.execute(
+                    select(principal, model.permission, model.denied).where(
+                        model.page_id.in_(ancestor_ids), model.denied.is_(True)
                     )
-                ).all()
+                )
+            ).all()
             if nearest_restricted is not None and not page.view_restricted:
                 source += (
                     await self.session.execute(

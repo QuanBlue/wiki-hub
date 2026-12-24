@@ -197,9 +197,11 @@ function tellDropped(userId: string, title: string): void {
  * Make room after the browser refused a write: drop one thing, the least missed first. Returns
  * false when nothing more may go.
  */
-function evictOne(userId: string, keep: string | undefined): boolean {
-  const store = storage();
-  if (!store) return false;
+function evictOne(
+  store: Storage,
+  userId: string,
+  keep: string | undefined,
+): boolean {
   // Someone else's threads, whoever has not used this browser for longest.
   const others = [...namespaces(store).entries()]
     .filter(([owner]) => owner !== userId)
@@ -239,18 +241,16 @@ function write(
 ): boolean {
   const store = storage();
   if (!store) return false;
-  for (let attempt = 0; attempt < MAX_THREADS + 16; attempt += 1) {
+  // Each round drops something, so this ends once it fits or nothing more may go.
+  for (;;) {
     try {
       store.setItem(key, value);
       return true;
     } catch {
-      if (!evictOne(userId, keep)) return false;
+      if (!evictOne(store, userId, keep)) return false;
     }
   }
-  /* v8 ignore start -- @preserve: there is never more to drop than that */
-  return false;
 }
-/* v8 ignore stop -- @preserve */
 
 function writeIndex(userId: string, index: ChatIndex): void {
   write(userId, indexKey(userId), JSON.stringify(index));

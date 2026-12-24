@@ -238,6 +238,12 @@ class _Pool:
             _close(old)
         return cache
 
+    def touch(self, target: NasTarget) -> None:
+        """Mark the connection as in use, so a long read is not closed as idle."""
+        with self._lock:
+            if target.fingerprint() in self._used:
+                self._used[target.fingerprint()] = time.monotonic()
+
     def forget(self, target: NasTarget) -> None:
         with self._lock:
             cache = self._caches.pop(target.fingerprint(), None)
@@ -393,6 +399,7 @@ class SmbBackend:
                     chunk: bytes = await asyncio.to_thread(handle.read, size)
                 except Exception as exc:
                     raise _translate(exc) from exc
+                _pool.touch(target)
                 if not chunk:
                     break
                 if remaining is not None:

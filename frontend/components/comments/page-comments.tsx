@@ -357,7 +357,7 @@ export function PageComments({
   // Whether the comment being deleted has replies that go with it.
   const deletingHasReplies =
     deleting !== null &&
-    (comments ?? []).some((comment) => comment.parent_id === deleting.id);
+    comments?.some((comment) => comment.parent_id === deleting.id);
 
   const composer = (
     <div id="page-comment-composer" className={cn("flex gap-2", !composerContainer && "mt-3")}>

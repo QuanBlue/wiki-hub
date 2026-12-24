@@ -154,8 +154,8 @@ function AudioAttachmentPreview({
   }, []);
 
   const startWaveform = useCallback(async () => {
-    const audio = audioRef.current;
-    if (!audio || typeof window === "undefined") return;
+    // Called by the audio element's own play event.
+    const audio = audioRef.current!;
 
     try {
       if (!audioContextRef.current) {
@@ -186,9 +186,9 @@ function AudioAttachmentPreview({
       stopWaveform();
 
       const renderWaveform = (timestamp: number) => {
-        const analyser = analyserRef.current;
-        const frequencyData = frequencyDataRef.current;
-        if (!analyser || !frequencyData) return;
+        // Both are set together with the audio context, and kept with it.
+        const analyser = analyserRef.current!;
+        const frequencyData = frequencyDataRef.current!;
 
         analyser.getByteFrequencyData(frequencyData);
         // Updating at 24fps gives the waveform natural movement while keeping
@@ -205,7 +205,7 @@ function AudioAttachmentPreview({
           );
           let overallEnergy = 0;
           for (let bin = 0; bin < usableBins; bin += 1) {
-            overallEnergy += frequencyData[bin] ?? 0;
+            overallEnergy += frequencyData[bin];
           }
           overallEnergy /= usableBins * 255;
           const barsPerPass = Math.ceil(AUDIO_WAVEFORM_BARS.length / 3);
@@ -219,7 +219,7 @@ function AudioAttachmentPreview({
               const end = Math.min(usableBins, start + 2);
               let total = 0;
               for (let bin = start; bin < end; bin += 1)
-                total += frequencyData[bin] ?? 0;
+                total += frequencyData[bin];
               const localEnergy = total / (end - start) / 255;
               const amplitude = localEnergy * 0.72 + overallEnergy * 0.28;
               return Math.max(
@@ -350,11 +350,12 @@ function sliceByTokens(
   let cursor = fragmentStart;
   const end = fragmentStart + fragment.length;
   while (cursor < end) {
-    const span = spans.find((s) => s.start <= cursor && cursor < s.end);
-    const pieceEnd = span ? Math.min(span.end, end) : end;
+    // The tokens of a line spell the whole line, so one always covers the cursor.
+    const span = spans.find((s) => s.start <= cursor && cursor < s.end)!;
+    const pieceEnd = Math.min(span.end, end);
     pieces.push({
       text: fragment.slice(cursor - fragmentStart, pieceEnd - fragmentStart),
-      className: span?.className ?? null,
+      className: span.className,
     });
     cursor = pieceEnd;
   }

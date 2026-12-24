@@ -171,7 +171,7 @@ function inline(
   };
   if (autolink) text = unescapeMarkdown(text);
   for (const match of text.matchAll(autolink ? INLINE_AUTOLINK : INLINE)) {
-    const at = match.index ?? 0;
+    const at = match.index;
     if (at > last) pushText(text.slice(last, at));
     const token = match[0];
     const key = `${keyPrefix}-${index++}`;
@@ -348,7 +348,7 @@ export function IssueMarkdown({
     }
 
     if (line.trimStart().startsWith("```")) {
-      const language = line.trimStart().slice(3).trim().split(/\s+/)[0] ?? "";
+      const language = line.trimStart().slice(3).trim().split(/\s+/)[0];
       const code: string[] = [];
       i += 1;
       while (i < lines.length && !lines[i].trimStart().startsWith("```")) {

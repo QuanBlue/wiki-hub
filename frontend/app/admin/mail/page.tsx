@@ -23,7 +23,7 @@ export default async function AdminMailPage({
   const isSystemAdmin =
     me?.is_superuser || me?.global_permissions.includes("system_admin");
 
-  if (!isSystemAdmin) {
+  if (!me || !isSystemAdmin) {
     return (
       <div className="border-border bg-surface rounded-xl border p-6 shadow-sm">
         <p className="font-semibold">
@@ -62,8 +62,8 @@ export default async function AdminMailPage({
         initialMailboxes={mailboxes}
         administrators={administrators}
         initialUpdateId={update}
-        currentUserId={me?.id ?? ""}
-        currentUserIsProtected={me?.is_protected ?? false}
+        currentUserId={me.id}
+        currentUserIsProtected={me.is_protected}
       />
     </div>
   );

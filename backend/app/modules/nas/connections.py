@@ -247,6 +247,9 @@ class NasConnectionService:
                 entity_label=connection.name,
                 details={"changed": changed},
             )
+        # The flush expired the server-side ``updated_at``; load it here, as
+        # reading it lazily outside the async session raises MissingGreenlet.
+        await self.session.refresh(connection, ["updated_at"])
         return _read(connection)
 
     async def delete(self, connection_id: uuid.UUID) -> None:

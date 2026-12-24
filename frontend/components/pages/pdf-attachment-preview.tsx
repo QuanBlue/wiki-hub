@@ -20,8 +20,7 @@ function PdfPageCanvas({ document: pdfDocument, pageNumber, scale, rotation }: {
   useEffect(() => {
     let cancelled = false;
     let task: PdfRenderTask | null = null;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = canvasRef.current!;
     void (async () => {
       try {
         setRenderError(null);

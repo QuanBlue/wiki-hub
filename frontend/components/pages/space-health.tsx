@@ -718,11 +718,9 @@ function escapeHtml(text: string): string {
 function SimilarityBar({
   value,
   label,
-  tone,
 }: {
   value: number;
   label: string;
-  tone: "warning" | "info";
 }) {
   const percent = Math.min(100, Math.max(0, Math.round(value * 100)));
   return (
@@ -736,19 +734,11 @@ function SimilarityBar({
         className="bg-border-strong/40 ring-border-strong/60 block h-1.5 w-32 overflow-hidden rounded-full ring-1 ring-inset"
       >
         <span
-          className={cn(
-            "block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300",
-            tone === "warning" ? "bg-warning" : "bg-info",
-          )}
+          className="bg-warning block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300"
           style={{ width: `${percent}%` }}
         />
       </span>
-      <span
-        className={cn(
-          "text-sm font-semibold tabular-nums",
-          tone === "warning" ? "text-warning" : "text-info",
-        )}
-      >
+      <span className="text-warning text-sm font-semibold tabular-nums">
         {percent}%
       </span>
     </span>
@@ -788,7 +778,6 @@ function DuplicateRowImpl({ group }: { group: DuplicateGroup }) {
             <SimilarityBar
               value={group.similarity ?? 0}
               label={t("health.sameContentLabel")}
-              tone="warning"
             />
             <span className="text-muted-foreground">
               {t("health.sameContentLabel")}
@@ -912,7 +901,6 @@ function ConflictRowImpl({
             <SimilarityBar
               value={item.similarity ?? 0.7}
               label={relationLabel}
-              tone="warning"
             />
             <span className="text-muted-foreground">{relationLabel}</span>
           </>

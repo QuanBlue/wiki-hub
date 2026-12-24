@@ -616,9 +616,7 @@ function drawProp(
 
 /** Mix a #rrggbb colour towards white (k = 0 unchanged, 1 = white). */
 function tint(hex: string, k: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return "#ffffff";
-  const n = parseInt(m[1]!, 16);
+  const n = parseInt(hex.slice(1), 16);
   const mix = (v: number) => Math.round(v + (255 - v) * k);
   return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
 }

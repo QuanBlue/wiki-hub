@@ -31,8 +31,8 @@ function canInsertNodeAt(
   pos: number,
   node: PMNode,
 ): boolean {
-  if (pos < 0 || pos > doc.content.size) return false;
   try {
+    // Throws for a position outside the document.
     const $pos = doc.resolve(pos);
     return $pos.parent.canReplaceWith($pos.index(), $pos.index(), node.type);
   } catch {
@@ -90,9 +90,6 @@ export function resolveBlockDropTarget(
   }
 
   for (let depth = $pos.depth; depth >= 1; depth -= 1) {
-    const node = $pos.node(depth);
-    if (!node.isBlock) continue;
-
     const beforePos = $pos.before(depth);
     const afterPos = $pos.after(depth);
     const dom = view.nodeDOM(beforePos);
@@ -125,20 +122,20 @@ export function resolveBlockDropTarget(
     // inside the hovered list item.
     const parent = $pos.node(depth - 1);
     if (
+      rect &&
       !placeAfter &&
       (parent.type.name === "listItem" || parent.type.name === "taskItem") &&
       canInsertNodeAt(doc, afterPos, draggedNode)
     ) {
       const isFirstListItem = depth >= 2 && $pos.index(depth - 2) === 0;
       const nearTopEdgeOfFirstItem =
-        isFirstListItem && rect !== null && clientY < rect.top + rect.height * 0.25;
+        isFirstListItem && clientY < rect.top + rect.height * 0.25;
       if (!nearTopEdgeOfFirstItem) {
-        const fallbackRect = view.dom.getBoundingClientRect();
         return {
           pos: afterPos,
-          lineTop: rect ? rect.bottom : clientY,
-          lineLeft: rect ? rect.left : fallbackRect.left + 20,
-          lineWidth: rect ? rect.width : Math.max(120, fallbackRect.width - 40),
+          lineTop: rect.bottom,
+          lineLeft: rect.left,
+          lineWidth: rect.width,
         };
       }
     }
@@ -199,9 +196,9 @@ export function moveBlockNode(
   const slice = new Slice(Fragment.from(node), 0, 0);
   const insertPos = canInsertNodeAt(tr.doc, mappedTarget, node)
     ? mappedTarget
-    : (dropPoint(tr.doc, mappedTarget, slice) ?? mappedTarget);
+    : dropPoint(tr.doc, mappedTarget, slice);
 
-  if (!canInsertNodeAt(tr.doc, insertPos, node)) return false;
+  if (insertPos === null || !canInsertNodeAt(tr.doc, insertPos, node)) return false;
 
   tr.insert(insertPos, node);
   const inserted = tr.doc.nodeAt(insertPos);
@@ -223,8 +220,6 @@ function findHoveredDraggableBlock(
   view: EditorView,
   target: Element,
 ): { pos: number; dom: Element } | null {
-  if (!view.dom.contains(target)) return null;
-
   let pos: number;
   try {
     pos = view.posAtDOM(target, 0);
@@ -285,16 +280,13 @@ export function BlockDragHandle({
 
   useEffect(() => {
     if (!editor || !editor.isEditable) return;
-    const container = containerRef.current;
-    if (!container) return;
+    // The container is an ancestor of this handle, so it is mounted by now.
+    const container = containerRef.current!;
 
     const updateHovered = (event: MouseEvent) => {
       if (draggingPosRef.current !== null) return;
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (handleRef.current?.contains(target)) return;
 
-      const found = findHoveredDraggableBlock(editor.view, target);
+      const found = findHoveredDraggableBlock(editor.view, event.target as Element);
       if (!found) {
         // Keep the handle visible while the pointer crosses the narrow gutter
         // between a hovered block and its drag handle.

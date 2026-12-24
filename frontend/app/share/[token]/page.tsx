@@ -105,13 +105,13 @@ export default function PublicSharePage({ params }: PageProps) {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    async function load() {
+    const load = async () => {
       setLoading(true);
       setErrorStatus(null);
       setErrorMessage(null);
       try {
         const data = await api.get<PublicShareView>(
-          `/api/v1/public/shares/${encodeURIComponent(token ?? "")}`,
+          `/api/v1/public/shares/${encodeURIComponent(token)}`,
         );
         if (active) {
           setShareData(data);
@@ -128,7 +128,7 @@ export default function PublicSharePage({ params }: PageProps) {
       } finally {
         if (active) setLoading(false);
       }
-    }
+    };
     void load();
     return () => {
       active = false;
@@ -473,7 +473,7 @@ export default function PublicSharePage({ params }: PageProps) {
       </main>
 
       <PagePresentationModal
-        key={`public-present-${token ?? ""}`}
+        key={`public-present-${token}`}
         open={presentOpen}
         onOpenChange={setPresentOpen}
         title={shareData.title}

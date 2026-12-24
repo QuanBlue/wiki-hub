@@ -289,8 +289,7 @@ function readTarget(editor: Editor, caret = false): Target | null {
 
 /** Below the line when there is room for a useful box there, otherwise above it. */
 function placeFor(lineBottom: number): "below" | "above" {
-  const height = typeof window === "undefined" ? 768 : window.innerHeight;
-  const below = height - lineBottom;
+  const below = window.innerHeight - lineBottom;
   return below >= 340 || below >= lineBottom ? "below" : "above";
 }
 
@@ -591,8 +590,7 @@ export function WritingAssistant({
   }, [open, enabled, minimized, suggestion]);
 
   useEffect(() => {
-    const dom = editor?.view?.dom;
-    if (!dom) return;
+    const dom = editor.view.dom;
     if (open) {
       dom.setAttribute("data-ai-active", "true");
     } else {
@@ -603,8 +601,7 @@ export function WritingAssistant({
 
   // Ctrl+Space inside the editor opens the "Edit with AI" box at the caret.
   useEffect(() => {
-    const dom = editor?.view?.dom;
-    if (!dom) return;
+    const dom = editor.view.dom;
     const onKey = (event: KeyboardEvent) => {
       if (
         event.ctrlKey &&
@@ -764,44 +761,51 @@ export function WritingAssistant({
     setTarget(null);
   }
 
-  const viewportWidth =
-    typeof window === "undefined" ? 1024 : window.innerWidth;
-  const viewportHeight =
-    typeof window === "undefined" ? 768 : window.innerHeight;
+  // Nothing to act on yet, as always on the server: the rest needs the window.
+  if (!target) return null;
+
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
   // Not connected: a small notice rather than the full writing box.
   const width = Math.min(
     enabled === true ? PANEL_WIDTH : 340,
     viewportWidth - 16,
   );
-  const left = target
-    ? Math.max(8, Math.min(target.left + 6, viewportWidth - 36))
-    : 0;
-  const top = target ? Math.min(target.top + 6, viewportHeight - 36) : 0;
+  const left = Math.max(8, Math.min(target.left + 6, viewportWidth - 36));
+  const top = Math.min(target.top + 6, viewportHeight - 36);
   const panelLeft = Math.max(
     8,
-    Math.min(target?.left ?? 0, viewportWidth - width - 8),
+    Math.min(target.left, viewportWidth - width - 8),
   );
   const panelBelow = placement === "below";
   // What is left of the screen on that side, for the result area.
-  const room = target
-    ? panelBelow
-      ? viewportHeight - top - 150
-      : target.top - 150
-    : 0;
+  const room = panelBelow ? viewportHeight - top - 150 : target.top - 150;
   const resultMax = Math.max(140, Math.min(room, 420));
-  const hasSelection = Boolean(target?.text.trim());
-  const canContinue = Boolean(target && target.before.trim().length >= 3);
+  const hasSelection = Boolean(target.text.trim());
+  const canContinue = target.before.trim().length >= 3;
   const unchanged =
     suggestion !== null &&
     suggestion.kind !== "complete" &&
     suggestion.kind !== "write" &&
-    suggestion.result === target?.text;
+    suggestion.result === target.text;
   const keepFocusUnlessInput = (event: React.MouseEvent) => {
     // Pressing buttons must not clear the editor selection; typing boxes need focus.
     if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
   };
+  /** Files dragged over the box can be dropped on it while it waits for a prompt. */
+  const offerDrop = (event: React.DragEvent) => {
+    if (enabled !== true || suggestion !== null || pending) return;
+    const dt = event.dataTransfer;
+    const hasFile =
+      dt.types.includes("Files") ||
+      Array.from(dt.items).some((item) => item.kind === "file");
+    if (!hasFile) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dt.dropEffect = "copy";
+    setDragging(true);
+  };
 
-  if (!target || typeof document === "undefined") return null;
   // Hide the floating AI trigger button while a right-click formatting,
   // table context menu, or link floating toolbar is open so it does not paint on top of its controls.
   if (!open && (formatMenuOpen || tableContextMenuOpen || linkToolbarOpen))
@@ -874,32 +878,8 @@ export function WritingAssistant({
         role="dialog"
         aria-label={t("ai.writing.button")}
         onMouseDown={keepFocusUnlessInput}
-        onDragEnter={(event) => {
-          if (enabled !== true || suggestion !== null || pending) return;
-          const dt = event.dataTransfer;
-          if (!dt) return;
-          const hasFile =
-            Array.from(dt.types ?? []).includes("Files") ||
-            Array.from(dt.items ?? []).some((item) => item.kind === "file");
-          if (!hasFile) return;
-          event.preventDefault();
-          event.stopPropagation();
-          dt.dropEffect = "copy";
-          setDragging(true);
-        }}
-        onDragOver={(event) => {
-          if (enabled !== true || suggestion !== null || pending) return;
-          const dt = event.dataTransfer;
-          if (!dt) return;
-          const hasFile =
-            Array.from(dt.types ?? []).includes("Files") ||
-            Array.from(dt.items ?? []).some((item) => item.kind === "file");
-          if (!hasFile) return;
-          event.preventDefault();
-          event.stopPropagation();
-          dt.dropEffect = "copy";
-          if (!dragging) setDragging(true);
-        }}
+        onDragEnter={offerDrop}
+        onDragOver={offerDrop}
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
             setDragging(false);
@@ -909,12 +889,11 @@ export function WritingAssistant({
           setDragging(false);
           if (enabled !== true || suggestion !== null || pending) return;
           const dt = event.dataTransfer;
-          if (!dt) return;
-          const fromFiles = Array.from(dt.files ?? []);
+          const fromFiles = Array.from(dt.files);
           const files =
             fromFiles.length > 0
               ? fromFiles
-              : Array.from(dt.items ?? [])
+              : Array.from(dt.items)
                   .filter((item) => item.kind === "file")
                   .map((item) => item.getAsFile())
                   .filter((file): file is File => file !== null);

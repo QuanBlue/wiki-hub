@@ -608,7 +608,6 @@ async def page_presence_websocket(
 
     channel_name = f"wikihub:events:page:{page_id}"
     pubsub_task: asyncio.Task | None = None
-    stop_event = asyncio.Event()
 
     async def _listen_redis():
         try:
@@ -616,7 +615,7 @@ async def page_presence_websocket(
             pubsub = redis.pubsub()
             await pubsub.subscribe(channel_name)
             try:
-                while not stop_event.is_set():
+                while True:  # until the socket closes and cancels this task
                     msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
                     if msg and msg.get("type") == "message":
                         data = msg["data"]
@@ -685,7 +684,6 @@ async def page_presence_websocket(
     except (WebSocketDisconnect, Exception):
         pass
     finally:
-        stop_event.set()
         revalidate_task.cancel()
         if pubsub_task and not pubsub_task.done():
             pubsub_task.cancel()

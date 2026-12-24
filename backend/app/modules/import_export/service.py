@@ -924,7 +924,7 @@ class SeekableS3File(io.BufferedIOBase):
             self._pos = offset
         elif whence == io.SEEK_CUR:
             self._pos += offset
-        elif whence == io.SEEK_END:
+        else:  # io.SEEK_END
             self._pos = self._size + offset
         self._pos = max(0, min(self._pos, self._size))
         return self._pos
@@ -1329,7 +1329,7 @@ async def _run_with_heartbeat[T](
     finished = anyio.Event()
 
     async def beater() -> None:
-        while not finished.is_set():
+        while True:
             with anyio.move_on_after(HEARTBEAT_INTERVAL_SECONDS):
                 await finished.wait()
             if finished.is_set():
@@ -1558,14 +1558,13 @@ async def run_import(session: AsyncSession, storage: ObjectStorage, job_id: uuid
 
             def restore_timestamps() -> None:
                 for source_id, target_page in imported_pages.items():
-                    src_page = source_pages_by_id.get(source_id)
-                    if src_page:
-                        if src_page.created_at:
-                            target_page.created_at = src_page.created_at
-                        if src_page.updated_at:
-                            target_page.updated_at = src_page.updated_at
-                        elif src_page.created_at:
-                            target_page.updated_at = src_page.created_at
+                    src_page = source_pages_by_id[source_id]
+                    if src_page.created_at:
+                        target_page.created_at = src_page.created_at
+                    if src_page.updated_at:
+                        target_page.updated_at = src_page.updated_at
+                    elif src_page.created_at:
+                        target_page.updated_at = src_page.created_at
 
             # 1. Resolve and create all imported Groups and Group Memberships
             group_by_name: dict[str, Group] = {}
@@ -1831,24 +1830,15 @@ async def run_import(session: AsyncSession, storage: ObjectStorage, job_id: uuid
                     grp = group_by_name.get(g_clean)
                     if not grp:
                         continue
+                    # The space was created just above, so no grant can exist yet.
                     for permission in ROLE_PERMISSIONS[role]:
-                        existing_sgp = (
-                            await session.execute(
-                                select(SpaceGroupPermission).where(
-                                    SpaceGroupPermission.space_id == space.id,
-                                    SpaceGroupPermission.group_id == grp.id,
-                                    SpaceGroupPermission.permission == permission,
-                                )
+                        session.add(
+                            SpaceGroupPermission(
+                                space_id=space.id,
+                                group_id=grp.id,
+                                permission=permission,
                             )
-                        ).scalar_one_or_none()
-                        if not existing_sgp:
-                            session.add(
-                                SpaceGroupPermission(
-                                    space_id=space.id,
-                                    group_id=grp.id,
-                                    permission=permission,
-                                )
-                            )
+                        )
 
                 pages: dict[str, WikiPage] = {}
                 occupied: set[str] = set()
@@ -1892,7 +1882,8 @@ async def run_import(session: AsyncSession, storage: ObjectStorage, job_id: uuid
                     source_pages_by_id[source_page.source_id] = source_page
                 await session.flush()
 
-                # Apply Page Restrictions from Confluence
+                # Apply Page Restrictions from Confluence. The pages were created just
+                # above, so only the archive itself can name a restriction twice.
                 added_page_user_restrictions: set[
                     tuple[uuid.UUID, uuid.UUID, PageRestrictionPermission]
                 ] = set()
@@ -1914,23 +1905,13 @@ async def run_import(session: AsyncSession, storage: ObjectStorage, job_id: uuid
                             pur_key = (target_page.id, uid, perm_enum)
                             if pur_key not in added_page_user_restrictions:
                                 added_page_user_restrictions.add(pur_key)
-                                existing_pur = (
-                                    await session.execute(
-                                        select(PageUserRestriction).where(
-                                            PageUserRestriction.page_id == target_page.id,
-                                            PageUserRestriction.user_id == uid,
-                                            PageUserRestriction.permission == perm_enum,
-                                        )
+                                session.add(
+                                    PageUserRestriction(
+                                        page_id=target_page.id,
+                                        user_id=uid,
+                                        permission=perm_enum,
                                     )
-                                ).scalar_one_or_none()
-                                if not existing_pur:
-                                    session.add(
-                                        PageUserRestriction(
-                                            page_id=target_page.id,
-                                            user_id=uid,
-                                            permission=perm_enum,
-                                        )
-                                    )
+                                )
 
                     if restr.group_name:
                         grp = group_by_name.get(restr.group_name.strip().lower())
@@ -1938,23 +1919,13 @@ async def run_import(session: AsyncSession, storage: ObjectStorage, job_id: uuid
                             pgr_key = (target_page.id, grp.id, perm_enum)
                             if pgr_key not in added_page_group_restrictions:
                                 added_page_group_restrictions.add(pgr_key)
-                                existing_pgr = (
-                                    await session.execute(
-                                        select(PageGroupRestriction).where(
-                                            PageGroupRestriction.page_id == target_page.id,
-                                            PageGroupRestriction.group_id == grp.id,
-                                            PageGroupRestriction.permission == perm_enum,
-                                        )
+                                session.add(
+                                    PageGroupRestriction(
+                                        page_id=target_page.id,
+                                        group_id=grp.id,
+                                        permission=perm_enum,
                                     )
-                                ).scalar_one_or_none()
-                                if not existing_pgr:
-                                    session.add(
-                                        PageGroupRestriction(
-                                            page_id=target_page.id,
-                                            group_id=grp.id,
-                                            permission=perm_enum,
-                                        )
-                                    )
+                                )
 
                 # Confluence exports can contain several top-level pages. In
                 # WikiHub every imported space has one stable home page so the

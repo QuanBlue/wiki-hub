@@ -72,6 +72,13 @@ export interface NasEntry {
   shared_item_id?: string | null;
 }
 
+/** A folder listing together with the connection it was read from. */
+export interface NasFolderView {
+  connectionId: string;
+  path: string;
+  listing: NasListing;
+}
+
 export interface NasListing {
   path: string;
   entries: NasEntry[];

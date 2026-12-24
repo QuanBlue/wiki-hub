@@ -37,7 +37,7 @@ import { useTranslation } from "@/lib/i18n/context";
 import { formatDateTime } from "@/lib/i18n/format";
 import { nasApi, type NasConnection, type NasConnectionInput, type NasStatus } from "@/lib/nas";
 
-const EMPTY_FORM: NasConnectionInput = {
+const EMPTY_FORM: Required<NasConnectionInput> = {
   name: "",
   host: "",
   port: 445,
@@ -128,13 +128,12 @@ export function NasConnectionsPanel({
     }
   }
 
-  async function confirmDelete() {
-    if (!deleting) return;
+  async function confirmDelete(connection: NasConnection) {
     setDeletePending(true);
     try {
-      await nasApi.deleteConnection(deleting.id);
+      await nasApi.deleteConnection(connection.id);
       setConnections((current) => {
-        const next = current.filter((item) => item.id !== deleting.id);
+        const next = current.filter((item) => item.id !== connection.id);
         onConnectionsChange?.(next);
         return next;
       });
@@ -357,7 +356,7 @@ export function NasConnectionsPanel({
         cancelLabel={t("common.cancel")}
         destructive
         pending={deletePending}
-        onConfirm={() => void confirmDelete()}
+        onConfirm={() => deleting && void confirmDelete(deleting)}
       />
     </section>
   );
@@ -405,7 +404,7 @@ function ConnectionForm({
   onSaved: (connection: NasConnection) => void;
 }) {
   const { t, apiErrorText } = useTranslation();
-  const [form, setForm] = useState<NasConnectionInput>(
+  const [form, setForm] = useState<Required<NasConnectionInput>>(
     existing
       ? {
           name: existing.name,
@@ -423,7 +422,7 @@ function ConnectionForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function set<K extends keyof NasConnectionInput>(key: K, value: NasConnectionInput[K]) {
+  function set<K extends keyof NasConnectionInput>(key: K, value: Required<NasConnectionInput>[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
@@ -554,7 +553,7 @@ function ConnectionForm({
         <Label htmlFor={id("password")}>{t("nas.connections.password")}</Label>
         <PasswordInput
           id={id("password")}
-          value={form.password ?? ""}
+          value={form.password}
           onChange={(event) => set("password", event.target.value)}
           autoComplete="new-password"
           placeholder={existing ? t("nas.connections.passwordKeep") : undefined}

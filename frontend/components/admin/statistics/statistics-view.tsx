@@ -94,7 +94,6 @@ function updateUrlParams(params: {
   start?: string;
   end?: string;
 }) {
-  if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   url.searchParams.set("tab", params.tab);
   if (params.range === "custom" && params.start && params.end) {

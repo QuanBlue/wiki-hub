@@ -27,6 +27,9 @@ const KINDS: { value: AdminRequestKind; labelKey: string }[] = [
   { value: "other", labelKey: "contactAdmin.kindOther" },
 ];
 
+const kindLabelKey = (kind: AdminRequestKind) =>
+  KINDS.find((item) => item.value === kind)!.labelKey;
+
 interface Result {
   delivery: ContactDelivery;
   email: string;
@@ -142,7 +145,7 @@ export function ContactAdminForm({
   if (result) {
     const delivered = result.delivery === "sent";
     const rows: [string, string][] = [
-      [t("contactAdmin.summaryType"), t(KINDS.find((item) => item.value === result.kind)?.labelKey ?? "")],
+      [t("contactAdmin.summaryType"), t(kindLabelKey(result.kind))],
       result.kind === "password_reset"
         ? [t("contactAdmin.summaryUsername"), result.username]
         : [t("contactAdmin.summaryName"), result.name],
@@ -228,7 +231,7 @@ export function ContactAdminForm({
         >
           <SelectTrigger id="contact-kind" aria-label={t("contactAdmin.kind")} className="h-9.5 sm:h-10 text-sm">
             <SelectValue>
-              {t(KINDS.find((item) => item.value === kind)?.labelKey ?? "")}
+              {t(kindLabelKey(kind))}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>

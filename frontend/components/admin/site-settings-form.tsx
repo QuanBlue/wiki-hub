@@ -2059,7 +2059,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
 
                         {/* Items in Group */}
                         {group.items.map((item) => {
-                          const allowedRoles = sidebarPermissions[item.key] || [];
+                          const allowedRoles = sidebarPermissions[item.key]!; // the state sets every item
                           const Icon = item.icon;
                           const isAllRoles = ROLE_OPTIONS.every((r) => allowedRoles.includes(r.value));
                           const isAdminOnly = allowedRoles.length === 1 && allowedRoles.includes("admin");
@@ -2790,7 +2790,7 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
                   </SelectTrigger>
                   <SelectContent className="w-52">
                     {LOGO_ICON_PRESETS.map((iconPreset) => {
-                      const IconComp = LOGO_ICON_MAP[iconPreset.id] || Layers;
+                      const IconComp = LOGO_ICON_MAP[iconPreset.id]!;
                       return (
                         <SelectItem key={iconPreset.id} value={iconPreset.id}>
                           <div className="flex items-center gap-2 py-0.5">

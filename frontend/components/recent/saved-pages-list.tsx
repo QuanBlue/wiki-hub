@@ -15,7 +15,6 @@ const STORAGE_KEY = "wikihub:saved-page-keys";
 const CHANGE_EVENT = "wikihub:saved-pages-changed";
 
 function readSavedKeys(): string[] {
-  if (typeof window === "undefined") return [];
   try {
     const value: unknown = JSON.parse(
       window.localStorage.getItem(STORAGE_KEY) ?? "[]",

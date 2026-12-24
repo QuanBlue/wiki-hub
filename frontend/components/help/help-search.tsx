@@ -377,9 +377,9 @@ function AnswerCard({
           ) : (
             <p className="text-muted-foreground mt-2 text-sm">{t("help.aiNotFound")}</p>
           )}
-          {(state.result.actions ?? []).length > 0 ? (
+          {state.result.actions?.length ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {(state.result.actions ?? []).map((action) => (
+              {state.result.actions.map((action) => (
                 <Link
                   key={action.href}
                   href={action.href}

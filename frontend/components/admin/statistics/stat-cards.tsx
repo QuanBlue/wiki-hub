@@ -17,7 +17,7 @@ export interface StatCardItem {
   tone?: "primary" | "success" | "warning" | "info" | "neutral";
 }
 
-const INTL_LOCALE: Record<string, string> = { en: "en-US", vi: "vi-VN" };
+const INTL_LOCALE: Record<Locale, string> = { en: "en-US", vi: "vi-VN" };
 
 const TONE_CLASSES: Record<NonNullable<StatCardItem["tone"]>, string> = {
   primary: "bg-primary-subtle text-primary",
@@ -37,7 +37,7 @@ export function StatCards({
   items: StatCardItem[];
   locale?: Locale;
 }) {
-  const number = new Intl.NumberFormat(INTL_LOCALE[locale] ?? "en-US");
+  const number = new Intl.NumberFormat(INTL_LOCALE[locale]);
   return (
     <section
       aria-label={label}

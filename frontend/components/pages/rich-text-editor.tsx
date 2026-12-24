@@ -123,8 +123,7 @@ export function RichTextEditor({
   }, []);
 
   useEffect(() => {
-    const container = editorContainerRef.current;
-    if (!container) return;
+    const container = editorContainerRef.current!;
 
     // Intercept attachment link clicks at the lowest DOM level possible.
     // We must stop both mousedown AND click events because ProseMirror
@@ -137,9 +136,7 @@ export function RichTextEditor({
       event: MouseEvent,
       onMatch: (id: string) => void,
     ) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const link = target.closest("a");
+      const link = (event.target as Element).closest("a");
       if (!link) return;
       const id = attachmentIdFromLink(link);
       if (id) {
@@ -152,9 +149,7 @@ export function RichTextEditor({
     let pendingId: string | null = null;
 
     const handleMouseDown = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const link = target.closest("a");
+      const link = (event.target as Element).closest("a");
       if (!link) return;
       const id = attachmentIdFromLink(link);
       if (id) {
@@ -467,8 +462,7 @@ export function RichTextEditor({
   );
 
   useEffect(() => {
-    const container = editorContainerRef.current;
-    if (!container) return;
+    const container = editorContainerRef.current!;
     const isFileDrag = (event: DragEvent) =>
       Array.from(event.dataTransfer?.types ?? []).includes("Files");
     const onDragEnter = (event: DragEvent) => {
@@ -716,8 +710,7 @@ export function RichTextContent({
 
   useEffect(() => {
     if (exportMode) return;
-    const container = editorContainerRef.current;
-    if (!container) return;
+    const container = editorContainerRef.current!;
 
     const interceptAttachmentLink = (
       event: MouseEvent,

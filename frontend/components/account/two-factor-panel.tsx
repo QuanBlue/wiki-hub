@@ -169,10 +169,9 @@ export function TwoFactorPanel() {
     await submitStartReconfigure(reconfigureCode);
   }
 
-  async function handleCopySecret() {
-    if (!setupData?.secret) return;
+  async function handleCopySecret(secret: string) {
     try {
-      await navigator.clipboard.writeText(setupData.secret);
+      await navigator.clipboard.writeText(secret);
       setSecretCopied(true);
       toast.success(t("twoFactor.secretCopied"));
       window.setTimeout(() => setSecretCopied(false), 2000);
@@ -263,7 +262,7 @@ export function TwoFactorPanel() {
   }
 
   const lowRecoveryCodes =
-    Boolean(status?.enabled) && (status?.recovery_codes_remaining ?? 0) <= 2;
+    Boolean(status?.enabled && status.recovery_codes_remaining <= 2);
 
   return (
     <>
@@ -461,7 +460,7 @@ export function TwoFactorPanel() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => void handleCopySecret()}
+                    onClick={() => void handleCopySecret(setupData.secret)}
                     className="shrink-0"
                   >
                     {secretCopied ? (

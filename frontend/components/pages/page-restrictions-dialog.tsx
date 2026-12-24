@@ -139,7 +139,7 @@ export function PageRestrictionsDialog({
   // An own list being drafted under a Restricted parent - applied only on
   // Save (see `chooseMode`). `null` when not drafting.
   const [ownDraft, setOwnDraft] = useState<PrincipalRow[] | null>(null);
-  const inheritedFrom = inherits ? (page.restricted_ancestor_title ?? null) : null;
+  const inheritedFrom = inherits ? (page.restricted_ancestor_title ?? "") : "";
   // A Restricted ancestor closes this page too, whatever its own setting -
   // so General access must read "Restricted (inherited)" rather than Open.
   const inheritsRestriction = Boolean(page.inherits_view_restriction && inheritedFrom);
@@ -659,7 +659,7 @@ export function PageRestrictionsDialog({
       <div className="border-border bg-surface overflow-hidden rounded-lg border shadow-xs">
         <div className="border-border bg-surface-sunken/40 border-b p-3">
           <p className="text-muted-foreground text-xs">
-            {t("restrictions.ownDraftHint", { title: inheritedFrom ?? "" })}
+            {t("restrictions.ownDraftHint", { title: inheritedFrom })}
           </p>
         </div>
         <div className="max-h-72 overflow-y-auto">
@@ -751,7 +751,7 @@ export function PageRestrictionsDialog({
                     kind === "user"
                       ? t("restrictions.usersNoun")
                       : t("restrictions.groupsNoun"),
-                  title: inheritedFrom ?? "",
+                  title: inheritedFrom,
                 })
               : locked
               ? t("restrictions.rosterLocked", {
@@ -816,10 +816,10 @@ export function PageRestrictionsDialog({
                         title={
                           row.viewLocked
                             ? row.inherited
-                              ? t("restrictions.inheritedTitle", { title: inheritedFrom ?? "" })
+                              ? t("restrictions.inheritedTitle", { title: inheritedFrom })
                               : t(ADMIN_BYPASS_KEY)
                             : inheritedOnly
-                              ? t("restrictions.viewFollowsParentTitle", { title: inheritedFrom ?? "" })
+                              ? t("restrictions.viewFollowsParentTitle", { title: inheritedFrom })
                               : undefined
                         }
                         onChange={(event) => void setBlocked(kind, row.id, "view", !event.target.checked)}
@@ -840,11 +840,11 @@ export function PageRestrictionsDialog({
                           row.viewLocked && !row.inherited
                             ? t(ADMIN_BYPASS_KEY)
                             : row.inherited && row.editLocked
-                              ? t("restrictions.inheritedTitle", { title: inheritedFrom ?? "" })
+                              ? t("restrictions.inheritedTitle", { title: inheritedFrom })
                               : row.editLocked
                                 ? t("restrictions.roleNoEditTitle")
                                 : inheritedOnly
-                                  ? t("restrictions.editFollowsParentTitle", { title: inheritedFrom ?? "" })
+                                  ? t("restrictions.editFollowsParentTitle", { title: inheritedFrom })
                                   : t("restrictions.editFollowsViewTitle")
                         }
                       />
@@ -950,7 +950,7 @@ export function PageRestrictionsDialog({
             </h4>
             <p className="text-muted-foreground mt-0.5 text-[11px]">
               {inheritsRestriction
-                ? t("restrictions.generalAccessInheritedHint", { title: inheritedFrom ?? "" })
+                ? t("restrictions.generalAccessInheritedHint", { title: inheritedFrom })
                 : t("restrictions.generalAccessHint")}
             </p>
           </div>
@@ -963,7 +963,7 @@ export function PageRestrictionsDialog({
             <InfoTip>
               <span className="block max-w-72 space-y-1">
                 <span className="block">
-                  <strong>{t("restrictions.modeInherited")}</strong>: {t("restrictions.modeInheritedTip", { title: inheritedFrom ?? "" })}
+                  <strong>{t("restrictions.modeInherited")}</strong>: {t("restrictions.modeInheritedTip", { title: inheritedFrom })}
                 </span>
                 <span className="block">
                   <strong>{t("restrictions.modeRestrictedOwn")}</strong>: {t("restrictions.modeRestrictedOwnTip")}

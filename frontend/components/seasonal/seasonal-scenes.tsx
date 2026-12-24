@@ -58,20 +58,17 @@ function A({
   dur,
   delay,
   rev,
-  origin = "c",
   children,
 }: {
   k: "spin" | "pulse" | "bob" | "hop" | "drift-x" | "leaf" | "sway";
   dur?: string;
   delay?: string;
   rev?: boolean;
-  origin?: "c" | "t" | "b";
   children: ReactNode;
 }) {
-  const o = origin === "t" ? "wh-anim-top" : origin === "b" ? "wh-anim-bottom" : "wh-anim";
   return (
     <g
-      className={`wh-seasonal-${k} ${o}`}
+      className={`wh-seasonal-${k} wh-anim`}
       style={{
         animationDuration: dur,
         animationDelay: delay,

@@ -13,7 +13,7 @@ export function foldChar(char: string): string {
   if (char === "đ" || char === "Đ") return "d";
   if (BREAKS.has(char)) return " ";
   const base = char.normalize("NFD").replace(/\p{M}/gu, "");
-  return (base.charAt(0) || char).toLowerCase().charAt(0) || char;
+  return (base.charAt(0) || char).toLowerCase().charAt(0);
 }
 
 export function fold(value: string): string {

@@ -306,8 +306,7 @@ export function SeasonalThemeSettingsPanel({
     setEditingEvent({ ...item });
   }
 
-  function saveEditingEvent() {
-    if (!editingEvent) return;
+  function saveEditingEvent(editingEvent: SeasonalEventItem) {
     const cleaned: SeasonalEventItem = {
       ...editingEvent,
       name_vi: editingEvent.name_vi.trim() || editingEvent.name_en.trim(),
@@ -322,7 +321,6 @@ export function SeasonalThemeSettingsPanel({
         ? Math.min(15, Math.max(1, Number(editingEvent.holiday_days) || 1))
         : 0,
     };
-    if (!cleaned.name_vi) return;
 
     if (isNewEvent) {
       commit({ ...value, events: [...value.events, cleaned] });
@@ -363,7 +361,7 @@ export function SeasonalThemeSettingsPanel({
   const currentMode = modeOptions.find((m) => m.id === value.mode) ?? modeOptions[1];
 
   // What the workspace shows right now: the admin's live preview wins.
-  const shownPreset: SeasonalEffectPresetId = seasonalTheme?.preset ?? "none";
+  const shownPreset: SeasonalEffectPresetId = seasonalTheme.preset;
   const shownMeta = shownPreset !== "none" ? getSeasonalPresetMeta(shownPreset) : undefined;
   const shownName = shownMeta
       ? locale === "vi"
@@ -1391,7 +1389,7 @@ export function SeasonalThemeSettingsPanel({
                 !editingEvent ||
                 (!editingEvent.name_vi.trim() && !editingEvent.name_en.trim())
               }
-              onClick={saveEditingEvent}
+              onClick={() => saveEditingEvent(editingEvent!)}
             >
               {t("common.save")}
             </Button>
@@ -1401,7 +1399,7 @@ export function SeasonalThemeSettingsPanel({
 
       {/* Preview modal: the pack on the Home page and on the sign-in page */}
       {previewMeta ? (
-        <Dialog open onOpenChange={(open) => (open ? undefined : setPreviewPreset(null))}>
+        <Dialog open onOpenChange={() => setPreviewPreset(null)}>
           <DialogContent
             className="max-w-5xl"
             title={t("seasonal.admin.previewModalTitle", {

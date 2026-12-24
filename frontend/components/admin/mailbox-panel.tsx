@@ -153,13 +153,12 @@ export function MailboxPanel({
   }
 
   async function remove() {
-    if (!removeTarget) return;
+    // Only confirmable while a mailbox is waiting to be removed.
+    const { id } = removeTarget!;
     setRemoving(true);
     try {
-      await api.delete(`/api/v1/admin-mail/mailboxes/${removeTarget.id}`);
-      setMailboxes((current) =>
-        current.filter((item) => item.id !== removeTarget.id),
-      );
+      await api.delete(`/api/v1/admin-mail/mailboxes/${id}`);
+      setMailboxes((current) => current.filter((item) => item.id !== id));
       toast.success(t("adminMail.removed"));
       setRemoveTarget(null);
       refreshMailSummary();

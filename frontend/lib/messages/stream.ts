@@ -122,8 +122,9 @@ export function connectMessagesStream(
     }
   }
 
+  // Called only on becoming leader and from `reconnectTimer`; `closeSource`
+  // clears that timer, so there is never an open source at this point.
   function openSource() {
-    if (closed || !isLeader || source) return;
     if (typeof EventSource === "undefined") return;
 
     const url = `${apiBaseUrl()}/api/v1/messages/stream`;

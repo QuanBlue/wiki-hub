@@ -163,8 +163,6 @@ export function SourceCodeEditor({
   }, [onChange]);
 
   useEffect(() => {
-    if (!host.current) return;
-
     const view = new EditorView({
       state: EditorState.create({
         doc: valueRef.current,
@@ -189,7 +187,7 @@ export function SourceCodeEditor({
           }),
         ],
       }),
-      parent: host.current,
+      parent: host.current!,
     });
     editor.current = view;
 
@@ -208,10 +206,9 @@ export function SourceCodeEditor({
   }, [wrapText]);
 
   async function formatHtml() {
-    if (language !== "html" || !editor.current || prettierApplied) return;
     setFormatting(true);
     try {
-      const source = editor.current.state.doc.toString();
+      const source = editor.current!.state.doc.toString();
       const formatted = await prettier.format(source, {
         parser: "html",
         plugins: [htmlPlugin],
@@ -236,11 +233,14 @@ export function SourceCodeEditor({
   }
 
   function unprettierHtml() {
-    const view = editor.current;
-    const previous = beforePrettier.current;
-    if (language !== "html" || !view || previous === null) return;
+    // Only offered once formatHtml has kept the original.
+    const view = editor.current!;
     view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: previous },
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: beforePrettier.current!,
+      },
     });
     beforePrettier.current = null;
     setPrettierApplied(false);

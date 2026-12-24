@@ -304,8 +304,6 @@ class NasSharingService:
     async def _conversation_titles(self, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
         """A conversation's title, or for a direct chat the other person's name."""
         ids = list(ids)
-        if not ids:
-            return {}
         conversations = (
             await self.session.scalars(select(ChatConversation).where(ChatConversation.id.in_(ids)))
         ).all()
@@ -932,6 +930,10 @@ class NasSharingService:
         item = await self.session.get(NasSharedItem, item_id)
         if item is None:
             raise NotFoundError("Shared item not found.")
+        if link_token and not (await self.settings.get()).organization_links_enabled:
+            # A switched-off link opens nothing, but it must not take away what
+            # was shared with this person directly.
+            link_token = None
         permission, grants = await self.access.permission(item, self.user, link_token=link_token)
         if permission is None:
             raise NotFoundError("Shared item not found.")
@@ -980,8 +982,6 @@ class NasSharingService:
         link_token: str | None = None,
     ) -> tuple[NasTarget, NasEntry, bool]:
         usable, permission, _ = await self._readable(item_id, link_token)
-        if link_token and not (await self.settings.get()).organization_links_enabled:
-            raise NotFoundError("Shared item not found.")
         target, entry, inline = await open_for_reading(
             self.session, usable, permission, sub_path, download=download
         )
@@ -1008,8 +1008,6 @@ class NasSharingService:
         files are only accessible when the shared root itself is a folder.
         """
         usable, permission, _ = await self._readable(item_id, link_token)
-        if link_token and not (await self.settings.get()).organization_links_enabled:
-            raise NotFoundError("Shared item not found.")
         target, entry, _inline = await open_for_reading(
             self.session, usable, permission, sub_path, download=False
         )

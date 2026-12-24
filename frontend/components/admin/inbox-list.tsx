@@ -163,20 +163,19 @@ export function InboxList({ openId }: { openId?: string }) {
     item: InboxItem,
     body: { read?: boolean; resolved?: boolean },
   ): Promise<InboxItem | null> {
+    let updated: InboxItem | null = null;
     setBusy(true);
     try {
-      const updated = await api.patch<InboxItem>(
+      updated = await api.patch<InboxItem>(
         `/api/v1/admin-mail/inbox/${item.id}`,
         body,
       );
       applyUpdated(updated);
-      return updated;
     } catch (error) {
       toast.error(apiErrorText(error, "adminInbox.actionError"));
-      return null;
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
+    return updated;
   }
 
   // Opening a request reads it.

@@ -360,10 +360,9 @@ async def _fill_first_revision(
                 PageRevision.page_id == page.id, PageRevision.version == 1
             )
         )
-    ).scalar_one_or_none()
-    if revision is not None:
-        revision.content = content
-        revision.change_summary = f"Imported from {filename}"
+    ).scalar_one()
+    revision.content = content
+    revision.change_summary = f"Imported from {filename}"
 
 
 async def _import_sections(

@@ -59,7 +59,7 @@ export function trimWorksheetPhantomRows(sheetXml: string): string | null {
   let trimmed = sheetXml;
   for (let index = rows.length - 1; index > lastPopulated; index -= 1) {
     const row = rows[index];
-    const start = row.index ?? 0;
+    const start = row.index;
     trimmed = trimmed.slice(0, start) + trimmed.slice(start + row[0].length);
   }
 

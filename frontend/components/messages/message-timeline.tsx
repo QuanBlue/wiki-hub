@@ -171,12 +171,8 @@ function LinkPreviewEmbed({ preview }: { preview: ChatLinkPreview }) {
 
   const imageHref = safeHttpUrl(preview.image_url);
   const faviconHref = safeHttpUrl(preview.favicon_url);
-  let fallbackHost = "";
-  try {
-    fallbackHost = new URL(href).hostname.replace(/^www\./, "");
-  } catch {
-    fallbackHost = "";
-  }
+  // safeHttpUrl has already parsed href, so this cannot throw.
+  const fallbackHost = new URL(href).hostname.replace(/^www\./, "");
   const siteLabel = preview.site_name || fallbackHost;
 
   return (

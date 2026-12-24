@@ -461,9 +461,8 @@ def _indent_plans(source: list[SourceBlock], page: list[PageBlock]) -> list[Inde
     for run in runs:
         items: list[tuple[str, int]] = []
         for block in run:
-            tag = BeautifulSoup(block.html, "html.parser").find(["ul", "ol"])
-            if tag is not None:
-                items.extend((norm(_own_text(li)), depth) for li, depth in _walk_items(tag))
+            [tag] = top_level(BeautifulSoup(block.html, "html.parser"))
+            items.extend((norm(_own_text(li)), depth) for li, depth in _walk_items(tag))
         texts = [text for text, _ in items]
         if not texts:  # pragma: no cover - a list block always has items
             continue
@@ -855,10 +854,9 @@ def _contrast(a: float, b: float) -> float:
 def _background_of(tag: Tag) -> str | None:
     """The background colour a tag sits on: its own, or its nearest ancestor's."""
     for node in (tag, *tag.parents):
-        if isinstance(node, Tag):
-            colour = _style_of(node).get("background-color")
-            if colour:
-                return colour
+        colour = _style_of(node).get("background-color")
+        if colour:
+            return colour
     return None
 
 
@@ -1049,10 +1047,8 @@ def markdown_to_editor_html(markdown: str) -> str:
         if not marker or marker.group(1).casefold() not in _CALLOUTS:
             continue
         kind = _CALLOUTS[marker.group(1).casefold()]
-        for node in first.find_all(string=True):
-            replaced = re.sub(r"^\s*\[!\w+\]\s*", "", str(node), count=1)
-            node.replace_with(replaced)
-            break
+        node = first.find_all(string=True)[0]  # the marker matched, so there is text
+        node.replace_with(re.sub(r"^\s*\[!\w+\]\s*", "", str(node), count=1))
         callout = soup.new_tag(
             "div",
             attrs={

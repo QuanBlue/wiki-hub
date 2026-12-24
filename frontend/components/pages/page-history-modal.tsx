@@ -156,7 +156,6 @@ function attachmentKey(link: Element): string | null {
 }
 
 function attachmentKeys(content: string): Set<string> {
-  if (typeof DOMParser === "undefined") return new Set();
   const parser = new DOMParser();
   const source = parser.parseFromString(
     linkifyPlainTextUrls(normalizeConfluenceCodeMacros(content)),
@@ -213,9 +212,9 @@ export function highlightedRevisionHtml(
     const text = (
       block.tagName === "TR"
         ? Array.from(block.querySelectorAll(":scope > th, :scope > td"))
-            .map((cell) => cell.textContent ?? "")
+            .map((cell) => cell.textContent)
             .join(" ")
-        : (block.textContent ?? "")
+        : block.textContent
     )
       .replace(/\s+/g, " ")
       .trim();
@@ -233,7 +232,7 @@ export function highlightedRevisionHtml(
             .map(
               (segment) =>
                 parser.parseFromString(segment.text, "text/html").body
-                  .textContent ?? "",
+                  .textContent,
             ),
         )
         .map((term) => term.replace(/\s+/g, " ").trim())
@@ -252,7 +251,7 @@ export function highlightedRevisionHtml(
   }
 
   for (const textNode of textNodes) {
-    let remaining = textNode.nodeValue ?? "";
+    let remaining = textNode.data;
     if (!remaining.trim()) continue;
     const fragment = source.createDocumentFragment();
     let changed = false;
@@ -303,14 +302,14 @@ function HighlightedRevisionContent({
   side,
 }: {
   revision: PageRevisionItem;
-  comparisonRevision: PageRevisionItem | undefined;
+  comparisonRevision: PageRevisionItem;
   diff: PageRevisionDiff;
   side: "old" | "new";
 }) {
   return (
     <HighlightedDiffContent
       content={revision.content}
-      comparisonContent={comparisonRevision?.content ?? ""}
+      comparisonContent={comparisonRevision.content}
       diff={diff}
       side={side}
     />
@@ -372,11 +371,12 @@ export function changedBlocks(
   if (Array.isArray(readOnlyEditorExtensions)) {
     read = (html) =>
       (
-        generateJSON(prepare(html), readOnlyEditorExtensions).content as JSONContent[]
+        generateJSON(prepare(html), readOnlyEditorExtensions)
+          .content as (JSONContent & { type: string })[]
       ).map((node) => ({
         key: JSON.stringify(node),
         text: jsonText(node),
-        covered: TEXT_NODE_TYPES.has(node.type ?? ""),
+        covered: TEXT_NODE_TYPES.has(node.type),
       }));
   } else {
     const parser = new DOMParser();
@@ -385,7 +385,7 @@ export function changedBlocks(
         parser.parseFromString(prepare(html), "text/html").body.children,
       ).map((el) => ({
         key: el.outerHTML.replace(/\s+/g, " ").trim(),
-        text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+        text: el.textContent.replace(/\s+/g, " ").trim(),
         covered: TEXT_BLOCK_TAGS.has(el.tagName),
       }));
   }
@@ -458,7 +458,7 @@ export function HighlightedDiffContent({
       );
       setMarked(
         children.flatMap((child, index) =>
-          texts.has((child.textContent ?? "").replace(/\s+/g, " ").trim())
+          texts.has(child.textContent.replace(/\s+/g, " ").trim())
             ? [index]
             : [],
         ),
@@ -525,8 +525,6 @@ export function PageHistoryModal({
     const selectedIndex = revisions.findIndex(
       (r) => r.version === selectedVersion,
     );
-    if (selectedIndex === -1) return null;
-
     if (selectedVersion === 1) return 0;
     if (selectedIndex < revisions.length - 1) {
       return revisions[selectedIndex + 1].version;
@@ -683,19 +681,18 @@ export function PageHistoryModal({
       : null;
 
   // Restore page handler
-  const handleRestore = async () => {
-    if (restoreTargetVersion === null) return;
+  const handleRestore = async (version: number) => {
     setRestoring(true);
     try {
-      await restorePageRevision(spaceKey, slug, restoreTargetVersion);
+      await restorePageRevision(spaceKey, slug, version);
       toast.success(
-        t("history.restoredToast", { version: restoreTargetVersion }),
+        t("history.restoredToast", { version }),
       );
       setShowConfirmRestore(false);
       onOpenChange(false);
       onRestored?.();
     } catch {
-      toast.error(t("history.restoreError", { version: restoreTargetVersion }));
+      toast.error(t("history.restoreError", { version }));
     } finally {
       setRestoring(false);
     }
@@ -880,7 +877,7 @@ export function PageHistoryModal({
                     <span>
                       <strong className="text-foreground font-semibold">
                         {t("history.initialVersionTitle", {
-                          version: toVersion ?? 1,
+                          version: 1,
                         })}
                       </strong>{" "}
                       <span className="text-muted-foreground font-normal">
@@ -967,7 +964,7 @@ export function PageHistoryModal({
                         <h4 className="text-primary text-xs font-semibold tracking-tight">
                           {isV1
                             ? t("history.aiSummaryInitialTitle", {
-                                version: toVersion ?? 1,
+                                version: 1,
                               })
                             : t("history.aiSummaryTitle", {
                                 from: fromVersion ?? "",
@@ -1106,7 +1103,7 @@ export function PageHistoryModal({
                       </span>,
                     ]}
                   />
-                ) : diffData && selectedToRev && selectedFromRev ? (
+                ) : diffData && selectedToRev && selectedFromRev && lineDiff ? (
                   <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
                     {/* Left: previous version */}
                     <div className="border-border bg-surface-sunken flex min-h-0 flex-col overflow-hidden rounded-lg border p-3">
@@ -1119,12 +1116,12 @@ export function PageHistoryModal({
                               <div className="text-danger flex items-center gap-2 text-sm font-semibold">
                                 <CircleMinus className="size-4" />
                                 <span>
-                                  {(lineDiff?.onlyOld ?? diffData.deleted_count) === 1
+                                  {lineDiff.onlyOld === 1
                                     ? t("history.removalsOne", {
-                                        count: (lineDiff?.onlyOld ?? diffData.deleted_count),
+                                        count: lineDiff.onlyOld,
                                       })
                                     : t("history.removalsMany", {
-                                        count: (lineDiff?.onlyOld ?? diffData.deleted_count),
+                                        count: lineDiff.onlyOld,
                                       })}
                                 </span>
                               </div>
@@ -1175,12 +1172,12 @@ export function PageHistoryModal({
                           <div className="text-success flex items-center gap-2 text-sm font-semibold">
                             <CirclePlus className="size-4" />
                             <span>
-                              {(lineDiff?.onlyNew ?? diffData.added_count) === 1
+                              {lineDiff.onlyNew === 1
                                 ? t("history.additionsOne", {
-                                    count: (lineDiff?.onlyNew ?? diffData.added_count),
+                                    count: lineDiff.onlyNew,
                                   })
                                 : t("history.additionsMany", {
-                                    count: (lineDiff?.onlyNew ?? diffData.added_count),
+                                    count: lineDiff.onlyNew,
                                   })}
                             </span>
                           </div>
@@ -1227,7 +1224,7 @@ export function PageHistoryModal({
           </div>
 
           {/* Confirmation Dialog for Restoration */}
-          {showConfirmRestore ? (
+          {showConfirmRestore && restoreTargetVersion !== null ? (
             <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4">
               <div className="border-border bg-surface w-full max-w-md space-y-4 rounded-xl border p-6 shadow-2xl">
                 <div className="flex items-center gap-3">
@@ -1237,12 +1234,12 @@ export function PageHistoryModal({
                   <div>
                     <h3 className="text-foreground text-base font-bold">
                       {t("history.restoreTitle", {
-                        version: restoreTargetVersion ?? 0,
+                        version: restoreTargetVersion,
                       })}
                     </h3>
                     <p className="text-muted-foreground mt-0.5 text-xs">
                       {t("history.restoreDescription", {
-                        version: restoreTargetVersion ?? 0,
+                        version: restoreTargetVersion,
                       })}
                     </p>
                   </div>
@@ -1261,7 +1258,7 @@ export function PageHistoryModal({
                     variant="primary"
                     size="sm"
                     disabled={restoring}
-                    onClick={handleRestore}
+                    onClick={() => void handleRestore(restoreTargetVersion)}
                   >
                     {restoring ? (
                       <Loader2 className="size-3.5 animate-spin" />

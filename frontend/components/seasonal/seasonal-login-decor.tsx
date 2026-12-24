@@ -156,7 +156,7 @@ export function SeasonalLoginWatermark({
   const preset = useShownPreset(override);
   if (!preset) return null;
   const meta = getSeasonalPresetMeta(preset);
-  const stroke = RAIL[preset]?.pattern ?? "var(--primary)";
+  const stroke = RAIL[preset].pattern;
 
   return (
     <div

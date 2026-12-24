@@ -111,8 +111,7 @@ export function RichTextToolbar({
   const [toolbarMeasureVersion, setToolbarMeasureVersion] = useState(0);
 
   useLayoutEffect(() => {
-    const toolbar = toolbarActionsRef.current;
-    if (!toolbar) return;
+    const toolbar = toolbarActionsRef.current!;
     if (
       toolbar.scrollWidth > toolbar.clientWidth + 1 &&
       visibleOverflowActionCount > 0
@@ -122,8 +121,7 @@ export function RichTextToolbar({
   }, [toolbarMeasureVersion, visibleOverflowActionCount]);
 
   useLayoutEffect(() => {
-    const toolbar = toolbarActionsRef.current;
-    if (!toolbar || typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return;
 
     const observer = new ResizeObserver(() => {
       // Recalculate from the full action set. Layout effects run before paint,
@@ -131,7 +129,7 @@ export function RichTextToolbar({
       setVisibleOverflowActionCount(11);
       setToolbarMeasureVersion((version) => version + 1);
     });
-    observer.observe(toolbar);
+    observer.observe(toolbarActionsRef.current!);
     return () => observer.disconnect();
   }, []);
 
@@ -513,18 +511,14 @@ export function RichTextToolbar({
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    let dom: HTMLElement | null = null;
-    try {
-      dom = editor.view.dom;
-    } catch {
-      return;
-    }
+    // An unmounted editor also reports itself destroyed, so the view exists.
+    const dom = editor.view.dom;
     const handleDroppedFiles = (event: Event) => {
       void insertFiles((event as CustomEvent<File[]>).detail);
     };
     dom.addEventListener("wikihub:editor-files", handleDroppedFiles);
     return () =>
-      dom?.removeEventListener("wikihub:editor-files", handleDroppedFiles);
+      dom.removeEventListener("wikihub:editor-files", handleDroppedFiles);
   });
 
   return (

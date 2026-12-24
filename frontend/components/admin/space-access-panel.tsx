@@ -203,7 +203,6 @@ export function SpaceAccessPanel({ space, groups, users, initialAssignments }: {
   }
 
   function addGroupToDraft() {
-    if (!groupId) return;
     setGroupDraftPermission(groupId, "view", true);
     setGroupId("");
   }
@@ -303,7 +302,6 @@ export function SpaceAccessPanel({ space, groups, users, initialAssignments }: {
   }
 
   function addUserToDraft() {
-    if (!userId) return;
     setUserDraftPermission(userId, "view", true);
     setUserId("");
   }
@@ -498,7 +496,7 @@ export function SpaceAccessPanel({ space, groups, users, initialAssignments }: {
               items={users.map((user) => ({
                 value: user.id,
                 label: `${user.full_name || user.username} (@${user.username})`,
-                searchText: `${user.full_name ?? ""} ${user.username}`,
+                searchText: `${user.full_name} ${user.username}`,
               }))}
             />
             <Button onClick={addUserToDraft} disabled={!userId}><Plus /> Add user</Button>

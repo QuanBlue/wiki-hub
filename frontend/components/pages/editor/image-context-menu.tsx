@@ -30,8 +30,8 @@ function deriveImageFileName(src: string, alt: string, mimeType?: string): strin
   let base = alt.trim();
   if (!base) {
     try {
-      const url = new URL(src, typeof window !== "undefined" ? window.location.origin : "http://localhost");
-      const lastSegment = decodeURIComponent(url.pathname.split("/").pop() || "");
+      const url = new URL(src, window.location.origin);
+      const lastSegment = decodeURIComponent(url.pathname.split("/").pop()!);
       if (lastSegment && !/^[a-f0-9-]{36}$/i.test(lastSegment)) {
         base = lastSegment;
       }
