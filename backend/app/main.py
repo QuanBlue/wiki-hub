@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.errors import register_exception_handlers
 from app.api.health import router as health_router
 from app.api.v1.router import api_router
+from app.core.client_ip import TrustedProxyMiddleware
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
@@ -102,6 +103,8 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
+    if settings.trusted_proxies:
+        app.add_middleware(TrustedProxyMiddleware, proxies=settings.trusted_proxies)
 
     register_exception_handlers(app)
 

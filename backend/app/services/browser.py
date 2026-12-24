@@ -107,7 +107,7 @@ def set_browser(browser: Browser | None) -> None:
 
 
 @asynccontextmanager
-async def render_page() -> AsyncIterator[Page]:
+async def render_page(*, java_script_enabled: bool = True) -> AsyncIterator[Page]:
     """Yield a fresh, isolated ``Page`` for exactly one export.
 
     Bounded by a semaphore so a burst of exports cannot pile up unbounded
@@ -122,6 +122,7 @@ async def render_page() -> AsyncIterator[Page]:
             viewport={"width": 1280, "height": 900},
             device_scale_factor=1,
             color_scheme="light",
+            java_script_enabled=java_script_enabled,
         )
         try:
             page = await context.new_page()

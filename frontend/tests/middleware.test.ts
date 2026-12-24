@@ -51,4 +51,20 @@ describe("session middleware", () => {
     const response = middleware(request);
     expect(response.headers.get("location")).toContain("/login");
   });
+
+  it("serves each page with a policy that only runs scripts carrying a fresh nonce", () => {
+    const nonceOf = (response: ReturnType<typeof middleware>) => {
+      const policy = response.headers.get("content-security-policy") ?? "";
+      const scripts = policy.split("; ").find((part) => part.startsWith("script-src"));
+      expect(scripts).not.toContain("'unsafe-inline'");
+      expect(scripts).not.toContain("'unsafe-eval'");
+      // Next.js reads the nonce from the request it renders.
+      expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+      return /'nonce-([^']+)'/.exec(scripts ?? "")?.[1];
+    };
+    const first = nonceOf(middleware(new NextRequest("http://localhost/login")));
+    const second = nonceOf(middleware(new NextRequest("http://localhost/login")));
+    expect(first).toBeTruthy();
+    expect(second).not.toBe(first);
+  });
 });

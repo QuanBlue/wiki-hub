@@ -166,6 +166,9 @@ async def test_non_system_admin_cannot_update_another_users_welcome_effect() -> 
     with patch(
         "app.modules.permissions.service.PermissionService.is_system_admin",
         new=AsyncMock(return_value=False),
+    ), patch(
+        "app.modules.permissions.service.PermissionService.global_permissions",
+        new=AsyncMock(return_value=[]),
     ):
         with pytest.raises(PermissionDeniedError):
             await svc.update_user(member.id, UserUpdate(welcome_effect="hacker"))

@@ -12,7 +12,7 @@ type PdfPage = {
   getViewport: (options: { scale: number; rotation: number }) => PdfViewport;
   render: (options: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }) => PdfRenderTask;
 };
-type PdfDocument = { numPages: number; getPage: (pageNumber: number) => Promise<PdfPage>; destroy?: () => Promise<void> | void };
+type PdfDocument = { numPages: number; getPage: (pageNumber: number) => Promise<PdfPage> };
 
 function PdfPageCanvas({ document: pdfDocument, pageNumber, scale, rotation }: { document: PdfDocument; pageNumber: number; scale: number; rotation: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -68,7 +68,7 @@ export function PdfAttachmentPreview({ contentUrl, filename, expanded, onExpande
 
   useEffect(() => {
     let cancelled = false;
-    let loadedPdf: PdfDocument | null = null;
+    let loadingTask: { destroy: () => Promise<void> } | null = null;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -78,14 +78,18 @@ export function PdfAttachmentPreview({ contentUrl, filename, expanded, onExpande
         const [{ GlobalWorkerOptions, getDocument }, response] = await Promise.all([import("pdfjs-dist"), fetch(contentUrl, { signal: controller.signal })]);
         if (!response.ok) throw new Error("Could not load this PDF file.");
         GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
-        loadedPdf = (await getDocument({ data: await response.arrayBuffer() }).promise) as unknown as PdfDocument;
-        if (cancelled) { await loadedPdf.destroy?.(); return; }
+        const data = await response.arrayBuffer();
+        if (cancelled) return;
+        const task = getDocument({ data });
+        loadingTask = task;
+        const loadedPdf = (await task.promise) as unknown as PdfDocument;
+        if (cancelled) return;
         setPdf(loadedPdf);
       } catch (loadError) {
         if (!cancelled && !controller.signal.aborted) setError(loadError instanceof Error ? loadError.message : "Could not load this PDF file.");
       } finally { if (!cancelled) setLoading(false); }
     })();
-    return () => { cancelled = true; controller.abort(); void loadedPdf?.destroy?.(); };
+    return () => { cancelled = true; controller.abort(); void loadingTask?.destroy(); };
   }, [contentUrl]);
 
   useLayoutEffect(() => {

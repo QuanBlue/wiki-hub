@@ -124,6 +124,15 @@ def guards():
         patch.object(routes, "PermissionService", return_value=permissions),
         patch.object(routes, "UserRepository", return_value=users),
         patch.object(routes, "SpaceService", return_value=spaces),
+        patch.object(
+            routes,
+            "AuthService",
+            return_value=SimpleNamespace(
+                assert_mutable=lambda _target: None,
+                assert_peer_admin_editable=AsyncMock(),
+            ),
+        ),
+        patch.object(routes.rate_limit, "enforce", AsyncMock()),
     ):
         yield SimpleNamespace(permissions=permissions, users=users, target=target, space=space)
 

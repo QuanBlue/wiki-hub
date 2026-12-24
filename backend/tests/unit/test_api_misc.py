@@ -29,6 +29,7 @@ def _user() -> SimpleNamespace:
         id=uuid.uuid4(),
         username="admin",
         email="admin@example.com",
+        password_hash="hash",
         full_name="Admin",
         avatar_url=None,
         bio="",
@@ -83,7 +84,18 @@ async def test_auth_route_wrappers(monkeypatch: pytest.MonkeyPatch) -> None:
         client,
     )
     assert result.access_token == "token"
-    await auth.logout(response)
+    revoke = AsyncMock()
+    monkeypatch.setattr(auth.SessionService, "revoke", revoke)
+    await auth.logout(request, response, session)
+    revoke.assert_not_awaited()  # no token, nothing to revoke
+    signed_in = Request({**request.scope, "headers": [(b"authorization", b"Bearer token")]})
+    monkeypatch.setattr(
+        auth,
+        "decode_token_identity",
+        lambda _token: SimpleNamespace(jti="session-id", subject=user.id),
+    )
+    await auth.logout(signed_in, response, session)
+    revoke.assert_awaited_once_with(user_id=user.id, token_jti="session-id")
     await auth.renew(response, user, None, session, request, client)
     me = await auth.me(user, None, session)
     assert me.id == user.id
@@ -282,6 +294,9 @@ async def test_group_user_audit_and_meta_wrappers(monkeypatch: pytest.MonkeyPatc
     assert (await users.update_own_profile(SimpleNamespace(), user, user_service)).id == user.id
     assert (
         await users.change_own_password(
-            SimpleNamespace(current_password="x", new_password="password"), user, user_service
+            SimpleNamespace(current_password="x", new_password="password"),
+            Response(),
+            user,
+            user_service,
         )
     ).id == user.id

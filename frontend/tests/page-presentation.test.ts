@@ -22,6 +22,23 @@ describe("canPresentPath", () => {
 });
 
 describe("buildSlidesFromPage", () => {
+  it("drops script from page content but keeps the formatting", () => {
+    const slides = buildSlidesFromPage({
+      title: "Plan",
+      content:
+        '<h2>Agenda</h2><p>The quarterly <strong>plan</strong> covers every team and each of their goals. <a href="javascript:alert(1)">link</a>' +
+        '<img src="x" onerror="alert(1)"><video><source onerror="alert(1)" src="x"></video></p>' +
+        '<ul><li onclick="alert(1)">First<script>alert(1)</script></li></ul>',
+      contentFormat: "html",
+      spaceName: "Engineering",
+      spaceKey: "ENG",
+      granularity: "standard",
+    });
+    const markup = JSON.stringify(slides);
+    expect(markup).toContain("<strong>plan</strong>");
+    expect(markup).not.toMatch(/onerror|onclick|javascript:|<script/i);
+  });
+
   it("creates a cover slide with lead paragraph subtitle and splits by H1/H2 in standard mode", () => {
     const html = `
       <p>Executive summary of our distributed backend architecture.</p>

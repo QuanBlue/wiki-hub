@@ -5,9 +5,10 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 
 from app.api.deps import CurrentUser, DbSession, Impersonator
+from app.core import rate_limit
 from app.modules.shares.service import PublicShareService, ShareService
 from app.schemas.comment import MentionCandidate
 from app.schemas.share import (
@@ -126,6 +127,11 @@ def get_public_share_service(session: DbSession) -> PublicShareService:
 PublicShareServiceDep = Annotated[PublicShareService, Depends(get_public_share_service)]
 
 
+async def _limit_password_attempts(request: Request, token: str) -> None:
+    client = request.client.host if request.client else "unknown"
+    await rate_limit.enforce(f"share-password:{client}:{token}", "10/minute")
+
+
 @public_shares_router.get(
     "/{token}",
     response_model=PublicShareView,
@@ -133,9 +139,12 @@ PublicShareServiceDep = Annotated[PublicShareService, Depends(get_public_share_s
 )
 async def get_public_share(
     token: str,
+    request: Request,
     service: PublicShareServiceDep,
     x_share_password: Annotated[str | None, Header(alias="X-Share-Password")] = None,
 ) -> PublicShareView:
+    if x_share_password:
+        await _limit_password_attempts(request, token)
     return await service.get_share(token, password=x_share_password)
 
 
@@ -147,7 +156,9 @@ async def get_public_share(
 async def verify_public_share(
     token: str,
     payload: PublicShareVerifyRequest,
+    request: Request,
     service: PublicShareServiceDep,
 ) -> PublicShareView:
+    await _limit_password_attempts(request, token)
     return await service.get_share(token, password=payload.password)
 

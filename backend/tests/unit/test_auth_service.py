@@ -118,7 +118,11 @@ async def test_authentication_and_user_lookup_paths(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.mark.asyncio
-async def test_impersonation_guards_and_success() -> None:
+async def test_impersonation_guards_and_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    is_admin = AsyncMock(return_value=False)
+    monkeypatch.setattr(
+        "app.modules.permissions.service.PermissionService.is_system_admin", is_admin
+    )
     actor = user(is_superuser=True)
     target = user(username="bob")
     svc = service(actor=actor)
@@ -127,6 +131,16 @@ async def test_impersonation_guards_and_success() -> None:
         await service(actor=actor, impersonator=user()).begin_impersonation(target.id)
     assert await svc.begin_impersonation(target.id) is target
     svc.audit.record.assert_awaited_once()
+
+    # Another administrator is off limits, except to the built-in one.
+    is_admin.return_value = True
+    with pytest.raises(PermissionDeniedError) as peer:
+        await svc.begin_impersonation(target.id)
+    assert peer.value.code == "peer_admin_protected"
+    root = service(actor=user(is_superuser=True, is_protected=True))
+    root.users.get = AsyncMock(return_value=target)
+    assert await root.begin_impersonation(target.id) is target
+    is_admin.return_value = False
 
     for bad in [None, user(id=actor.id), user(is_protected=True), user(is_active=False)]:
         guarded = service(actor=actor)
@@ -212,10 +226,17 @@ async def test_create_update_profile_and_password_operations(
     svc.users.get_by_email = AsyncMock(return_value=user(id=uuid.uuid4()))
     with pytest.raises(ConflictError, match="E-mail"):
         await svc.update_own_profile(target.id, SelfProfileUpdate(email="taken@example.com"))
-    await svc.change_password(target.id, "old", "new")
+    revoke = AsyncMock()
+    monkeypatch.setattr(auth_module.SessionService, "revoke_for_credential_change", revoke)
+    await svc.change_password(target.id, "old", "new", current_jti="mine")
     assert target.password_hash == "hashed:new"
-    await svc.reset_password(target.id, "reset")
+    revoke.assert_awaited_once_with(user_id=target.id, keep_jti="mine")
+    revoke.reset_mock()
+    # Their own account, so the session they are using stays (see
+    # tests/integration/test_security_hardening.py for somebody else's).
+    await svc.reset_password(target.id, "reset", current_jti="mine")
     assert target.password_hash == "hashed:reset"
+    revoke.assert_awaited_once_with(user_id=target.id, keep_jti="mine")
 
 
 @pytest.mark.asyncio
@@ -291,10 +312,13 @@ async def test_bootstrap_admin_rotates_password_when_it_no_longer_matches(
     )
     svc = service()
     svc.users.get_protected = AsyncMock(return_value=existing)
+    revoke = AsyncMock()
+    monkeypatch.setattr(auth_module.SessionService, "revoke_for_credential_change", revoke)
 
     admin, created, rotated, changed = await svc.ensure_bootstrap_admin(
         "admin", "new-password", "a@b.com", "Admin"
     )
+    revoke.assert_awaited_once_with(user_id=existing.id)
 
     assert admin is existing
     assert created is False
@@ -506,7 +530,12 @@ async def test_update_user_permission_and_admin_email_guards(
     # Combining receive_admin_emails with another field must still require system_admin.
     monkeypatch.setattr(
         "app.modules.permissions.service.PermissionService",
-        Mock(return_value=Mock(is_system_admin=AsyncMock(return_value=False))),
+        Mock(
+            return_value=Mock(
+                is_system_admin=AsyncMock(return_value=False),
+                global_permissions=AsyncMock(return_value=[]),
+            )
+        ),
     )
     with pytest.raises(PermissionDeniedError) as exc_mail:
         await svc.update_user(

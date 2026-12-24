@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+- With `WIKIHUB_ENV=production`, the backend no longer starts while `WIKIHUB_S3_SECRET_ACCESS_KEY` or (with ONLYOFFICE on) `WIKIHUB_ONLYOFFICE_JWT_SECRET` is still a value published in this repository. `docker-compose.release.yml` also requires `WIKIHUB_ONLYOFFICE_JWT_SECRET` to be set.
+- PostgreSQL, Redis and the MinIO console are now published on `127.0.0.1` only. To reach them from another machine, use an SSH tunnel.
+- Pages now send a Content-Security-Policy. A reverse proxy or tool that injects its own inline scripts into WikiHub pages will find them blocked.
+
+### Security
+- **Sessions End with the Password**: Changing a password signs out every other session of the account, and an administrator's reset signs out all of them, including "Switch account" sessions it had opened. Signing out now also invalidates the token, and a "Switch account" session ends as soon as the administrator behind it is demoted or deactivated.
+- **Privilege Escalation**: `manage_groups` or owning a group no longer lets someone join, take over or disable a group that grants permissions they do not hold. `manage_users` no longer allows resetting or editing an account with more power than one's own. Only the built-in administrator can switch to another administrator's account.
+- **Script in Page Content**: Presentation mode, also on public links, sanitizes page content before showing it, and Mermaid diagrams no longer accept `javascript:` links.
+- **Restricted Pages**: Deleting or purging a restricted page no longer opens its child pages to the space, moving a page to another space requires edit access to everything under it, exported child-page lists leave out pages the reader cannot open, and turning off inheritance no longer adds the parent's readers to a page with its own list.
+- **Server-Side Requests**: Video track detection no longer lets an uploaded playlist make the server fetch other addresses, and slide PDF export runs no script from the submitted deck.
+- **Sign-In Limits**: Limits and audit logs use each visitor's own address behind the frontend proxy (`WIKIHUB_TRUSTED_PROXIES`), so one visitor can no longer use up everyone's attempts. Public link passwords, password changes and turning off 2FA are limited too, and a 2FA code works once.
+- **Account Lockout by Strangers**: Someone typing wrong passwords for an account can no longer lock its owner out of a browser that has signed in to it before, because that browser gets its own allowance. Each browser is remembered at its first sign-in after this upgrade. Also, one address can no longer use up an account's attempts alone, and IPv6 visitors are counted by network.
+- **Content-Security-Policy**: Every page now only runs scripts carrying a one-time code, so a script that slips into page content is refused by the browser.
+- **Document Previews**: Updated PDF.js to 6.5, which fixes a flaw that let a malicious PDF run JavaScript, and the zip library behind spreadsheet previews. `npm audit` reports nothing for production packages.
+- **Other**: The sign-in page no longer redirects to other sites through `/\host`; notice emails only carry links to a known WikiHub address; comparing very large versions no longer blocks the server; a public link can be changed only by its creator or a page editor; page presence stops when access is lost; audit CSV cells cannot run as formulas; the unused image optimizer is off; Helm sets secure cookies when TLS is on. Updated Next.js, Tiptap, DOMPurify, ProseMirror, mammoth and sharp, and removed the unused zod.
+
 ## [0.3.18] - 2026-12-23
 
 ### Fixed

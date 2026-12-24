@@ -13,12 +13,14 @@ and self-heals as new page features are added.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import quote
 
@@ -101,6 +103,13 @@ class ExportService:
         # without a real browser - the same seam ObjectStorage's set_storage()
         # gives S3.
         self._page_renderer = page_renderer
+        # A slide deck is HTML the browser sent, not one of our own pages, so
+        # nothing in it may run.
+        self._slides_renderer = (
+            partial(render_page, java_script_enabled=False)
+            if page_renderer is render_page
+            else page_renderer
+        )
 
     async def export(
         self,
@@ -170,6 +179,7 @@ class ExportService:
             prepare_kwargs: dict[str, Any] = {
                 "storage": get_storage(),
                 "session": session,
+                "viewer": user,
                 "native_word_toc": True,
             }
             if diagram_images:
@@ -213,7 +223,10 @@ class ExportService:
         from playwright.async_api import Error as PlaywrightError
 
         try:
-            async with self._page_renderer() as browser_page:
+            async with (
+                asyncio.timeout(settings.export_render_timeout_seconds),
+                self._slides_renderer() as browser_page,
+            ):
                 async def _filter_route(route: Any) -> None:
                     req_url = str(route.request.url)
                     if req_url.startswith(allowed_prefixes):
@@ -241,7 +254,7 @@ class ExportService:
                     prefer_css_page_size=True,
                     margin={"top": "0px", "right": "0px", "bottom": "0px", "left": "0px"},
                 )
-        except PlaywrightError as exc:
+        except (PlaywrightError, TimeoutError) as exc:
             logger.error("slides_pdf_export_error", error=str(exc))
             raise ServiceUnavailableError(
                 "Rendering slides to PDF failed. Please try again."

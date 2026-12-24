@@ -24,6 +24,10 @@ config:
   publicUrl: ""
   # Comma-separated list or JSON array of allowed CORS origins.
   corsOrigins: "http://localhost:3000"
+  # Proxies whose X-Forwarded-For is believed (comma-separated addresses, CIDR
+  # ranges or host names) - usually the cluster's pod range, e.g. "10.42.0.0/16".
+  # Empty: every visitor counts as one address for sign-in limits and audit logs.
+  trustedProxies: ""
   logLevel: INFO
   logFormat: json
   # Extra environment variables passed to backend, worker, and migrate jobs.

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import (
     ACCESS_COOKIE_NAME,
+    DEVICE_COOKIE_NAME,
     ActingAuthServiceDep,
     AuthServiceDep,
     ClientInfoDep,
@@ -15,8 +16,10 @@ from app.api.deps import (
     DbSession,
     Impersonator,
     OptionalUser,
+    _extract_token,
 )
 from app.core import rate_limit
+from app.core.client_ip import rate_limit_address
 from app.core.config import settings
 from app.core.exceptions import AuthenticationError
 from app.core.security import (
@@ -24,8 +27,10 @@ from app.core.security import (
     TOKEN_TYPE_2FA_SETUP,
     create_2fa_token,
     create_access_token,
+    create_device_token,
     decode_2fa_token,
     decode_token_identity,
+    known_device_id,
 )
 from app.models.user import User
 from app.modules.admin_mail.service import AdminMailService, is_deliverable_address
@@ -61,6 +66,52 @@ _TWO_FACTOR_CHALLENGE_TTL_SECONDS = 600
 _TWO_FACTOR_SETUP_TTL_SECONDS = 600
 
 
+#: How long a browser keeps its own sign-in allowance after a successful sign-in.
+_DEVICE_COOKIE_TTL_SECONDS = 180 * 86400
+#: Attempts on one account from browsers that never signed in to it, as a multiple
+#: of the per-address limit: one address alone can never use them all up.
+_UNKNOWN_DEVICE_LIMIT_FACTOR = 3
+
+
+async def _limit_sign_in(request: Request, username: str, service: AuthService) -> None:
+    """Throttle password guessing without letting guesses lock the owner out.
+
+    A browser that already signed in to this account has an allowance of its own.
+    Everyone else is counted per address and, across all addresses, per account.
+    """
+    device_token = request.cookies.get(DEVICE_COOKIE_NAME)
+    if device_token:
+        user = await service.users.get_by_identifier(username)
+        device_id = (
+            known_device_id(device_token, str(user.id), user.password_hash) if user else None
+        )
+        if device_id:
+            await rate_limit.enforce(f"login:device:{device_id}", settings.login_rate_limit)
+            return
+
+    client_ip = rate_limit_address(request.client.host) if request.client else "unknown"
+    await rate_limit.enforce(f"login:ip:{client_ip}", settings.login_rate_limit)
+    await rate_limit.enforce(
+        f"login:user:{username.strip().lower()}",
+        settings.login_rate_limit,
+        factor=_UNKNOWN_DEVICE_LIMIT_FACTOR,
+    )
+
+
+def set_device_cookie(response: Response, user: User) -> None:
+    response.set_cookie(
+        key=DEVICE_COOKIE_NAME,
+        value=create_device_token(
+            str(user.id), user.password_hash, expires_in=_DEVICE_COOKIE_TTL_SECONDS
+        ),
+        max_age=_DEVICE_COOKIE_TTL_SECONDS,
+        httponly=True,
+        secure=settings.secure_cookies,
+        samesite="lax",
+        path="/api/v1/",
+    )
+
+
 def _set_access_cookie(response: Response, token: str, max_age: int) -> None:
     response.set_cookie(
         key=ACCESS_COOKIE_NAME,
@@ -90,6 +141,7 @@ async def _issue_login_session(
         client=client,
     )
     _set_access_cookie(response, token, max_age=ttl_seconds)
+    set_device_cookie(response, user)
 
     # `UserRead.model_validate(user)` alone leaves `global_permissions` at its
     # empty default - the ORM `User` has no such attribute, only
@@ -129,14 +181,7 @@ async def login(
     session: DbSession,
     client: ClientInfoDep,
 ) -> LoginResponse:
-    # Throttle per client address *and* per submitted identifier, so one
-    # attacker cannot spray many accounts from one host, nor many hosts at one
-    # account.
-    client_ip = request.client.host if request.client else "unknown"
-    await rate_limit.enforce(f"login:ip:{client_ip}", settings.login_rate_limit)
-    await rate_limit.enforce(
-        f"login:user:{payload.username.strip().lower()}", settings.login_rate_limit
-    )
+    await _limit_sign_in(request, payload.username, service)
 
     user = await service.authenticate(
         payload.username, payload.password, accept_privacy=payload.accept_privacy
@@ -187,8 +232,19 @@ async def login(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Clear the session cookie",
 )
-async def logout(response: Response) -> None:
+async def logout(request: Request, response: Response, session: DbSession) -> None:
     # Unconditional: logging out must succeed even with an expired token.
+    token = _extract_token(request)
+    if token:
+        try:
+            identity = decode_token_identity(token)
+            # Clearing the cookie only makes this browser forget the token; a copy
+            # of it has to stop working too.
+            await SessionService(session).revoke(
+                user_id=identity.subject, token_jti=identity.jti
+            )
+        except AuthenticationError:
+            pass
     response.delete_cookie(
         key=ACCESS_COOKIE_NAME,
         path="/",
@@ -236,6 +292,7 @@ async def renew(
         token_jti=decode_token_identity(token).jti,
         expires_at=expires_at,
         client=client,
+        impersonator_id=impersonator.id if impersonator else None,
     )
     _set_access_cookie(response, token, max_age=ttl_seconds)
 
@@ -559,6 +616,7 @@ async def disable_2fa(
     session: DbSession,
     service: ActingAuthServiceDep,
 ) -> TwoFactorStatusRead:
+    await rate_limit.enforce(f"2fa:disable:user:{user.id}", settings.login_rate_limit)
     effective_settings = await SiteSettingsService(session).get_effective()
     is_admin = await PermissionService(session).is_system_admin(user)
     enforced = is_2fa_enforced_for(
@@ -588,6 +646,7 @@ async def regenerate_2fa_recovery_codes(
     user: CurrentUser,
     service: ActingAuthServiceDep,
 ) -> TwoFactorRecoveryCodesResponse:
+    await rate_limit.enforce(f"2fa:regenerate:user:{user.id}", settings.login_rate_limit)
     recovery_codes = await service.regenerate_recovery_codes(
         user, password=payload.password, code=payload.code
     )

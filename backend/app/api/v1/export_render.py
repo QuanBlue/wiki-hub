@@ -84,7 +84,7 @@ async def export_bundle(
     await page_service.require_page_view(page, user)
     await space_service.permissions.require(space, user, Permission.export)
 
-    content = await prepare_export_html(page, storage=get_storage(), session=session)
+    content = await prepare_export_html(page, storage=get_storage(), session=session, viewer=user)
     site = await SiteSettingsService(session).get_effective()
 
     response.headers["Cache-Control"] = "no-store"

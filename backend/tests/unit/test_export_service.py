@@ -155,8 +155,13 @@ async def test_docx_export_probes_the_theme_and_converts_the_semantic_html() -> 
     )
 
     prepared.assert_awaited_once_with(
-        page, storage=fake_storage, session=session, native_word_toc=True
+        page,
+        storage=fake_storage,
+        session=session,
+        viewer=prepared.await_args.kwargs["viewer"],
+        native_word_toc=True,
     )
+    assert prepared.await_args.kwargs["viewer"] is not None
     converted.assert_awaited_once_with(
         "<p>real semantic html</p>", {"code_fg": "#fff"}, title=page.title, font_id="roboto"
     )

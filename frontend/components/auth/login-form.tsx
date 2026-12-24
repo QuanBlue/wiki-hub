@@ -101,8 +101,16 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
    */
   function safeNextPath(): string {
     const next = searchParams.get("next");
-    if (!next || !next.startsWith("/") || next.startsWith("//")) return "/";
-    return next;
+    if (!next || !next.startsWith("/")) return "/";
+    // Resolved the way the browser will: it reads "/\\host" and "/<tab>/host" as
+    // another site too, which a check on the text alone misses.
+    try {
+      const url = new URL(next, window.location.origin);
+      if (url.origin !== window.location.origin) return "/";
+      return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+      return "/";
+    }
   }
 
   function completeSignIn() {

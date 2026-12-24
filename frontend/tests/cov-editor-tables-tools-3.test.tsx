@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { EditorContent } from "@tiptap/react";
 import userEvent from "@testing-library/user-event";
 import { Editor } from "@tiptap/core";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -875,6 +876,7 @@ describe("floating-menus complete coverage", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValueOnce({
       pos: cells[0]! + 2,
       inside: cells[0]!,
+      affinity: 1,
     });
     // Target is a Text node inside <th> -> covers targetElement text-node branch (lines 510-511)
     const thText = th.querySelector("span")!.firstChild!;
@@ -943,6 +945,7 @@ describe("floating-menus complete coverage", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValueOnce({
       pos: c2Start + 1,
       inside: cells[1]!,
+      affinity: 1,
     });
     tds[0]!.dispatchEvent(
       new MouseEvent("contextmenu", {
@@ -1336,7 +1339,16 @@ describe("floating-menus complete coverage", () => {
       `<p><a href="https://example.org" title="Ex" target="_blank">Link</a> plain <a href="bare.org" target="_self">Bare</a> <a href="/att" data-attachment="f.pdf">Att</a></p>`,
     );
     const onEditLink = vi.fn();
-    render(<LinkFloatingToolbar editor={editor} onEditLink={onEditLink} />);
+    render(
+      <>
+        <EditorContent editor={editor} />
+        <LinkFloatingToolbar editor={editor} onEditLink={onEditLink} />
+      </>,
+    );
+    // The attachment is a React node view, drawn once EditorContent is mounted.
+    await waitFor(() =>
+      expect(editor.view.dom.querySelectorAll("a")).toHaveLength(3),
+    );
 
     const links = Array.from(editor.view.dom.querySelectorAll("a"));
     const link = links[0]!;

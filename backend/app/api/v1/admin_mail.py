@@ -22,6 +22,7 @@ from app.models.permission import GlobalPermission, Permission
 from app.models.user import User
 from app.modules.admin_mail.actions import RequestActionService
 from app.modules.admin_mail.service import AdminMailService
+from app.modules.auth.service import AuthService
 from app.modules.permissions.service import PermissionService
 from app.modules.spaces.service import SpaceService
 from app.repositories.admin_mail import InboxStatus, MailLogStatusFilter
@@ -217,6 +218,19 @@ async def _account_email_target(session: DbSession, user_id: uuid.UUID) -> User:
     return target
 
 
+async def _assert_may_notify(session: DbSession, user: User, target: User) -> None:
+    """The same accounts `user` could not create or reset, they cannot email about."""
+    accounts = AuthService(session, actor=user)
+    if target.id != user.id:
+        accounts.assert_mutable(target)
+    await accounts.assert_peer_admin_editable(target)
+
+
+async def _limit_notices(user: User) -> None:
+    """These send mail in an administrator's name, so one account cannot flood people."""
+    await rate_limit.enforce(f"account-notice:user:{user.id}", "60/hour")
+
+
 @router.post(
     "/notify-account-created",
     response_model=AccountEmailResult,
@@ -233,7 +247,9 @@ async def notify_account_created(
     one, so creating the account never fails just because the mail could not
     be sent."""
     await PermissionService(session).require_global(user, GlobalPermission.manage_users)
+    await _limit_notices(user)
     target = await _account_email_target(session, payload.user_id)
+    await _assert_may_notify(session, user, target)
     return await service.send_account_email(
         user,
         to_user=target,
@@ -257,7 +273,9 @@ async def notify_password_reset(
     """Called right after `POST /users/{id}/password-reset` succeeds, on the
     same "separate request" basis as account creation above."""
     await PermissionService(session).require_global(user, GlobalPermission.manage_users)
+    await _limit_notices(user)
     target = await _account_email_target(session, payload.user_id)
+    await _assert_may_notify(session, user, target)
     return await service.send_account_email(
         user,
         to_user=target,
@@ -281,6 +299,7 @@ async def notify_admin_granted(
     """Called right after `PATCH /users/{id}` turns Role into Administrator, on
     the same "separate request" basis as the two notices above."""
     await PermissionService(session).require_global(user, GlobalPermission.system_admin)
+    await _limit_notices(user)
     target = await _account_email_target(session, payload.user_id)
     return await service.send_admin_granted_email(
         user, to_user=target, login_url=payload.login_url
@@ -307,6 +326,7 @@ async def notify_space_access(
     WikiHub administrator at all."""
     space = await SpaceService(session).get_by_key(payload.space_key)
     await PermissionService(session).require(space, user, Permission.admin)
+    await _limit_notices(user)
     target = await _account_email_target(session, payload.user_id)
     return await service.send_space_access_email(
         user,

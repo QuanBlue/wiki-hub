@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   Inter,
   Roboto,
@@ -276,6 +276,7 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const preferenceCookies = await cookies();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const sidebarCollapsed =
     preferenceCookies.get(SIDEBAR_COLLAPSED_COOKIE)?.value === "true";
   const appSidebarWidth = preferredWidth(
@@ -405,14 +406,17 @@ export default async function RootLayout({
         <Script
           src="/remove-extension-hydration-markers.js"
           id="remove-extension-hydration-markers-external"
+          nonce={nonce}
           strategy="beforeInteractive"
         />
         <Script
           src="/preload-sidebar-preferences.js"
           id="preload-sidebar-preferences"
+          nonce={nonce}
           strategy="beforeInteractive"
         />
         <Providers
+          nonce={nonce}
           initialSiteName={initialSiteName}
           initialThemeColor={initialThemeColor}
           initialDefaultFont={initialDefaultFont}

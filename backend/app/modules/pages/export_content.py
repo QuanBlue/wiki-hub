@@ -48,6 +48,7 @@ from app.core.logging import get_logger
 from app.models.attachment import PageAttachment
 from app.models.page import WikiPage
 from app.models.user import User
+from app.modules.permissions.service import PermissionService
 from app.services.storage import ObjectStorage
 
 logger = get_logger(__name__)
@@ -418,12 +419,15 @@ def _render_diagrams_for_export(
 
 
 async def _render_child_pages_for_export(
-    soup: BeautifulSoup, *, page: WikiPage, session: AsyncSession
+    soup: BeautifulSoup, *, page: WikiPage, session: AsyncSession, viewer: User | None
 ) -> None:
-    """Expand live `<div data-type="childPages">` blocks into static tables or lists."""
+    """Expand live `<div data-type="childPages">` blocks into static tables or lists.
+
+    Lists only what ``viewer`` may open; with no viewer, nothing is listed."""
     blocks = soup.select('div[data-type="childPages"]')
     if not blocks:
         return
+    permissions = PermissionService(session)
     all_pages = list(
         await session.scalars(
             select(WikiPage)
@@ -478,7 +482,11 @@ async def _render_child_pages_for_export(
         view_mode = str(block.get("data-view-mode") or "table")
         depth_mode = str(block.get("data-depth") or "direct")
         filter_status = str(block.get("data-filter-status") or "").strip()
-        rows = collect_descendants(page.id, depth_mode)
+        rows = [
+            (p, lvl)
+            for p, lvl in collect_descendants(page.id, depth_mode)
+            if viewer is not None and await permissions.can_view_page(p, viewer)
+        ]
         if filter_status:
             rows = [
                 (p, lvl)
@@ -573,6 +581,7 @@ async def prepare_export_html(
     *,
     storage: ObjectStorage,
     session: AsyncSession,
+    viewer: User | None = None,
     native_word_toc: bool = False,
     diagram_images: list[str] | None = None,
 ) -> str:
@@ -587,7 +596,7 @@ async def prepare_export_html(
     soup = BeautifulSoup(_render_content(page), "html.parser")
     _sanitize(soup)
     _force_toggles_open(soup)
-    await _render_child_pages_for_export(soup, page=page, session=session)
+    await _render_child_pages_for_export(soup, page=page, session=session, viewer=viewer)
     _render_custom_inline_and_blocks_for_export(soup)
     _wrap_bare_header_rows(soup)
     if native_word_toc:

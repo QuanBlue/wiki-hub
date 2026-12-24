@@ -24,6 +24,9 @@ cp .env.example .env
 #   WIKIHUB_ENV=production
 #   WIKIHUB_SECRET_KEY=<64+ char random string>
 #   WIKIHUB_ADMIN_PASSWORD=<strong password>
+#   POSTGRES_PASSWORD=<strong password>
+#   MINIO_ROOT_PASSWORD=<strong password>, the same in WIKIHUB_S3_SECRET_ACCESS_KEY
+#   WIKIHUB_ONLYOFFICE_JWT_SECRET=<48+ char random string>
 #   WIKIHUB_CORS_ORIGINS=https://wiki.example.com
 #   WIKIHUB_PUBLIC_URL=https://wiki.example.com
 #   WIKIHUB_IMAGE_TAG=0.3.18   # `latest` follows the latest stable release; `edge` follows master

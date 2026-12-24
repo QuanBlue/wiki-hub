@@ -105,7 +105,7 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
     const hrEl = document.createElement("hr");
     hrEl.getBoundingClientRect = () =>
       ({ top: 10, bottom: 30, left: 20, right: 320, width: 300, height: 20 }) as DOMRect;
-    vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: hrPos, inside: -1 });
+    vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: hrPos, inside: -1, affinity: 1 });
     vi.spyOn(editor.view, "nodeDOM").mockReturnValue(hrEl);
 
     const beforeHr = resolveBlockDropTarget(editor.view, 50, 12, quoteNode, quotePos);
@@ -120,6 +120,7 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: plainParaPos + 1,
       inside: plainParaPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockReturnValue(null);
     const noDomTarget = resolveBlockDropTarget(
@@ -167,6 +168,7 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: firstParaPos + 1,
       inside: firstParaPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockImplementation((p) =>
       p === firstParaPos ? itemEl : listEl,
@@ -189,6 +191,7 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: secondParaPos + 1,
       inside: secondParaPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockReturnValue(itemEl);
     const inSecondItem = resolveBlockDropTarget(
@@ -206,6 +209,7 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: docEnd,
       inside: -1,
+      affinity: 1,
     });
     const atDocEnd = resolveBlockDropTarget(editor.view, 50, 15, quoteNode, quotePos);
     expect(atDocEnd?.pos).toBe(docEnd);
@@ -379,6 +383,7 @@ describe("BlockDragHandle UI & drag lifecycle", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: plainPos + 1,
       inside: plainPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockImplementation((p) =>
       p === tablePos ? tableDom : tableEl,

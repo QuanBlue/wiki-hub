@@ -53,6 +53,14 @@ class PageRepository:
         )
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
+    async def list_children_with_trash(self, parent_id: uuid.UUID) -> Sequence[WikiPage]:
+        stmt = (
+            select(WikiPage)
+            .where(WikiPage.parent_id == parent_id)
+            .execution_options(**INCLUDE_DELETED)
+        )
+        return (await self.session.execute(stmt)).scalars().unique().all()
+
     async def list_trashed(self, space_id: uuid.UUID) -> Sequence[WikiPage]:
         stmt = (
             select(WikiPage)

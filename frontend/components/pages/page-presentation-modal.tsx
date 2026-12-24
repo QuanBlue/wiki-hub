@@ -65,6 +65,7 @@ import {
   ThemeSampleSlideContent,
 } from "@/components/pages/theme-sample-slides";
 import { Button } from "@/components/ui/button";
+import { currentCspNonce } from "@/lib/csp";
 import { aiStatus, resetAiStatus, type AiStatus } from "@/lib/ai-summary";
 import { ApiError } from "@/lib/api-client";
 import { apiBaseUrl } from "@/lib/env";
@@ -90,6 +91,7 @@ import {
   type SlideLanguage,
   type SlideVisualBlock,
 } from "@/lib/page-presentation";
+import { sanitizeContentHtml } from "@/lib/sanitize-html";
 import { cn } from "@/lib/utils";
 
 const STAGE_WIDTH = 1920;
@@ -1545,11 +1547,12 @@ export function PagePresentationModal({
           ...s,
           title: ed.title ?? s.title,
           subtitle: ed.subtitle ?? s.subtitle,
-          bodyHtml: ed.bodyHtml ?? s.bodyHtml,
+          bodyHtml:
+            ed.bodyHtml != null ? sanitizeContentHtml(ed.bodyHtml) : s.bodyHtml,
           visuals: ed.visualsHtml
             ? s.visuals.map((v) =>
                 ed.visualsHtml?.[v.id] != null
-                  ? { ...v, html: ed.visualsHtml[v.id]! }
+                  ? { ...v, html: sanitizeContentHtml(ed.visualsHtml[v.id]!) }
                   : v,
               )
             : s.visuals,
@@ -2445,11 +2448,13 @@ export function PagePresentationModal({
       slides,
       theme: activeTheme,
       strokesBySlide: exportStrokesMap,
-    }).replace(
-      "</body>",
-      `<script>window.onload = function() { setTimeout(function() { window.print(); }, 450); };</script></body>`,
-    );
+      nonce: currentCspNonce(),
+    });
     printWin.document.write(html);
+    // After write(): opening the document drops listeners added before it.
+    printWin.addEventListener("load", () => {
+      setTimeout(() => printWin.print(), 450);
+    });
     printWin.document.close();
   }, [title, spaceName, slides, activeTheme, exportStrokesMap]);
 
@@ -2577,6 +2582,7 @@ export function PagePresentationModal({
       locale,
       appTheme,
       baseHref: `${window.location.origin}/`,
+      nonce: currentCspNonce(),
     });
     win.document.open();
     win.document.write(html);

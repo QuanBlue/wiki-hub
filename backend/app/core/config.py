@@ -56,6 +56,13 @@ def _split_csv(value: object) -> object:
 CsvList = Annotated[list[str], NoDecode, BeforeValidator(_split_csv)]
 
 
+#: Secrets that appear in this public repository, so they protect nothing.
+_PUBLISHED_ONLYOFFICE_SECRETS = (
+    "replace-before-production",
+    "replace-this-onlyoffice-jwt-secret",
+)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="WIKIHUB_",
@@ -83,6 +90,11 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     cors_origins: CsvList = Field(default_factory=lambda: ["http://localhost:3000"])
     login_rate_limit: str = "10/minute"
+    #: Reverse proxies whose ``X-Forwarded-For`` may be believed: addresses, CIDR
+    #: ranges or host names (the compose files name the ``frontend`` service).
+    #: Empty means the connecting address is always the client. Never list a range
+    #: that ordinary clients connect from: they could then claim any address.
+    trusted_proxies: CsvList = Field(default_factory=list)
     # --- AI assistant ---
     # The gateway itself (address, key, model) is managed in Administration > AI
     # assistant, not here. These only tune how hard WikiHub may lean on it.
@@ -354,6 +366,20 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "WIKIHUB_ADMIN_PASSWORD must be changed from the default "
                     "'admin123' in production"
+                )
+            if self.onlyoffice_enabled and any(
+                marker in self.onlyoffice_jwt_secret for marker in _PUBLISHED_ONLYOFFICE_SECRETS
+            ):
+                raise ValueError(
+                    "WIKIHUB_ONLYOFFICE_JWT_SECRET is still the published example value; "
+                    "set a random one in production"
+                )
+            # Object storage is reachable from browsers, so its published example
+            # password would hand every attachment to anyone who can connect.
+            if self.s3_secret_access_key == "wikihub_minio_password":  # noqa: S105
+                raise ValueError(
+                    "WIKIHUB_S3_SECRET_ACCESS_KEY (and MINIO_ROOT_PASSWORD) must be changed "
+                    "from the published example value in production"
                 )
             self.debug = False
         return self

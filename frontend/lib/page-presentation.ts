@@ -1,5 +1,6 @@
 import { api } from "@/lib/api-client";
 import { markdownToHtml } from "@/lib/markdown-html";
+import { sanitizeContentHtml } from "@/lib/sanitize-html";
 
 /** Dispatched when the user runs `:present` from quick search or triggers presentation globally. */
 export const PRESENT_OPEN_EVENT = "wikihub:present-open";
@@ -750,7 +751,10 @@ export function buildSlidesFromPage(input: BuildSlidesInput): PresentationSlide[
   }
 
   const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${rawHtml}</div>`, "text/html");
+  const doc = parser.parseFromString(
+    `<div>${sanitizeContentHtml(rawHtml)}</div>`,
+    "text/html",
+  );
   const root = doc.body.firstElementChild ?? doc.body;
   const children = Array.from(root.children);
 

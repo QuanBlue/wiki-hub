@@ -9,9 +9,14 @@
  *
  * The guard exists for UX (send signed-out visitors to the login form), not for
  * security. Never put an authorization decision here.
+ *
+ * It also gives each page its Content-Security-Policy, which needs a fresh nonce
+ * per response and so cannot live with the static headers in next.config.ts.
  */
 
 import { NextResponse, type NextRequest } from "next/server";
+
+import { buildContentSecurityPolicy } from "@/lib/csp";
 
 const ACCESS_COOKIE_NAME = "wikihub_access";
 
@@ -40,6 +45,23 @@ export function bypassesSessionGuard(pathname: string): boolean {
   );
 }
 
+/** Continue to the page, with the policy on the response and its nonce on the request. */
+function pageWithCsp(request: NextRequest): NextResponse {
+  const nonce = btoa(crypto.randomUUID());
+  const policy = buildContentSecurityPolicy({
+    nonce,
+    officeUrl: process.env.NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL,
+    isDev: process.env.NODE_ENV === "development",
+  });
+  const headers = new Headers(request.headers);
+  headers.set("x-nonce", nonce);
+  // Next.js reads the nonce from here and puts it on the scripts it emits.
+  headers.set("content-security-policy", policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -65,7 +87,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  return pageWithCsp(request);
 }
 
 export const config = {

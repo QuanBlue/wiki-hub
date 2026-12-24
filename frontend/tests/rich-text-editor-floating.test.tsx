@@ -1194,6 +1194,7 @@ describe("right-click text formatting menu", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: from + 1,
       inside: cellPos + 1,
+      affinity: 1,
     });
 
     const td = dom.querySelector("td")!;

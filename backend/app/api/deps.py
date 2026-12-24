@@ -21,6 +21,8 @@ from app.services.audit import ClientInfo
 #: component, so a token set by the API on :8000 is also sent to the Next.js
 #: server on :3000 - which is what lets the frontend middleware gate routes.
 ACCESS_COOKIE_NAME = "wikihub_access"
+#: Marks a browser that has signed in before; see ``create_device_token``.
+DEVICE_COOKIE_NAME = "wikihub_device"
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
@@ -75,6 +77,20 @@ def _extract_token(request: Request) -> str | None:
             return value.strip()
     cookie = request.cookies.get(ACCESS_COOKIE_NAME)
     return cookie.strip() if cookie else None
+
+
+def get_current_jti(request: Request) -> str | None:
+    """Id of the session making this request, or ``None`` without a valid token."""
+    token = _extract_token(request)
+    if not token:
+        return None
+    try:
+        return decode_token_identity(token).jti
+    except AuthenticationError:
+        return None
+
+
+CurrentSessionId = Annotated[str | None, Depends(get_current_jti)]
 
 
 async def get_impersonator(request: Request, service: AuthServiceDep) -> User | None:

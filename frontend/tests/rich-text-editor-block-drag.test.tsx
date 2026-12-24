@@ -61,6 +61,7 @@ describe("block drag and drop", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: listParaPos + 2,
       inside: listParaPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockReturnValue({
       getBoundingClientRect: () => ({
@@ -104,6 +105,7 @@ describe("block drag and drop", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: quoteParaPos + 2,
       inside: quoteParaPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockReturnValue({
       getBoundingClientRect: () => ({
@@ -203,6 +205,7 @@ describe("block drag and drop", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: quotePos + 2,
       inside: quotePos,
+      affinity: 1,
     });
     expect(
       resolveBlockDropTarget(editor.view, 60, 110, quoteNode, quotePos),

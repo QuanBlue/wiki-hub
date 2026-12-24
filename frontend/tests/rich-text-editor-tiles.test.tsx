@@ -300,7 +300,10 @@ describe("attachment icons and legacy markup", () => {
     await waitFor(() =>
       expect(container.querySelector("a[data-attachment-href]")).not.toBeNull(),
     );
-    expect(container.querySelector("img")).toHaveAttribute("src", HREF);
+    // ProseMirror adds its own hidden separator images around inline node views.
+    expect(
+      container.querySelector("img:not(.ProseMirror-separator)"),
+    ).toHaveAttribute("src", HREF);
   });
 
   it("names a tile from its download hint when the text only says Download", async () => {

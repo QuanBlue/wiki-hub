@@ -24,6 +24,7 @@ from app.core.logging import get_logger
 from app.modules.attachments.media_tracks import (
     EXTRACT_TIMEOUT_SECONDS,
     MAX_SUBTITLE_BYTES,
+    SAFE_INPUT_ARGS,
     EmbeddedTrack,
     ffmpeg_available,
     parse_probe_output,
@@ -106,6 +107,7 @@ async def probe_nas_embedded_tracks(
         "error",
         "-print_format",
         "json",
+        *SAFE_INPUT_ARGS,
         "-show_streams",
         "-show_entries",
         "stream=index,codec_type,codec_name:stream_tags=language,title:stream_disposition=default",
@@ -256,6 +258,7 @@ async def extract_nas_embedded_subtitle(
         "-hide_banner",
         "-loglevel",
         "error",
+        *SAFE_INPUT_ARGS,
         "-i",
         "pipe:0",
         "-vn",

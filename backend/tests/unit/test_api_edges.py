@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from fastapi import Request, UploadFile
+from fastapi import Request, Response, UploadFile
 from starlette.datastructures import Headers
 
 from app.api import deps, health
@@ -55,6 +55,7 @@ def _user() -> SimpleNamespace:
         id=uuid.uuid4(),
         username="alice",
         email="alice@example.com",
+        password_hash="hash",
         full_name="Alice",
         avatar_url=None,
         bio="",
@@ -405,7 +406,10 @@ async def test_user_administration_endpoint_wrappers(monkeypatch: pytest.MonkeyP
     )
     assert await users.update_own_profile(SelfProfileUpdate(full_name="Alice"), actor, service)
     assert await users.change_own_password(
-        PasswordChange(current_password="old", new_password="Password1!"), actor, service
+        PasswordChange(current_password="old", new_password="Password1!"),
+        Response(),
+        actor,
+        service,
     )
     await users.delete_user(target.id, actor, session, service)
 

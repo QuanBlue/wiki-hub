@@ -330,6 +330,7 @@ describe("RichTextEditor and RichTextContent full coverage", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: targetParaPos + 2,
       inside: targetParaPos,
+      affinity: 1,
     });
     vi.spyOn(editor.view, "nodeDOM").mockReturnValue({
       getBoundingClientRect: () => ({
@@ -365,6 +366,7 @@ describe("RichTextEditor and RichTextContent full coverage", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: newQuotePos + 2,
       inside: newQuotePos,
+      affinity: 1,
     });
     act(() => {
       dom.dispatchEvent(
@@ -386,6 +388,7 @@ describe("RichTextEditor and RichTextContent full coverage", () => {
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({
       pos: 1,
       inside: 0,
+      affinity: 1,
     });
     act(() => {
       dom.dispatchEvent(
@@ -638,6 +641,7 @@ describe("RichTextEditor and RichTextContent full coverage", () => {
     vi.spyOn(edDom.editor.view, "posAtCoords").mockReturnValueOnce({
       pos: 1,
       inside: 0,
+      affinity: 1,
     });
     fireEvent.drop(wrapper, { dataTransfer: transfer, clientX: 20, clientY: 20 });
     expect(editorFilesEvents.length).toBeGreaterThanOrEqual(2);

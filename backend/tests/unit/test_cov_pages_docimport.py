@@ -65,7 +65,9 @@ def _write_docx_zip(
 
 
 @pytest.mark.asyncio
-async def test_export_content_child_pages_and_whiteboard_placeholder() -> None:
+async def test_export_content_child_pages_and_whiteboard_placeholder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     space_id = uuid.uuid4()
     root_id = uuid.uuid4()
     owner_id = uuid.uuid4()
@@ -113,7 +115,22 @@ async def test_export_content_child_pages_and_whiteboard_placeholder() -> None:
         updated_at=None,
     )
 
-    all_pages = [child_verified, child_bad_owner, child_plain, grandchild, cycle_dup]
+    child_hidden = SimpleNamespace(
+        id=uuid.uuid4(),
+        space_id=space_id,
+        parent_id=root_id,
+        title="Secret Plan",
+        properties={"status": "verified"},
+        updated_at=None,
+    )
+    all_pages = [
+        child_verified,
+        child_bad_owner,
+        child_plain,
+        child_hidden,
+        grandchild,
+        cycle_dup,
+    ]
     root_page = SimpleNamespace(
         id=root_id,
         space_id=space_id,
@@ -134,7 +151,16 @@ async def test_export_content_child_pages_and_whiteboard_placeholder() -> None:
     session.scalars = AsyncMock(side_effect=[all_pages, [owner_user]])
     storage = AsyncMock()
 
-    rendered = await export_content.prepare_export_html(root_page, storage=storage, session=session)
+    monkeypatch.setattr(
+        export_content.PermissionService,
+        "can_view_page",
+        AsyncMock(side_effect=lambda candidate, _viewer: candidate is not child_hidden),
+    )
+    rendered = await export_content.prepare_export_html(
+        root_page, storage=storage, session=session, viewer=owner_user
+    )
+    # A child page its reader may not open must not show up in their export.
+    assert "Secret Plan" not in rendered
     soup = BeautifulSoup(rendered, "html.parser")
 
     table = soup.find("table")
@@ -160,7 +186,12 @@ async def test_export_content_child_pages_and_whiteboard_placeholder() -> None:
 
 
 @pytest.mark.asyncio
-async def test_export_content_child_pages_without_owners_skips_user_query() -> None:
+async def test_export_content_child_pages_without_owners_skips_user_query(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        export_content.PermissionService, "can_view_page", AsyncMock(return_value=True)
+    )
     space_id = uuid.uuid4()
     root_id = uuid.uuid4()
     child = SimpleNamespace(
@@ -181,7 +212,7 @@ async def test_export_content_child_pages_without_owners_skips_user_query() -> N
     session.scalars = AsyncMock(return_value=[child])
 
     rendered = await export_content.prepare_export_html(
-        root_page, storage=AsyncMock(), session=session
+        root_page, storage=AsyncMock(), session=session, viewer=SimpleNamespace(id=uuid.uuid4())
     )
     assert "Only Child" in rendered
     assert session.scalars.await_count == 1

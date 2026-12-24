@@ -84,6 +84,7 @@
         "siteName": {"type": "string", "minLength": 1},
         "publicUrl": {"type": "string"},
         "corsOrigins": {"type": "string"},
+        "trustedProxies": { "type": "string" },
         "logLevel": {"enum": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]},
         "logFormat": {"enum": ["console", "json"]},
         "extraEnv": {"type": "array"}

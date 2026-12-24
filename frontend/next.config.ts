@@ -1,10 +1,23 @@
 import type { NextConfig } from "next";
 
+// Spreadsheet previews only ever run in the browser, yet the server build would
+// bundle ExcelJS's Node version, whose zip reader wants the AWS SDK. Use the
+// browser build on both sides.
+const EXCELJS_BROWSER_BUILD = "exceljs/dist/exceljs.min.js";
+
 const nextConfig: NextConfig = {
+  webpack(config) {
+    config.resolve.alias = { ...config.resolve.alias, exceljs$: EXCELJS_BROWSER_BUILD };
+    return config;
+  },
+  turbopack: { resolveAlias: { exceljs: EXCELJS_BROWSER_BUILD } },
   // Emits a minimal self-contained server bundle for the runtime Docker stage.
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  // The app never uses next/image, so the optimizer would only be an open endpoint
+  // that decodes images on behalf of anyone who asks.
+  images: { unoptimized: true },
   experimental: {
     // The same proxy also gives up on a slow *response*: unset, it aborts any
     // request the backend is still answering after 30 s, and the browser gets

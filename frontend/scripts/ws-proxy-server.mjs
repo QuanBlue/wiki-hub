@@ -6,6 +6,16 @@ import tls from "node:tls";
 import { fileURLToPath } from "node:url";
 
 /**
+ * The X-Forwarded-For chain with the address that connected to us added last.
+ * The backend reads it from the right (WIKIHUB_TRUSTED_PROXIES), so whatever a
+ * visitor put in the header themselves is never believed.
+ */
+function forwardedFor(req) {
+  const previous = req.headers["x-forwarded-for"];
+  return [previous, req.socket?.remoteAddress].filter(Boolean).join(", ");
+}
+
+/**
  * Build raw HTTP/1.1 upgrade request bytes forwarding headers cleanly.
  */
 function buildUpgradeRequest(req, targetHost) {
@@ -21,7 +31,7 @@ function buildUpgradeRequest(req, targetHost) {
       hasHost = true;
       originalHost = value;
       lines.push(`Host: ${targetHost}`);
-    } else {
+    } else if (lower !== "x-forwarded-for") {
       lines.push(`${name}: ${value}`);
     }
   }
@@ -31,9 +41,9 @@ function buildUpgradeRequest(req, targetHost) {
   if (originalHost) {
     lines.push(`X-Forwarded-Host: ${originalHost}`);
   }
-  const remoteAddr = req.socket?.remoteAddress;
-  if (remoteAddr) {
-    lines.push(`X-Forwarded-For: ${remoteAddr}`);
+  const chain = forwardedFor(req);
+  if (chain) {
+    lines.push(`X-Forwarded-For: ${chain}`);
   }
   lines.push("");
   lines.push("");
@@ -68,7 +78,7 @@ export function createProxyServer({ nextPort, apiInternalBaseUrl }) {
         port: nextPort,
         path: req.url,
         method: req.method,
-        headers: req.headers,
+        headers: { ...req.headers, "x-forwarded-for": forwardedFor(req) },
       },
       (proxyRes) => {
         res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);

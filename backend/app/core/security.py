@@ -6,6 +6,8 @@ Access tokens are short-lived HS256 JWTs signed with ``WIKIHUB_SECRET_KEY``.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import uuid
 from contextlib import suppress
 from dataclasses import dataclass
@@ -25,6 +27,7 @@ TOKEN_TYPE_ACCESS: Final = "access"  # noqa: S105 - a token *type* label, not a 
 TOKEN_TYPE_EXPORT: Final = "export"  # noqa: S105 - a token *type* label, not a credential
 TOKEN_TYPE_2FA_CHALLENGE: Final = "2fa_challenge"  # noqa: S105 - a token *type* label
 TOKEN_TYPE_2FA_SETUP: Final = "2fa_setup"  # noqa: S105 - a token *type* label
+TOKEN_TYPE_DEVICE: Final = "device"  # noqa: S105 - a token *type* label
 TwoFactorTokenType = Literal["2fa_challenge", "2fa_setup"]
 
 #: A throwaway hash used to burn CPU when the username does not exist, so a
@@ -287,3 +290,49 @@ def decode_2fa_token(token: str, *, expected_type: TwoFactorTokenType) -> uuid.U
             "Invalid two-factor authentication token.",
             code="2fa_token_invalid",
         ) from exc
+
+
+# -- known devices ---------------------------------------------------------
+def _password_fingerprint(password_hash: str | None) -> str:
+    """Changes whenever the password does, and says nothing about it."""
+    return hmac.new(
+        settings.secret_key.encode(), (password_hash or "").encode(), hashlib.sha256
+    ).hexdigest()[:32]
+
+
+def create_device_token(subject: str, password_hash: str | None, *, expires_in: int) -> str:
+    """Mark a browser that has completed a sign-in to this account.
+
+    It is not a credential: all it buys is a separate sign-in allowance, so
+    strangers guessing at the account cannot lock its owner out.
+    """
+    now = int(datetime.now(UTC).timestamp())
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "type": TOKEN_TYPE_DEVICE,
+        "pwd": _password_fingerprint(password_hash),
+        "iat": now,
+        "exp": now + expires_in,
+        "jti": str(uuid.uuid4()),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
+def known_device_id(token: str, subject: str, password_hash: str | None) -> str | None:
+    """The device's id when ``token`` was issued for this account and password."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["exp", "sub", "jti"]},
+        )
+    except jwt.InvalidTokenError:
+        return None
+    if payload.get("type") != TOKEN_TYPE_DEVICE or payload["sub"] != subject:
+        return None
+    if not hmac.compare_digest(
+        str(payload.get("pwd", "")), _password_fingerprint(password_hash)
+    ):
+        return None
+    return str(payload["jti"])

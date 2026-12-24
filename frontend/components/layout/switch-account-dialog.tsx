@@ -103,7 +103,11 @@ export function SwitchAccountMenu({
   // rows it can't offer: the caller themselves and the protected bootstrap
   // account (both of which the backend would 403 on anyway).
   const selectable = (users ?? []).filter(
-    (user) => user.id !== currentUser.id && !user.is_protected,
+    (user) =>
+      user.id !== currentUser.id &&
+      !user.is_protected &&
+      // Only the built-in administrator may act as another administrator.
+      (currentUser.is_protected || !user.is_superuser),
   );
   const hasQuery = searchQuery.trim().length > 0;
 

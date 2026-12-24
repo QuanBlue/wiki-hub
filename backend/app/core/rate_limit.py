@@ -30,9 +30,25 @@ def parse_rule(rule: str) -> tuple[int, int]:
     return int(match.group(1)), _WINDOW_SECONDS[match.group(2).lower()]
 
 
-async def enforce(key: str, rule: str) -> None:
-    """Count one hit against ``key``; raise :class:`RateLimitedError` when over."""
+async def claim_once(key: str, ttl_seconds: int) -> bool:
+    """Whether this is the first use of ``key`` within ``ttl_seconds``.
+
+    For one-time values (a used 2FA code). Fails open like :func:`enforce`.
+    """
+    try:
+        return bool(await get_redis().set(f"once:{key}", "1", nx=True, ex=ttl_seconds))
+    except (RedisError, OSError) as exc:
+        logger.warning("claim_once_unavailable", error=str(exc))
+        return True
+
+
+async def enforce(key: str, rule: str, *, factor: int = 1) -> None:
+    """Count one hit against ``key``; raise :class:`RateLimitedError` when over.
+
+    ``factor`` multiplies the number of hits the rule allows.
+    """
     limit, window = parse_rule(rule)
+    limit *= factor
     redis_key = f"ratelimit:{key}"
 
     try:

@@ -52,7 +52,8 @@ services:
     volumes:
       - ${WIKIHUB_DATA_HOST_DIRECTORY:-./data}/postgres:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT_HOST:-5432}:5432"
+      # This machine only: nothing outside the stack talks to the database.
+      - "127.0.0.1:${POSTGRES_PORT_HOST:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wikihub} -d ${POSTGRES_DB:-wikihub}"]
       interval: 5s
@@ -67,7 +68,9 @@ services:
     volumes:
       - ${WIKIHUB_DATA_HOST_DIRECTORY:-./data}/redis:/data
     ports:
-      - "${REDIS_PORT_HOST:-6379}:6379"
+      # This machine only. Redis has no password, and whoever can write to it can
+      # make the worker run code.
+      - "127.0.0.1:${REDIS_PORT_HOST:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -96,7 +99,7 @@ services:
       - ${WIKIHUB_DATA_HOST_DIRECTORY:-./data}/minio:/data
     ports:
       - "${MINIO_PORT_HOST:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT_HOST:-9001}:9001"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT_HOST:-9001}:9001"
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 5s
@@ -128,7 +131,7 @@ services:
     restart: unless-stopped
     environment:
       JWT_ENABLED: "true"
-      JWT_SECRET: ${WIKIHUB_ONLYOFFICE_JWT_SECRET:-wikihub-local-onlyoffice-dev-secret-replace-before-production}
+      JWT_SECRET: ${WIKIHUB_ONLYOFFICE_JWT_SECRET:?WIKIHUB_ONLYOFFICE_JWT_SECRET is required}
       JWT_HEADER: Authorization
       JWT_IN_BODY: "true"
       ALLOW_PRIVATE_IP_ADDRESS: "true"
@@ -161,6 +164,8 @@ services:
     restart: unless-stopped
     env_file: [.env]
     environment:
+      # Lets the API see each visitor's own address instead of the frontend's.
+      WIKIHUB_TRUSTED_PROXIES: ${WIKIHUB_TRUSTED_PROXIES:-frontend}
       # See docker-compose.yml for why only these two live here rather than
       # in .env.
       WIKIHUB_S3_PUBLIC_ENDPOINT_URL: ${WIKIHUB_S3_PUBLIC_ENDPOINT_URL:-http://localhost:${MINIO_PORT_HOST:-9000}}
@@ -168,7 +173,7 @@ services:
       WIKIHUB_ONLYOFFICE_ENABLED: ${WIKIHUB_ONLYOFFICE_ENABLED:-true}
       WIKIHUB_ONLYOFFICE_BACKEND_URL: ${WIKIHUB_ONLYOFFICE_BACKEND_URL:-http://backend:8000}
       WIKIHUB_ONLYOFFICE_INTERNAL_URL: ${WIKIHUB_ONLYOFFICE_INTERNAL_URL:-http://onlyoffice}
-      WIKIHUB_ONLYOFFICE_JWT_SECRET: ${WIKIHUB_ONLYOFFICE_JWT_SECRET:-wikihub-local-onlyoffice-dev-secret-replace-before-production}
+      WIKIHUB_ONLYOFFICE_JWT_SECRET: ${WIKIHUB_ONLYOFFICE_JWT_SECRET:?WIKIHUB_ONLYOFFICE_JWT_SECRET is required}
     depends_on:
       postgres:
         condition: service_healthy

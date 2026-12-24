@@ -40,6 +40,15 @@ _CSV_COLUMNS = (
 )
 
 
+def _csv_safe(cell: str) -> str:
+    """Keep a spreadsheet from running a cell as a formula.
+
+    Labels here are text people chose (a space's name, for one), and Excel runs
+    anything starting with these characters when the export is opened.
+    """
+    return f"'{cell}" if cell.startswith(("=", "+", "-", "@", "\t", "\r")) else cell
+
+
 class AuditQueryService:
     def __init__(self, session: AsyncSession) -> None:
         self.repo = AuditLogRepository(session)
@@ -150,7 +159,7 @@ class AuditQueryService:
         writer.writerow(_CSV_COLUMNS)
         for item in entries:
             writer.writerow(
-                [
+                _csv_safe(cell) for cell in [
                     str(item.id),
                     item.created_at.isoformat(),
                     item.actor_username,

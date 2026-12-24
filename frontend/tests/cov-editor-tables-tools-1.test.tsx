@@ -1251,7 +1251,7 @@ describe("TableCellBoundaryGuard and TablePastePreserveFormatting edge cases", (
       ),
     );
     const emptyHandled = editor1.view.someProp("handlePaste", (fn) =>
-      fn(editor1.view, {} as ClipboardEvent, Slice.empty),
+      fn(editor1.view, {} as ClipboardEvent, Slice.empty, false),
     );
     expect(emptyHandled).toBe(true);
     expect(editor1.state.doc.nodeAt(cells[0]!)!.textContent).toBe("");
@@ -1282,7 +1282,7 @@ describe("TableCellBoundaryGuard and TablePastePreserveFormatting edge cases", (
     cells = getCells(editor2);
     editor2.commands.setTextSelection(cells[0]! + 2);
     const pasteWide = editor2.view.someProp("handlePaste", (fn) =>
-      fn(editor2.view, {} as ClipboardEvent, wrappedSlice),
+      fn(editor2.view, {} as ClipboardEvent, wrappedSlice, false),
     );
     expect(pasteWide).toBe(true);
 
@@ -1313,7 +1313,7 @@ describe("TableCellBoundaryGuard and TablePastePreserveFormatting edge cases", (
     );
     expect(
       editor3.view.someProp("handlePaste", (fn) =>
-        fn(editor3.view, {} as ClipboardEvent, pctSlice2),
+        fn(editor3.view, {} as ClipboardEvent, pctSlice2, false),
       ),
     ).toBe(true);
 
@@ -1328,7 +1328,7 @@ describe("TableCellBoundaryGuard and TablePastePreserveFormatting edge cases", (
     );
     expect(
       editor3.view.someProp("handlePaste", (fn) =>
-        fn(editor3.view, {} as ClipboardEvent, pctSlice3),
+        fn(editor3.view, {} as ClipboardEvent, pctSlice3, false),
       ),
     ).toBe(true);
 
@@ -1344,6 +1344,7 @@ describe("TableCellBoundaryGuard and TablePastePreserveFormatting edge cases", (
         editor3.view,
         {} as ClipboardEvent,
         pctSlice2,
+        false,
       ),
     ).toBe(false);
   });

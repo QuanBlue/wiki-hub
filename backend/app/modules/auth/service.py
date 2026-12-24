@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import rate_limit
 from app.core.exceptions import (
     AuthenticationError,
     BadRequestError,
@@ -29,6 +30,7 @@ from app.models.permission import GlobalPermission
 from app.models.user import User
 from app.modules.admin_mail.crypto import CredentialUnreadableError
 from app.modules.admin_mail.service import AdminMailService, is_deliverable_address
+from app.modules.auth.sessions import SessionService
 from app.modules.auth.totp import (
     EMAIL_OTP_MAX_ATTEMPTS,
     EMAIL_OTP_RESEND_COOLDOWN_SECONDS,
@@ -111,7 +113,7 @@ class AuthService:
         if user.is_protected:
             raise PermissionDeniedError(PROTECTED_ACCOUNT_MESSAGE, code="account_protected")
 
-    def assert_peer_admin_editable(self, target: User) -> None:
+    async def assert_peer_admin_editable(self, target: User) -> None:
         """Reject a write to another Administrator account unless the actor
         is the protected super administrator.
 
@@ -129,13 +131,30 @@ class AuthService:
         instead, not this one. Also excludes a system-level call with no
         actor at all (the seed script, a token-verification path), which
         this was never meant to constrain.
+
+        An account can also hold administrator (or any other global) power
+        through a group or an override, without ``is_superuser``. Someone
+        with only ``manage_users`` must not take such an account over either -
+        resetting its password would hand them power they do not hold.
         """
-        if not target.is_superuser:
-            return
         if self.actor is None or self.actor.id == target.id:
             return
         if self.actor.is_protected:
             return
+        if not target.is_superuser:
+            from app.modules.permissions.service import PermissionService
+
+            permissions = PermissionService(self.session)
+            if await permissions.is_system_admin(self.actor):
+                return
+            held = set(await permissions.global_permissions(self.actor))
+            if set(await permissions.global_permissions(target)) <= held:
+                return
+            raise PermissionDeniedError(
+                "This account holds permissions you do not have, so only a System "
+                "Administrator can modify it.",
+                code="peer_admin_protected",
+            )
         raise PermissionDeniedError(
             "Only the built-in super administrator can modify another "
             "administrator's account.",
@@ -306,6 +325,17 @@ class AuthService:
             )
         if target.is_protected:
             raise PermissionDeniedError(PROTECTED_ACCOUNT_MESSAGE, code="account_protected")
+        if not actor.is_protected:
+            # Acting as a peer administrator would turn every "only their own
+            # account may do this" rule into something any administrator can do.
+            from app.modules.permissions.service import PermissionService
+
+            if await PermissionService(self.session).is_system_admin(target):
+                raise PermissionDeniedError(
+                    "Only the built-in super administrator can view WikiHub as another "
+                    "administrator.",
+                    code="peer_admin_protected",
+                )
         if not target.is_active:
             raise ConflictError(
                 f"{target.username} is deactivated. Activate the account before "
@@ -421,7 +451,7 @@ class AuthService:
         structural_keys = set(data.keys()) - {"receive_admin_emails"}
         if structural_keys:
             self.assert_mutable(user)
-            self.assert_peer_admin_editable(user)
+            await self.assert_peer_admin_editable(user)
         if "receive_admin_emails" in data:
             await self.assert_actor_is_system_admin(
                 "change administrator email notification preferences"
@@ -653,8 +683,17 @@ class AuthService:
         return user
 
     async def change_password(
-        self, user_id: uuid.UUID, current_password: str, new_password: str
+        self,
+        user_id: uuid.UUID,
+        current_password: str,
+        new_password: str,
+        *,
+        current_jti: str | None = None,
     ) -> User:
+        """Change a password knowing the old one, and sign out everywhere else.
+
+        ``current_jti`` is the session making the request; it stays signed in.
+        """
         user = await self.users.get(user_id)
         if user is None:
             raise NotFoundError("User not found.")
@@ -669,6 +708,10 @@ class AuthService:
 
         user.password_hash = hash_password(new_password)
         await self.session.flush()
+        # Changing a password is how someone locks out whoever knew the old one.
+        await SessionService(self.session).revoke_for_credential_change(
+            user_id=user.id, keep_jti=current_jti
+        )
         logger.info("password_changed", username=user.username)
         await self.audit.record(
             AuditAction.user_password_changed,
@@ -685,6 +728,7 @@ class AuthService:
         new_password: str,
         *,
         audit_details: dict[str, object] | None = None,
+        current_jti: str | None = None,
     ) -> User:
         """Set a user's password without knowing the old one (administrator).
 
@@ -700,10 +744,17 @@ class AuthService:
             raise NotFoundError("User not found.")
 
         self.assert_mutable(user)
-        self.assert_peer_admin_editable(user)
+        await self.assert_peer_admin_editable(user)
 
         user.password_hash = hash_password(new_password)
         await self.session.flush()
+        # The recovery path for a compromised account has to end the sessions
+        # opened with the old password. Only an administrator resetting their own
+        # account keeps the one session they are using.
+        own_account = self.actor is not None and self.actor.id == user.id
+        await SessionService(self.session).revoke_for_credential_change(
+            user_id=user.id, keep_jti=current_jti if own_account else None
+        )
         logger.info("password_reset", username=user.username)
         # An administrator changing it for them is worth a line in their bell
         # (a person resetting their own is not - `notify` skips that).
@@ -974,6 +1025,14 @@ class AuthService:
             ) from exc
 
         if method != "recovery" and verify_totp_code(secret, code):
+            # A code stays valid for about 90 seconds; without this, one read over
+            # someone's shoulder could be used again within that time.
+            digits = "".join(ch for ch in code if ch.isdigit())
+            if not await rate_limit.claim_once(f"totp-used:{user.id}:{digits}", 180):
+                raise AuthenticationError(
+                    "This code has already been used. Wait for the next one.",
+                    code="2fa_invalid_code",
+                )
             if (
                 getattr(user, "totp_email_otp_hash", None) is not None
                 or getattr(user, "totp_email_otp_sent_at", None) is not None
@@ -1093,7 +1152,7 @@ class AuthService:
             raise NotFoundError("User not found.")
 
         self.assert_mutable(user)
-        self.assert_peer_admin_editable(user)
+        await self.assert_peer_admin_editable(user)
 
         user.totp_secret_encrypted = None
         user.totp_pending_secret_encrypted = None
@@ -1117,7 +1176,7 @@ class AuthService:
             raise NotFoundError("User not found.")
 
         self.assert_mutable(user)
-        self.assert_peer_admin_editable(user)
+        await self.assert_peer_admin_editable(user)
         self._assert_not_self(
             user,
             code="self_deletion",
@@ -1204,6 +1263,10 @@ class AuthService:
 
             if diff or rotated:
                 await self.session.flush()
+                if rotated:
+                    await SessionService(self.session).revoke_for_credential_change(
+                        user_id=existing.id
+                    )
                 logger.info(
                     "bootstrap_admin_synced",
                     username=existing.username,

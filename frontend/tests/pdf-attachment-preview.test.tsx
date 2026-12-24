@@ -33,16 +33,16 @@ function fakePage(renderImpl?: () => { promise: Promise<void>; cancel?: () => vo
   };
 }
 
-function fakeDocument(pages: FakePage[], destroy = vi.fn()) {
+function fakeDocument(pages: FakePage[]) {
   return {
     numPages: pages.length,
     getPage: vi.fn(async (n: number) => pages[n - 1]),
-    destroy,
   };
 }
 
-function openDocument(doc: ReturnType<typeof fakeDocument>) {
-  pdf.getDocument.mockReturnValue({ promise: Promise.resolve(doc) });
+/** PDF.js 6 frees the worker through the loading task, not the document. */
+function openDocument(doc: ReturnType<typeof fakeDocument>, destroy = vi.fn()) {
+  pdf.getDocument.mockReturnValue({ promise: Promise.resolve(doc), destroy });
 }
 
 function stubFetch(ok = true) {
@@ -162,7 +162,7 @@ describe("PdfAttachmentPreview", () => {
 
   it("explains a document that cannot be opened with a general message", async () => {
     stubFetch();
-    pdf.getDocument.mockReturnValue({ promise: Promise.reject("corrupt") });
+    pdf.getDocument.mockReturnValue({ promise: Promise.reject("corrupt"), destroy: vi.fn() });
     render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
 
     expect(await screen.findByText("Could not load this PDF file.")).toBeInTheDocument();
@@ -201,7 +201,8 @@ describe("PdfAttachmentPreview", () => {
     const cancel = vi.fn();
     const destroy = vi.fn();
     openDocument(
-      fakeDocument([fakePage(() => ({ promise: new Promise<void>(() => {}), cancel }))], destroy),
+      fakeDocument([fakePage(() => ({ promise: new Promise<void>(() => {}), cancel }))]),
+      destroy,
     );
     const { unmount } = render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
     await screen.findByLabelText("PDF page 1");
@@ -217,14 +218,17 @@ describe("PdfAttachmentPreview", () => {
     stubCanvas();
     const destroy = vi.fn();
     let finish: (value: unknown) => void = () => {};
-    pdf.getDocument.mockReturnValue({ promise: new Promise((resolve) => (finish = resolve)) });
+    pdf.getDocument.mockReturnValue({
+      promise: new Promise((resolve) => (finish = resolve)),
+      destroy,
+    });
     stubFetch();
     const { unmount } = render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
     await settle();
 
     unmount();
     await act(async () => {
-      finish(fakeDocument([fakePage()], destroy));
+      finish(fakeDocument([fakePage()]));
     });
 
     await waitFor(() => expect(destroy).toHaveBeenCalled());

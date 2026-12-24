@@ -4731,7 +4731,8 @@ export const sectionsEn: HelpSection[] = [
 
         <p className="mt-3 text-sm text-muted-foreground">
           The protected bootstrap admin account and your own account are excluded from
-          the switch list.
+          the switch list. Other administrators are excluded too, unless you are signed
+          in as the protected admin.
         </p>
       </>
     ),

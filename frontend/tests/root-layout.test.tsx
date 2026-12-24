@@ -7,6 +7,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (m.cookies.has(name) ? { value: m.cookies.get(name) } : undefined),
   }),
+  headers: async () => new Headers({ "x-nonce": "test-nonce" }),
 }));
 vi.mock("@/lib/server-api", () => ({ serverGet: m.serverGet }));
 vi.mock("@/app/globals.css", () => ({}));

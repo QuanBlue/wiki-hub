@@ -274,7 +274,7 @@ async def test_share_service_revoke_public_share(mock_session, mock_user):
     share_id = uuid.uuid4()
     service._resolve = AsyncMock(return_value=(Mock(), SimpleNamespace(id=page_id)))
 
-    share = SimpleNamespace(id=share_id, page_id=page_id, is_active=True)
+    share = SimpleNamespace(id=share_id,created_by_id=mock_user.id, page_id=page_id, is_active=True)
     mock_scalars = Mock()
     mock_scalars.first.return_value = share
     mock_session.scalars.return_value = mock_scalars
@@ -293,6 +293,7 @@ async def test_share_service_update_public_share_success(mock_session, mock_user
 
     share = SimpleNamespace(
         id=share_id,
+        created_by_id=mock_user.id,
         token="tok-original-stays-same",
         page_id=page_id,
         created_at=datetime.now(UTC) - timedelta(days=2),
@@ -333,6 +334,7 @@ async def test_share_service_update_public_share_clear_options(mock_session, moc
 
     share = SimpleNamespace(
         id=share_id,
+        created_by_id=mock_user.id,
         token="tok-original-stays-same",
         page_id=page_id,
         created_at=datetime.now(UTC) - timedelta(days=2),

@@ -12,7 +12,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import ACCESS_COOKIE_NAME, CurrentUser, DbSession
-from app.core.exceptions import ConflictError
+from app.core.exceptions import (
+    AuthenticationError,
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from app.core.redis import get_redis
 from app.core.security import decode_token_identity
 from app.db.session import get_session_factory
@@ -553,6 +558,10 @@ async def page_presence_leave(
     await PresenceService.leave(page.id, user.id)
 
 
+#: How often an open presence socket checks that its viewer may still be there.
+_PRESENCE_REVALIDATE_SECONDS = 30.0
+
+
 @router.websocket("/{slug}/presence/ws")
 async def page_presence_websocket(
     websocket: WebSocket,
@@ -623,6 +632,31 @@ async def page_presence_websocket(
 
     pubsub_task = asyncio.create_task(_listen_redis())
 
+    async def _revalidate() -> None:
+        """Close the socket once the session or the access behind it is gone."""
+        while True:
+            await asyncio.sleep(_PRESENCE_REVALIDATE_SECONDS)
+            try:
+                async with get_session_factory()() as db:
+                    await SessionService(db).require_active(
+                        user_id=user_id, token_jti=identity.jti
+                    )
+                    current = await AuthService(db).get_active_user(user_id)
+                    spaces = SpaceService(db)
+                    current_page = await PageService(db).get_by_slug(
+                        await spaces.get_by_key(key), slug
+                    )
+                    allowed = await spaces.permissions.can_view_page(current_page, current)
+            except (AuthenticationError, NotFoundError, PermissionDeniedError):
+                allowed = False
+            except Exception:  # noqa: BLE001, S112 - a database blip is not a revocation
+                continue
+            if not allowed:
+                await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                return
+
+    revalidate_task = asyncio.create_task(_revalidate())
+
     try:
         while True:
             text = await websocket.receive_text()
@@ -652,6 +686,7 @@ async def page_presence_websocket(
         pass
     finally:
         stop_event.set()
+        revalidate_task.cancel()
         if pubsub_task and not pubsub_task.done():
             pubsub_task.cancel()
         await PresenceService.leave(page_id, user_id)

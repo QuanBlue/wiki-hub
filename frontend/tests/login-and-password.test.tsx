@@ -65,6 +65,9 @@ describe("LoginForm", () => {
       ["/spaces/ENG", "/spaces/ENG"],
       ["https://evil.example", "/"],
       ["//evil.example", "/"],
+      ["/\\evil.example", "/"],
+      ["/\t/evil.example", "/"],
+      ["/spaces/ENG?tab=a#top", "/spaces/ENG?tab=a#top"],
     ] as const) {
       m.next = next;
       m.replace.mockClear();

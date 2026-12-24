@@ -145,7 +145,7 @@ const en = (siteName: string): PrivacyPolicyCopy => ({
       id: "cookies",
       title: "Cookies and browser storage",
       paragraphs: [
-        "Only cookies needed for the app to work are used: your sign-in session, your language and the sidebar layout. Your browser also stores preferences, unsaved drafts, recently visited pages and AI conversations locally. There are no advertising or analytics cookies, so none of this needs a consent banner.",
+        "Only cookies needed for the app to work are used: your sign-in session, a mark that this browser has signed in before (it keeps strangers from locking you out), your language and the sidebar layout. Your browser also stores preferences, unsaved drafts, recently visited pages and AI conversations locally. There are no advertising or analytics cookies, so none of this needs a consent banner.",
       ],
     },
     {
@@ -272,7 +272,7 @@ const vi = (siteName: string): PrivacyPolicyCopy => ({
       id: "cookies",
       title: "Cookie và bộ nhớ trình duyệt",
       paragraphs: [
-        "Chỉ dùng cookie cần thiết để ứng dụng hoạt động: phiên đăng nhập, ngôn ngữ và bố cục thanh bên. Trình duyệt của bạn cũng lưu tại chỗ các tuỳ chọn, bản nháp chưa lưu, page đã xem gần đây và cuộc trò chuyện AI. Không có cookie quảng cáo hay phân tích, vì vậy không cần banner xin đồng ý cookie.",
+        "Chỉ dùng cookie cần thiết để ứng dụng hoạt động: phiên đăng nhập, dấu hiệu cho biết trình duyệt này từng đăng nhập (để người lạ không khóa được tài khoản của bạn), ngôn ngữ và bố cục thanh bên. Trình duyệt của bạn cũng lưu tại chỗ các tuỳ chọn, bản nháp chưa lưu, page đã xem gần đây và cuộc trò chuyện AI. Không có cookie quảng cáo hay phân tích, vì vậy không cần banner xin đồng ý cookie.",
       ],
     },
     {

@@ -202,6 +202,16 @@ async def test_page_restore_move_delete_slugs_and_recent() -> None:
         id=uuid.uuid4(), parent_id=current.id, space_id=space.id, slug="child", updated_by_id=None
     )
     service.spaces.get_by_key = AsyncMock(return_value=destination)
+    service.spaces.permissions.keep_access_when_detached = AsyncMock()
+    # A page below it that they may not edit keeps the whole branch where it is.
+    service.spaces.permissions.can_edit_page = AsyncMock(
+        side_effect=lambda candidate, _user: candidate is not child
+    )
+    service.pages.list_all_for_space = AsyncMock(side_effect=[[current, child], []])
+    with pytest.raises(PermissionDeniedError, match="every page"):
+        await service.move(space, current, PageMove(destination_space_key="OPS"), actor)
+    assert child.space_id == space.id
+    service.spaces.permissions.can_edit_page = AsyncMock(return_value=True)
     service.pages.list_all_for_space = AsyncMock(side_effect=[[current, child, child], []])
     moved = await service.move(space, current, PageMove(destination_space_key="OPS"), actor)
     assert moved.space_id == destination.id
@@ -317,6 +327,7 @@ async def test_restore_puts_a_page_back_where_it_was_or_at_the_top() -> None:
     assert item.parent_id is not None
 
     # Its parent went to the Trash too: back at the top of the space instead.
+    service.spaces.permissions.keep_access_when_detached = AsyncMock()
     item = trashed(parent_id=uuid.uuid4())
     service.pages.get_trashed = AsyncMock(return_value=item)
     service.pages.get = AsyncMock(return_value=None)
@@ -392,6 +403,7 @@ async def test_purge_and_empty_trash_are_for_space_admins() -> None:
         return_value={Permission.delete, Permission.admin}
     )
     service.pages.delete = AsyncMock()
+    service.pages.list_children_with_trash = AsyncMock(return_value=[])
     item = trashed()
     service.pages.get_trashed = AsyncMock(return_value=item)
     await service.purge(space, item.id, actor)
@@ -456,6 +468,7 @@ async def test_the_trash_follows_the_period_an_administrator_chose(
 async def test_purge_expired_removes_only_what_the_repository_finds() -> None:
     service = make_service()
     service.pages.delete = AsyncMock()
+    service.pages.list_children_with_trash = AsyncMock(return_value=[])
     service.pages.list_trashed_before = AsyncMock(return_value=[trashed()])
     assert await service.purge_expired() == 1
     cutoff = service.pages.list_trashed_before.await_args.args[0]

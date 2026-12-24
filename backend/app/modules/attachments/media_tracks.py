@@ -38,6 +38,15 @@ _UNCONVERTIBLE_SUBTITLE_CODECS = {"dvd_subtitle", "dvb_subtitle", "hdmv_pgs_subt
 
 TrackKind = Literal["subtitle", "audio"]
 
+#: The containers ffmpeg may open. A file's name and type are whatever its uploader
+#: said, and playlist formats (HLS, DASH, concat) make ffmpeg fetch the addresses
+#: written inside them - which would let an upload reach the internal network.
+SAFE_INPUT_ARGS = (
+    "-format_whitelist",
+    "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,flv,mpegts,mpeg,mpegvideo,asf,ogg,"
+    "mp3,aac,flac,wav,aiff,amr,ac3,eac3,h264,hevc,m4v",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class EmbeddedTrack:
@@ -148,6 +157,7 @@ async def probe_embedded_tracks(source_url: str) -> list[EmbeddedTrack]:
             "error",
             "-print_format",
             "json",
+            *SAFE_INPUT_ARGS,
             "-show_streams",
             "-show_entries",
             "stream=index,codec_type,codec_name:stream_tags=language,title:stream_disposition=default",
@@ -168,6 +178,7 @@ async def extract_embedded_subtitle(source_url: str, stream_index: int) -> bytes
             "ffmpeg",
             "-v",
             "error",
+            *SAFE_INPUT_ARGS,
             "-i",
             source_url,
             "-map",

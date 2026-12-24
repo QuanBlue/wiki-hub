@@ -211,7 +211,7 @@ class RequestActionService:
             block = "email_mismatch"
         else:
             try:
-                self.auth.assert_peer_admin_editable(user)
+                await self.auth.assert_peer_admin_editable(user)
             except PermissionDeniedError:
                 block = "peer_admin"
         return RequestActionPreview(

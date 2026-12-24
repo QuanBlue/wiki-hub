@@ -21,7 +21,15 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Form, Query, Request, Response, UploadFile, status
 from sqlalchemy import delete, func, select
 
-from app.api.deps import ActingAuthServiceDep, CurrentUser, DbSession, Impersonator
+from app.api.deps import (
+    ActingAuthServiceDep,
+    CurrentSessionId,
+    CurrentUser,
+    DbSession,
+    Impersonator,
+)
+from app.api.v1.auth import set_device_cookie
+from app.core import rate_limit
 from app.core.config import settings
 from app.core.exceptions import (
     BadRequestError,
@@ -916,6 +924,7 @@ async def reset_user_password(
     user: CurrentUser,
     session: DbSession,
     service: ActingAuthServiceDep,
+    session_id: CurrentSessionId = None,
 ) -> UserRead:
     """Set a password without knowing the old one.
 
@@ -924,7 +933,9 @@ async def reset_user_password(
     make the audit trail ambiguous.
     """
     await PermissionService(session).require_global(user, GlobalPermission.manage_users)
-    updated = await service.reset_password(user_id, payload.new_password)
+    updated = await service.reset_password(
+        user_id, payload.new_password, current_jti=session_id
+    )
     return await _read_user(session, updated)
 
 
@@ -966,8 +977,19 @@ async def delete_user(
 )
 async def change_own_password(
     payload: PasswordChange,
+    response: Response,
     user: CurrentUser,
     service: ActingAuthServiceDep,
+    session_id: CurrentSessionId = None,
 ) -> UserRead:
-    updated = await service.change_password(user.id, payload.current_password, payload.new_password)
+    # A stolen session must not become a way to guess the password itself.
+    await rate_limit.enforce(f"password:change:user:{user.id}", settings.login_rate_limit)
+    updated = await service.change_password(
+        user.id,
+        payload.current_password,
+        payload.new_password,
+        current_jti=session_id,
+    )
+    # The mark on this browser is tied to the old password.
+    set_device_cookie(response, updated)
     return UserRead.model_validate(updated)

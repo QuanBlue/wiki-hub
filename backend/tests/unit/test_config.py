@@ -52,6 +52,8 @@ def test_production_accepts_a_strong_secret_key() -> None:
         secret_key="x" * 64,
         debug=True,
         admin_password="a-real-bootstrap-password",
+        onlyoffice_jwt_secret="o" * 48,
+        s3_secret_access_key="a-real-storage-secret",
     )
     assert settings.is_production
     assert settings.debug is False  # forced off in production
@@ -66,6 +68,35 @@ def test_production_rejects_the_default_admin_password() -> None:
             secret_key="x" * 64,
             admin_password="admin123",
         )
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        (
+            {
+                "onlyoffice_jwt_secret": "wikihub-local-onlyoffice-dev-secret-"
+                "replace-before-production"
+            },
+            "ONLYOFFICE_JWT_SECRET",
+        ),
+        ({"s3_secret_access_key": "wikihub_minio_password"}, "S3_SECRET_ACCESS_KEY"),
+    ],
+)
+def test_production_rejects_secrets_published_in_this_repository(override, message) -> None:
+    values = {
+        "env": "production",
+        "secret_key": "x" * 64,
+        "admin_password": "a-real-bootstrap-password",
+        "onlyoffice_enabled": True,
+        "onlyoffice_backend_url": "http://backend:8000",
+        "onlyoffice_internal_url": "http://onlyoffice",
+        "onlyoffice_jwt_secret": "o" * 48,
+        "s3_secret_access_key": "a-real-storage-secret",
+    }
+    assert Settings(**values).is_production
+    with pytest.raises(ValueError, match=message):
+        Settings(**{**values, **override})
 
 
 def test_enabling_onlyoffice_without_its_urls_is_rejected() -> None:

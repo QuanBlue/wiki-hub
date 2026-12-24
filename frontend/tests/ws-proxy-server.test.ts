@@ -68,6 +68,42 @@ describe("ws-proxy-server", () => {
     expect(await downRes.text()).toContain("unavailable");
   });
 
+  it("adds the connecting address after whatever X-Forwarded-For the visitor sent", async () => {
+    const seen: string[] = [];
+    const record = (req: http.IncomingMessage) => {
+      seen.push(String(req.headers["x-forwarded-for"] ?? ""));
+    };
+    const nextServer = http.createServer((req, res) => {
+      record(req);
+      res.end("ok");
+    });
+    const apiServer = http.createServer();
+    apiServer.on("upgrade", (req, socket) => {
+      record(req);
+      socket.end("HTTP/1.1 101 Switching Protocols\r\n\r\n");
+    });
+    const proxy = createProxyServer({
+      nextPort: await listen(nextServer),
+      apiInternalBaseUrl: `http://127.0.0.1:${await listen(apiServer)}`,
+    });
+    const proxyPort = await listen(proxy);
+
+    await fetch(`http://127.0.0.1:${proxyPort}/`, { headers: { "X-Forwarded-For": "1.2.3.4" } });
+    await new Promise<void>((resolve, reject) => {
+      const sock = net.connect(proxyPort, "127.0.0.1", () => {
+        sock.write(
+          "GET /api/v1/x HTTP/1.1\r\nHost: h\r\nX-Forwarded-For: 1.2.3.4\r\n" +
+            "Upgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
+        );
+      });
+      sockets.push(sock);
+      sock.on("data", () => resolve());
+      sock.on("error", reject);
+    });
+
+    expect(seen).toEqual(["1.2.3.4, 127.0.0.1", "1.2.3.4, 127.0.0.1"]);
+  });
+
   it("tunnels /api/v1/* WebSocket upgrades to apiInternalBaseUrl and other upgrades to Next.js", async () => {
     const seenUpgrades: Array<{ target: string; url: string; host: string; xfh: string; cookie: string }> = [];
 

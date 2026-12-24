@@ -628,7 +628,8 @@ export function DiagramBlockComponent({
 
           mermaid.initialize({
             startOnLoad: false,
-            securityLevel: "loose",
+            // Not "loose": that keeps `javascript:` links from the diagram source.
+            securityLevel: "antiscript",
             suppressErrorRendering: true,
             theme: darkMode ? "dark" : "base",
             themeVariables: themeVars,

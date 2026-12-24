@@ -143,11 +143,23 @@ async def test_share_routes_delegate_to_the_service() -> None:
 
     pub_service = Mock()
     pub_service.get_share = AsyncMock(return_value="public_share_view")
-    assert await shares.get_public_share("token123", pub_service, x_share_password="pw") == "public_share_view"
+    request = Mock(client=Mock(host="203.0.113.9"))
+    limit = AsyncMock()
+    with patch.object(shares.rate_limit, "enforce", limit):
+        assert (
+            await shares.get_public_share("token123", request, pub_service, x_share_password="pw")
+            == "public_share_view"
+        )
+    limit.assert_awaited_once()  # guessing the password is throttled
     pub_service.get_share.assert_awaited_with("token123", password="pw")
 
     verify_payload = shares.PublicShareVerifyRequest(password="secret")
-    assert await shares.verify_public_share("token123", verify_payload, pub_service) == "public_share_view"
+    with patch.object(shares.rate_limit, "enforce", limit):
+        assert (
+            await shares.verify_public_share("token123", verify_payload, request, pub_service)
+            == "public_share_view"
+        )
+    assert limit.await_count == 2
     pub_service.get_share.assert_awaited_with("token123", password="secret")
 
 

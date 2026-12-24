@@ -79,6 +79,7 @@ from app.core.exceptions import (
     NotFoundError,
     PermissionDeniedError,
 )
+from app.db.soft_delete import INCLUDE_DELETED
 from app.models.audit import AuditAction, AuditLog
 from app.models.page import WikiPage
 from app.models.permission import (
@@ -938,12 +939,38 @@ class PermissionService:
             or await self.has_global(actor, GlobalPermission.manage_groups)
         )
 
+    async def _assert_group_power_held(self, group: Group, actor: User) -> None:
+        """Refuse to change who benefits from a group that grants more than the
+        actor holds.
+
+        Joining a group hands out its global permissions just as surely as
+        `set_group_global_permission` does, and that is reserved for system
+        administrators - so `manage_groups`, or owning the group, must not be a
+        way to pick up `system_admin` (or anything else) by the side door."""
+        if await self.is_system_admin(actor):
+            return
+        granted = set(
+            await self.session.scalars(
+                select(GroupGlobalPermission.permission).where(
+                    GroupGlobalPermission.group_id == group.id
+                )
+            )
+        )
+        if granted - set(await self.global_permissions(actor)):
+            raise PermissionDeniedError(
+                "This group grants permissions you do not have, so only a System "
+                "Administrator can change its members, owners or status.",
+                code="group_privileged",
+            )
+
     async def update_group(self, group: Group, payload: GroupUpdate, actor: User) -> Group:
         if not await self.can_manage_group(group, actor):
             raise PermissionDeniedError(
                 "Only the group owner or a system administrator can manage this group."
             )
         data = payload.model_dump(exclude_unset=True)
+        if any(data.get(field) is not None for field in ("owner_ids", "owner_id", "is_active")):
+            await self._assert_group_power_held(group, actor)
         before: dict[str, Any] = {
             "name": getattr(group, "name", None),
             "description": getattr(group, "description", None),
@@ -1031,6 +1058,7 @@ class PermissionService:
             raise PermissionDeniedError(
                 "Only the group owner or a system administrator can manage this group."
             )
+        await self._assert_group_power_held(group, actor)
         if await self.session.scalar(
             select(SpaceGroupPermission.group_id)
             .where(SpaceGroupPermission.group_id == group.id)
@@ -1062,6 +1090,7 @@ class PermissionService:
             raise PermissionDeniedError(
                 "Only the group owner or a system administrator can manage this group."
             )
+        await self._assert_group_power_held(group, actor)
         user = await self.session.get(User, user_id)
         if user is None:
             raise NotFoundError("User not found.")
@@ -1340,7 +1369,12 @@ class PermissionService:
             if not getattr(current, "inherit_restrictions", True):
                 break
             current = (
-                await self.session.get(WikiPage, current.parent_id) if current.parent_id else None
+                # A parent in the Trash still restricts what is under it.
+                await self.session.get(
+                    WikiPage, current.parent_id, execution_options=INCLUDE_DELETED
+                )
+                if current.parent_id
+                else None
             )
         chain.reverse()
         return chain
@@ -1555,7 +1589,9 @@ class PermissionService:
     async def _view_restricted_flags(self, page_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, bool]:
         """Freshly-queried `view_restricted` for many pages in one round trip."""
         rows = await self.session.execute(
-            select(WikiPage.id, WikiPage.view_restricted).where(WikiPage.id.in_(list(page_ids)))
+            select(WikiPage.id, WikiPage.view_restricted)
+            .where(WikiPage.id.in_(list(page_ids)))
+            .execution_options(**INCLUDE_DELETED)
         )
         return {page_id: bool(flag) for page_id, flag in rows}
 
@@ -1571,6 +1607,7 @@ class PermissionService:
                 select(WikiPage.id)
                 .where(WikiPage.space_id == space_id, WikiPage.view_restricted.is_(True))
                 .limit(1)
+                .execution_options(**INCLUDE_DELETED)
             )
             has_rows = flagged is not None
             if not has_rows:
@@ -1580,6 +1617,7 @@ class PermissionService:
                         .join(WikiPage, WikiPage.id == model.page_id)
                         .where(WikiPage.space_id == space_id)
                         .limit(1)
+                        .execution_options(**INCLUDE_DELETED)
                     )
                     if row is not None:
                         has_rows = True
@@ -1841,6 +1879,97 @@ class PermissionService:
         await self._set_page_view_restricted(page, restricted)
         await self.session.flush()
 
+    async def _copy_inherited_access(self, page: WikiPage) -> None:
+        """Give ``page`` its own copy of the access rules it inherits.
+
+        A page with its own Restricted list already ignores its ancestors'
+        lists, so only their blocks are copied to it - adding their readers
+        would open it to people it never let in."""
+        ancestors = (await self._page_chain(page))[:-1]
+        ancestor_ids = [ancestor.id for ancestor in ancestors]
+        flags = await self._view_restricted_flags(ancestor_ids) if ancestor_ids else {}
+        nearest_restricted = next(
+            (ancestor.id for ancestor in reversed(ancestors) if flags.get(ancestor.id)), None
+        )
+        for model, column in (
+            (PageUserRestriction, "user_id"),
+            (PageGroupRestriction, "group_id"),
+        ):
+            principal = getattr(model, column)
+            existing = {
+                (row_principal, permission)
+                for row_principal, permission in (
+                    await self.session.execute(
+                        select(principal, model.permission).where(model.page_id == page.id)
+                    )
+                ).all()
+            }
+            source: list[tuple[uuid.UUID, PageRestrictionPermission, bool]] = []
+            if ancestor_ids:
+                source += (
+                    await self.session.execute(
+                        select(principal, model.permission, model.denied).where(
+                            model.page_id.in_(ancestor_ids), model.denied.is_(True)
+                        )
+                    )
+                ).all()
+            if nearest_restricted is not None and not page.view_restricted:
+                source += (
+                    await self.session.execute(
+                        select(principal, model.permission, model.denied).where(
+                            model.page_id == nearest_restricted, model.denied.is_(False)
+                        )
+                    )
+                ).all()
+            for principal_id, permission, denied in source:
+                if (principal_id, permission) in existing:
+                    continue
+                existing.add((principal_id, permission))
+                self.session.add(
+                    model(
+                        page_id=page.id,
+                        permission=permission,
+                        denied=denied,
+                        **{column: principal_id},
+                    )
+                )
+        if nearest_restricted is not None and not page.view_restricted:
+            await self._set_page_view_restricted(page, True)
+
+    async def keep_access_when_detached(self, page: WikiPage) -> None:
+        """Freeze ``page``'s current access before it leaves its parent.
+
+        For when the parent goes away (Trash, purge) rather than because someone
+        chose to change access: a page readable by a few people through its parent's
+        list must not become readable by the whole space. A page that inherits
+        nothing is left alone and keeps following whatever it ends up under."""
+        if page.parent_id is None or not getattr(page, "inherit_restrictions", True):
+            return
+        if not await self._space_has_page_restrictions(page.space_id):
+            return
+        ancestor_ids = [ancestor.id for ancestor in (await self._page_chain(page))[:-1]]
+        inherits = any((await self._view_restricted_flags(ancestor_ids)).values())
+        for model in (PageUserRestriction, PageGroupRestriction):
+            if inherits:
+                break
+            inherits = (
+                await self.session.scalar(
+                    select(model.page_id).where(model.page_id.in_(ancestor_ids)).limit(1)
+                )
+            ) is not None
+        if not inherits:
+            return
+        await self._copy_inherited_access(page)
+        await self.session.execute(
+            sa_update(WikiPage)
+            .where(WikiPage.id == page.id)
+            .values(inherit_restrictions=False, updated_at=WikiPage.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        _safe_set_committed_value(page, "inherit_restrictions", False)
+        await self.session.flush()
+        self._memo.clear()
+
     async def set_page_inheritance(self, page: WikiPage, actor: User, *, inherit: bool) -> None:
         """Turns a child page's "inherit the parent's access" on or off.
 
@@ -1872,56 +2001,7 @@ class PermissionService:
             )
             await self._set_page_view_restricted(page, False)
         else:
-            ancestors = (await self._page_chain(page))[:-1]
-            ancestor_ids = [ancestor.id for ancestor in ancestors]
-            flags = await self._view_restricted_flags(ancestor_ids) if ancestor_ids else {}
-            nearest_restricted = next(
-                (ancestor.id for ancestor in reversed(ancestors) if flags.get(ancestor.id)), None
-            )
-            for model, column in (
-                (PageUserRestriction, "user_id"),
-                (PageGroupRestriction, "group_id"),
-            ):
-                principal = getattr(model, column)
-                existing = {
-                    (row_principal, permission)
-                    for row_principal, permission in (
-                        await self.session.execute(
-                            select(principal, model.permission).where(model.page_id == page.id)
-                        )
-                    ).all()
-                }
-                source: list[tuple[uuid.UUID, PageRestrictionPermission, bool]] = []
-                if ancestor_ids:
-                    source += (
-                        await self.session.execute(
-                            select(principal, model.permission, model.denied).where(
-                                model.page_id.in_(ancestor_ids), model.denied.is_(True)
-                            )
-                        )
-                    ).all()
-                if nearest_restricted is not None:
-                    source += (
-                        await self.session.execute(
-                            select(principal, model.permission, model.denied).where(
-                                model.page_id == nearest_restricted, model.denied.is_(False)
-                            )
-                        )
-                    ).all()
-                for principal_id, permission, denied in source:
-                    if (principal_id, permission) in existing:
-                        continue
-                    existing.add((principal_id, permission))
-                    self.session.add(
-                        model(
-                            page_id=page.id,
-                            permission=permission,
-                            denied=denied,
-                            **{column: principal_id},
-                        )
-                    )
-            if nearest_restricted is not None and not page.view_restricted:
-                await self._set_page_view_restricted(page, True)
+            await self._copy_inherited_access(page)
 
         await self.session.execute(
             sa_update(WikiPage)

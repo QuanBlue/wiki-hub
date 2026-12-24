@@ -1204,7 +1204,7 @@ describe("table multi-cell paste preserves formatting and column widths", () => 
         0,
       );
       const handled = editor.view.someProp("handlePaste", (fn) =>
-        fn(editor.view, {} as ClipboardEvent, plainSlice),
+        fn(editor.view, {} as ClipboardEvent, plainSlice, false),
       );
       expect(handled).toBe(true);
     });
@@ -1233,7 +1233,7 @@ describe("table multi-cell paste preserves formatting and column widths", () => 
       );
       const tableSlice = new Slice(Fragment.from(unstyledCell), 0, 0);
       editor.view.someProp("handlePaste", (fn) =>
-        fn(editor.view, {} as ClipboardEvent, tableSlice),
+        fn(editor.view, {} as ClipboardEvent, tableSlice, false),
       );
     });
 
@@ -1259,7 +1259,7 @@ describe("table multi-cell paste preserves formatting and column widths", () => 
       );
       const styledSlice = new Slice(Fragment.from(blueCell), 0, 0);
       editor.view.someProp("handlePaste", (fn) =>
-        fn(editor.view, {} as ClipboardEvent, styledSlice),
+        fn(editor.view, {} as ClipboardEvent, styledSlice, false),
       );
     });
 

@@ -22,6 +22,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import String, cast, func, select
 from sqlalchemy import update as sa_update
@@ -143,6 +144,27 @@ def public_link(path: str) -> str | None:
     said where the app lives (better no link than a guessed one)."""
     base = settings.public_url.strip().rstrip("/")
     return f"{base}{path}" if base else None
+
+
+async def sign_in_link(session: AsyncSession, actor: User, requested: str | None) -> str | None:
+    """The sign-in link to put in an email ``actor`` asked WikiHub to send.
+
+    The address comes from the actor's browser, and the email goes out under an
+    administrator's name - so for anyone but a system administrator it is only
+    used when it is an address this WikiHub is known to be served at. Otherwise
+    a space's Admin could mail people a genuine-looking link to another site.
+    """
+    official = public_link("/login")
+    if not requested:
+        return official
+    if await PermissionService(session).is_system_admin(actor):
+        return requested
+    if official:
+        return official
+    parts = urlsplit(requested)
+    origin = f"{parts.scheme}://{parts.netloc}".lower()
+    known = {item.strip().rstrip("/").lower() for item in settings.cors_origins}
+    return requested if origin in known else None
 
 
 @dataclass(frozen=True)
@@ -1129,7 +1151,7 @@ class AdminMailService:
             name=to_user.full_name or to_user.username,
             username=to_user.username,
             password=password,
-            login_url=login_url or public_link("/login"),
+            login_url=await sign_in_link(self.session, actor, login_url),
             signature=signature,
         )
         subject_line = (
@@ -1166,7 +1188,7 @@ class AdminMailService:
             brand,
             name=to_user.full_name or to_user.username,
             username=to_user.username,
-            login_url=login_url or public_link("/login"),
+            login_url=await sign_in_link(self.session, actor, login_url),
             signature=signature,
         )
         result = await self._deliver(
@@ -1423,7 +1445,7 @@ class AdminMailService:
             username=to_user.username,
             space_name=space_name,
             added=added,
-            login_url=login_url or public_link("/login"),
+            login_url=await sign_in_link(self.session, actor, login_url),
             signature=signature,
         )
         subject_line = (

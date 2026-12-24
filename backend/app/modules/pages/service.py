@@ -72,6 +72,12 @@ def _display_actor_label(label: str | None) -> str | None:
     return None if label == INVALID_IMPORT_ACTOR_LABEL else label
 
 
+#: Ceilings for comparing two versions; see ``PageService.calculate_diff``.
+MAX_DIFF_LINES = 5_000
+MAX_DIFF_LINE_CHARS = 8_000
+MAX_DIFF_CHARS = 400_000
+
+
 class PageService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -794,7 +800,14 @@ class PageService:
         from_lines = diff_lines(rev_from.content, rev_from.content_format)
         to_lines = diff_lines(rev_to.content, rev_to.content_format)
 
-        matcher = difflib.SequenceMatcher(None, from_lines, to_lines)
+        # Comparing is quadratic at worst and holds up every other request while it
+        # runs, so past these sizes the result gets coarser instead of slower.
+        opcodes = (
+            difflib.SequenceMatcher(None, from_lines, to_lines).get_opcodes()
+            if max(len(from_lines), len(to_lines)) <= MAX_DIFF_LINES
+            else [("replace", 0, len(from_lines), 0, len(to_lines))]
+        )
+        char_budget = MAX_DIFF_CHARS
         chunks: list[PageRevisionDiffChunk] = []
         lines: list[PageRevisionDiffLine] = []
         added_count = 0
@@ -805,6 +818,14 @@ class PageService:
         ) -> tuple[list[PageRevisionDiffSegment], list[PageRevisionDiffSegment]]:
             old_segments: list[PageRevisionDiffSegment] = []
             new_segments: list[PageRevisionDiffSegment] = []
+            nonlocal char_budget
+            size = len(old_text) + len(new_text)
+            if size > MAX_DIFF_LINE_CHARS or size > char_budget:
+                return (
+                    [PageRevisionDiffSegment(operation="delete", text=old_text)],
+                    [PageRevisionDiffSegment(operation="add", text=new_text)],
+                )
+            char_budget -= size
             char_matcher = difflib.SequenceMatcher(None, old_text, new_text)
             for char_tag, old_start, old_end, new_start, new_end in char_matcher.get_opcodes():
                 if char_tag == "equal":
@@ -833,7 +854,7 @@ class PageService:
                     )
             return old_segments, new_segments
 
-        for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        for tag, i1, i2, j1, j2 in opcodes:
             if tag == "equal":
                 text = "\n".join(from_lines[i1:i2])
                 if text:
@@ -995,6 +1016,16 @@ class PageService:
             subtree.append(candidate)
             pending.extend(children_by_parent.get(candidate.id, []))
 
+        if destination.id != space.id:
+            # The whole branch goes along, and the destination's admins can read all
+            # of it - so moving is only for someone who may already edit every page.
+            for candidate in subtree:
+                if not await self.spaces.permissions.can_edit_page(candidate, user):
+                    raise PermissionDeniedError(
+                        "You need edit access to every page under this one to move it to "
+                        "another space."
+                    )
+
         if payload.parent_id is not None:
             parent = await self.pages.get(payload.parent_id)
             if parent is None or parent.space_id != destination.id:
@@ -1049,6 +1080,7 @@ class PageService:
             raise PermissionDeniedError("You need Delete or Delete Own permission in this space.")
         children = await self.pages.list_children(page.id)
         for child in children:
+            await self.spaces.permissions.keep_access_when_detached(child)
             child.parent_id = page.parent_id
             child.updated_by_id = user.id
 
@@ -1134,6 +1166,7 @@ class PageService:
         parent = await self.pages.get(page.parent_id) if page.parent_id else None
         restored_to_parent = page.parent_id is None or parent is not None
         if parent is None:
+            await self.spaces.permissions.keep_access_when_detached(page)
             page.parent_id = None
         page.deleted_at = None
         page.deleted_by_id = None
@@ -1174,6 +1207,8 @@ class PageService:
         # A page whose parent is purged keeps living: the parent link is cleared
         # (`ON DELETE SET NULL`), the same as deleting a page always did.
         for page in pages:
+            for child in await self.pages.list_children_with_trash(page.id):
+                await self.spaces.permissions.keep_access_when_detached(child)
             await self.pages.delete(page)
         await self.session.flush()
 

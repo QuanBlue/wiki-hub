@@ -4848,7 +4848,8 @@ export const sectionsVi: HelpSection[] = [
 
         <p className="mt-3 text-sm text-muted-foreground">
           Tài khoản admin khởi tạo được bảo vệ và tài khoản của chính bạn bị loại
-          khỏi danh sách chuyển đổi.
+          khỏi danh sách chuyển đổi. Các quản trị viên khác cũng bị loại, trừ khi bạn
+          đang đăng nhập bằng admin khởi tạo.
         </p>
       </>
     ),

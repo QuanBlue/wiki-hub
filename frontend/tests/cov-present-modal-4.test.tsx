@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PagePresentationModal } from "@/components/pages/page-presentation-modal";
@@ -332,7 +332,15 @@ describe("PagePresentationModal — Draw, Eraser, Laser, Spotlight, ContextMenu,
 
   it("handles Export HTML, Print, and PDF Export (no pageSlug, fetch ok, fetch !ok, fetch error)", async () => {
     const mockPopupDoc = { open: vi.fn(), write: vi.fn(), close: vi.fn() };
-    const mockPopupWin = { document: mockPopupDoc, closed: false, close: vi.fn() } as unknown as Window;
+    const print = vi.fn();
+    const addEventListener = vi.fn();
+    const mockPopupWin = {
+      document: mockPopupDoc,
+      closed: false,
+      close: vi.fn(),
+      addEventListener,
+      print,
+    } as unknown as Window;
     const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
 
     const fetchSpy = vi.fn();
@@ -359,6 +367,11 @@ describe("PagePresentationModal — Draw, Eraser, Laser, Spotlight, ContextMenu,
     fireEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(mockPopupDoc.write).toHaveBeenCalled();
     expect(mockPopupDoc.close).toHaveBeenCalled();
+    // The print dialog opens from here: an inline script would be refused by the CSP.
+    const [eventName, onLoad] = addEventListener.mock.calls[0]!;
+    expect(eventName).toBe("load");
+    onLoad();
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
 
     // Export HTML (non-alphanumeric title -> "presentation" fallback slug)
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});

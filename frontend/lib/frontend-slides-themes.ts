@@ -532,18 +532,25 @@ function renderSlideSectionHtml({
       </section>`;
 }
 
+/** Needed only when the document is written into a window that inherits our CSP. */
+function nonceAttribute(nonce: string | undefined): string {
+  return nonce && /^[A-Za-z0-9+/=_-]+$/.test(nonce) ? ` nonce="${nonce}"` : "";
+}
+
 export function generateStandaloneFrontendSlidesHtml({
   title,
   spaceName,
   slides,
   theme,
   strokesBySlide,
+  nonce,
 }: {
   title: string;
   spaceName: string;
   slides: PresentationSlide[];
   theme: FrontendSlideTheme;
   strokesBySlide?: Record<string, SlideDrawStroke[]>;
+  nonce?: string;
 }): string {
   const slideSections = slides
     .map((slide, idx) =>
@@ -937,7 +944,7 @@ export function generateStandaloneFrontendSlidesHtml({
     <button type="button" id="nextBtn">Next →</button>
   </nav>
 
-  <script>
+  <script${nonceAttribute(nonce)}>
     class SlidePresentation {
       constructor() {
         this.slides = Array.from(document.querySelectorAll('.slide'));
@@ -1036,6 +1043,7 @@ export function generateAudienceSyncHtml({
   strokesBySlide,
   channelName,
   initialIndex = 0,
+  nonce,
 }: {
   title: string;
   spaceName: string;
@@ -1044,6 +1052,7 @@ export function generateAudienceSyncHtml({
   strokesBySlide?: Record<string, SlideDrawStroke[]>;
   channelName: string;
   initialIndex?: number;
+  nonce?: string;
 }): string {
   const baseHtml = generateStandaloneFrontendSlidesHtml({
     title,
@@ -1051,6 +1060,7 @@ export function generateAudienceSyncHtml({
     slides,
     theme,
     strokesBySlide,
+    nonce,
   });
 
   const slideIdsJson = JSON.stringify(slides.map((s) => s.id));
@@ -1078,7 +1088,7 @@ export function generateAudienceSyncHtml({
       z-index: 30;
     }
   </style>
-  <script>
+  <script${nonceAttribute(nonce)}>
     (function() {
       var slideIds = ${slideIdsJson};
       var slides = Array.from(document.querySelectorAll(".slide"));
@@ -1215,6 +1225,7 @@ export function generatePresenterPopupHtml({
   locale = "en",
   appTheme = "light",
   baseHref = "",
+  nonce,
 }: {
   title: string;
   spaceName?: string;
@@ -1227,6 +1238,7 @@ export function generatePresenterPopupHtml({
   locale?: string;
   appTheme?: "light" | "dark";
   baseHref?: string;
+  nonce?: string;
 }): string {
   const vi = locale === "vi";
   const isDark = appTheme === "dark";
@@ -1663,7 +1675,7 @@ export function generatePresenterPopupHtml({
     </aside>
   </main>
 
-  <script>
+  <script${nonceAttribute(nonce)}>
     (function() {
       var slides = ${payload};
       var strokesBySlideId = {};

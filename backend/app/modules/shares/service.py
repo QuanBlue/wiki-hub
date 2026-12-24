@@ -19,6 +19,7 @@ from app.modules.messages.service import MessageService
 from app.modules.notifications.service import notify
 from app.modules.pages.people import people_for_page
 from app.modules.pages.service import PageService
+from app.modules.permissions.service import PermissionService
 from app.modules.spaces.service import SpaceService
 from app.schemas.comment import MentionCandidate
 from app.schemas.share import (
@@ -224,6 +225,16 @@ class ShareService:
             share_url=f"/share/{share.token}",
         )
 
+    async def _require_link_manager(self, share: PublicPageShare, page: WikiPage) -> None:
+        """Only its creator, or someone who may edit the page, changes a link:
+        a mere reader could otherwise take the password off a colleague's."""
+        if share.created_by_id == self.user.id:
+            return
+        if not await PermissionService(self.session).can_edit_page(page, self.user):
+            raise PermissionDeniedError(
+                "Only the person who created this link or an editor of the page can change it."
+            )
+
     async def update_public_share(
         self, key: str, slug: str, share_id: uuid.UUID, payload: PublicShareUpdate
     ) -> PublicShareItem:
@@ -246,6 +257,7 @@ class ShareService:
         ).first()
         if share is None:
             raise NotFoundError("Share link not found or has been revoked.")
+        await self._require_link_manager(share, page)
 
         now = datetime.now(UTC)
         if payload.clear_expiration:
@@ -286,6 +298,7 @@ class ShareService:
         ).first()
         if share is None:
             raise NotFoundError("Share link not found.")
+        await self._require_link_manager(share, page)
         share.is_active = False
         await self.session.flush()
 

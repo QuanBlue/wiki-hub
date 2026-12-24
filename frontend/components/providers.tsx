@@ -31,6 +31,7 @@ function makeQueryClient() {
 
 export function Providers({
   children,
+  nonce,
   initialSiteName,
   initialThemeColor,
   initialDefaultFont,
@@ -40,6 +41,8 @@ export function Providers({
   initialLocale,
 }: {
   children: React.ReactNode;
+  /** Lets the inline theme script run under the Content-Security-Policy. */
+  nonce?: string;
   initialSiteName?: string;
   initialThemeColor?: string;
   initialDefaultFont?: string;
@@ -55,6 +58,7 @@ export function Providers({
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider
+        nonce={nonce}
         attribute="class"
         defaultTheme="light"
         enableSystem={false}

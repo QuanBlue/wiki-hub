@@ -20,7 +20,7 @@ WikiHub enforces authorization server-side across reads, writes, search results,
 ## Authentication & Two-Factor (2FA)
 
 - **Password hashing**: `Argon2id` with strength rules enforced on creation and change.
-- **Sessions**: Rotating JWT refresh tokens, rate-limited login (`WIKIHUB_LOGIN_RATE_LIMIT`, default `10/minute`), and per-user active session management (**Account → Sessions**).
+- **Sessions**: Rotating JWT refresh tokens, rate-limited login (`WIKIHUB_LOGIN_RATE_LIMIT`, default `10/minute` per address and three times that per account; browsers that signed in before have their own allowance, so strangers cannot lock an account), and per-user active session management (**Account → Sessions**). Changing a password signs out every other session of that account; an administrator's reset signs out all of them.
 - **TOTP 2FA & Email OTP Fallback**: Works with Google Authenticator, Authy, 1Password, and Bitwarden. QR codes are generated locally in the browser, backed by 10 downloadable one-time recovery codes. When an account has a deliverable email and an admin SMTP mailbox is active, users can also request a one-time 6-digit email OTP at sign-in within an extended 10-minute challenge window (protected by IP/user rate limits, audit events, and mail delivery logs). Administrators can enforce 2FA for *Off*, *Administrators only*, or *Everyone* (the protected bootstrap admin remains exempt from lockout).
 - **Audited impersonation**: Support impersonation displays a persistent banner and writes immutable entries to **Audit logs**.
 
@@ -50,11 +50,13 @@ Real-time user messaging applies defense-in-depth protections alongside workspac
 ## Production Hardening Checklist
 
 1. Set `WIKIHUB_ENV=production`.
-2. Generate strong unique values for `WIKIHUB_SECRET_KEY`, `WIKIHUB_ADMIN_PASSWORD`, and (if used) `WIKIHUB_ONLYOFFICE_JWT_SECRET`.
+2. Generate strong unique values for `WIKIHUB_SECRET_KEY`, `WIKIHUB_ADMIN_PASSWORD`, `WIKIHUB_ONLYOFFICE_JWT_SECRET`, `POSTGRES_PASSWORD`, and `MINIO_ROOT_PASSWORD` with the matching `WIKIHUB_S3_SECRET_ACCESS_KEY`. In production the backend refuses to start with the example values of the ONLYOFFICE and storage secrets.
 3. Terminate TLS in front of WikiHub (reverse proxy or Kubernetes Ingress with `tls.enabled=true`) and set `WIKIHUB_PUBLIC_URL` and `WIKIHUB_CORS_ORIGINS` to your HTTPS origin.
 4. Set `WIKIHUB_SECURE_COOKIES=true` when serving over HTTPS.
 5. Enforce 2FA for administrators (or everyone) under **Administration → Settings**.
-6. Configure scheduled automated backups onto a separate persistent disk/PVC.
+6. Tell WikiHub which proxies to believe with `WIKIHUB_TRUSTED_PROXIES`, so sign-in limits and audit logs use each visitor's own address. The compose files already trust the `frontend` container; when nginx or another proxy sits in front of it, use `frontend,<that proxy's address>`. On Kubernetes set `config.trustedProxies` to the pod range.
+7. Leave PostgreSQL, Redis and the MinIO console bound to `127.0.0.1`, as the compose files do. Redis has no password, and write access to it is enough to run code in the worker.
+8. Configure scheduled automated backups onto a separate persistent disk/PVC.
 
 ---
 

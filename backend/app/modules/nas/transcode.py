@@ -24,6 +24,7 @@ from fastapi import Response
 from fastapi.responses import StreamingResponse
 
 from app.core.logging import get_logger
+from app.modules.attachments.media_tracks import SAFE_INPUT_ARGS
 from app.modules.nas.client import NasBackend, NasEntry, NasError, NasTarget
 from app.modules.nas.content import content_disposition, security_headers
 
@@ -91,6 +92,7 @@ async def _probe_codecs(head: bytes) -> tuple[str | None, str | None]:
         "ffprobe",
         "-v",
         "error",
+        *SAFE_INPUT_ARGS,
         "-show_entries",
         "stream=codec_type,codec_name",
         "-of",
@@ -165,6 +167,7 @@ async def stream_compat_mp4(
         "-hide_banner",
         "-loglevel",
         "error",
+        *SAFE_INPUT_ARGS,
         "-i",
         "pipe:0",
         "-map",
