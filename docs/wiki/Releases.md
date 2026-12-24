@@ -2,7 +2,7 @@
 
 > Version history, published release artifacts, and how a release is cut.
 
-**On this page:** [v0.3.18 (2026-12-23)](#v0318-2026-12-23) · [v0.3.17 (2026-12-23)](#v0317-2026-12-23) · [v0.3.16 (2026-12-23)](#v0316-2026-12-23) · [v0.3.15 (2026-12-21)](#v0315-2026-12-21) · [v0.3.14 (2026-12-21)](#v0314-2026-12-21) · [v0.3.13 (2026-12-21)](#v0313-2026-12-21) · [v0.3.12 (2026-12-18)](#v0312-2026-12-18) · [v0.3.11 (2026-12-18)](#v0311-2026-12-18) · [v0.3.10 (2026-12-17)](#v0310-2026-12-17) · [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
+**On this page:** [v0.4.0 (2026-12-24)](#v040-2026-12-24) · [v0.3.18 (2026-12-23)](#v0318-2026-12-23) · [v0.3.17 (2026-12-23)](#v0317-2026-12-23) · [v0.3.16 (2026-12-23)](#v0316-2026-12-23) · [v0.3.15 (2026-12-21)](#v0315-2026-12-21) · [v0.3.14 (2026-12-21)](#v0314-2026-12-21) · [v0.3.13 (2026-12-21)](#v0313-2026-12-21) · [v0.3.12 (2026-12-18)](#v0312-2026-12-18) · [v0.3.11 (2026-12-18)](#v0311-2026-12-18) · [v0.3.10 (2026-12-17)](#v0310-2026-12-17) · [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
 All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
 
@@ -12,6 +12,22 @@ Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduc
 <img src="images/social-preview.png" alt="WikiHub social preview" width="800"><br>
 <em>WikiHub: open-source, self-hosted alternative to Confluence and Notion.</em>
 </p>
+
+## v0.4.0 (2026-12-24)
+
+A security release. Read these points before upgrading:
+
+- **Default Secrets Are Refused**: With `WIKIHUB_ENV=production`, WikiHub does not start while `WIKIHUB_S3_SECRET_ACCESS_KEY` or (with ONLYOFFICE on) `WIKIHUB_ONLYOFFICE_JWT_SECRET` still has a value published in the repository. Set your own values first.
+- **Local-Only Ports**: PostgreSQL, Redis, and the MinIO console listen on `127.0.0.1` only. Use an SSH tunnel to reach them from another machine.
+- **Content-Security-Policy**: Pages only run WikiHub's own scripts. Inline scripts added by a reverse proxy are blocked.
+
+What changed:
+
+- **Sessions End with the Password**: Changing a password signs out the account's other sessions, and an administrator's reset signs out all of them.
+- **Permissions**: Managing groups or users no longer lets someone gain more access than they already have, and restricted pages stay restricted when a parent is deleted, moved, or exported.
+- **Page Content**: Scripts hidden in pages, diagrams, or slides no longer run, including on public links.
+- **Sign-In Limits**: Limits follow each visitor's own address, a two-factor code works once, and wrong guesses by strangers do not lock you out of a browser you already use.
+- **Document Previews**: Updated PDF.js and the spreadsheet preview libraries to versions with security fixes.
 
 ## v0.3.18 (2026-12-23)
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Upgrade notes
 - With `WIKIHUB_ENV=production`, the backend no longer starts while `WIKIHUB_S3_SECRET_ACCESS_KEY` or (with ONLYOFFICE on) `WIKIHUB_ONLYOFFICE_JWT_SECRET` is still a value published in this repository. `docker-compose.release.yml` also requires `WIKIHUB_ONLYOFFICE_JWT_SECRET` to be set.
 - PostgreSQL, Redis and the MinIO console are now published on `127.0.0.1` only. To reach them from another machine, use an SSH tunnel.
