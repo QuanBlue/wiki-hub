@@ -132,4 +132,15 @@ describe("PageAttachmentsDialog", () => {
     resolve({ id: A, filename: "late.pdf", content_type: "x", size_bytes: 1 });
     await waitFor(() => expect(screen.queryByText("late.pdf")).not.toBeInTheDocument());
   });
+
+  it("shows a read status it does not know in a neutral tone", async () => {
+    mocked.get.mockImplementation(async (url: string) =>
+      url.includes("/ai/status")
+        ? { enabled: true, can_configure: false }
+        : { id: A, filename: "a.pdf", content_type: "application/pdf", size_bytes: 500, text_status: "quarantined" },
+    );
+    renderDialog({ content: `/api/v1/attachments/${A}` });
+    expect(await screen.findByTitle("attachments.text_quarantined_hint")).toHaveClass("text-muted-foreground");
+    expect(screen.queryByRole("button", { name: /Ask the assistant/ })).not.toBeInTheDocument();
+  });
 });

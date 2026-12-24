@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -130,5 +130,88 @@ describe("MailDeliveryLogs", () => {
       expect(screen.getByText("Recipients breakdown")).toBeInTheDocument();
       expect(screen.getAllByText("c@company.com").length).toBeGreaterThanOrEqual(2);
     });
+  });
+});
+
+describe("MailDeliveryLogs with sparse records", () => {
+  const serve = (items: AdminMailLog[]) =>
+    mockedGet.mockReset().mockImplementation(async (url: string) =>
+      url.includes("/logs/counts") ? COUNTS : { items, total: items.length, limit: 25, offset: 0 },
+    );
+
+  it("turns a column's order around, and starts Time with the newest", async () => {
+    serve([FAILED_LOG]);
+    const actor = userEvent.setup();
+    render(<MailDeliveryLogs mailboxes={[]} />);
+    await screen.findByText("bad@wikihub.local");
+    const asked = (query: string) =>
+      waitFor(() => {
+        const lists = mockedGet.mock.calls.map(([url]) => url).filter((url) => url.includes("sort="));
+        expect(lists.at(-1)).toContain(query);
+      });
+
+    await actor.click(screen.getByRole("button", { name: "Subject" }));
+    await asked("sort=subject&order=asc");
+    await actor.click(screen.getByRole("button", { name: "Subject" }));
+    await asked("sort=subject&order=desc");
+    await actor.click(screen.getByRole("button", { name: "Subject" }));
+    await asked("sort=subject&order=asc");
+    await actor.click(screen.getByRole("button", { name: "Time" }));
+    await asked("sort=created_at&order=desc");
+  });
+
+  it("ignores a list that arrives after another tab was chosen", async () => {
+    let release!: (page: unknown) => void;
+    mockedGet.mockReset().mockImplementation((url: string) => {
+      if (url.includes("/logs/counts")) return Promise.resolve(COUNTS);
+      if (url.includes("status=all")) return new Promise((resolve) => (release = resolve));
+      return Promise.resolve({ items: [FAILED_LOG], total: 1, limit: 25, offset: 0 });
+    });
+    render(<MailDeliveryLogs mailboxes={[]} />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: /^Failed/ }));
+    await screen.findByText("bad@wikihub.local");
+
+    await act(async () => release({ items: [BROADCAST_LOG], total: 1, limit: 25, offset: 0 }));
+    expect(screen.queryByText(/3 recipients/i)).toBeNull();
+    expect(screen.getByText("bad@wikihub.local")).toBeInTheDocument();
+  });
+
+  it("explains a failure with whatever the server recorded", async () => {
+    serve([
+      { ...FAILED_LOG, id: "a", to_email: "code@example.test", error: null, error_code: "timeout" },
+      { ...FAILED_LOG, id: "b", to_email: "none@example.test", error: null, error_code: null },
+      { ...BROADCAST_LOG, id: "c", to_email: "part@example.test", recipients: null },
+    ]);
+    render(<MailDeliveryLogs mailboxes={[]} />);
+    const row = async (email: string) =>
+      within((await screen.findByText(email)).closest("tr") as HTMLElement);
+
+    expect((await row("code@example.test")).getByText("timeout")).toBeInTheDocument();
+    expect((await row("none@example.test")).getByText("—")).toBeInTheDocument();
+    expect((await row("part@example.test")).getByText("Partial (0/0)")).toBeInTheDocument();
+  });
+
+  it("still lists and opens a kind of mail it does not know", async () => {
+    serve([{ ...FAILED_LOG, kind: "from_a_newer_server" as never }]);
+    render(<MailDeliveryLogs mailboxes={[]} />);
+    const row = within((await screen.findByText("bad@wikihub.local")).closest("tr") as HTMLElement);
+    expect(row.getByText("Contact request")).toBeInTheDocument();
+
+    await userEvent.setup().click(row.getByRole("button", { name: "Inspect" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Contact request")).toBeInTheDocument();
+    expect(dialog.getByText("undeliverable")).toBeInTheDocument();
+  });
+
+  it("keeps the mailbox filter readable after that mailbox is removed", async () => {
+    serve([FAILED_LOG]);
+    const actor = userEvent.setup();
+    const { rerender } = render(<MailDeliveryLogs mailboxes={[MAILBOX]} />);
+    await actor.click(screen.getByRole("button", { name: "Mailbox" }));
+    await actor.click(await screen.findByRole("menuitemradio", { name: "ops@company.com" }));
+    expect(screen.getByRole("button", { name: "Mailbox" })).toHaveTextContent("ops@company.com");
+
+    rerender(<MailDeliveryLogs mailboxes={[{ ...MAILBOX, id: "mb-2", email: "new@company.com" }]} />);
+    expect(screen.getByRole("button", { name: "Mailbox" })).toHaveTextContent("mb-1");
   });
 });

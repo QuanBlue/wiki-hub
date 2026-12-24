@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -9,6 +9,7 @@ import {
   toRuns,
 } from "@/components/admin/import-history";
 import { api } from "@/lib/api-client";
+import { LocaleProvider } from "@/lib/i18n/context";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }));
@@ -430,5 +431,52 @@ describe("ImportHistory", () => {
 
       await waitFor(() => expect(screen.queryByText(/hello/)).not.toBeInTheDocument());
     });
+  });
+});
+
+describe("ImportHistory log details", () => {
+  it("dates the log lines in Vietnamese", async () => {
+    confluence = [job()];
+    logsFor = () => ({ items: [logLine("1", "info", "hello")], next_offset: null });
+    render(
+      <LocaleProvider initialLocale="vi">
+        <ImportHistory />
+      </LocaleProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Xem chi tiết/ }));
+
+    expect((await screen.findByText(/hello/)).textContent).toMatch(/thg 9|tháng 9/);
+  });
+
+  it("ignores lines that arrive after another level was chosen", async () => {
+    confluence = [job()];
+    let release!: (page: unknown) => void;
+    logsFor = (query) =>
+      query.level === undefined
+        ? new Promise((resolve) => (release = resolve))
+        : { items: [logLine("2", "error", "it failed")], next_offset: null };
+    render(<ImportHistory />);
+    fireEvent.click(await screen.findByRole("button", { name: /View details/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Errors" }));
+    await screen.findByText(/it failed/);
+
+    await act(async () => release({ items: [logLine("1", "info", "too late")], next_offset: null }));
+    expect(screen.queryByText(/too late/)).toBeNull();
+    expect(screen.getByText(/it failed/)).toBeInTheDocument();
+  });
+
+  it("copies a line about no particular item without a label", async () => {
+    confluence = [job()];
+    logsFor = () => ({ items: [logLine("1", "info", "started")], next_offset: null });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<ImportHistory />);
+    fireEvent.click(await screen.findByRole("button", { name: /View details/ }));
+    await screen.findByText(/started/);
+    fireEvent.click(screen.getByRole("button", { name: /Copy/ }));
+
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith("2026-09-24T10:01:00Z INFO attachments started"),
+    );
   });
 });

@@ -134,4 +134,19 @@ describe("PagePresence", () => {
     await user.click(screen.getByRole("button", { name: "Viewing (3)" }));
     expect(screen.getByText("Viewer Six")).toBeInTheDocument();
   });
+
+  it("falls back to the username when someone has no full name", async () => {
+    const users: PresenceUser[] = ["dora", "evan", "fred"].map((username) => ({
+      user_id: username,
+      username,
+      full_name: "",
+      avatar_url: null,
+      state: "viewing",
+      last_seen: "",
+    }));
+    render(<PagePresence users={users} maxVisible={2} />);
+    expect(screen.getByRole("button", { name: /dora/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Viewing (3)" }));
+    expect(screen.getByText("fred")).toBeInTheDocument();
+  });
 });

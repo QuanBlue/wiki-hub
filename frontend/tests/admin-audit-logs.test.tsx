@@ -268,4 +268,47 @@ describe("AdminAuditLogsPage", () => {
     expect(screen.getByTestId("details-account")).toBeInTheDocument();
     expect(screen.getByTestId("details-settings")).toBeInTheDocument();
   });
+
+  it("shows entries without an actor, address or details, and words their values", async () => {
+    m.getCurrentUser.mockResolvedValue(makeAdmin());
+    const base = {
+      created_at: "2026-11-02T01:00:00Z",
+      actor_id: null,
+      actor_username: "",
+      impersonator_username: null,
+      action: "settings_updated",
+      entity_type: "site_settings",
+      entity_id: null,
+      entity_label: "",
+      ip_address: null,
+    };
+    const entries = [
+      { ...base, id: "bare", details: null },
+      { ...base, id: "grant", details: { principal: "eng", is_superuser: true } },
+      {
+        ...base,
+        id: "values",
+        details: {
+          overrides: { active: false },
+        },
+      },
+      { ...base, id: "banner", details: { overrides: { banner: { title: "Old", level: "info" } } } },
+      { ...base, id: "owner", details: { overrides: { owner: { name: "New", level: "info" } } } },
+      { ...base, id: "untitled", details: { overrides: { card: { title: "", name: "", size: 3 } } } },
+    ] as unknown as AuditLogEntry[];
+    m.listAuditLogs.mockResolvedValue({ items: entries, total: entries.length, limit: 50, offset: 0 });
+
+    render(await AdminAuditLogsPage({ searchParams: Promise.resolve({ q: ["first", "second"] }) }));
+
+    expect(m.listAuditLogs).toHaveBeenCalledWith(expect.objectContaining({ q: "first" }));
+    const bare = screen.getAllByRole("row")[1]!;
+    expect(bare).toHaveTextContent("adminAuditLogs.systemActor");
+    expect(bare).toHaveTextContent("—");
+    expect(screen.getByText("principal: eng")).toBeInTheDocument();
+    expect(screen.getByText("is_superuser: true")).toBeInTheDocument();
+    expect(screen.getByText("active: false")).toBeInTheDocument();
+    expect(screen.getByText("banner: Old")).toBeInTheDocument();
+    expect(screen.getByText("owner: New")).toBeInTheDocument();
+    expect(screen.getByText("card: title: , name:")).toBeInTheDocument();
+  });
 });

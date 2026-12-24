@@ -8,7 +8,7 @@ import pytest
 
 pymupdf = pytest.importorskip("pymupdf")
 
-from app.modules.document_import import convert  # noqa: E402
+from app.modules.document_import import convert, pdf_blocks  # noqa: E402
 from app.modules.document_import.convert import extract_pdf  # noqa: E402
 
 _BOLD = "hebo"
@@ -296,3 +296,62 @@ class TestPdfImageAndTextHelpers:
             return SimpleNamespace(get_text=lambda _mode, blocks=blocks: {"blocks": blocks})
 
         assert convert._modal_font_size([page(10.0), page(30.0), page(30.0)]) == 10.0
+
+class TestPdfOddities:
+    async def test_a_code_box_with_only_line_numbers_and_blank_text_leave_no_trace(self, tmp_path):
+        def build(document):
+            page = document.new_page()
+            page.draw_rect(pymupdf.Rect(72, 80, 400, 130), color=None, fill=(0.1, 0.1, 0.1))
+            page.insert_text((80, 105), "1", fontsize=10, color=(1, 1, 1))
+            page.insert_text((72, 160), "   ", fontsize=10)
+            _body(page)
+
+        html = (await extract_pdf(_write_pdf(tmp_path, build))).html
+
+        assert "<pre>" not in html
+        assert "<p></p>" not in html and "<p> </p>" not in html
+        assert "Body text line." in html
+
+    def test_a_rule_under_another_word_does_not_underline_this_one(self):
+        word = (100.0, 90.0, 150.0, 100.0)
+        beside, under = (300.0, 100.0, 350.0, 101.0), (100.0, 100.0, 150.0, 101.0)
+        assert pdf_blocks._pdf_span_is_underlined(word, [beside]) is False
+        assert pdf_blocks._pdf_span_is_underlined(word, [beside, under]) is True
+
+    def test_bullets_with_nothing_after_them_make_no_items(self):
+        block = {
+            "lines": [
+                _line(_span("-  "), bbox=(72, 90, 100, 100)),
+                _line(_span("- one"), bbox=(72, 110, 100, 120)),
+            ]
+        }
+        _pre, _pre_lines, items, _post, _post_lines = convert._pdf_block_list_parts(
+            block, 10.0, {}, []
+        )
+        assert [text for _level, text in items] == ["<p>one</p>"]
+
+        leading, inline = pdf_blocks._pdf_text_list_parts("<p>\u2022 \u2022 x</p>")
+        assert leading is None
+        assert [text for _level, text in inline] == ["<p>x</p>"]
+
+    def test_an_image_whose_mask_cannot_be_read_is_kept_as_it_is(self):
+        pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 150, 150))
+        pixmap.clear_with(90)
+        picture = pixmap.tobytes("jpeg") + b"\0" * 2000
+        block = {"image": picture, "ext": "jpeg", "mask": b"broken", "bbox": (0, 0, 300, 300)}
+        media: list = []
+
+        rendered, total = convert._pdf_image_block(block, media, set(), 0, image_decoder=pymupdf)
+
+        assert rendered is not None and total == len(picture)
+        assert (media[0].data, media[0].filename) == (picture, "image-1.jpeg")
+
+    def test_lines_and_spans_without_text_do_not_count(self):
+        block = {"lines": [_line(_span("one")), _line(_span("")), _line(_span("two"))]}
+        assert convert._pdf_inline_html(block, 10.0) == "one two"
+
+        spans = [_span("   ", size=30.0), _span("code " * 9, size=9.0, font="Courier"), _span("a")]
+        page = SimpleNamespace(
+            get_text=lambda _mode: {"blocks": [{"type": 0, "lines": [_line(*spans)]}]}
+        )
+        assert convert._modal_font_size([page], {"Courier": {"code": True}}) == 10.0

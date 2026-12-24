@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MailSummaryProvider } from "@/components/layout/mail-summary-provider";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -398,5 +398,155 @@ describe("the bell - links on the page already open", () => {
     } finally {
       Element.prototype.getBoundingClientRect = original;
     }
+  });
+
+  describe("desktop alerts", () => {
+    const secure = Object.getOwnPropertyDescriptor(window, "isSecureContext");
+
+    /** A browser whose permission is still open, and answers the request with `answer`. */
+    function browser(answer: () => Promise<NotificationPermission>) {
+      const fake = {
+        permission: "default" as NotificationPermission,
+        requestPermission: vi.fn(async () => (fake.permission = await answer())),
+      };
+      vi.stubGlobal("Notification", fake);
+      return fake;
+    }
+
+    beforeEach(() => {
+      Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+      vi.mocked(toast.success).mockReset();
+      vi.mocked(toast.info).mockReset();
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      window.localStorage.clear();
+      if (secure) Object.defineProperty(window, "isSecureContext", secure);
+      else Reflect.deleteProperty(window, "isSecureContext");
+    });
+
+    it("turns alerts on once the browser allows them, and stops offering", async () => {
+      browser(async () => "granted");
+      const user = await open([]);
+      await user.click(await screen.findByRole("button", { name: "Allow" }));
+
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Desktop notifications enabled"),
+      );
+      expect(window.localStorage.getItem("wikihub:chat-desktop-notify")).toBe("1");
+      expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    });
+
+    it("says the browser blocks them when refused, until that is dismissed", async () => {
+      browser(async () => "denied");
+      const user = await open([]);
+      await user.click(await screen.findByRole("button", { name: "Allow" }));
+
+      const blocked = "Desktop notifications are blocked in browser settings";
+      expect(await screen.findByText(blocked)).toBeInTheDocument();
+      expect(toast.info).toHaveBeenCalledWith(blocked);
+      expect(toast.success).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.queryByText(blocked)).toBeNull();
+    });
+
+    it("explains that they need HTTPS when the page turns out not to be secure", async () => {
+      browser(async () => "granted");
+      const user = await open([]);
+      const allow = await screen.findByRole("button", { name: "Allow" });
+      Object.defineProperty(window, "isSecureContext", { configurable: true, value: false });
+      await user.click(allow);
+
+      const needsHttps = "Desktop notifications require HTTPS or localhost";
+      expect(await screen.findByText(needsHttps)).toBeInTheDocument();
+      expect(toast.info).toHaveBeenCalledWith(needsHttps);
+      expect(window.localStorage.getItem("wikihub:chat-desktop-notify")).toBeNull();
+    });
+  });
+});
+
+describe("the bell's menu, opened and left", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(window, "isSecureContext");
+  });
+
+  it("drops a list that arrives after the menu was closed", async () => {
+    mount([note()]);
+    const lists: ((page: unknown) => void)[] = [];
+    vi.mocked(api.get).mockImplementation(
+      (path: string) =>
+        (path.includes("/summary")
+          ? Promise.resolve({ unread_count: 1, latest_at: null })
+          : new Promise((resolve) => lists.push(resolve))) as never,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    await waitFor(() => expect(lists).toHaveLength(1));
+    await user.keyboard("{Escape}");
+    const calls = vi.mocked(api.get).mock.calls.length;
+
+    await act(async () =>
+      lists[0]({ items: [note({ params: { space: "Late", role: "editor" } })], total: 1, limit: 20, offset: 0 }),
+    );
+
+    // Not kept, and the count is not read again for it.
+    expect(vi.mocked(api.get).mock.calls).toHaveLength(calls);
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    expect(screen.queryByText("Late")).toBeNull();
+  });
+
+  it("is not troubled by a change of height reported after the list has gone", async () => {
+    // An empty list of entries: the popover library observes sizes too, and reads it.
+    const reports: ((entries: unknown[]) => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(report: (entries: unknown[]) => void) {
+          reports.push(report);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    mount([note()]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    await screen.findByRole("link", { name: /added you/ });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("link", { name: /added you/ })).toBeNull());
+
+    expect(reports.length).toBeGreaterThan(0);
+    expect(() => act(() => reports.forEach((report) => report([])))).not.toThrow();
+  });
+
+  it("puts the offer of desktop alerts away when it is dismissed", async () => {
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+    vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn() });
+    mount([]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    expect(await screen.findByRole("button", { name: "Allow" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(Notification.requestPermission).not.toHaveBeenCalled();
+  });
+
+  it("closes when it leads to the Requests", async () => {
+    mount([note()], { mail: { ...NO_MAILBOX, has_inbox: true } });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay, true);
+    try {
+      await user.click(await screen.findByRole("link", { name: "Open Requests" }));
+    } finally {
+      document.removeEventListener("click", stay, true);
+    }
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Open Requests" })).toBeNull());
   });
 });

@@ -11,10 +11,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, NotFoundError, PermissionDeniedError
+from app.models.notification import Notification
 from app.models.page import WikiPage
 from app.models.permission import Permission
 from app.models.revision import PageRevision
-from app.models.space import SpaceRole, SpaceVisibility
+from app.models.space import Space, SpaceRole, SpaceVisibility
 from app.models.user import User
 from app.modules.auth.service import AuthService
 from app.modules.pages.service import PageService
@@ -22,7 +23,7 @@ from app.modules.permissions.service import PermissionService
 from app.modules.search.service import SearchService
 from app.modules.spaces.service import SpaceService
 from app.services.site_settings import SiteSettingsService
-from app.schemas.page import PageCreate, PageMove, PageUpdate
+from app.schemas.page import PageCreate, PageMove, PageProperties, PageUpdate, PageWatchUpdate
 from app.schemas.site_settings import SiteSettingsUpdate
 from app.schemas.space import SpaceCreate
 from app.schemas.user import UserCreate
@@ -509,3 +510,93 @@ class TestDrafts:
 
         loaded = await service.get_draft(page, owner)
         assert loaded is not None and loaded.content == "<p>draft 2</p>"
+
+
+async def _guide(session: AsyncSession) -> tuple[User, Space, WikiPage, PageService]:
+    owner = await _make_user(session)
+    space = await SpaceService(session).create(SpaceCreate(key="ENG", name="Engineering"), owner)
+    service = PageService(session)
+    page = await service.create(space, PageCreate(title="Guide", content="<p>one</p>"), owner)
+    return owner, space, page, service
+
+
+async def _told(session: AsyncSession) -> list[tuple[uuid.UUID, str]]:
+    rows = await session.execute(select(Notification.user_id, Notification.kind))
+    return [(user_id, kind) for user_id, kind in rows.all()]
+
+
+class TestSmallPageRules:
+    async def test_saving_what_was_just_loaded_is_no_conflict_and_a_blank_mention_tells_nobody(
+        self, session: AsyncSession
+    ) -> None:
+        owner, space, page, service = await _guide(session)
+        bob = await _make_user(session)
+        await SpaceService(session).set_member(space, owner, bob.id, SpaceRole.viewer)
+        before = await _told(session)
+
+        def mention(name: str) -> str:
+            return f'<span data-type="userMention" data-username="{name}">@{name}</span>'
+
+        saved = await service.update(
+            space,
+            page,
+            PageUpdate(
+                content=f"<p>{mention(' ')} and {mention(bob.username)}</p>",
+                base_updated_at=page.updated_at,
+            ),
+            owner,
+        )
+
+        assert bob.username in saved.content
+        told = await _told(session)
+        assert told[len(before) :] == [(bob.id, "page_mention")]
+
+    async def test_a_watcher_who_lost_access_is_not_told_of_an_update(
+        self, session: AsyncSession
+    ) -> None:
+        owner, space, page, service = await _guide(session)
+        lost, kept = await _make_user(session), await _make_user(session)
+        for watcher in (lost, kept):
+            await service.set_watch(page, watcher, PageWatchUpdate(watching=True))
+        space.visibility = SpaceVisibility.restricted
+        await session.flush()
+        await SpaceService(session).set_member(space, owner, kept.id, SpaceRole.viewer)
+
+        await service.update(space, page, PageUpdate(content="<p>two</p>"), owner)
+
+        told = [user_id for user_id, kind in await _told(session) if kind == "page_updated"]
+        assert told == [kept.id]
+
+    async def test_properties_can_be_saved_without_an_owner(self, session: AsyncSession) -> None:
+        owner, space, page, service = await _guide(session)
+        await service.update_properties(space, page, PageProperties(owner_id=owner.id), owner)
+
+        await service.update_properties(space, page, PageProperties(status="draft"), owner)
+
+        properties = service.to_read(page, {}).properties
+        assert properties.status == "draft" and properties.owner_id is None
+
+    async def test_an_owner_who_is_not_found_any_more_is_shown_without_a_name(
+        self, session: AsyncSession
+    ) -> None:
+        owner, space, page, service = await _guide(session)
+        await service.update_properties(space, page, PageProperties(owner_id=owner.id), owner)
+
+        gone = service.to_read(page, {}).properties
+        known = service.to_read(page, {owner.id: owner}).properties
+
+        assert gone.owner_id == owner.id and gone.owner is None
+        assert known.owner is not None and known.owner.username == owner.username
+
+    async def test_a_page_can_be_moved_under_a_page_of_the_other_space(
+        self, session: AsyncSession
+    ) -> None:
+        owner, space, page, service = await _guide(session)
+        product = await SpaceService(session).create(SpaceCreate(key="PROD", name="P"), owner)
+        parent = await service.create(product, PageCreate(title="Runbooks"), owner)
+
+        moved = await service.move(
+            space, page, PageMove(destination_space_key="PROD", parent_id=parent.id), owner
+        )
+
+        assert (moved.space_id, moved.parent_id) == (product.id, parent.id)

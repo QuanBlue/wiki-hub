@@ -477,3 +477,19 @@ class TestEdges:
         await service.update("CMT", slug, comment.id, CommentUpdate(body=f"@{alice.username}"))
 
         assert await _kinds(session, alice) == ["comment_mention"]
+
+async def test_mentioning_someone_who_cannot_open_the_page_tells_them_nothing(
+    session: AsyncSession,
+) -> None:
+    owner, space, slug = await _setup(session)
+    outsider = await _user(session, unique("outsider"))
+    await SpaceService(session).update(
+        space, SpaceUpdate(visibility=SpaceVisibility.restricted), owner
+    )
+
+    comment = await CommentService(session, owner).create(
+        "CMT", slug, CommentCreate(body=f"cc @{outsider.username}")
+    )
+
+    assert comment.mentions == []
+    assert await _kinds(session, outsider) == []

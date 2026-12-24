@@ -204,6 +204,7 @@ describe("MyIssuesPage", () => {
           resolved_at: "2026-03-06T12:00:00Z",
           notes: [
             { id: "n1", body: "Looking", created_at: "2026-03-05T13:00:00Z", author: { full_name: "Dan Ng", username: "dan" } },
+            { id: "n3", body: "Short note", created_at: "2026-03-05T13:30:00Z", author: { full_name: "", username: "eve" } },
             { id: "n2", body: "Anon note", created_at: "2026-03-05T14:00:00Z", author: null },
           ],
         } as unknown as Partial<Issue>),
@@ -215,6 +216,7 @@ describe("MyIssuesPage", () => {
     expect(m.listMyIssues).toHaveBeenCalledWith(20, 20);
     expect(screen.getByText("Looking")).toBeInTheDocument();
     expect(screen.getByText(/issues.noteFrom:Dan Ng/)).toBeInTheDocument();
+    expect(screen.getByText(/issues.noteFrom:eve/)).toBeInTheDocument();
     expect(screen.getByText(/issues.noteFrom:adminIssues.unknownAuthor/)).toBeInTheDocument();
     expect(screen.getByText(/issues.takenBy:carol/)).toBeInTheDocument();
     expect(screen.getByText(/issues.closedOn/)).toBeInTheDocument();

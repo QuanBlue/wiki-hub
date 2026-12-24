@@ -107,4 +107,24 @@ describe("SourceCodeEditor", () => {
     expect(text()).toBe("<p");
     expect(screen.getByRole("button", { name: /^Prettier/ })).toBeEnabled();
   });
+
+  it("keeps the text wrapped when the language changes", async () => {
+    const { rerender } = render(<SourceCodeEditor language="html" value="x" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /Wrap text/ }));
+    rerender(<SourceCodeEditor language="markdown" value="x" onChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Unwrap text/ })).toBeInTheDocument();
+    expect(document.querySelector(".cm-lineWrapping")).not.toBeNull();
+  });
+
+  it("drops a formatted result that arrives after the editor was closed", async () => {
+    let resolve: (value: string) => void = () => {};
+    m.format.mockReturnValueOnce(new Promise<string>((r) => (resolve = r)));
+    const onChange = vi.fn();
+    const { unmount } = render(<SourceCodeEditor language="html" value="<p>x</p>" onChange={onChange} />);
+    await userEvent.click(screen.getByRole("button", { name: /Prettier/ }));
+    unmount();
+    await act(async () => resolve("<p>x</p>\n"));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(m.toastError).not.toHaveBeenCalled();
+  });
 });

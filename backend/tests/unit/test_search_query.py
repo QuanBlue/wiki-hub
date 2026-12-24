@@ -75,3 +75,9 @@ def test_a_snippet_without_any_term_is_the_start_of_the_page() -> None:
 
 def test_plain_text_strips_markup_scripts_and_entities() -> None:
     assert plain_text("<script>x()</script><p>a &amp;  b</p>") == "a & b"
+
+
+def test_a_known_phrase_asked_twice_is_one_idea() -> None:
+    ideas = build_concepts("account account tài khoản tài khoản nord")
+
+    assert [idea.words for idea in ideas] == [("account",), ("tai", "khoan"), ("nord",)]

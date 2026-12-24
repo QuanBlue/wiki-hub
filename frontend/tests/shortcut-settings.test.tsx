@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { ShortcutSettings } from "@/components/account/shortcut-settings";
-import { bindingsFor, currentBindings, resetAllShortcuts, setBindings } from "@/lib/keyboard-shortcuts";
+import { SHORTCUT_ACTIONS, bindingsFor, currentBindings, resetAllShortcuts, setBindings } from "@/lib/keyboard-shortcuts";
 
 function press(init: KeyboardEventInit) {
   act(() => {
@@ -24,6 +24,9 @@ describe("ShortcutSettings", () => {
     expect(screen.getByRole("button", { name: "Reset all to defaults" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Edit shortcuts" })).toBeInTheDocument();
     expect(screen.queryByText(/shortcuts? (is|are)/)).not.toBeInTheDocument();
+    // Every action, group and scope has words of its own: none shows a translation key.
+    expect(screen.getAllByRole("listitem")).toHaveLength(SHORTCUT_ACTIONS.length);
+    expect(document.body).not.toHaveTextContent(/shortcuts\.|undefined/);
   });
 
   it("records a new chord for an existing binding and saves changes", async () => {
@@ -108,6 +111,11 @@ describe("ShortcutSettings", () => {
     const lastRemove = screen.getByRole("button", { name: /Remove .* from Open quick search/ });
     await actor.click(lastRemove);
     expect(screen.getByText("No shortcut")).toBeInTheDocument();
+
+    // Recording one for it takes the place of the note.
+    await actor.click(screen.getByRole("button", { name: "Add another shortcut for Open quick search" }));
+    expect(screen.queryByText("No shortcut")).not.toBeInTheDocument();
+    expect(screen.getByText("Press keys…")).toBeInTheDocument();
   });
 
   it("hides the remove button on the chord being recorded", async () => {

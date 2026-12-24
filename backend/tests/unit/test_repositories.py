@@ -52,6 +52,14 @@ async def test_page_and_revision_repositories_cover_reads_and_writes() -> None:
     await pages.set_like(page_id, user_id, True)
     session.get = AsyncMock(return_value=Mock())
     await pages.set_like(page_id, user_id, False)
+    # Asking for what is already so changes nothing.
+    session.add.reset_mock()
+    session.execute = AsyncMock()
+    await pages.set_like(page_id, user_id, True)
+    session.get = AsyncMock(return_value=None)
+    await pages.set_like(page_id, user_id, False)
+    session.add.assert_not_called()
+    session.execute.assert_not_awaited()
     session.execute = AsyncMock(return_value=_scalars(["recent"]))
     assert list(await pages.list_recent_pages(limit=2)) == ["recent"]
     page = Mock()

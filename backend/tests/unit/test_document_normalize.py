@@ -8,8 +8,11 @@ inside it along. Every "unwrap, don't delete" assertion below is that bug.
 from __future__ import annotations
 
 import pytest
+from bs4 import BeautifulSoup
 
 from app.modules.document_import.normalize import (
+    _split_leading_toc_title,
+    _unwrap_containers,
     TRUNCATION_NOTICE_CLASS,
     _language_of,
     normalize_document_html,
@@ -454,3 +457,52 @@ def test_empty_input_produces_empty_content_and_a_filename_title():
     assert html == ""
     assert title == "empty"
     assert warnings == []
+
+class TestShapesConvertersEmit:
+    def test_a_contents_nav_is_kept_and_any_other_nav_is_unwrapped(self):
+        soup = BeautifulSoup(
+            '<nav data-type="tableOfContents"></nav><nav><p>menu</p></nav>', "html.parser"
+        )
+        _unwrap_containers(soup)
+        assert str(soup) == '<nav data-type="tableOfContents"></nav><p>menu</p>'
+
+    def test_a_blank_caption_leaves_no_empty_line_under_the_image(self):
+        result = _html('<figure><img src="/a.png"/><figcaption>  </figcaption></figure>')
+        assert result == '<p><img src="/a.png"/></p>'
+
+    def test_a_task_written_without_a_paragraph_or_with_the_box_inside_it(self):
+        result = _html(
+            '<ul><li><input type="checkbox" checked=""/>bare <strong>text</strong></li>'
+            '<li><p><input type="checkbox"/>boxed</p></li></ul>'
+        )
+        tasks = BeautifulSoup(result, "html.parser").select('[data-type="taskItem"]')
+        assert [(task["data-checked"], task.get_text().strip()) for task in tasks] == [
+            ("true", "bare text"),
+            ("false", "boxed"),
+        ]
+        assert tasks[0].strong.get_text() == "text"
+
+    def test_a_class_that_cannot_be_a_language_is_passed_over(self):
+        result = _html('<pre class="brush:js language-python"><code>x = 1</code></pre>')
+        assert result == '<pre><code class="language-python">x = 1</code></pre>'
+
+    def test_a_one_row_header_moves_into_the_body_already_there(self):
+        result = _html("<table><thead><tr><th>boxed</th></tr></thead><tbody></tbody></table>")
+        assert result == "<table><tbody><tr><td>boxed</td></tr></tbody></table>"
+
+    def test_a_contents_title_glued_inside_nested_marks_splits_cleanly(self):
+        paragraph = "<p><strong><em>Contents 1 Overview</em> .... 4</strong></p>"
+        soup = BeautifulSoup(paragraph, "html.parser")
+        _split_leading_toc_title(soup, soup.p)
+        assert soup.h3.get_text().strip() == "Contents"
+        assert soup.p.get_text() == "1 Overview .... 4"
+        assert soup.p.em.get_text() == "1 Overview"
+        assert not [mark for mark in soup.find_all(["strong", "em"]) if not mark.get_text()]
+
+    def test_a_document_over_the_limit_only_by_its_escapes_still_warns(self):
+        # Every "&" is stored as "&amp;", which is what takes this one over.
+        html, _, warnings = normalize_document_html(
+            f"<div>{'&amp;' * 200}</div>", filename="d.html", max_chars=600
+        )
+        assert TRUNCATION_NOTICE_CLASS in html
+        assert len(warnings) == 1

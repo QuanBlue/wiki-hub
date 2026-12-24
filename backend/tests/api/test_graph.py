@@ -164,3 +164,14 @@ async def test_graph_endpoints_need_a_session(client: AsyncClient) -> None:
     client.cookies.clear()
     assert (await client.get("/api/v1/spaces/ANY/graph")).status_code == 401
     assert (await client.get("/api/v1/graph")).status_code == 401
+
+
+async def test_the_map_without_a_choice_of_spaces_holds_every_space_one_may_open(
+    client: AsyncClient, api_user: User, api_access_token: str
+) -> None:
+    client.cookies.set("wikihub_access", api_access_token)
+    first, second = await _space_with_pages(client), await _space_with_pages(client)
+
+    body = (await client.get("/api/v1/graph")).json()
+
+    assert {first, second} <= {space["key"] for space in body["spaces"]}

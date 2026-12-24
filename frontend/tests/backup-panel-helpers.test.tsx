@@ -1,6 +1,7 @@
 import { createHash, webcrypto } from "node:crypto";
 
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -19,6 +20,10 @@ import {
   sha256File,
   type StoredConfluenceUpload,
 } from "@/components/admin/backup-panel";
+import {
+  formatElapsed,
+  ImportCompletedDialog,
+} from "@/components/admin/backup/backup-ui-primitives";
 
 const METADATA_KEY = "wikihub-confluence-upload-current";
 const CANCELLED_KEY = "wikihub-confluence-cancelled-uploads";
@@ -370,5 +375,58 @@ describe("errorMessage", () => {
     expect(errorMessage(new Error("boom"), "Fallback.")).toBe("Fallback.");
     expect(errorMessage("text", "Fallback.")).toBe("Fallback.");
     expect(errorMessage(undefined, "Fallback.")).toBe("Fallback.");
+  });
+});
+
+describe("elapsed time", () => {
+  it.each([
+    [NaN, "—"],
+    [-5, "—"],
+    [0.4, "<1s"],
+    [45, "45s"],
+    [3600, "1h"],
+    [3840, "1h 4m"],
+  ])("words %s seconds as %s", (seconds, text) => {
+    expect(formatElapsed(seconds)).toBe(text);
+  });
+});
+
+describe("stored upload metadata where there is no browser", () => {
+  it("has nothing stored and leaves storage alone", () => {
+    saveStoredUploadMetadata(stored());
+    rememberCancelledUpload("gone");
+    const { localStorage } = window;
+    vi.stubGlobal("window", undefined);
+    expect(readStoredUploadMetadata()).toBeNull();
+    expect(readCancelledUploadIds()).toEqual(new Set());
+    clearStoredUploadMetadata();
+    saveStoredUploadMetadata(stored({ archiveId: "other" }));
+    expect(JSON.parse(localStorage.getItem(METADATA_KEY)!)).toMatchObject({ archiveId: "a1" });
+    vi.unstubAllGlobals();
+    expect(readCancelledUploadIds()).toEqual(new Set(["gone"]));
+  });
+});
+
+describe("ImportCompletedDialog", () => {
+  it("closes without starting another import", async () => {
+    const onOpenChange = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <ImportCompletedDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Done"
+        description="Everything was imported."
+        summaryLabel="What was imported"
+        counts={{ page: 2 }}
+        emptyLabel="Nothing new"
+        question="Import another?"
+        confirmLabel="Yes, import another"
+        onConfirm={onConfirm}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "No, close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

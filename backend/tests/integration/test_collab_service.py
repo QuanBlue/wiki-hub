@@ -219,11 +219,40 @@ async def test_cleanup_stale_collab_states_preserves_unpublished(session) -> Non
 
     with patch("app.workers.tasks.session_scope", scope_ctx):
         deleted = await cleanup_stale_collab_states({})
+        again = await cleanup_stale_collab_states({})
 
     assert deleted >= 1
+    assert again == 0
     assert (
         await session.scalar(select(PageCollabState).where(PageCollabState.page_id == p_stale.id))
     ) is None
     assert (
         await session.scalar(select(PageCollabState).where(PageCollabState.page_id == p_draft.id))
     ) is not None
+
+async def test_a_live_room_without_dates_or_a_saved_row_still_reports_and_credits(session) -> None:
+    """An editing session that was never saved: there is no row to read, and the
+    room has not recorded when it changed or which version it started from."""
+    collab_hub.clear()
+    owner = await _create_user(session, "owner", is_superuser=True)
+    editor = await _create_user(session, "editor")
+    space = await SpaceService(session).create(
+        SpaceCreate(key=unique("SP").upper()[:12], name="Live", visibility="open"), owner
+    )
+    page = await PageService(session).create(space, PageCreate(title="Live doc"), owner)
+    room = collab_hub.get_room(page.id)
+    room.loaded = True
+    room.has_unpublished_changes = True
+    room.contributor_ids = {str(owner.id), str(editor.id)}
+    service = CollabService(session)
+
+    try:
+        status = await service.get_status(space, page, owner)
+        credited = await service.collect_co_authors_for_publish(page, owner)
+    finally:
+        collab_hub.clear()
+
+    assert status.has_unpublished_changes is True
+    assert status.updated_at is None
+    assert status.base_updated_at == page.updated_at
+    assert [person["username"] for person in credited] == [editor.username]

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildContentSecurityPolicy, currentCspNonce, officeFrameSource } from "@/lib/csp";
 
@@ -33,5 +33,14 @@ describe("content security policy", () => {
     script.nonce = "abc";
     document.head.append(script);
     expect(currentCspNonce()).toBe("abc");
+  });
+});
+
+describe("the nonce of this page", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is unknown on the server, where there is no page yet", () => {
+    vi.stubGlobal("document", undefined);
+    expect(currentCspNonce()).toBeUndefined();
   });
 });

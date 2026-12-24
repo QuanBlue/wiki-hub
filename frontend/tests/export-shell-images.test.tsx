@@ -1,19 +1,23 @@
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "next-themes";
 import { useEffect } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ExportShell } from "@/components/print/export-shell";
 import type { ExportBundle } from "@/types/api";
 
 let pendingDiagram = false;
 let emptyRenderer = false;
+let reportReady: (() => void) | undefined;
 
 // The real editor draws images asynchronously; a stand-in that has them in the
 // DOM when it reports ready lets the shell's wait-for-images path be exercised.
 vi.mock("@/components/pages/rich-text-editor", () => ({
   RichTextContent: ({ onReady }: { onReady?: () => void }) => {
-    useEffect(() => onReady?.(), [onReady]);
+    useEffect(() => {
+      reportReady = onReady;
+      onReady?.();
+    }, [onReady]);
     return (
       <div>
         {emptyRenderer ? <div className="react-renderer" /> : null}
@@ -34,10 +38,15 @@ const bundle = {
   fmt: "pdf",
 } as unknown as ExportBundle;
 
+// The shell signals on <body>, which outlives each test. Left set, it would let the next test
+// finish at once and its own late signal then land in the test after that.
+beforeEach(() => {
+  delete document.body.dataset.exportReady;
+});
+
 describe("ExportShell images", () => {
   it("waits until diagrams finish rendering", async () => {
     pendingDiagram = true;
-    delete document.body.dataset.exportReady;
     Object.defineProperty(HTMLImageElement.prototype, "complete", {
       configurable: true,
       get: () => true,
@@ -60,7 +69,6 @@ describe("ExportShell images", () => {
 
   it("releases an export when a diagram never clears its pending flag", async () => {
     pendingDiagram = true;
-    delete document.body.dataset.exportReady;
     Object.defineProperty(HTMLImageElement.prototype, "complete", {
       configurable: true,
       get: () => true,
@@ -111,7 +119,6 @@ describe("ExportShell images", () => {
 
   it("waits for empty react-renderer node view portals to mount and decodes late images", async () => {
     emptyRenderer = true;
-    delete document.body.dataset.exportReady;
     Object.defineProperty(HTMLImageElement.prototype, "complete", {
       configurable: true,
       get: () => true,
@@ -122,11 +129,8 @@ describe("ExportShell images", () => {
           <ExportShell bundle={bundle} />
         </ThemeProvider>,
       );
-      const host = await waitFor(() => {
-        const el = container.querySelector(".react-renderer");
-        expect(el).not.toBeNull();
-        return el as HTMLElement;
-      });
+      const host = container.querySelector<HTMLElement>(".react-renderer")!;
+      expect(host).not.toBeNull();
       const lateImg = document.createElement("img");
       lateImg.src = "/late.png";
       Object.defineProperty(lateImg, "complete", { configurable: true, get: () => false });
@@ -144,7 +148,6 @@ describe("ExportShell images", () => {
 
   it("releases an export when an empty react-renderer never populates", async () => {
     emptyRenderer = true;
-    delete document.body.dataset.exportReady;
     Object.defineProperty(HTMLImageElement.prototype, "complete", {
       configurable: true,
       get: () => true,
@@ -163,4 +166,83 @@ describe("ExportShell images", () => {
       Reflect.deleteProperty(HTMLImageElement.prototype, "complete");
     }
   }, 6_000);
+});
+
+describe("ExportShell readiness signal", () => {
+  const frames = () =>
+    act(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
+        }),
+    );
+
+  function show() {
+    return render(
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+        <ExportShell bundle={bundle} />
+      </ThemeProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(HTMLImageElement.prototype, "complete", {
+      configurable: true,
+      get: () => true,
+    });
+    return () => {
+      Reflect.deleteProperty(HTMLImageElement.prototype, "complete");
+    };
+  });
+
+  it("signals once, however often the content reports ready", async () => {
+    show();
+    // A second report before the first one has settled, and one after.
+    reportReady!();
+    await waitFor(() => expect(document.body.dataset.exportReady).toBe("true"));
+    delete document.body.dataset.exportReady;
+    await frames();
+    reportReady!();
+    await frames();
+    expect(document.body.dataset.exportReady).toBeUndefined();
+  });
+
+  it("waits for the web fonts", async () => {
+    let loaded!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
+    Object.defineProperty(document, "fonts", { configurable: true, value: { ready } });
+    try {
+      show();
+      await frames();
+      expect(document.body.dataset.exportReady).toBeUndefined();
+      loaded();
+      await waitFor(() => expect(document.body.dataset.exportReady).toBe("true"));
+    } finally {
+      Reflect.deleteProperty(document, "fonts");
+    }
+  });
+
+  it("stops watching a diagram, and takes a late report, once the shell is gone", async () => {
+    pendingDiagram = true;
+    const watching = vi.spyOn(window, "setInterval");
+    const stopped = vi.spyOn(window, "clearInterval");
+    try {
+      const view = show();
+      await frames();
+      // jsdom draws its animation frames from an interval too.
+      const watch = watching.mock.results[watching.mock.calls.findIndex(([, ms]) => ms === 50)];
+      expect(watch).toBeDefined();
+      expect(stopped).not.toHaveBeenCalledWith(watch!.value);
+      view.unmount();
+      expect(() => reportReady!()).not.toThrow();
+      // Well before the six seconds a stuck diagram is given.
+      await waitFor(() => expect(stopped).toHaveBeenCalledWith(watch!.value));
+    } finally {
+      pendingDiagram = false;
+    }
+  });
 });

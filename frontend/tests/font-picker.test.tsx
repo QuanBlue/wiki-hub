@@ -3,7 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FontPicker } from "@/components/admin/font-picker";
-import { FONT_CATEGORIES, FONT_PRESETS } from "@/lib/font-presets";
+import {
+  DEFAULT_FONT_ID,
+  FONT_CATEGORIES,
+  FONT_PRESETS,
+  getFontPreset,
+} from "@/lib/font-presets";
 
 /** A viewport of the given width: the picker reads it to know how many cards share a row. */
 function viewport(width: number) {
@@ -149,5 +154,13 @@ describe("FontPicker", () => {
 
     await user.click(screen.getByText("Open Sans"));
     expect(onChange).toHaveBeenCalledWith("open-sans");
+  });
+});
+
+describe("getFontPreset", () => {
+  it("finds a font by id or name, and gives the default for one it does not have", () => {
+    expect(getFontPreset(" Crimson Pro ").name).toBe("Crimson Pro");
+    expect(getFontPreset("comic-sans").id).toBe(DEFAULT_FONT_ID);
+    expect(getFontPreset(null).id).toBe(DEFAULT_FONT_ID);
   });
 });

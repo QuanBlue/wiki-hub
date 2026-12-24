@@ -190,3 +190,40 @@ describe("resolveSystemIndexedColors", () => {
     expect(resolved).toBe('<font><color rgb="FFFFFFFF"/></font>');
   });
 });
+
+describe("worksheets with little to go by", () => {
+  it("leaves a sheet with no rows alone", () => {
+    expect(trimWorksheetPhantomRows(sheetXml("", '<dimension ref="A1"/>'))).toBeNull();
+  });
+
+  it("drops the empty rows after a row that does not say its number", () => {
+    const trimmed = trimWorksheetPhantomRows(
+      sheetXml('<row><c r="A1"><v>1</v></c></row><row r="1048576" ht="12.8"/>'),
+    );
+    expect(trimmed).toContain('<row><c r="A1"><v>1</v></c></row></sheetData>');
+    expect(trimmed).not.toContain("1048576");
+  });
+
+  it("declares one row for a sheet that has only empty ones", () => {
+    const trimmed = trimWorksheetPhantomRows(
+      sheetXml('<row r="1048576" ht="12.8"/>', '<dimension ref="A1:G1048576"/>'),
+    );
+    expect(trimmed).toContain('<dimension ref="A1:G1"/><sheetData></sheetData>');
+  });
+
+  it("keeps a declared dimension that is already right", () => {
+    const trimmed = trimWorksheetPhantomRows(
+      sheetXml(`${populatedRows}<row r="1048576" ht="12.8"/>`, '<dimension ref="A1:G2"/>'),
+    );
+    expect(trimmed).toContain('<dimension ref="A1:G2"/>');
+  });
+
+  it("does not rewrite a workbook whose styles name no size or automatic colour", async () => {
+    const archive = new JSZip();
+    archive.file("xl/worksheets/sheet1.xml", sheetXml(populatedRows));
+    archive.file("xl/styles.xml", '<styleSheet><fonts><font><b/></font></fonts></styleSheet>');
+    const workbook = await archive.generateAsync({ type: "arraybuffer" });
+
+    expect(await prepareWorkbookForPreview(workbook)).toBe(workbook);
+  });
+});

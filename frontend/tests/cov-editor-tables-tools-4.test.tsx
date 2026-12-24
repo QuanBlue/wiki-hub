@@ -297,6 +297,35 @@ describe("AttachmentDetailsModal error boundary, polling, and syntax-highlighted
     await user.type(search, "greeting");
     expect(screen.getByText("1/2")).toBeInTheDocument();
   });
+
+  it("marks search matches in a file of a kind it cannot colour", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith("/content")
+          ? new Response("alpha beta alpha")
+          : new Response(
+              JSON.stringify({
+                id: ID,
+                page_id: "p1",
+                filename: "server.log",
+                content_type: "text/plain",
+                size_bytes: 16,
+                created_at: "2026-10-14T08:00:00Z",
+              }),
+              { headers: { "content-type": "application/json" } },
+            ),
+      ),
+    );
+
+    render(<AttachmentDetailsModal attachmentId={ID} onClose={vi.fn()} />);
+    await user.type(await screen.findByPlaceholderText("Search content..."), "alpha");
+
+    const marks = Array.from(document.querySelectorAll("mark"));
+    expect(marks.map((mark) => mark.textContent)).toEqual(["alpha", "alpha"]);
+    expect(document.querySelector('[class*="hljs-"]')).toBeNull();
+  });
 });
 
 describe("RichTextEditor and RichTextContent full coverage", () => {

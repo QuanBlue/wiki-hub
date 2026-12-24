@@ -10,6 +10,8 @@ from datetime import date
 
 from httpx import AsyncClient
 
+from app.db.session import get_session_factory
+from app.models.page import WikiPage
 from app.models.user import User
 
 
@@ -307,3 +309,25 @@ async def test_contributions_reject_an_absurd_year(
         params={"year": 1800},
     )
     assert response.status_code == 422
+
+
+async def test_a_pinned_page_that_was_closed_to_the_member_leaves_their_pins(
+    client: AsyncClient,
+    api_access_token: str,
+    api_member_access_token: str,
+) -> None:
+    admin, member = _bearer(api_access_token), _bearer(api_member_access_token)
+    key, slug = await _create_space_and_page(client, admin)
+    page_id = (await client.get(f"/api/v1/spaces/{key}/pages/{slug}", headers=admin)).json()["id"]
+    pinned = await client.post(f"/api/v1/users/me/pins/{page_id}", headers=member)
+    assert pinned.status_code == 204
+    before = (await client.get("/api/v1/users/me/pins", headers=member)).json()
+    assert [item["id"] for item in before] == [page_id]
+
+    async with get_session_factory()() as session:
+        page = await session.get(WikiPage, uuid.UUID(page_id))
+        assert page is not None
+        page.view_restricted = True
+        await session.commit()
+
+    assert (await client.get("/api/v1/users/me/pins", headers=member)).json() == []

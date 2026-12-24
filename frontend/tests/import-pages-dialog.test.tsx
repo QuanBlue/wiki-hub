@@ -938,4 +938,65 @@ describe("ImportPagesDialog refusals without a message", () => {
 
     expect(await screen.findByText(/this file/i)).toBeInTheDocument();
   });
+
+  it("explains why a file without an extension and an empty one cannot be imported", async () => {
+    stubMeta();
+    await openDialog();
+    await choose([file("README"), file("empty.docx", 0)]);
+
+    const readme = (await screen.findByText("README")).closest("li")!;
+    expect(readme).toHaveTextContent("—");
+    expect(readme).toHaveTextContent(/files without an extension/);
+    expect(screen.getByText("empty.docx").closest("li")).toHaveTextContent("This file is empty");
+    expect(screen.getByRole("button", { name: /^import$/i })).toBeDisabled();
+  });
+
+  it("remembers that the review was turned back on", async () => {
+    window.localStorage.setItem("wikihub:import-review", "false");
+    stubMeta();
+    const { user } = await openDialog();
+    const box = screen.getByRole("checkbox", { name: /review with ai after importing/i });
+    expect(box).not.toBeChecked();
+
+    await user.click(box);
+
+    expect(box).toBeChecked();
+    expect(window.localStorage.getItem("wikihub:import-review")).toBe("true");
+    window.localStorage.removeItem("wikihub:import-review");
+  });
+
+  it("opens the file picker from the button", async () => {
+    stubMeta();
+    const { user } = await openDialog();
+    const opened = vi.fn();
+    document.querySelector<HTMLInputElement>("#import-files")!.addEventListener("click", opened);
+
+    await user.click(screen.getByRole("button", { name: "Choose files" }));
+
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the chosen files whose pages already exist here", async () => {
+    stubMeta();
+    stubXHR();
+    const user = userEvent.setup();
+    render(
+      <ImportPagesDialog
+        spaceKey="ENG"
+        existingPages={[
+          { title: "a", parent_id: null },
+          { title: "b", parent_id: null },
+        ]}
+        onStarted={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /import/i }));
+    await choose([file("a.docx"), file("b.docx")]);
+    await user.click(screen.getByRole("button", { name: /^import 2/i }));
+
+    expect(
+      await screen.findByText("2 pages with the same names already exist."),
+    ).toBeInTheDocument();
+    expect(FakeXHR.last).toBeNull();
+  });
 });

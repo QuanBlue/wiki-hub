@@ -16,6 +16,7 @@ import {
   hoveredTableCellGridInfo,
   normaliseTableHeaderLevel,
   readTableBorderConfig,
+  resolveTableRowHeaderLevels,
   selectTableColumn,
   selectTableRow,
   setTableRowHeaderLevel,
@@ -1369,6 +1370,339 @@ describe("TableCellBoundaryGuard and TablePastePreserveFormatting edge cases", (
     // Open depth 0 table node -> sliceIsTableCells unwraps table -> row, and pmTableHandlePaste handles row.
     // What if slice has a single cell with invalid content or schema?
     void innerTable;
+  });
+});
+
+/** Texts of each row, so a table's shape can be compared at a glance. */
+function grid(editor: Editor): string[][] {
+  const out: string[][] = [];
+  editor.state.doc.descendants((node) => {
+    if (node.type.name !== "tableRow") return true;
+    const row: string[] = [];
+    node.forEach((cell) => row.push(cell.textContent));
+    out.push(row);
+    return false;
+  });
+  return out;
+}
+
+function caretIn(editor: Editor, text: string) {
+  editor.commands.setTextSelection(findTextPos(editor, text));
+}
+
+function cellNamed(editor: Editor, text: string) {
+  return editor.state.doc.nodeAt(
+    getCells(editor).find(
+      (pos) => editor.state.doc.nodeAt(pos)!.textContent === text,
+    )!,
+  )!;
+}
+
+const table = (...rows: string[]) =>
+  `<table><tbody>${rows.map((row) => `<tr>${row}</tr>`).join("")}</tbody></table>`;
+const td = (text: string, attrs = "") => `<td ${attrs}><p>${text}</p></td>`;
+
+describe("borders of cells that already have some", () => {
+  it("names the placement two bordered sides stand for", () => {
+    const line = "1px solid #000000";
+    const editor = createEditor(
+      table(
+        td("Rows", `style="border-top: ${line}; border-bottom: ${line}"`) +
+          td("Corner", `style="border-top: ${line}; border-left: ${line}"`) +
+          td("Other", `style="border-bottom: ${line}; border-right: ${line}"`),
+      ),
+    );
+    caretIn(editor, "Rows");
+    expect(readTableBorderConfig(editor).placement).toBe("inside-horizontal");
+    caretIn(editor, "Corner");
+    expect(readTableBorderConfig(editor).placement).toBe("outer");
+    caretIn(editor, "Other");
+    expect(readTableBorderConfig(editor).placement).toBe("outer");
+  });
+
+  it("keeps the other sides when one side changes, on the merged cell the caret is in", () => {
+    const editor = createEditor(
+      table(td("Wide", 'colspan="2"') + td("End"), td("a") + td("b") + td("c")),
+    );
+    const solid = { style: "solid", width: "1px", color: "#111111" } as const;
+    caretIn(editor, "Wide");
+    expect(applyTableBorder(editor, "cells", { ...solid, placement: "top" })).toBe(true);
+    expect(cellNamed(editor, "Wide").attrs).toMatchObject({
+      borderTop: "1px solid #111111",
+      borderRight: null,
+      borderBottom: null,
+      borderLeft: null,
+    });
+    applyTableBorder(editor, "cells", { ...solid, placement: "outer" });
+    applyTableBorder(editor, "cells", {
+      ...solid,
+      color: "#222222",
+      placement: "bottom",
+    });
+    expect(cellNamed(editor, "Wide").attrs).toMatchObject({
+      borderTop: "1px solid #111111",
+      borderRight: "1px solid #111111",
+      borderBottom: "1px solid #222222",
+      borderLeft: "1px solid #111111",
+    });
+    expect(cellNamed(editor, "End").attrs.borderTop).toBeNull();
+  });
+
+  it("changes nothing from a cell that takes up no columns", () => {
+    const editor = createEditor(table(td("A") + td("Zero", 'colspan="0"')));
+    caretIn(editor, "Zero");
+    const before = editor.state.doc;
+    expect(
+      applyTableBorder(editor, "cells", {
+        placement: "all",
+        style: "solid",
+        width: "1px",
+        color: "#111111",
+      }),
+    ).toBe(false);
+    expect(editor.state.doc).toBe(before);
+  });
+});
+
+describe("imported tables with missing cells or partial widths", () => {
+  const ragged = (attrs = "") =>
+    createEditor(
+      table(
+        td("A1", attrs) + td("A2", attrs) + td("A3", attrs),
+        td("B1", attrs),
+        td("C1", attrs),
+        td("D1", attrs),
+      ),
+    );
+
+  it("adds a row between short rows and evens the table out", () => {
+    const editor = ragged();
+    expect(grid(editor)).toEqual([["A1", "A2", "A3"], ["B1"], ["C1"], ["D1"]]);
+    caretIn(editor, "B1");
+    expect(editor.commands.addRowAfter()).toBe(true);
+    expect(grid(editor)).toEqual([
+      ["A1", "A2", "A3"],
+      ["B1", "", ""],
+      ["", "", ""],
+      ["C1", "", ""],
+      ["D1", "", ""],
+    ]);
+  });
+
+  it.each([
+    ["no widths", ""],
+    ["pixel widths", 'colwidth="120"'],
+    ["percent widths", 'style="width: 30%"'],
+  ])("adds a column where short rows have none, with %s", (_name, attrs) => {
+    const editor = ragged(attrs);
+    caretIn(editor, "A2");
+    expect(editor.commands.addColumnAfter()).toBe(true);
+    expect(grid(editor)).toEqual([
+      ["A1", "A2", "", "A3"],
+      ["B1", "", "", ""],
+      ["C1", "", "", ""],
+      ["D1", "", "", ""],
+    ]);
+  });
+
+  it("resizes a column of a table with short rows", () => {
+    const editor = ragged();
+    const cells = Array.from(editor.view.dom.querySelectorAll("td"));
+    cells.slice(0, 3).forEach((cell, i) => rect(cell, i * 100, 100));
+    cells.slice(3).forEach((cell, i) => rect(cell, 0, 100, 40 * (i + 1)));
+    cells[0]!.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: 99 }),
+    );
+    window.dispatchEvent(new MouseEvent("mousemove", { clientX: 149 }));
+    window.dispatchEvent(new MouseEvent("mouseup"));
+    expect(cellNamed(editor, "A1").attrs.colwidth).toEqual([150]);
+    expect(cellNamed(editor, "B1").attrs.colwidth).toEqual([150]);
+    expect(cellNamed(editor, "A3").attrs.colwidth).toEqual([100]);
+  });
+
+  it("leaves a column a co-editor added during the drag without a width", () => {
+    const editor = createEditor(table(td("A") + td("B")));
+    Array.from(editor.view.dom.querySelectorAll("td")).forEach((cell, i) =>
+      rect(cell, i * 100, 100),
+    );
+    editor.view.dom.querySelector("td")!.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: 99 }),
+    );
+    caretIn(editor, "B");
+    editor.commands.addColumnAfter();
+    window.dispatchEvent(new MouseEvent("mouseup"));
+    const row = editor.state.doc.firstChild!.child(0);
+    expect([0, 1, 2].map((i) => row.child(i).attrs.colwidth)).toEqual([
+      [100],
+      [100],
+      null,
+    ]);
+  });
+
+  it("gives a new row the known widths and a default for the rest", () => {
+    const pixels = createEditor(table(td("A", 'colwidth="150"') + td("B")));
+    caretIn(pixels, "A");
+    pixels.commands.addRowAfter();
+    const added = pixels.state.doc.firstChild!.child(1);
+    expect(added.child(0).attrs.colwidth).toEqual([150]);
+    expect(added.child(1).attrs.colwidth).toEqual([48]);
+
+    const percents = createEditor(table(td("A", 'style="width: 40%"') + td("B")));
+    caretIn(percents, "A");
+    percents.commands.addRowAfter();
+    const row = percents.state.doc.firstChild!.child(1);
+    expect(row.child(0).attrs.widthPercent).toBe("40%");
+    expect(row.child(1).attrs.widthPercent).toBeNull();
+  });
+
+  it("ignores saved widths that are not a positive percentage", () => {
+    const editor = createEditor(table(td("A") + td("B") + td("C")));
+    const saved = ["120px", "0%", "50%"];
+    const tr = editor.state.tr;
+    getCells(editor).forEach((pos, i) =>
+      tr.setNodeMarkup(pos, undefined, {
+        ...editor.state.doc.nodeAt(pos)!.attrs,
+        widthPercent: saved[i],
+      }),
+    );
+    editor.view.dispatch(tr);
+    caretIn(editor, "A");
+    editor.commands.addRowAfter();
+    const row = editor.state.doc.firstChild!.child(1);
+    expect([0, 1, 2].map((i) => row.child(i).attrs.widthPercent)).toEqual([
+      null,
+      null,
+      "50%",
+    ]);
+  });
+});
+
+describe("header columns and merged cells", () => {
+  it("adds plain cells next to a header column", () => {
+    const editor = createEditor(
+      table(
+        "<th><p>H1</p></th><th><p>H2</p></th>",
+        '<th data-header-col="true"><p>Key</p></th>' + td("Value"),
+      ),
+    );
+    caretIn(editor, "Key");
+    editor.commands.addColumnAfter();
+    const [head, body] = [0, 1].map((i) => editor.state.doc.firstChild!.child(i));
+    expect(head!.child(1).type.name).toBe("tableHeader");
+    expect(body!.child(1).type.name).toBe("tableCell");
+    expect(grid(editor)).toEqual([["H1", "", "H2"], ["Key", "", "Value"]]);
+  });
+
+  it("marks a header column cell once however many columns it spans", () => {
+    const editor = createEditor(
+      table(
+        '<th colspan="2" data-header-col="true"><p>Key</p></th>' + td("Value"),
+        td("a") + td("b") + td("c"),
+      ),
+    );
+    expect(
+      editor.view.dom.querySelectorAll("[data-table-col-header-badge]"),
+    ).toHaveLength(1);
+  });
+
+  it("reads a header row whose cell has a rowspan of zero", () => {
+    const { schema } = createEditor("<p></p>");
+    const row = (type: string, rowspan: number) =>
+      schema.nodes.tableRow!.create(null, [
+        schema.nodes[type]!.create({ rowspan }, schema.nodes.paragraph!.create()),
+      ]);
+    expect(
+      resolveTableRowHeaderLevels(
+        schema.nodes.table!.create(null, [row("tableHeader", 0), row("tableCell", 1)]),
+      ),
+    ).toEqual([1, null]);
+  });
+
+  it("lights up a cell merged down several rows once at its edge", () => {
+    const editor = createEditor(
+      table(td("Tall", 'rowspan="2"') + td("R1"), td("R2"), td("Last") + td("R3")),
+    );
+    const tall = editor.view.dom.querySelector("td")!;
+    rect(tall, 0, 100, 0, 80);
+    tall.dispatchEvent(
+      new MouseEvent("mousemove", { bubbles: true, buttons: 0, clientX: 99 }),
+    );
+    expect(
+      Array.from(
+        editor.view.dom.querySelectorAll(".wikihub-column-resize-target"),
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(["Tall", "Last"]);
+  });
+
+  it("leaves the document alone when a row is dropped at the height it had", () => {
+    const editor = createEditor(
+      '<table><tbody><tr style="height: 100px"><td><p>A</p></td></tr><tr><td><p>B</p></td></tr></tbody></table>',
+    );
+    const row = editor.view.dom.querySelector("tr")!;
+    const cell = row.querySelector("td")!;
+    rect(row, 0, 100, 0, 40);
+    rect(cell, 0, 100, 0, 40);
+    const before = editor.state.doc;
+    expect(before.firstChild!.child(0).attrs.height).toBe(100);
+    const drag = (to: number) => {
+      cell.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientY: 39 }),
+      );
+      window.dispatchEvent(new MouseEvent("mousemove", { clientY: to }));
+      window.dispatchEvent(new MouseEvent("mouseup"));
+    };
+    drag(99);
+    expect(editor.state.doc).toBe(before);
+    drag(119);
+    expect(editor.state.doc.firstChild!.child(0).attrs.height).toBe(120);
+  });
+
+  it("selects header cells dragged across while the pointer is over an overlay", () => {
+    const editor = createEditor(table("<th><p>H1</p></th><th><p>H2</p></th>"));
+    const [first, second] = Array.from(editor.view.dom.querySelectorAll("th"));
+    rect(editor.view.dom.querySelector("table")!, 0, 200);
+    rect(first!, 0, 100);
+    rect(second!, 100, 100);
+    const original = document.elementsFromPoint;
+    document.elementsFromPoint = () => [second!];
+    try {
+      first!.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, button: 0, buttons: 1, clientX: 50, clientY: 20 }),
+      );
+      document.body.dispatchEvent(
+        new MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: 150, clientY: 20 }),
+      );
+      window.dispatchEvent(new MouseEvent("mouseup"));
+    } finally {
+      document.elementsFromPoint = original;
+    }
+    expect(getSelectedCellCount(editor)).toBe(2);
+  });
+
+  it("pastes copied text into every selected cell and leaves their fill", () => {
+    const editor = createEditor(
+      table(td("A", 'style="background-color: #fef3c7"') + td("B")),
+    );
+    const fill = cellNamed(editor, "A").attrs.backgroundColor;
+    expect(fill).toBeTruthy();
+    const [first, last] = getCells(editor);
+    editor.view.dispatch(
+      editor.state.tr.setSelection(
+        CellSelection.create(editor.state.doc, first!, last!),
+      ),
+    );
+    const { schema } = editor.state;
+    const copied = new Slice(
+      Fragment.from(schema.nodes.paragraph!.create(null, schema.text("New"))),
+      1,
+      1,
+    );
+    editor.view.someProp("handlePaste", (fn) =>
+      fn(editor.view, {} as ClipboardEvent, copied, false),
+    );
+    expect(grid(editor)).toEqual([["New", "New"]]);
+    expect(editor.state.doc.nodeAt(first!)!.attrs.backgroundColor).toBe(fill);
   });
 });
 

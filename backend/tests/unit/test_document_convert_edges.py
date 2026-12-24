@@ -12,7 +12,7 @@ import pytest
 from bs4 import BeautifulSoup, NavigableString
 from lxml import etree
 
-from app.modules.document_import import convert
+from app.modules.document_import import convert, docx_formatting
 
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
@@ -302,3 +302,170 @@ class TestPandocMedia:
     def test_unknown_image_extensions_are_generic_binary(self):
         assert convert._guess_image_type("scan.unknownext") == "application/octet-stream"
         assert convert._guess_image_type("scan.png") == "image/png"
+
+_LINE = 'w:val="single" w:sz="4"'
+
+
+class TestDocxTableShapes:
+    def test_a_cell_beside_disagreeing_neighbours_keeps_its_own_missing_border(self, tmp_path):
+        """One neighbour's line can stand in for a missing one; two different
+        lines on the same edge cannot both."""
+
+        def cell(text: str, borders: str, extra: str = "") -> str:
+            return (
+                f"<w:tc><w:tcPr>{extra}<w:tcBorders>{borders}</w:tcBorders></w:tcPr>"
+                f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc>"
+            )
+
+        document = (
+            "<w:tbl><w:tr>"
+            + cell("A", f'<w:right {_LINE} w:color="AA0000"/>')
+            + cell("B", '<w:left w:val="nil"/>', '<w:vMerge w:val="restart"/>')
+            + "</w:tr><w:tr>"
+            + cell("C", f'<w:right {_LINE} w:color="00AA00"/><w:bottom {_LINE} w:color="0000AA"/>')
+            + cell("", f'<w:bottom {_LINE} w:color="AA00AA"/>', "<w:vMerge/>")
+            + "</w:tr><w:tr>"
+            + cell("D", '<w:top w:val="nil"/><w:bottom w:val="nil"/>', '<w:gridSpan w:val="2"/>')
+            + "</w:tr><w:tr>"
+            + cell("E", f'<w:top {_LINE} w:color="111111"/>')
+            + cell("F", f'<w:top {_LINE} w:color="222222"/>')
+            + "</w:tr></w:tbl>"
+        )
+        html = (
+            '<table><tr><td>A</td><td rowspan="2">B</td></tr><tr><td>C</td></tr>'
+            '<tr><td colspan="2">D</td></tr><tr><td>E</td><td>F</td></tr></table>'
+        )
+
+        soup = BeautifulSoup(_enrich(tmp_path, document, html), "html.parser")
+        styles = {td.get_text(): td["style"] for td in soup.find_all("td")}
+
+        assert "border-left: 0px solid transparent" in styles["B"]
+        assert "border-bottom: 1px solid #aa00aa" in styles["B"]
+        assert "border: 0px solid transparent" in styles["D"]
+        # No column widths in the source: none are made up.
+        assert "width" not in styles["A"] and "style" not in soup.table.attrs
+
+    def test_a_merge_that_continues_nothing_is_dropped_like_pandoc_drops_it(self, tmp_path):
+        document = (
+            "<w:tbl><w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>"
+            '<w:tc><w:tcPr><w:shd w:fill="DEEAF6"/></w:tcPr><w:p><w:r><w:t>x</w:t></w:r></w:p>'
+            "</w:tc></w:tr></w:tbl>"
+        )
+        result = _enrich(tmp_path, document, "<table><tr><td>x</td></tr></table>")
+        assert "background-color: #deeaf6" in BeautifulSoup(result, "html.parser").td["style"]
+
+    def test_a_row_marked_as_a_header_stays_one_even_without_borders(self, tmp_path):
+        document = (
+            "<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr>"
+            "<w:tc><w:p><w:r><w:t>Name</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        )
+        html = "<table><thead><tr><th>Name</th></tr></thead></table>"
+        soup = BeautifulSoup(_enrich(tmp_path, document, html), "html.parser")
+        assert soup.thead.th.get_text() == "Name"
+
+    def test_a_cell_of_several_paragraphs_aligns_each_one_not_the_cell(self, tmp_path):
+        document = (
+            "<w:tbl><w:tr><w:tc>"
+            '<w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>one</w:t></w:r></w:p>'
+            "<w:p><w:r><w:t>two</w:t></w:r></w:p>"
+            "</w:tc></w:tr></w:tbl>"
+        )
+        html = "<table><tr><td><p>one</p><p>two</p></td></tr></table>"
+        soup = BeautifulSoup(_enrich(tmp_path, document, html), "html.parser")
+        one, two = soup.find_all("p")
+        assert "text-align: right" in one["style"]
+        assert "text-align" not in soup.td["style"] and "style" not in two.attrs
+
+    def test_a_page_break_is_found_among_other_line_breaks(self):
+        row = _xml(
+            '<w:tr><w:tc><w:p><w:r><w:br/></w:r><w:r><w:br w:type="page"/></w:r></w:p></w:tc></w:tr>'
+        )
+        assert docx_formatting._docx_row_starts_with_page_break(row) is True
+
+    @pytest.mark.parametrize(
+        ("second_row", "expected"),
+        [
+            ("<tr></tr>", "<tr></tr>"),
+            ("<tr><td>No.</td></tr>", "<tr><td>No.</td></tr>"),
+            ("<tr><td>No.<br/>1</td></tr>", "<tr><td>No.<br/>1</td></tr>"),
+            ("<tr><td> <br/>No.</td></tr>", "<tr><td> No.</td></tr>"),
+        ],
+    )
+    def test_splitting_a_table_removes_only_the_page_breaks_own_line(self, second_row, expected):
+        soup = BeautifulSoup(
+            f'<table><tr><td colspan="2">a</td><td>b</td></tr>{second_row}</table>', "html.parser"
+        )
+        docx_formatting._split_html_table_at_row(soup, soup.table, 1)
+        # A cover row with several cells keeps its spans.
+        assert str(soup) == (
+            '<table><tr><td colspan="2">a</td><td>b</td></tr></table>'
+            f"<table><tbody>{expected}</tbody></table>"
+        )
+
+    def test_only_a_real_gap_between_cover_lines_becomes_a_spacer(self):
+        text = "<w:p><w:r><w:t>{}</w:t></w:r></w:p>"
+        # A paragraph holding only a link has no run of its own; it is not a blank line.
+        link = "<w:p><w:hyperlink><w:r><w:t>link</w:t></w:r></w:hyperlink></w:p>"
+        cell = _xml(
+            "<w:tc>" + text.format("a") + "<w:p/>" + link + text.format("b")
+            + "<w:p/><w:p/>" + text.format("c") + "</w:tc>"
+        )
+        paragraphs = [p for p in cell if p.find(f"{{{_W}}}r") is not None]
+        soup = BeautifulSoup("<td><p>a</p><p>b</p><p>c</p></td>", "html.parser")
+
+        docx_formatting._insert_cover_cell_spacers(
+            soup, soup.td, cell, soup.find_all("p"), paragraphs
+        )
+
+        assert str(soup) == "<td><p>a</p><p>b</p><p><br/></p><p>c</p></td>"
+
+    def test_a_cell_style_without_borders_draws_none(self):
+        cell = BeautifulSoup("<td>x</td>", "html.parser").td
+        docx_formatting._apply_docx_cell_style(
+            cell, _xml('<w:tcPr><w:vAlign w:val="center"/></w:tcPr>')
+        )
+        assert cell["style"].rstrip(";") == "vertical-align: middle"
+
+
+class TestDocxParagraphStyles:
+    def test_an_alignment_the_editor_has_no_word_for_is_left_out(self):
+        styles = _xml(
+            "<w:styles>"
+            '<w:style w:type="paragraph" w:styleId="Spread">'
+            '<w:pPr><w:jc w:val="distribute"/></w:pPr></w:style>'
+            '<w:style w:type="paragraph" w:styleId="Middle">'
+            '<w:pPr><w:jc w:val="center"/></w:pPr></w:style></w:styles>'
+        )
+        parsed = docx_formatting._parse_docx_paragraph_styles(styles)
+        assert parsed == {"Spread": {}, "Middle": {"jc": "center"}}
+
+        def aligned(style: str) -> str | None:
+            paragraph = _xml(f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr></w:p>')
+            return docx_formatting._docx_paragraph_alignment(paragraph, parsed)
+
+        assert aligned("Middle") == "center"
+        assert aligned("Deleted style") is None
+
+    def test_a_zero_font_size_is_not_a_size(self):
+        paragraph = _xml(
+            '<w:p><w:r><w:rPr><w:sz w:val="0"/></w:rPr><w:t>a</w:t></w:r>'
+            '<w:r><w:rPr><w:sz w:val="36"/></w:rPr><w:t>b</w:t></w:r></w:p>'
+        )
+        assert docx_formatting._docx_paragraph_font_size(paragraph) == "24px"
+
+    def test_body_formatting_finds_its_paragraph_past_blank_and_missing_ones(self, tmp_path):
+        document = (
+            "<w:p/><w:p><w:r><w:t>Dropped by Pandoc</w:t></w:r></w:p>"
+            '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>Title</w:t></w:r></w:p>'
+        )
+        result = _enrich(tmp_path, document, "<p>Title</p>")
+        assert "text-align: center" in BeautifulSoup(result, "html.parser").p["style"]
+
+
+def test_a_later_but_weaker_css_rule_does_not_win():
+    soup = BeautifulSoup(
+        '<style>#lead { color: red } p { color: blue }</style><p id="lead">a</p><p>b</p>',
+        "html.parser",
+    )
+    convert._apply_safe_html_styles(soup)
+    assert ["red" in p["style"] for p in soup.find_all("p")] == [True, False]

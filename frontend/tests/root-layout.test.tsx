@@ -1,18 +1,24 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ cookies: new Map<string, string>(), serverGet: vi.fn() }));
+const m = vi.hoisted(() => ({
+  cookies: new Map<string, string>(),
+  headers: {} as Record<string, string>,
+  serverGet: vi.fn(),
+}));
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (m.cookies.has(name) ? { value: m.cookies.get(name) } : undefined),
   }),
-  headers: async () => new Headers({ "x-nonce": "test-nonce" }),
+  headers: async () => new Headers(m.headers),
 }));
 vi.mock("@/lib/server-api", () => ({ serverGet: m.serverGet }));
 vi.mock("@/app/globals.css", () => ({}));
 vi.mock("next/script", () => ({
-  default: ({ id }: { id: string }) => <script data-script={id} />,
+  default: ({ id, nonce }: { id: string; nonce?: string }) => (
+    <script data-script={id} data-nonce={nonce} />
+  ),
 }));
 vi.mock("@/components/providers", () => ({
   Providers: ({ children, ...props }: Record<string, unknown> & { children: React.ReactNode }) => (
@@ -65,6 +71,7 @@ function providerProps(markup: string): Record<string, unknown> {
 
 beforeEach(() => {
   m.cookies.clear();
+  m.headers = { "x-nonce": "test-nonce" };
   m.serverGet.mockReset();
   m.serverGet.mockResolvedValue(null);
 });
@@ -184,6 +191,14 @@ describe("RootLayout", () => {
       initialCustomLogoUrl: null,
     });
     expect(markup).toContain("image/svg+xml");
+  });
+
+  it("marks its scripts with the request's nonce, and leaves it out when there is none", async () => {
+    expect(await html()).toContain('data-nonce="test-nonce"');
+    m.headers = {};
+    const markup = await html();
+    expect(markup).toContain('data-script="preload-sidebar-preferences"');
+    expect(markup).not.toContain("nonce");
   });
 
   it("survives an unreachable backend", async () => {

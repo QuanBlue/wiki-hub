@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -203,6 +203,59 @@ describe("TwoFactorPanel (Account → Security)", () => {
       }),
     );
     expect(await screen.findByText("Disabled")).toBeInTheDocument();
+  });
+
+  const ENABLED = {
+    enabled: true,
+    enabled_at: "2026-11-25T10:00:00Z",
+    recovery_codes_remaining: 8,
+    enforced: false,
+  };
+
+  it.each([
+    ["New QR code", /Generate new authenticator QR code/],
+    ["Disable 2FA", /Disable two-factor authentication/],
+  ])("puts the %s dialog away with Cancel, changing nothing", async (button, title) => {
+    const actor = userEvent.setup();
+    mocked.get.mockResolvedValue(ENABLED);
+    render(<TwoFactorPanel />);
+    await actor.click(await screen.findByRole("button", { name: button }));
+    const dialog = await screen.findByRole("dialog", { name: title });
+
+    await actor.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocked.post).not.toHaveBeenCalled();
+    expect(screen.getByText("Enabled")).toBeInTheDocument();
+  });
+
+  it("sends nothing when a form is submitted without its code", async () => {
+    const actor = userEvent.setup();
+    mocked.get.mockResolvedValueOnce(ENABLED).mockResolvedValueOnce({ ...ENABLED, enabled: false });
+    const on = render(<TwoFactorPanel />);
+    await actor.click(await screen.findByRole("button", { name: /Regenerate recovery codes/i }));
+    let dialog = await screen.findByRole("dialog");
+    await actor.type(within(dialog).getByLabelText(/Current password/i), "Secret123!");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(mocked.post).not.toHaveBeenCalled();
+    on.unmount();
+
+    mocked.post.mockResolvedValueOnce({ secret: "JBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/x?secret=J" });
+    render(<TwoFactorPanel />);
+    await actor.click(await screen.findByRole("button", { name: /Enable 2FA/i }));
+    dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("JBSWY3DPEHPK3PXP");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+    expect(mocked.post).not.toHaveBeenCalledWith("/api/v1/auth/2fa/confirm", expect.anything());
+  });
+
+  it("says the email fallback is ready even when the address is not given", async () => {
+    mocked.get.mockResolvedValue({ ...ENABLED, email_otp_available: true });
+    render(<TwoFactorPanel />);
+    expect(await screen.findByText(/^Email OTP sign-in fallback is ready for/)).not.toHaveTextContent(
+      /undefined|null|\{/,
+    );
   });
 
   it("locks the Disable 2FA button when workspace policy enforces 2FA", async () => {

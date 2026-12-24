@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 
 import pytest
@@ -53,3 +54,29 @@ async def test_middleware_resolves_host_names_and_rewrites_the_client() -> None:
         ("127.0.0.1", 8),
         None,
     ]
+
+
+async def test_a_resolved_address_that_cannot_be_read_does_not_hide_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def getaddrinfo(_host: str, _port: object) -> list[tuple]:
+        # An IPv6 answer on a Python built without IPv6 is not a readable address.
+        return [(10, 1, 6, "", (10, b"\x00")), (2, 1, 6, "", ("172.18.0.5", 0))]
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", getaddrinfo)
+    seen: list[tuple[str, int]] = []
+
+    async def app(scope, _receive, _send) -> None:
+        seen.append(scope["client"])
+
+    await TrustedProxyMiddleware(app, ["frontend"])(
+        {
+            "type": "http",
+            "client": ("172.18.0.5", 5),
+            "headers": [(b"x-forwarded-for", b"203.0.113.9")],
+        },
+        None,
+        None,
+    )
+
+    assert seen == [("203.0.113.9", 5)]

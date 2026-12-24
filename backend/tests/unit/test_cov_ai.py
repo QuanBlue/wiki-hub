@@ -378,3 +378,39 @@ async def test_ai_route_handlers_forward_chat_thread_and_slides(
     )
     assert slide_res == deck
     ai_service.generate_slide_deck.assert_awaited_once_with("ENG", "home", refresh=True, lang="vi")
+
+
+def test_a_callout_may_have_no_title_or_a_formatted_body() -> None:
+    untitled = draft_to_html("> [!INFO]  \n> Only a body", "en", notice=False)
+    formatted = draft_to_html("> [!TIP] Title\n> **bold** body", "en", notice=False)
+
+    parsed = BeautifulSoup(untitled, "html.parser")
+    assert [p.get_text().strip() for p in parsed.find_all("p")] == ["Only a body"]
+    assert "<p><strong>Title</strong></p><p><strong>bold</strong> body</p>" in formatted
+
+
+def test_badges_side_by_side_at_the_start_of_a_line_keep_their_order() -> None:
+    html = draft_to_html("[badge:green|Done][badge:red|Late] today", "en", notice=False)
+
+    badges = BeautifulSoup(html, "html.parser").find_all(attrs={"data-type": "statusBadge"})
+    assert [badge.get_text() for badge in badges] == ["Done", "Late"]
+    assert html.index("Late") < html.index("today")
+
+
+def test_only_mermaid_code_becomes_a_diagram() -> None:
+    html = draft_to_html(
+        "```python\nprint(1)\n```\n\n```mermaid\ngraph TD; A-->B\n```", "en", notice=False
+    )
+
+    assert html.count('data-type="diagram"') == 1
+    assert "print(1)" in html and "<pre>" in html
+
+
+def test_a_deck_whose_slides_are_not_a_list_falls_back_to_one_slide() -> None:
+    [slide] = _parse_slide_deck('{"slides": "none"}', "Page title")
+
+    assert slide.title == "Page title"
+
+
+def test_an_unfinished_interview_with_no_question_in_it_is_over() -> None:
+    assert parse_deep_clarify('{"done": false, "summary": "Clear"}') == (True, "Clear", [])

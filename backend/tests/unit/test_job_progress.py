@@ -116,3 +116,12 @@ class TestInProgressSince:
         job = _job(counters={"items_total": 100, "items_processed": 25})
 
         assert job_progress(job) == job_progress(job, in_progress_since=None)
+
+
+def test_a_start_time_ahead_of_this_clock_gives_a_percent_but_no_estimate():
+    job = _job(
+        started_at=datetime.now(UTC) + timedelta(hours=1),
+        counters={"items_total": 100, "items_processed": 25},
+    )
+
+    assert job_progress(job) == (25, None)

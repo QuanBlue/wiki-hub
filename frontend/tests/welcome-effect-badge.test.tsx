@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { WelcomePopoverBadge, EFFECT_BADGE } from "@/components/users/welcome-effect-badge";
 import { createWelcomeRenderer } from "@/components/users/welcome-effect-overlay";
+import { SEASONAL_WELCOME } from "@/components/users/welcome-effects/seasonal";
 import { LocaleProvider } from "@/lib/i18n/context";
 import type { PlayableWelcomeEffect, WelcomeEffect } from "@/types/api";
 
@@ -25,5 +26,11 @@ describe("popover badge table", () => {
     expect(container.textContent).toBe("");
     rerender(<WelcomePopoverBadge effect={"nope" as WelcomeEffect} />);
     expect(screen.queryByText(/./)).toBeNull();
+  });
+
+  it("has a badge for every festival scene", () => {
+    for (const effect of Object.values(SEASONAL_WELCOME)) {
+      expect(EFFECT_BADGE[effect], effect).toBeDefined();
+    }
   });
 });

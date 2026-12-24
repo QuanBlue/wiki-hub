@@ -362,3 +362,62 @@ async def test_write_confluence_dc_export_carries_access_and_skips_unresolvable_
     # Allow-list entries survive as ContentPermissionSets; blocks do not.
     assert xml.count('<object class="ContentPermissionSet"') == 2
     assert "ghost" not in xml
+
+async def test_write_confluence_dc_export_leaves_out_other_spaces_grants_and_unknown_dates(tmp_path):
+    """The caller hands over every grant on the site; only the exported space's
+    are written, and a page whose dates are unknown gets no made-up ones."""
+    import zipfile
+
+    from app.models.permission import (
+        Group,
+        Permission,
+        SpaceGroupPermission,
+        SpaceUserPermission,
+    )
+    from app.models.space import SpaceOwner, SpaceVisibility
+    from app.models.user import User
+
+    path = str(tmp_path / "export.zip")
+    space = Space(
+        id=uuid.uuid4(), key="SHUT", name="Closed", description="",
+        visibility=SpaceVisibility.restricted,
+    )
+    elsewhere = uuid.uuid4()
+    page = WikiPage(
+        id=uuid.uuid4(), space_id=space.id, title="Undated", slug="undated", content="<p>x</p>"
+    )
+    alice, mallory = User(id=uuid.uuid4(), username="alice"), User(id=uuid.uuid4(), username="mallory")
+    outsiders = Group(id=uuid.uuid4(), name="Outsiders")
+
+    await write_confluence_dc_export(
+        path,
+        AsyncMock(),
+        profile="dc-8",
+        spaces=[space],
+        pages=[page],
+        attachments=[],
+        users=[alice, mallory],
+        groups=[outsiders],
+        group_members=[],
+        space_owners=[
+            SpaceOwner(space_id=space.id, user_id=alice.id),
+            SpaceOwner(space_id=elsewhere, user_id=mallory.id),
+        ],
+        space_user_permissions=[
+            SpaceUserPermission(space_id=elsewhere, user_id=mallory.id, permission=Permission.view)
+        ],
+        space_group_permissions=[
+            SpaceGroupPermission(
+                space_id=elsewhere, group_id=outsiders.id, permission=Permission.view
+            )
+        ],
+        page_user_restrictions=[],
+        page_group_restrictions=[],
+    )
+
+    with zipfile.ZipFile(path) as archive:
+        xml = archive.read("entities.xml").decode()
+    assert 'name="userName">alice<' in xml
+    assert "mallory" not in xml and "Outsiders" not in xml
+    assert 'name="title">Undated<' in xml
+    assert "creationDate" not in xml and "lastModificationDate" not in xml

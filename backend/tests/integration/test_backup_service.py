@@ -20,14 +20,15 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import delete, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationError, BadRequestError
 from app.models.attachment import PageAttachment
 from app.models.backup_job import BackupJob
+from app.models.comment import CommentLike, PageComment
 from app.models.draft import PageDraft
 from app.models.issue import Issue, IssueAttachment, IssueNote
-from app.models.comment import CommentLike, PageComment
 from app.models.page import PageLike, UserPagePin, WikiPage
 from app.models.permission import (
     GlobalPermission,
@@ -1483,7 +1484,9 @@ class TestRoundTrip:
         restored = await auth.users.get_by_username("alice")
         assert restored is not None
         await auth.reset_password(restored.id, "a-fresh-password-1")
-        assert (await auth.authenticate("alice", "a-fresh-password-1", accept_privacy=True)).id == restored.id
+        assert (
+            await auth.authenticate("alice", "a-fresh-password-1", accept_privacy=True)
+        ).id == restored.id
 
 
 class TestDryRun:
@@ -2344,3 +2347,151 @@ class TestRestoreEdges:
 
         assert caught.value.code == "backup_checksum_failed"
         assert await _count(session, Issue) == 0
+
+
+class TestOldArchivesAndLateRows:
+    async def test_an_old_archive_whose_ids_are_taken_gets_new_ids_and_dates(
+        self, session: AsyncSession
+    ) -> None:
+        """An archive from another instance: its ids belong to other rows here,
+        and it is old enough to carry no timestamps. Everything still comes in,
+        and nothing already here is touched."""
+        seeded = await _seed_permissions_and_discussion(session)
+        alice: User = seeded["alice"]  # type: ignore[assignment]
+        space: Space = seeded["space"]  # type: ignore[assignment]
+        group = (await session.execute(select(Group))).scalars().first()
+        page = (await session.execute(select(WikiPage))).scalars().first()
+        assert group is not None and page is not None
+        comment_id, share_id = uuid.uuid4(), uuid.uuid4()
+        doc = BackupDocument.model_validate(
+            {
+                "wikihub_backup": {
+                    "version": BACKUP_VERSION,
+                    "exported_at": datetime(2020, 1, 1, tzinfo=UTC),
+                    "app_version": "old",
+                    "site_name": "Old",
+                    "includes_credentials": False,
+                },
+                "users": [{"id": alice.id, "username": "olduser", "email": "old@example.com"}],
+                "spaces": [{"id": space.id, "key": "OLD", "name": "Old space"}],
+                "groups": [{"id": group.id, "name": "old-team", "owner_username": "olduser"}],
+                "pages": [{"id": page.id, "space_key": "OLD", "slug": "old", "title": "Old page"}],
+                "page_comments": [
+                    {
+                        "id": comment_id,
+                        "page_space_key": "OLD",
+                        "page_slug": "old",
+                        "author_username": "olduser",
+                        "body": "still here",
+                    }
+                ],
+                "page_shares": [
+                    {
+                        "id": share_id,
+                        "page_space_key": "OLD",
+                        "page_slug": "old",
+                        "recipient_username": "olduser",
+                    }
+                ],
+                "issues": [
+                    {
+                        "reporter_username": "olduser",
+                        "title": "Old issue",
+                        "notes": [{"author_username": "olduser", "body": "noted"}],
+                    }
+                ],
+            }
+        )
+        names = (alice.username, space.key, group.name, page.title)
+        started = datetime.now(UTC) - timedelta(minutes=5)
+
+        report = await BackupService(session).import_document(doc, dry_run=False)
+
+        assert report.errors == {}
+        for kind in ("user", "space", "group", "page", "page_comment", "page_share", "issue"):
+            assert report.created[kind] == 1, kind
+        old_user = await AuthService(session).users.get_by_username("olduser")
+        old_space = await SpaceService(session).get_by_key("OLD")
+        old_group = (
+            await session.execute(select(Group).where(Group.name == "old-team"))
+        ).scalar_one()
+        old_page = (
+            await session.execute(select(WikiPage).where(WikiPage.slug == "old"))
+        ).scalar_one()
+        assert old_user is not None and old_user.id != alice.id
+        assert old_space.id != space.id
+        assert old_group.id != group.id and old_group.owner_id == old_user.id
+        assert old_page.id != page.id and old_page.space_id == old_space.id
+        assert (alice.username, space.key, group.name, page.title) == names
+        # With no dates in the archive, the restore's own time is used.
+        restored = [
+            old_space,
+            old_page,
+            await session.get(PageComment, comment_id),
+            await session.get(PageShare, share_id),
+            (await session.execute(select(Issue))).scalar_one(),
+            (await session.execute(select(IssueNote))).scalar_one(),
+        ]
+        for row in restored:
+            await session.refresh(row)
+            assert row.created_at >= started  # type: ignore[union-attr]
+
+    async def test_a_restore_the_database_refuses_raises_its_own_error(
+        self, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The database already closed the savepoint; rolling it back again would
+        hide the reason the restore failed."""
+        await _seed_instance(session)
+        await session.commit()
+        service = BackupService(session)
+
+        async def clash(*_args: object) -> None:
+            session.add(User(username="alice", email="another@example.com", full_name="Twin"))
+            await session.flush()
+
+        monkeypatch.setattr(service, "_apply", clash)
+        empty = await BackupService(session).export_document()
+        with pytest.raises(IntegrityError):
+            await service.import_document(empty, dry_run=False)
+
+        await session.rollback()
+        assert await _count(session, User) == 3
+
+    async def test_an_account_made_during_the_export_is_left_out_of_owners_and_likes(
+        self, session: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Accounts are read first. One made a moment later can already own a group
+        or like a comment by the time those are read, and the archive must not
+        name someone it does not carry."""
+        seeded = await _seed_permissions_and_discussion(session)
+        bob: User = seeded["bob"]  # type: ignore[assignment]
+        root = (
+            await session.execute(select(PageComment).where(PageComment.parent_id.is_(None)))
+        ).scalar_one()
+        session.add(CommentLike(comment_id=root.id, user_id=bob.id))
+        await session.flush()
+        real_execute = session.execute
+
+        async def execute(statement, *args, **kwargs):
+            result = await real_execute(statement, *args, **kwargs)
+            columns = getattr(statement, "column_descriptions", None) or [{}]
+            if len(columns) == 1 and columns[0].get("expr") is User:
+                people = [user for user in result.scalars() if user.username != "bob"]
+                return SimpleNamespace(scalars=lambda: people)
+            return result
+
+        monkeypatch.setattr(session, "execute", execute)
+        service = BackupService(session, actor=seeded["admin"])  # type: ignore[arg-type]
+
+        doc = await service.export_document()
+        archive = tmp_path / "late.zip"
+        await service.export_full_package(str(archive), _fake_storage({}))
+        with zipfile.ZipFile(archive) as package:
+            packaged = json.loads(package.read("data/workspace.json"))
+
+        [team] = doc.groups
+        assert team.owner_usernames == ["alice"]
+        assert [comment.liked_by for comment in doc.page_comments] == [[], ["alice"]]
+        [team_entry] = packaged["groups"]
+        assert team_entry["owner_usernames"] == ["alice"]
+        assert [comment["liked_by"] for comment in packaged["page_comments"]] == [[], ["alice"]]

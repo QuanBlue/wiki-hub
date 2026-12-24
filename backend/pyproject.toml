@@ -172,6 +172,7 @@ markers = [
 
 [tool.coverage.run]
 source = ["app"]
+branch = true
 omit = ["app/alembic/*"]
 # Without "greenlet", coverage silently under-reports any statement that
 # runs on the far side of a greenlet switch - which is how SQLAlchemy's async
@@ -191,6 +192,6 @@ omit = ["app/alembic/*"]
 concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
-# Every line of the backend is covered; keep it that way.
+# Every line and branch of the backend is covered; keep it that way.
 fail_under = 100
 skip_covered = true

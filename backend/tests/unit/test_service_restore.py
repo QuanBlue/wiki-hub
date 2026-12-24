@@ -608,3 +608,31 @@ async def test_writing_pages_can_be_cancelled(service: BackupService):
         await service.import_document(doc, dry_run=False, job=job)
 
     service.session.commit.assert_not_awaited()
+
+@pytest.mark.asyncio
+async def test_a_restore_that_replaces_nothing_has_no_savepoint_to_undo(
+    service: BackupService, mock_storage, tmp_path
+):
+    zip_path = tmp_path / "backup.zip"
+    zip_path.write_bytes(create_dummy_zip().read())
+    doc = BackupDocument(
+        wikihub_backup=BackupMeta(
+            version=1, app_version="1", site_name="T", exported_at=datetime.now(UTC),
+            includes_credentials=False, counts={},
+        ),
+    )
+
+    with patch(
+        "app.modules.backup.service.scan_full_backup",
+        return_value=ScannedPackage(
+            document=doc, manifest={}, entries={}, archive_sha256="", archive_size_bytes=0
+        ),
+    ):
+        service.import_document = AsyncMock(side_effect=ValueError("Boom"))
+        service.session.execute.return_value = make_result([])
+
+        with pytest.raises(ValueError, match="Boom"):
+            await service.restore_full_package(str(zip_path), storage=mock_storage, dry_run=False)
+
+    service.session.begin_nested.assert_not_called()
+    mock_storage.put.assert_not_called()

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -249,5 +249,36 @@ describe("SharePageDialog", () => {
       />,
     );
     expect(screen.getByLabelText("Add an optional message (sent via chat)…")).toHaveValue("");
+  });
+
+  it("shows people without a full name by their username", async () => {
+    vi.mocked(api.get).mockResolvedValue([
+      { username: "nameless", full_name: "", avatar_url: null, can_view: true },
+    ]);
+    renderDialog();
+    await userEvent.click(await screen.findByText("nameless"));
+    const chips = screen.getByRole("list", { name: "Sharing with" });
+    expect(within(chips).getByText("nameless")).toBeInTheDocument();
+    await userEvent.click(within(chips).getByRole("button", { name: "Remove nameless" }));
+    expect(screen.queryByRole("list", { name: "Sharing with" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the newest search when an older answer arrives last", async () => {
+    const answers: ((found: MentionCandidate[]) => void)[] = [];
+    vi.mocked(api.get).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve as never)),
+    );
+    renderDialog();
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await userEvent.type(
+      screen.getByRole("combobox", { name: "Search by name or username" }),
+      "e",
+    );
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1]([people[2]]));
+    expect(screen.getByText("Erin Vo")).toBeInTheDocument();
+    await act(async () => answers[0]([people[0]]));
+    expect(screen.getByText("Erin Vo")).toBeInTheDocument();
+    expect(screen.queryByText("Carol Le")).not.toBeInTheDocument();
   });
 });

@@ -87,3 +87,25 @@ describe("chatToMarkdown", () => {
     );
   });
 });
+
+describe("files an answer was read from", () => {
+  it("are named under a heading of their own, never linked", () => {
+    const markdown = chatToMarkdown(
+      [
+        {
+          id: "1",
+          role: "assistant",
+          status: "done",
+          content: "See the notes [f1].",
+          found: true,
+          fileSources: [{ n: 1, id: "f", filename: "notes.txt" }],
+        } as unknown as ChatEntry,
+      ],
+      LABELS,
+      { origin: "https://wiki.test" },
+    );
+
+    expect(markdown).toContain("**Attached files**\n\n[f1] notes.txt");
+    expect(markdown).not.toContain("](");
+  });
+});

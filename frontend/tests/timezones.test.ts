@@ -75,3 +75,9 @@ describe("searchTimezones", () => {
     expect(searchTimezones("not-a-real-place-zzz")).toEqual([]);
   });
 });
+
+describe("timezoneDisplayLabel for a zone nobody knows", () => {
+  it("is its name alone", () => {
+    expect(timezoneDisplayLabel("Mars/Olympus_Mons")).toBe("Mars/Olympus Mons");
+  });
+});

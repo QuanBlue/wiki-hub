@@ -141,3 +141,15 @@ def test_a_summary_goes_before_the_history_as_something_said() -> None:
     assert (said["role"], ok["role"]) == ("user", "assistant")
     assert said["content"].count("</earlier_conversation>") == 1
     assert "We run k3s." in said["content"] and "abc123" not in said["content"]
+
+
+async def test_a_gateway_that_counts_no_tokens_still_names_the_thread(
+    model: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def uncounted(config, messages, *, max_tokens: int = 2000) -> ChatReply:
+        return ChatReply("Billing", None)
+
+    monkeypatch.setattr(chat_threads, "chat_with_usage", uncounted)
+
+    assert (await service().title(ChatTitleRequest(question="q"))).title == "Billing"
+    assert model.usage == []

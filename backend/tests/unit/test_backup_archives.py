@@ -632,3 +632,18 @@ async def test_abort_upload_refuses_while_a_restore_is_running_from_it(
 
     storage.delete.assert_not_awaited()
     assert archive.status == "scanned"
+
+@pytest.mark.asyncio
+async def test_start_upload_of_a_file_never_seen_before_starts_from_nothing(archives, session, storage):
+    archives.find_reusable_archive = AsyncMock(return_value=None)
+    archives.find_resumable_archive = AsyncMock(return_value=None)
+    storage.start_multipart_upload = AsyncMock(return_value="upload-9")
+
+    with _mock_effective(10**9):
+        archive = await archives.start_upload(
+            filename="backup.zip", size_bytes=10, actor_id=uuid.uuid4(), sha256="b" * 64
+        )
+
+    # The fingerprint is kept, so an interrupted upload can be found next time.
+    assert (archive.sha256, archive.multipart_upload_id) == ("b" * 64, "upload-9")
+    session.add.assert_called_once_with(archive)

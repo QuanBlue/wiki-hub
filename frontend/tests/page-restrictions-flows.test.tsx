@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -370,5 +370,55 @@ describe("failures and edge paths", () => {
     const dialog = await screen.findByRole("alertdialog");
     await actor.click(within(dialog).getByRole("button", { name: /^reset$/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Reset failed"));
+  });
+});
+
+describe("opening and leaving the dialog", () => {
+  it("treats a page that says nothing about restrictions as Open, and closes from Done", async () => {
+    const actor = await open({ id: "p9", slug: "plain", title: "Plain" } as WikiPage);
+    expect(called("GET", "/pages/plain/restrictions/roster/users")).toHaveLength(1);
+    expect(called("GET", "/restrictions/principals/users")).toHaveLength(0);
+    // The footer's Done, not a table's.
+    await actor.click(screen.getAllByRole("button", { name: "Done" }).at(-1)!);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "roster",
+      { ...TOP, slug: "slow" },
+      "/restrictions/roster/users",
+      { id: "u7", username: "late", full_name: "Late Answer", view: true, edit: true, view_locked: false, edit_locked: false },
+    ],
+    [
+      "allow-list",
+      { ...RESTRICTED, slug: "slow" },
+      "/restrictions",
+      { page_id: "p1", principal_id: "u7", principal_type: "user", principal_name: "Late Answer", permission: "view" },
+    ],
+  ])("ignores the %s of a page that was already left", async (_kind, slow, suffix, late) => {
+    let answer: (value: Response) => void = () => {};
+    const waiting = new Promise<Response>((resolve) => (answer = resolve));
+    const quick = global.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).split("?")[0].endsWith(`/pages/slow${suffix}`)
+          ? waiting
+          : quick(input, init),
+      ),
+    );
+    const props = { spaceKey: "ENG", members: [], open: true, onOpenChange: vi.fn() };
+    const { rerender } = render(<PageRestrictionsDialog {...props} page={slow as WikiPage} />);
+    rerender(<PageRestrictionsDialog {...props} page={{ ...slow, slug: "quick" } as WikiPage} />);
+    await waitFor(() => expect(screen.queryByText(/loading/i)).not.toBeInTheDocument());
+    const before = screen.getByRole("dialog").textContent;
+
+    await act(async () => {
+      answer(Response.json([late]));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByText("Late Answer")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog").textContent).toBe(before);
   });
 });

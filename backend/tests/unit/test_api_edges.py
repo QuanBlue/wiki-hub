@@ -278,8 +278,21 @@ async def test_simple_read_endpoints_and_backup_validation() -> None:
     search_service = Mock(
         search=AsyncMock(return_value=SimpleNamespace(query="wiki", pages=[], spaces=[]))
     )
-    result = await search.search(_user(), search_service, q="wiki", limit=5)
+    reader = _user()
+    # Called without FastAPI, so every ``Query(...)`` default has to be spelled out.
+    result = await search.search(
+        reader,
+        search_service,
+        q="wiki",
+        limit=5,
+        scope="all",
+        mode="smart",
+        case_sensitive=False,
+        whole_word=False,
+        space=None,
+    )
     assert result.query == "wiki"
+    search_service.search.assert_awaited_once_with("wiki", reader, 5, scope="all", space_key=None)
     assert search.get_search_service(Mock())
     assert attachments.get_storage()
     assert site_settings.get_site_settings_service(Mock())
@@ -971,3 +984,29 @@ async def test_confluence_import_endpoint_guards(monkeypatch: pytest.MonkeyPatch
     )
     with pytest.raises(ConflictError):
         await confluence_import.retry(uuid.uuid4(), actor, session)
+
+
+async def test_a_first_picture_replaces_nothing_and_removing_none_deletes_nothing() -> None:
+    user = _user()
+    user.cover_object_key = None
+    session = Mock(flush=AsyncMock(), get=AsyncMock(return_value=user))
+    storage = Mock(put=AsyncMock(), delete=AsyncMock())
+    request = Request({"type": "http", "method": "POST", "path": "/", "headers": []})
+
+    assert (await users.delete_own_avatar(user, session, storage)).avatar_url is None
+    assert (await users.delete_own_cover(user, session, storage)).cover_url is None
+    uploaded = await users.upload_own_avatar(
+        request,
+        UploadFile(
+            file=io.BytesIO(b"image bytes"),
+            filename="avatar.png",
+            headers=Headers({"content-type": "image/png"}),
+        ),
+        user,
+        session,
+        storage,
+    )
+
+    assert uploaded.avatar_url == f"/api/v1/users/{user.id}/avatar"
+    storage.put.assert_awaited_once()
+    storage.delete.assert_not_awaited()

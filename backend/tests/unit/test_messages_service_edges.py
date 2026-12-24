@@ -1415,3 +1415,59 @@ async def test_chat_attachment_object_key_sanitized_for_unicode_and_long_names(
     assert filename_segment.isascii()
     assert filename_segment.endswith(".png")
     assert len(filename_segment) <= 120
+
+
+def test_a_reaction_of_someone_no_longer_found_counts_but_names_nobody() -> None:
+    alice, gone = _user(), uuid.uuid4()
+    reactions = [SimpleNamespace(emoji="👍", user_id=uid) for uid in (alice.id, gone)]
+
+    [summary] = MessageService(Mock())._group_reactions(
+        reactions,  # type: ignore[arg-type]
+        {alice.id: alice},  # type: ignore[dict-item]
+        viewer_id=alice.id,
+    )
+
+    assert (summary.count, summary.reacted_by_me) == (2, True)
+    assert [reactor.username for reactor in summary.users] == ["alice"]
+
+
+@pytest.mark.asyncio
+async def test_a_vote_of_someone_no_longer_found_counts_but_names_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    alice, gone = _user(), uuid.uuid4()
+    message = ChatMessage(
+        id=uuid.uuid4(),
+        conversation_id=uuid.uuid4(),
+        sender_id=alice.id,
+        kind="text",
+        body="Lunch?",
+        created_at=datetime.now(UTC),
+    )
+    poll = ChatPoll(
+        id=uuid.uuid4(),
+        message_id=message.id,
+        conversation_id=message.conversation_id,
+        question="Lunch?",
+        allow_multiple=False,
+        allow_add_options=False,
+        is_closed=False,
+        closed_at=None,
+    )
+    option = ChatPollOption(id=uuid.uuid4(), poll_id=poll.id, text="Pho", position=0)
+    votes = [
+        ChatPollVote(id=uuid.uuid4(), poll_id=poll.id, option_id=option.id, user_id=uid)
+        for uid in (alice.id, gone)
+    ]
+    # attachments, reactions, pins, polls, options, votes, users
+    rows = [[], [], [], [poll], [option], votes, [alice]]
+    session = Mock(
+        scalars=AsyncMock(side_effect=[SimpleNamespace(all=lambda found=found: found) for found in rows])
+    )
+    monkeypatch.setattr(msg_service_mod, "resolve_presence", AsyncMock(return_value={}))
+
+    [read] = await MessageService(session)._hydrate_messages([message], viewer=alice)  # type: ignore[arg-type]
+
+    assert read.poll is not None and read.poll.total_votes == 2
+    [pho] = read.poll.options
+    assert pho.vote_count == 2 and [voter.username for voter in pho.voters] == ["alice"]

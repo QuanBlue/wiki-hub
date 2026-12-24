@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ImageCropDialog } from "@/components/account/image-crop-dialog";
@@ -259,4 +259,66 @@ it("allows 6 MB animated GIF avatars and notifies on 11 MB oversized avatars", a
   fireEvent.click(screen.getByRole("button", { name: "Use image" }));
   expect(await screen.findByText("Profile pictures must be 10 MB or smaller.")).toBeInTheDocument();
   expect(toastError).toHaveBeenCalledWith("Profile pictures must be 10 MB or smaller.");
+});
+
+it("draws at the frame's own size when the browser does not say how dense its pixels are", async () => {
+  vi.stubGlobal("devicePixelRatio", 0);
+  render(
+    <ImageCropDialog
+      file={new File(["x"], "a.png", { type: "image/png" })}
+      kind="cover"
+      onApply={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+
+  await waitFor(() => expect(drawImage).toHaveBeenCalled());
+  const canvas = document.querySelector("canvas")!;
+  expect([canvas.width, canvas.height]).toEqual([600, 100]);
+});
+
+it("cannot be dragged before the picture has loaded, and follows the pointer after", async () => {
+  let load!: () => void;
+  vi.stubGlobal(
+    "Image",
+    class {
+      naturalWidth = 1200;
+      naturalHeight = 600;
+      onload: (() => void) | null = null;
+      set src(_value: string) {
+        load = () => this.onload?.();
+      }
+    },
+  );
+  const capture = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: capture });
+  const onApply = vi.fn();
+  render(
+    <ImageCropDialog
+      file={new File(["GIF89a"], "wide.gif", { type: "image/gif" })}
+      kind="cover"
+      onApply={onApply}
+      onClose={vi.fn()}
+    />,
+  );
+  const position = screen.getByRole("group", { name: "Image position. Use arrow keys to move." });
+  // jsdom has no PointerEvent: a mouse event of that type carries the position.
+  const drag = (to: number) => {
+    fireEvent(position, new MouseEvent("pointerdown", { bubbles: true, clientY: 0 }));
+    fireEvent(position, new MouseEvent("pointermove", { bubbles: true, clientY: to }));
+    fireEvent(position, new MouseEvent("pointerup", { bubbles: true, clientY: to }));
+  };
+
+  drag(20);
+  expect(capture).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Use image" })).toBeDisabled();
+
+  await act(async () => load());
+  drag(20);
+  expect(capture).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Use image" }));
+  await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+  // 20 of the frame's 100 pixels: the drag that came too early left no trace.
+  expect(onApply.mock.calls[0]![1]).toEqual({ zoom: 1, x: 0, y: 0.2 });
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });

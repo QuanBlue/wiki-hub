@@ -355,3 +355,21 @@ async def test_the_card_says_starting_while_a_running_container_does_not_answer_
     monkeypatch.setattr(ollama, "installed_models", not_answering)
 
     assert (await ollama.describe())["state"] == "starting"
+
+
+async def test_a_failure_is_kept_while_the_running_container_does_not_answer(
+    monkeypatch: pytest.MonkeyPatch, redis: FakeRedis
+) -> None:
+    async def status() -> dict:
+        return {"docker_ok": True, "container": "running", "image_present": True}
+
+    async def not_answering() -> list[str]:
+        raise OllamaError("not yet")
+
+    monkeypatch.setattr(ollama, "controller_status", status)
+    monkeypatch.setattr(ollama, "installed_models", not_answering)
+    await ollama.write_progress(ollama.Progress(state="error", error="disk full"))
+
+    card = await ollama.describe()
+
+    assert (card["state"], card["error"]) == ("error", "disk full")

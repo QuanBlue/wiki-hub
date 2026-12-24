@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -265,5 +265,82 @@ describe("leaving the page", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Restore is still running")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Cancel restore" })).toBeInTheDocument();
+  });
+});
+
+describe("export options", () => {
+  it("goes back to every space, includes password hashes, and can be left", async () => {
+    let sent: Record<string, unknown> | undefined;
+    const user = await openPanel([
+      {
+        method: "POST",
+        match: (p) => p === "/api/v1/backup/jobs",
+        handler: (init) => {
+          sent = JSON.parse(String(init?.body));
+          return { status: 409, body: { error: { code: "busy", message: "Busy." } } };
+        },
+      },
+    ]);
+    const open = () => user.click(screen.getByRole("button", { name: /export wikihub backup/i }));
+    await open();
+    await user.click(screen.getByRole("radio", { name: /select spaces/i }));
+    expect(screen.getByRole("button", { name: "Create backup ZIP" })).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: "All spaces" }));
+    expect(screen.queryByRole("button", { name: /choose spaces/i })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: /Include password hashes/ }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent).toBeUndefined();
+
+    await open();
+    await user.click(screen.getByRole("button", { name: "Create backup ZIP" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Busy."));
+    expect(sent).toMatchObject({ include_credentials: true, space_keys: [] });
+  });
+});
+
+describe("archives that were already scanned", () => {
+  it("reopens the restore picker, clears the choice and closes it", async () => {
+    const user = await openPanel([
+      {
+        method: "GET",
+        match: (p) => p === "/api/v1/backup/archives/uploads/active",
+        handler: () => ({ body: [{ archive_id: "archive-1", status: "scanned" }] }),
+      },
+      {
+        method: "GET",
+        match: (p) => p === "/api/v1/backup/archives/archive-1",
+        handler: () => ({ body: RESTORE_ARCHIVE }),
+      },
+    ]);
+    await user.click(await screen.findByRole("button", { name: "Select spaces & restore" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Select all" }));
+    expect(dialog.getByText("2/2 Space(s) selected")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Clear selection" }));
+    expect(dialog.getByText("0/2 Space(s) selected")).toBeInTheDocument();
+    await user.click(dialog.getByText("Close", { selector: "button" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("closes the Confluence picker without importing", async () => {
+    const user = await openPanel([
+      {
+        method: "GET",
+        match: (p) => p === "/api/v1/confluence-imports/uploads/active",
+        handler: () => ({ body: [{ archive_id: "conf-1", status: "scanned" }] }),
+      },
+      {
+        method: "GET",
+        match: (p) => p === "/api/v1/confluence-imports/archives/conf-1",
+        handler: () => ({ body: CONFLUENCE_ARCHIVE }),
+      },
+    ]);
+    await user.click(screen.getByRole("tab", { name: /import \/ restore/i }));
+    await user.click(await screen.findByRole("button", { name: "Select spaces & import" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByText("Close", { selector: "button" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Select spaces & import" })).toBeInTheDocument();
   });
 });

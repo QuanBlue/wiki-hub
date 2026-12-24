@@ -398,3 +398,54 @@ async def test_collab_ws_session_expired_and_rate_limited() -> None:
         await collab.collab_websocket(ws_drop, "ENG", "runbook")
 
     hub.clear()
+
+
+async def test_collab_ws_stays_open_until_a_later_check_finds_the_access_gone() -> None:
+    import asyncio
+
+    user, space, page, factory, _, _ = _deps()
+    identity = SimpleNamespace(subject=user.id, jti="jti", impersonator=None)
+    closed = asyncio.Event()
+    spaces = Mock(get_by_key=AsyncMock(return_value=space))
+    # The handshake and the first keepalive check pass; the second one does not.
+    spaces.permissions.can_edit_page = AsyncMock(side_effect=[True, True, False])
+    ws = _ws()
+
+    async def until_closed() -> dict[str, object]:
+        await asyncio.wait_for(closed.wait(), timeout=10)
+        return {"type": "websocket.disconnect"}
+
+    async def close(**_kwargs: object) -> None:
+        closed.set()
+
+    ws.receive = AsyncMock(side_effect=until_closed)
+    ws.close = AsyncMock(side_effect=close)
+    hub = CollabHub()
+    with (
+        patch.object(collab, "_KEEPALIVE_INTERVAL_SECONDS", 0),
+        patch.object(collab, "collab_hub", hub),
+        patch.object(hub, "_load_state_row", AsyncMock(return_value=None)),
+        patch("app.modules.collab.room.get_redis", side_effect=OSError("no redis")),
+        patch.object(collab, "get_session_factory", return_value=factory),
+        patch.object(collab, "decode_token_identity", return_value=identity),
+        patch.object(collab, "SessionService", return_value=Mock(require_active=AsyncMock())),
+        patch.object(
+            collab, "AuthService", return_value=Mock(get_active_user=AsyncMock(return_value=user))
+        ),
+        patch.object(
+            collab,
+            "SiteSettingsService",
+            return_value=Mock(
+                get_effective=AsyncMock(return_value=SimpleNamespace(collab_enabled=True))
+            ),
+        ),
+        patch.object(collab, "SpaceService", return_value=spaces),
+        patch.object(
+            collab, "PageService", return_value=Mock(get_by_slug=AsyncMock(return_value=page))
+        ),
+    ):
+        await collab.collab_websocket(ws, "ENG", "runbook")
+
+    ws.close.assert_awaited_once_with(code=4403, reason="permission_revoked")
+    assert spaces.permissions.can_edit_page.await_count == 3
+    hub.clear()

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import socket
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from email import message_from_bytes
 
 import aiosmtplib
@@ -222,3 +222,18 @@ class TestClientSecurity:
         # offers it", which would let a stripped STARTTLS send the password
         # in the clear.
         assert seen["start_tls"] is start_tls
+
+
+async def test_a_relay_that_asks_for_no_sign_in_is_used_without_one() -> None:
+    state = _Server(port=_free_port())
+    controller = Controller(_Handler(state), hostname="127.0.0.1", port=state.port)
+    controller.start()
+    try:
+        config = replace(_config(state.port), username="", password="")
+        checked = await smtp.verify(config, timeout_seconds=5)
+        sent = await smtp.send(config, subject="Hi", body="Hello.", timeout_seconds=5)
+    finally:
+        controller.stop()
+
+    assert checked.ok and sent.ok
+    assert len(state.envelopes) == 1

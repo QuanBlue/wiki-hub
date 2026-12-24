@@ -845,3 +845,51 @@ describe("EditUserDialog small paths", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
+
+describe("EditUserDialog remaining states", () => {
+  it("words one group left and several failures", async () => {
+    const { actor } = renderDialog(
+      makeUser({
+        group_memberships: ["Docs", "Ops", "QA"].map((name) => ({
+          id: name,
+          name,
+        })) as User["group_memberships"],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+    await actor.click(screen.getByRole("button", { name: /^Groups/ }));
+    mocked.delete.mockResolvedValueOnce(undefined).mockRejectedValue(new Error("nope"));
+
+    await actor.click(screen.getByRole("button", { name: "Select" }));
+    await actor.click(screen.getByLabelText("Select all groups"));
+    await actor.click(screen.getByRole("button", { name: "Leave selected" }));
+    await actor.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Leave selected" }),
+    );
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Left 1 group."));
+    expect(toastError).toHaveBeenCalledWith("Could not leave 2 groups.");
+  });
+
+  it("shows a disabled account as disabled, and closes on Escape", async () => {
+    const { actor, onOpenChange } = renderDialog(makeUser({ is_active: false }));
+    expect(screen.getByRole("switch", { name: "Status" })).not.toBeChecked();
+    expect(save()).toBeDisabled();
+
+    await actor.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("counts every permission as granted when System administrator is forced on for a member", async () => {
+    const { actor } = renderDialog(
+      makeUser({ global_permission_overrides: [{ permission: "system_admin", enabled: true }] }),
+    );
+    await waitFor(() => expect(screen.queryByText("Refreshing...")).toBeNull());
+    await actor.click(screen.getByRole("button", { name: /Global access/ }));
+
+    expect(screen.queryByText("No global permissions currently granted.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Manage users override" })).toHaveTextContent(
+      "Included via System administrator",
+    );
+  });
+});

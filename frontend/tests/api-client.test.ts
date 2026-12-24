@@ -111,3 +111,13 @@ describe("apiFetch", () => {
     );
   });
 });
+
+describe("the address of a request", () => {
+  it("is the same with or without the leading slash", async () => {
+    const spy = mockFetch(jsonResponse({}));
+
+    await apiFetch("api/v1/meta");
+
+    expect(String(spy.mock.calls[0][0])).toBe(`${window.location.origin}/api/v1/meta`);
+  });
+});

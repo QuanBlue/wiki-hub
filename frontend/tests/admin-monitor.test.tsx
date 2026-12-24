@@ -562,3 +562,94 @@ describe("MonitorView in more situations", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
+
+describe("reading the monitor by hand", () => {
+  it("reads the server again when Refresh is pressed", async () => {
+    vi.mocked(api.get).mockResolvedValue(overview(FLEET));
+    render(<MonitorView initial={overview(FLEET)} />);
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+    await waitFor(() => expect(refresh).toBeEnabled());
+
+    vi.mocked(api.get).mockResolvedValue(
+      overview([container({ name: "just-started" })]),
+    );
+    await userEvent.click(refresh);
+
+    expect(await containerTable().findByText("just-started")).toBeVisible();
+    expect(containerTable().queryByText("wikihub-worker-1")).toBeNull();
+  });
+
+  it("drops a reading that arrives after the page was left, and asks for no more", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let answer: (value: MonitorOverview) => void = () => {};
+    vi.mocked(api.get).mockReturnValue(
+      new Promise<MonitorOverview>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { unmount } = render(<MonitorView initial={overview(FLEET)} />);
+    expect(api.get).toHaveBeenCalledTimes(1);
+
+    unmount();
+    answer(overview(FLEET));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the kernel when the system has no name", "", "6.6", /Docker 27\.0\.1 · 6\.6/],
+    ["a dash when neither is known", "", "", /Docker 27\.0\.1 · -/],
+  ])("names %s", (_label, os, kernel, expected) => {
+    const data = overview(FLEET);
+    render(
+      <MonitorView initial={{ ...data, host: { ...data.host, os, kernel } }} />,
+    );
+
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it("closes the logs and goes back to the list", async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path.includes("/logs") ? { lines: ["hello"] } : overview(FLEET),
+    );
+    render(<MonitorView initial={overview(FLEET)} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "View logs of wikihub-worker-1" }),
+    );
+    await screen.findByText("hello");
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("reads the logs again on demand, with the button held while it does", async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({ lines: ["first reading"] });
+    render(<LogsDialog container={container()} onClose={vi.fn()} />);
+    await screen.findByText("first reading");
+    let answer: (value: { lines: string[] }) => void = () => {};
+    vi.mocked(api.get).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+
+    await userEvent.click(refresh);
+    expect(refresh).toBeDisabled();
+    await act(async () => answer({ lines: ["second reading"] }));
+
+    expect(screen.getByText("second reading")).toBeInTheDocument();
+    expect(refresh).toBeEnabled();
+  });
+
+  it("asks for no logs while no container is chosen, however long it waits", async () => {
+    vi.useFakeTimers();
+    render(<LogsDialog container={null} onClose={vi.fn()} />);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(api.get).not.toHaveBeenCalled();
+  });
+});

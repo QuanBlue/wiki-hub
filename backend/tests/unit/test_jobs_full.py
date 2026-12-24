@@ -706,3 +706,55 @@ async def test_run_backup_job_full_import_cancel_survives_the_rollback(monkeypat
 
     assert fresh.status == "cancelled"
     assert fresh.phase == "cancelled"
+
+@pytest.mark.asyncio
+async def test_a_slow_download_checkpoints_without_rewriting_its_log_line(monkeypatch):
+    """25 chunks in but still under the first tenth: the job proves it is alive
+    and reports its bytes, and the log line keeps what it said."""
+    session = AsyncMock()
+    session.add = Mock()
+    storage = AsyncMock()
+    job = _restore_job()
+    archive = Mock(object_key="k", filename="big.zip", size_bytes=1_000_000)
+    session.get.side_effect = lambda model, _pk: job if model is BackupJob else archive
+    seen = []
+
+    async def fake_download(_key, _path, *, on_progress):
+        before = [entry.args[0].message for entry in session.add.call_args_list]
+        for chunk in range(1, 26):
+            await on_progress(chunk)
+        after = [entry.args[0].message for entry in session.add.call_args_list]
+        seen.append((before, after, dict(job.counters)))
+
+    storage.download_to_file = fake_download
+
+    async def mock_restore(self, path, storage, **kwargs):
+        return ImportReport(dry_run=False, version=2, includes_credentials=False, created={})
+
+    monkeypatch.setattr(
+        "app.modules.backup.jobs.BackupService.restore_full_package", mock_restore
+    )
+
+    await run_backup_job(session, storage, job.id)
+
+    [(before, after, counters)] = seen
+    assert before and after == before
+    assert counters == {"items_processed": 25, "items_total": 1_000_000}
+
+
+@pytest.mark.asyncio
+async def test_a_confluence_export_without_chosen_spaces_takes_every_space(monkeypatch):
+    session = AsyncMock()
+    job = BackupJob(
+        id=uuid.uuid4(), kind="confluence_export", status="queued", cancel_requested=False,
+        created_at=datetime.now(UTC), confluence_profile="dc-8", space_keys=[],
+    )
+    session.get.return_value = job
+    session.execute.return_value = Mock(scalars=Mock(return_value=[]))
+    monkeypatch.setattr("app.modules.backup.jobs.write_confluence_dc_export", AsyncMock())
+
+    await run_backup_job(session, AsyncMock(), job.id)
+
+    assert job.status == "complete"
+    spaces_query = str(session.execute.await_args_list[0].args[0])
+    assert "FROM spaces" in spaces_query and "WHERE" not in spaces_query

@@ -13,7 +13,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.page import WikiPage
+from app.models.page_graph import PageLink
 from app.modules.graph import builder, neighbors
+from app.modules.graph import service as graph_service
 from app.modules.graph.extract import TitledPage, TitleIndex, is_matchable_title
 from app.modules.graph.neighbors import MAX_SIBLINGS, related_pages
 from app.modules.graph.service import RELATED_LIMIT, GraphService, _merge_similar
@@ -214,3 +216,79 @@ def test_two_pages_finding_each_other_are_one_similar_tie() -> None:
     ]
     merged = _merge_similar(edges)
     assert [edge.kind for edge in merged] == ["similar", "link", "link"]
+
+
+def _ref(space, slug: str) -> str:
+    return f'<a href="/spaces/{space.key}/pages/{slug}">see</a>'
+
+
+async def _links(session: AsyncSession, kind: str) -> list[tuple[uuid.UUID, uuid.UUID]]:
+    rows = await session.execute(
+        select(PageLink.source_page_id, PageLink.target_page_id).where(PageLink.kind == kind)
+    )
+    return [(source, target) for source, target in rows]
+
+
+async def test_a_page_is_never_tied_to_itself_or_to_a_page_that_does_not_exist(
+    installed: AsyncSession,
+) -> None:
+    owner, space, pages = await _wiki(installed)
+    other = await pages.create(space, PageCreate(title="Other", content="<p>x</p>"), owner)
+    links = _ref(space, "one") + _ref(space, "no-such-page") + _ref(space, other.slug)
+    page = await pages.create(space, PageCreate(title="One", content=f"<p>{links}</p>"), owner)
+    assert page.slug == "one"
+
+    await builder.build_text_edges(installed)
+    assert await _links(installed, "link") == [(page.id, other.id)]
+
+    await builder.replace_edges(installed, page.id, "similar", [(page.id, 1.0), (other.id, 0.9)])
+    assert await _links(installed, "similar") == [(page.id, other.id)]
+
+
+@pytest.mark.parametrize("rescans", [0, 5])
+async def test_a_title_named_by_too_many_pages_waits_for_them_to_be_read_again(
+    installed: AsyncSession, monkeypatch: pytest.MonkeyPatch, rescans: int
+) -> None:
+    monkeypatch.setattr(builder, "MAX_INCOMING_RESCANS", rescans)
+    owner, space, pages = await _wiki(installed)
+    naming = await pages.create(
+        space, PageCreate(title="Desk", content="<p>Fill in the leave request form.</p>"), owner
+    )
+    await builder.build_text_edges(installed)
+    named = await pages.create(
+        space, PageCreate(title="Leave request form", content="<p>Days off.</p>"), owner
+    )
+
+    result = await builder.build_text_edges(installed)
+
+    expected = [(naming.id, named.id)] if rescans else []
+    assert await _links(installed, "mention") == expected
+    assert result.rescanned == len(expected)
+    assert result.errors == []
+
+
+async def test_a_pass_out_of_time_leaves_the_similar_pages_for_the_next_one(
+    installed: AsyncSession,
+) -> None:
+    config = await _indexed_wiki(installed)
+
+    late = await builder.build_pending(installed, config, deadline=time.monotonic() - 1)
+    following = await builder.build_pending(installed, config)
+
+    assert late.similar_pages == 0
+    assert following.similar_pages >= 2
+
+
+def test_pages_still_settling_when_the_rounds_run_out_keep_the_groups_found_so_far(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(graph_service, "_COMMUNITY_ROUNDS", 1)
+    a, b, alone = (uuid.UUID(int=number) for number in (1, 2, 3))
+    by_id = {page_id: SimpleNamespace(id=page_id) for page_id in (a, b, alone)}
+
+    groups = graph_service._communities(
+        by_id,  # type: ignore[arg-type]
+        [GraphEdge(source=a, target=b, kind="link", weight=1)],
+    )
+
+    assert groups == {a: 0, b: 0, alone: 1}

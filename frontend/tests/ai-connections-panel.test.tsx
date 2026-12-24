@@ -1059,3 +1059,84 @@ describe("AiConnectionsPanel status filter and list errors", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("AiConnectionsPanel, checks that overlap", () => {
+  async function openEdit() {
+    render(<AiConnectionsPanel initial={list([connection()])} />);
+    await userEvent.click(within(row("Codev")).getByRole("button", { name: "Edit" }));
+    return within(await screen.findByRole("dialog"));
+  }
+
+  it("ignores the answer for an address that has been changed since", async () => {
+    const answers: { resolve: (value: unknown) => void; reject: (error: Error) => void }[] = [];
+    vi.mocked(api.post).mockImplementation(
+      () => new Promise((resolve, reject) => void answers.push({ resolve, reject })),
+    );
+    const dialog = await openEdit();
+    await waitFor(() => expect(answers).toHaveLength(1));
+    const address = dialog.getByLabelText("Endpoint address");
+    await userEvent.type(address, "/a");
+    await userEvent.tab();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await userEvent.type(address, "/b");
+    await userEvent.tab();
+    await waitFor(() => expect(answers).toHaveLength(3));
+
+    answers[2]!.resolve({ ok: true, models: [model("new/model")], error: null });
+    expect(await dialog.findByRole("radio", { name: "new/model" })).toBeInTheDocument();
+    answers[0]!.resolve({ ok: true, models: [model("old/model")], error: null });
+    answers[1]!.reject(new Error("gone"));
+    await Promise.resolve();
+    expect(dialog.getByRole("radio", { name: "new/model" })).toBeInTheDocument();
+    expect(dialog.queryByRole("radio", { name: "old/model" })).toBeNull();
+    expect(dialog.queryByRole("alert")).toBeNull();
+  });
+
+  it("says a check failed even when the endpoint gave no reason", async () => {
+    vi.mocked(api.post).mockResolvedValue({ ok: false, models: [], error: null });
+    const dialog = await openEdit();
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Couldn't check the connection.");
+  });
+
+  it("saves a new key, and closes on Cancel without saving", async () => {
+    vi.mocked(api.post).mockResolvedValue({ ok: true, models: [model("a/one")], error: null });
+    vi.mocked(api.patch).mockResolvedValue(connection());
+    let dialog = await openEdit();
+    await userEvent.type(dialog.getByLabelText("API key"), "sk-new");
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.patch).not.toHaveBeenCalled();
+
+    await userEvent.click(within(row("Codev")).getByRole("button", { name: "Edit" }));
+    dialog = within(await screen.findByRole("dialog"));
+    await userEvent.type(dialog.getByLabelText("API key"), "sk-new");
+    await userEvent.tab();
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled());
+    await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith(
+        `${BASE}/c1`,
+        expect.objectContaining({ api_key: "sk-new" }),
+      ),
+    );
+  });
+
+  it("sorts a connection never checked between a working and a failing one", async () => {
+    const idle = { is_active: false } as const;
+    render(
+      <AiConnectionsPanel
+        initial={list([
+          connection({ ...idle, id: "1", name: "Failing", last_check_ok: false }),
+          connection({ ...idle, id: "2", name: "Unchecked", last_check_ok: null }),
+          connection({ ...idle, id: "3", name: "Working", last_check_ok: true }),
+        ])}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Status" }));
+    const names = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((item) => item.textContent!.match(/Failing|Unchecked|Working/)![0]);
+    expect(names).toEqual(["Working", "Unchecked", "Failing"]);
+  });
+});

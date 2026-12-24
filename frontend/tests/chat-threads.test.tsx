@@ -1,5 +1,6 @@
 import {
   act,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -12,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ChatThreadList,
   groupThreads,
+  ThreadNameInput,
 } from "@/components/chat/chat-thread-list";
 import { useChat } from "@/components/chat/use-chat";
 import { useChatThreads } from "@/components/chat/use-chat-threads";
@@ -126,6 +128,85 @@ describe("what of a long thread is summarised", () => {
     expect(result.current.compact).toBeUndefined();
     expect(result.current.entries).toHaveLength(12);
   });
+});
+
+describe("a summary under way", () => {
+  /** A long thread that has just had a reply, with its summary still being written. */
+  async function summarising(user = "u1") {
+    let finish!: (summary: string) => void;
+    summarizeThread.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    streamChat.mockResolvedValue(answer("a reply"));
+    saveThread("u1", "t", { entries: talk(5), slots: {} });
+    const hook = renderHook(
+      ({ who }) => useChat(who, "normal", null, "t"),
+      { initialProps: { who: user } },
+    );
+    await act(async () => void (await hook.result.current.send("one more")));
+    expect(summarizeThread).toHaveBeenCalledTimes(1);
+    return { ...hook, finish: (s: string) => act(async () => finish(s)) };
+  }
+
+  it("is not asked for again by the next reply", async () => {
+    const { result, finish } = await summarising();
+    await act(async () => void (await result.current.send("and another")));
+    expect(summarizeThread).toHaveBeenCalledTimes(1);
+
+    await finish("We talked.");
+    expect(result.current.compact).toMatchObject({
+      summary: "We talked.",
+      upTo: "a3",
+      count: 8,
+    });
+  });
+
+  it("is dropped when it comes back empty", async () => {
+    const { result, finish } = await summarising();
+    await finish("");
+    expect(result.current.compact).toBeUndefined();
+  });
+
+  it("is dropped when another person has signed in meanwhile", async () => {
+    const { result, rerender, finish } = await summarising();
+    await act(async () => rerender({ who: "u2" }));
+    await finish("What the first one said.");
+    expect(result.current.compact).toBeUndefined();
+    expect(loadThread("u2", "t").compact).toBeUndefined();
+    expect(loadThread("u1", "t").compact).toBeUndefined();
+  });
+
+  it("is dropped when the thread was edited back past it", async () => {
+    const { result, finish } = await summarising();
+    await act(async () => result.current.edit("q1", "changed"));
+    await finish("We talked.");
+    expect(result.current.compact).toBeUndefined();
+    expect(result.current.entries.map((e) => e.content)).toEqual([
+      "question 0",
+      "answer 0",
+      "changed",
+      "a reply",
+    ]);
+  });
+});
+
+it("adds to the summary a thread already has, once enough has followed it", async () => {
+  saveThread("u1", "t", {
+    entries: talk(9),
+    slots: {},
+    compact: { summary: "So far.", upTo: "a3", count: 8 },
+  });
+  streamChat.mockResolvedValue(answer("a reply"));
+  summarizeThread.mockResolvedValue("So far, and more.");
+  const { result } = renderHook(() => useChat("u1", "normal", null, "t"));
+
+  await act(async () => void (await result.current.send("one more")));
+
+  await waitFor(() =>
+    expect(result.current.compact?.summary).toBe("So far, and more."),
+  );
+  expect(summarizeThread).toHaveBeenCalledWith("So far.", expect.any(Array));
+  expect(result.current.compact).toMatchObject({ upTo: "a7", count: 16 });
 });
 
 describe("editing the first question of a thread", () => {
@@ -304,5 +385,20 @@ describe("the list of threads", () => {
   it("marks a thread being answered, and one with an unread answer", () => {
     list({ unread: ["a"] });
     expect(screen.getByRole("img", { name: "New answer" })).toBeInTheDocument();
+  });
+});
+
+describe("the name box", () => {
+  it("gives the name once, although leaving it follows Enter", async () => {
+    const onDone = vi.fn();
+    render(<ThreadNameInput title="Old" onDone={onDone} />);
+    const box = screen.getByRole("textbox", { name: "Chat name" });
+
+    fireEvent.change(box, { target: { value: " New " } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.blur(box);
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledWith("New");
   });
 });

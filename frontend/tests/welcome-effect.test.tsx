@@ -284,6 +284,41 @@ describe("WelcomeEffectDialog", () => {
     });
     expect(onSaved).toHaveBeenCalledWith("admin", "");
   });
+
+  it.each([
+    ["their own", true],
+    ["another member's", false],
+  ])("trusts what was sent when the server does not repeat it (%s)", async (_whose, isOwner) => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const changed = vi.fn();
+    window.addEventListener("wikihub:user-welcome-changed", changed);
+    mockedApi.patch.mockResolvedValueOnce({ username: "bob" });
+    try {
+      render(
+        <WelcomeEffectDialog
+          open
+          onOpenChange={vi.fn()}
+          targetUserId="user-123"
+          targetName="Bob"
+          isOwner={isOwner}
+          initialEffect="hacker"
+          initialMessage=""
+          onSaved={onSaved}
+        />,
+      );
+      await user.click(screen.getByRole("button", { name: "Save effect" }));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith("hacker", ""));
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(changed.mock.calls[0]![0].detail).toEqual({
+        username: "bob",
+        welcome_effect: "hacker",
+        welcome_message: "",
+      });
+    } finally {
+      window.removeEventListener("wikihub:user-welcome-changed", changed);
+    }
+  });
 });
 
 describe("UserProfileTrigger quick profile welcome effect", () => {

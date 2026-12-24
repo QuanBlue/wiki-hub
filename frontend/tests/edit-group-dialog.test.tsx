@@ -430,3 +430,66 @@ describe("EditGroupDialog reopening", () => {
     expect(screen.getByLabelText("Group name")).toHaveValue("Ops");
   });
 });
+
+describe("EditGroupDialog people without a name or email", () => {
+  it("searches people by what they do have", async () => {
+    const { actor } = renderDialog(GROUP, [...USERS, person("eve", "", "")]);
+    await actor.click(screen.getByRole("button", { name: /Add another owner/ }));
+    await actor.type(screen.getByPlaceholderText(/Search user by name/), "cat@");
+    expect(screen.getByRole("button", { name: /@cat/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /@eve/ })).toBeNull();
+  });
+
+  it("names a picked person, and finds a member, by username", async () => {
+    serve({
+      members: [...MEMBERS, { user_id: "gus", username: "gus", full_name: "", email: "" }],
+    });
+    const { actor } = renderDialog();
+    await actor.click(await screen.findByRole("button", { name: /Members \(3\)/ }));
+    await actor.click(screen.getByRole("button", { name: /Select user to add/ }));
+    await actor.click(screen.getByRole("button", { name: /@cat/ }));
+    expect(screen.getByRole("button", { name: "cat (@cat)" })).toBeInTheDocument();
+
+    await actor.type(screen.getByPlaceholderText("Search members..."), "gus");
+    expect(screen.getByText("@gus")).toBeInTheDocument();
+    expect(screen.queryByText("@bob")).toBeNull();
+  });
+
+  it("stages someone once when they were picked as a member and then made an owner", async () => {
+    const { actor } = renderDialog();
+    await actor.click(await screen.findByRole("button", { name: /Members \(2\)/ }));
+    await actor.click(screen.getByRole("button", { name: /Select user to add/ }));
+    await actor.click(screen.getByRole("button", { name: /Dan Vu/ }));
+
+    await actor.click(screen.getByRole("button", { name: /details/i }));
+    await actor.click(screen.getByRole("button", { name: /Add another owner/ }));
+    await actor.click(screen.getByRole("button", { name: /Dan Vu/ }));
+    await actor.click(screen.getByRole("button", { name: /Members \(3\)/ }));
+    await actor.click(screen.getByRole("button", { name: /^Add$/ }));
+
+    expect(screen.getAllByText("New")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Members \(3\)/ })).toBeInTheDocument();
+  });
+
+  it("falls back to the id of a staged member who has left the user list", async () => {
+    const { actor, view } = renderDialog(GROUP, [...USERS, person("u-77", "Zoe")]);
+    await screen.findByRole("button", { name: /Members \(2\)/ });
+    await actor.click(screen.getByRole("button", { name: /Add another owner/ }));
+    await actor.click(screen.getByRole("button", { name: /Zoe/ }));
+    await actor.click(screen.getByRole("button", { name: /Members \(3\)/ }));
+    expect(screen.getByText("Zoe")).toBeInTheDocument();
+
+    view.rerender(
+      <EditGroupDialog
+        group={GROUP}
+        open
+        onOpenChange={vi.fn()}
+        users={USERS}
+        onGroupUpdated={vi.fn()}
+      />,
+    );
+    const row = within(screen.getByText("@u-77").closest("tr")!);
+    expect(row.getByText("u-77")).toBeInTheDocument();
+    expect(row.getByText("—")).toBeInTheDocument();
+  });
+});

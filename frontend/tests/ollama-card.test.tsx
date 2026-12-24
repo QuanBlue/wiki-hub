@@ -207,6 +207,20 @@ describe("OllamaCard", () => {
     ).toBeNull();
   });
 
+  it.each(["unlimited", "0"])("shows only the memory in use when the configured limit is %s", (memory_limit) => {
+    renderCard(
+      status({
+        state: "running",
+        models: ["bge-m3:latest"],
+        memory_limit,
+        memory_bytes: 800 * 1024 * 1024,
+      }),
+    );
+
+    expect(screen.getByText("800.0 MB")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { name: "Memory in use" })).toBeNull();
+  });
+
   it("tells what happened to the last download, and lets it be dismissed", async () => {
     renderCard(
       status({
@@ -467,5 +481,101 @@ describe("useOllama", () => {
     renderHook(() => useOllama(false));
 
     expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it("asks often while Ollama is starting, and seldom once it runs", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(api.get).mockReset();
+      vi.mocked(api.get).mockResolvedValueOnce(status({ state: "starting" }));
+      vi.mocked(api.get).mockResolvedValue(status({ state: "running" }));
+      const { result } = renderHook(() => useOllama(true));
+      await waitFor(() =>
+        expect(result.current.status?.state).toBe("starting"),
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1600);
+      });
+      expect(result.current.status?.state).toBe("running");
+      expect(api.get).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(api.get).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops an answer that arrives after the card is gone", async () => {
+    vi.mocked(api.get).mockReset();
+    vi.mocked(api.get).mockResolvedValueOnce(status({ state: "stopped" }));
+    const { result, unmount } = renderHook(() => useOllama(true));
+    await waitFor(() => expect(result.current.status?.state).toBe("stopped"));
+    vi.mocked(api.get).mockResolvedValueOnce(status({ state: "running" }));
+
+    const late = result.current.refresh();
+    unmount();
+
+    await expect(late).resolves.toBeUndefined();
+    expect(result.current.status?.state).toBe("stopped");
+  });
+});
+
+describe("OllamaCard with less usual figures", () => {
+  it.each([
+    ["the limit that is applied, over the configured one", { applied_memory_mb: 2048 }, "1.00 GB / 2 GB"],
+    ["a limit written without a unit as megabytes", { memory_limit: "4096" }, "1.00 GB / 4 GB"],
+    ["a limit under one gigabyte in megabytes", { memory_limit: "512m", memory_bytes: 256 * 1024 ** 2 }, "256.0 MB / 512.0 MB"],
+  ])("measures memory against %s", (_label, over, expected) => {
+    renderCard(
+      status({
+        state: "running",
+        models: ["bge-m3:latest"],
+        memory_bytes: 1024 ** 3,
+        ...over,
+      }),
+    );
+
+    expect(screen.getByText(new RegExp(expected))).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Memory in use" }),
+    ).toHaveAttribute("aria-valuenow", expect.stringMatching(/^(50|25)$/));
+  });
+
+  it("does not claim that a state it does not know is running", () => {
+    renderCard(status({ state: "upgrading" as OllamaStatus["state"] }));
+
+    expect(screen.getByText("Not installed")).toBeInTheDocument();
+  });
+
+  it("restarts with a recommended model when none is downloaded", async () => {
+    vi.mocked(api.post).mockResolvedValue(status({ state: "starting" }));
+    renderCard(status({ state: "running", models: [], restart_needed: true }));
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Restart to apply" }),
+    );
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/api/v1/ai/ollama/enable", {
+        model: "bge-m3",
+      }),
+    );
+  });
+
+  it("keeps the downloaded models when the deletion is called off", async () => {
+    renderCard(status({ state: "stopped", volume_present: true }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete downloaded models" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(api.delete).not.toHaveBeenCalled();
   });
 });

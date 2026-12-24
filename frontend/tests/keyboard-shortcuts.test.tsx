@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   SHORTCUT_ACTIONS,
@@ -11,6 +11,7 @@ import {
   formatBinding,
   matchesShortcut,
   resetAllShortcuts,
+  saveOverrides,
   setBindings,
   useShortcutBindings,
   useShortcutOverrides,
@@ -220,5 +221,38 @@ describe("the override store", () => {
       return <>{useShortcutOverrides()["page.save"]?.join() ?? "default"}</>;
     }
     expect(renderToString(<Probe />)).toBe("default");
+  });
+});
+
+describe("where there is no keyboard to ask about", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("writes a binding the way a Mac does, however the browser names it", () => {
+    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
+    expect(formatBinding("Mod+Alt+Shift+ArrowUp")).toBe("⌘⌥⇧↑");
+    expect(formatBinding("Mod+K")).toBe("⌘K");
+    vi.stubGlobal("navigator", { platform: "", userAgent: "Mozilla/5.0 (iPhone)" });
+    expect(formatBinding("Mod+Escape")).toBe("⌘Esc");
+  });
+
+  it("uses the ordinary names on the server, and the default bindings", () => {
+    const action = SHORTCUT_ACTIONS[0]!;
+    setBindings(action.id, ["Mod+Alt+9"]);
+    vi.stubGlobal("navigator", undefined);
+    vi.stubGlobal("window", undefined);
+
+    expect(formatBinding("Mod+Shift+K")).toBe("Ctrl+Shift+K");
+    expect(currentBindings(action.id)).toEqual(action.defaultBindings);
+    expect(currentBindings("no-such-action")).toEqual([]);
+  });
+
+  it("does not keep bindings for an action that does not exist", () => {
+    const action = SHORTCUT_ACTIONS[0]!;
+    setBindings("no-such-action", ["Mod+Alt+9"]);
+    expect(currentBindings("no-such-action")).toEqual([]);
+
+    saveOverrides({ "no-such-action": ["Mod+Alt+9"], [action.id]: ["Mod+Alt+8"] });
+    const { result } = renderHook(() => useShortcutOverrides());
+    expect(result.current).toEqual({ [action.id]: ["Mod+Alt+8"] });
   });
 });

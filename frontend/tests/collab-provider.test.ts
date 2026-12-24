@@ -483,4 +483,61 @@ describe("WikiHubCollabProvider", () => {
     provider4.destroy();
     expect(ws6.closedWith).toEqual([{ code: undefined, reason: undefined }]);
   });
+
+  it("shares only this editor's own cursor, not another's", () => {
+    const provider = new WikiHubCollabProvider({
+      spaceKey: "ENG",
+      pageSlug: "doc",
+      doc: new Y.Doc(),
+      user: { id: "u-1", username: "alice", name: "Alice", slot: 1, color: "#2563eb" },
+    });
+    const ws = MockWebSocket.instances[0]!;
+    ws.triggerOpen();
+    const sent = ws.sent.length;
+
+    const other = new awarenessProtocol.Awareness(new Y.Doc());
+    other.setLocalStateField("user", { name: "Bob" });
+    awarenessProtocol.applyAwarenessUpdate(
+      provider.awareness,
+      awarenessProtocol.encodeAwarenessUpdate(other, [other.clientID]),
+      "elsewhere",
+    );
+    expect(provider.awareness.getStates().has(other.clientID)).toBe(true);
+    expect(ws.sent).toHaveLength(sent);
+
+    provider.awareness.setLocalStateField("cursor", 3);
+    expect(ws.sent).toHaveLength(sent + 1);
+    other.destroy();
+    provider.destroy();
+  });
+
+  it("says it is reconnecting, not connecting, once it has been in step", () => {
+    const statuses: string[] = [];
+    const counts: number[] = [];
+    const provider = new WikiHubCollabProvider({
+      spaceKey: "ENG",
+      pageSlug: "doc",
+      doc: new Y.Doc(),
+      user: { id: "u-1", username: "alice", name: "Alice", slot: 1, color: "#2563eb" },
+      onStatusChange: (status) => statuses.push(status),
+      onEditorsCountChange: (count) => counts.push(count),
+    });
+    const ws = MockWebSocket.instances[0]!;
+    ws.triggerOpen();
+    const control = (payload: object) =>
+      ws.triggerMessage(
+        encodeFrame(COLLAB_MSG_CONTROL, (enc) =>
+          encoding.writeVarString(enc, JSON.stringify(payload)),
+        ),
+      );
+    control({ type: "meta", needs_seed: false, editors_count: 2 });
+    // A count the server left out means this editor alone.
+    control({ type: "editors_count" });
+    expect(counts).toEqual([2, 1]);
+
+    provider.connect();
+    expect(MockWebSocket.instances).toHaveLength(2);
+    expect(statuses).toEqual(["synced", "reconnecting"]);
+    provider.destroy();
+  });
 });

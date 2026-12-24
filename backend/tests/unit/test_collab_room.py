@@ -715,3 +715,189 @@ async def test_ensure_loaded_recovers_empty_paragraph_even_when_marked_dirty() -
     assert room.seeded is False
     assert room.has_unpublished_changes is False
     hub.clear()
+
+def _doc_update(text: str) -> bytes:
+    doc = pycrdt.Doc()
+    doc["title"] = pycrdt.Text(text)
+    return doc.get_update()
+
+
+def _title(room) -> str:
+    return str(room.doc.get("title", type=pycrdt.Text))
+
+
+def _controls(frames: list[bytes]) -> list[object]:
+    return [value for kind, value in _parse_sent(frames) if kind == MSG_CONTROL]
+
+
+def _remote(kind: str, *, payload: bytes | None = None, meta: dict | None = None) -> dict:
+    envelope: dict = {"instance_id": "other-worker", "kind": kind, "meta": meta or {}}
+    if payload is not None:
+        envelope["payload_b64"] = base64.b64encode(payload).decode()
+    return envelope
+
+
+async def test_everyone_on_a_page_shares_one_room_and_an_empty_saved_draft_loads() -> None:
+    hub = CollabHub()
+    room = hub.get_room(uuid.uuid4())
+    assert hub.get_room(room.page_id) is room
+
+    t1 = datetime(2026, 1, 1, tzinfo=UTC)
+    row = MagicMock(
+        seeded=True,
+        has_unpublished_changes=True,
+        base_updated_at=t1,
+        yjs_state=b"",
+        contributor_ids=["u1"],
+        last_editor_id=None,
+        updated_at=t1,
+    )
+    await hub.ensure_loaded(
+        room, page_updated_at=t1, session=MagicMock(scalar=AsyncMock(return_value=row))
+    )
+
+    assert room.seeded is True and room.has_unpublished_changes is True
+    assert room.contributor_ids == {"u1"}
+    assert _title(room) == ""
+
+
+async def test_a_draft_saved_by_someone_else_in_the_meantime_is_not_saved_again() -> None:
+    hub = CollabHub()
+    room = hub.get_room(uuid.uuid4())
+    room.seeded = True
+    with (
+        patch("app.modules.collab.room.PERSIST_DEBOUNCE_SECONDS", 0),
+        patch.object(hub, "_persist_room_state", AsyncMock()) as persist,
+    ):
+        hub._schedule_persist(room)
+        room.persist_dirty = False  # a publish wrote it during the wait
+        await room.persist_task
+        persist.assert_not_awaited()
+
+        # The last editor leaving is due to save too, and checks again once it holds the lock.
+        conn, _sent, _closed = _make_conn()
+        conn.awareness_clocks = {7: 1}
+        room.connections[conn.conn_id] = conn
+        room.persist_dirty = True
+
+        async def saved_meanwhile(*_args, **_kwargs) -> None:
+            room.persist_dirty = False
+
+        with patch.object(hub, "_publish_redis", saved_meanwhile):
+            await hub.leave(room, conn)
+        persist.assert_not_awaited()
+    assert room.page_id not in hub.rooms
+
+
+async def test_the_redis_listener_waits_through_silence_and_stops_with_the_last_editor() -> None:
+    hub = CollabHub()
+    room = hub.get_room(uuid.uuid4())
+    conn, sent, _closed = _make_conn()
+    room.connections[conn.conn_id] = conn
+    meta = {"actor_id": "u2", "actor_name": "Bob"}
+    messages = [None, {"type": "message", "data": json.dumps(_remote("peer_discarded", meta=meta))}]
+
+    async def get_message(**_kwargs):
+        message = messages.pop(0)
+        if not messages:
+            room.connections.clear()
+        return message
+
+    handled: list[dict] = []
+
+    async def handle(_room, envelope) -> None:
+        handled.append(envelope)
+
+    pubsub = MagicMock(
+        subscribe=AsyncMock(), unsubscribe=AsyncMock(), aclose=AsyncMock(), get_message=get_message
+    )
+    redis = MagicMock(pubsub=MagicMock(return_value=pubsub))
+    with (
+        patch("app.modules.collab.room.get_redis", return_value=redis),
+        patch.object(hub, "_handle_redis_envelope", handle),
+    ):
+        hub._ensure_pubsub_listener(room)
+        await asyncio.wait_for(room.pubsub_task, 10)
+
+    assert [envelope["meta"] for envelope in handled] == [meta]
+    pubsub.unsubscribe.assert_awaited_once_with(collab_channel(room.page_id))
+    pubsub.aclose.assert_awaited_once()
+
+
+async def test_envelopes_from_other_workers_apply_only_what_they_carry() -> None:
+    hub = CollabHub()
+    room = hub.get_room(uuid.uuid4())
+    conn, sent, _closed = _make_conn()
+    room.connections[conn.conn_id] = conn
+    t1 = datetime(2026, 1, 1, tzinfo=UTC)
+    room.base_updated_at = t1
+
+    # The first text of a page being set up elsewhere is not an unpublished change.
+    await hub._handle_redis_envelope(
+        room, _remote("sync_update", payload=_doc_update("Seed"), meta={"user_id": "u2"})
+    )
+    assert _title(room) == "Seed"
+    assert room.has_unpublished_changes is False and room.contributor_ids == set()
+
+    sent.clear()
+    await hub._handle_redis_envelope(room, _remote("seeded"))
+    assert room.seeded is True
+    assert _parse_sent(sent) == [(MSG_CONTROL, {"type": "seeded"})]
+
+    # An edit nobody is named for still counts as one.
+    await hub._handle_redis_envelope(room, _remote("sync_update", payload=_doc_update("More")))
+    assert room.has_unpublished_changes is True and room.contributor_ids == set()
+
+    await hub._handle_redis_envelope(room, _remote("published", meta={"version": 2}))
+    assert room.has_unpublished_changes is False
+    assert room.base_updated_at == t1
+
+    # A newer worker may send a kind this one does not know.
+    sent.clear()
+    await hub._handle_redis_envelope(room, _remote("from-the-future", payload=b"x"))
+    assert sent == []
+
+
+async def test_only_the_seeder_can_finish_seeding_and_unknown_controls_are_ignored() -> None:
+    hub = CollabHub()
+    room = hub.get_room(uuid.uuid4())
+    seeder, _s, _c = _make_conn(name="Alice")
+    other, other_sent, _c2 = _make_conn(name="Bob")
+    room.connections = {seeder.conn_id: seeder, other.conn_id: other}
+    room.seeder_conn_id = seeder.conn_id
+
+    with (
+        patch.object(hub, "_persist_room_state", AsyncMock()) as persist,
+        patch.object(hub, "_publish_redis", AsyncMock()) as publish,
+    ):
+        await hub.handle_frame(room, other, encode_control({"type": "seed_complete"}))
+        await hub.handle_frame(room, seeder, encode_control({"type": "wave"}))
+
+    assert room.seeded is False and room.seeder_conn_id == seeder.conn_id
+    assert _controls(other_sent) == []
+    persist.assert_not_awaited()
+    publish.assert_not_awaited()
+
+
+async def test_publishing_a_page_nobody_edits_together_only_tells_other_workers() -> None:
+    hub = CollabHub()
+    page_id = uuid.uuid4()
+    no_draft = MagicMock(scalar=AsyncMock(return_value=None))
+    with patch.object(hub, "_publish_redis", AsyncMock()) as publish:
+        for session in (None, no_draft):
+            await hub.publish_room_published(
+                page_id,
+                actor_id=uuid.uuid4(),
+                actor_name="Ann",
+                version=2,
+                updated_at=datetime(2026, 1, 1, tzinfo=UTC),
+                title="T",
+                session=session,
+            )
+
+    assert [(entry.args[1], entry.kwargs["meta"]["version"]) for entry in publish.await_args_list] == [
+        ("published", 2),
+        ("published", 2),
+    ]
+    no_draft.add.assert_not_called()
+    assert hub.rooms == {}

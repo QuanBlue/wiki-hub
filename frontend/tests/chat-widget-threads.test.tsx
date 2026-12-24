@@ -259,6 +259,25 @@ describe("a narrow panel", () => {
     expect(listThreads("u1")[0].title).toBe("Invoices");
   });
 
+  it("draws the list over the conversation, and puts it away again", async () => {
+    keep("a", "billing");
+    const { actor } = await open({ roomy: false });
+    const shown = () => screen.queryByRole("navigation", { name: "Chats" });
+    expect(shown()).toBeNull();
+
+    await actor.click(screen.getByRole("button", { name: "Show chats" }));
+    await actor.click(within(list()).getByRole("button", { name: "Hide chats" }));
+    expect(shown()).toBeNull();
+
+    // From the menu under the name, and away by pressing beside it.
+    await actor.click(screen.getByRole("button", { name: "billing" }));
+    await actor.click(screen.getByRole("menuitem", { name: "All chats" }));
+    const beside = list().nextElementSibling as HTMLElement;
+    expect(beside).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(beside);
+    expect(shown()).toBeNull();
+  });
+
   it("puts the list away with a swipe to the left, not with a scroll", async () => {
     const onClose = vi.fn();
     render(
@@ -319,5 +338,19 @@ describe("the box of a new chat", () => {
     expect(window.localStorage.getItem("wikihub:chat:v2:u1:files:t")).toContain(
       "a.txt",
     );
+  });
+});
+
+describe("the paper clip", () => {
+  it("opens the file chooser", async () => {
+    const { actor } = await open();
+    const chooser = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const choose = vi.spyOn(chooser, "click").mockImplementation(() => {});
+
+    await actor.click(
+      screen.getByRole("button", { name: "Attach files (read together with the wiki)" }),
+    );
+
+    expect(choose).toHaveBeenCalledTimes(1);
   });
 });

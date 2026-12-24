@@ -192,6 +192,14 @@ describe("ScrollToTop", () => {
     [tall, short, aside].forEach((el) => el.remove());
   });
 
+  it("scrolls the page when nothing has been scrolled yet", () => {
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+    render(<ScrollToTop />);
+    fireEvent.click(button());
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+  });
+
   it("ignores scrolls from non-element targets", () => {
     render(<ScrollToTop />);
     act(() => {

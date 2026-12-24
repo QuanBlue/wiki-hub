@@ -682,4 +682,103 @@ describe("PagePresentationModal — Draw, Eraser, Laser, Spotlight, ContextMenu,
     if (origWebkitFsDesc) Object.defineProperty(document, "webkitFullscreenElement", origWebkitFsDesc);
     if (origWebkitExitDesc) Object.defineProperty(document, "webkitExitFullscreen", origWebkitExitDesc);
   });
+
+  it("switches between laser and pen from the slide's context menu", () => {
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Tools"
+        content={richHtml}
+        spaceName="Engineering"
+        spaceKey="ENG"
+      />,
+    );
+    const stageViewport = screen.getByRole("dialog").querySelector(".transition-colors.duration-300") as HTMLElement;
+    const choose = (name: RegExp) => {
+      fireEvent.contextMenu(stageViewport, { clientX: 100, clientY: 100 });
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    };
+    const pressed = (name: RegExp) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+    choose(/Draw/);
+    expect(pressed(/Draw/)).toBe("true");
+    choose(/Laser/);
+    expect([pressed(/Laser/), pressed(/Draw/)]).toEqual(["true", "false"]);
+    choose(/Laser/);
+    expect([pressed(/Laser/), pressed(/Draw/)]).toEqual(["false", "false"]);
+
+    // With the eraser in hand, Draw means "back to the pen", not "put the pen down".
+    const stageEl = screen.getByRole("dialog").querySelector('[style*="1920px"]') as HTMLElement;
+    vi.spyOn(stageEl, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 1920, height: 1080, right: 1920, bottom: 1080, x: 0, y: 0, toJSON: () => ({}) });
+    choose(/Draw/);
+    fireEvent.pointerDown(stageEl, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(stageEl, { pointerId: 1, clientX: 400, clientY: 400 });
+    fireEvent.pointerUp(stageEl, { pointerId: 1 });
+    choose(/Eraser/);
+    expect(pressed(/Eraser/)).toBe("true");
+    choose(/Draw/);
+    expect([pressed(/Eraser/), pressed(/Draw/)]).toEqual(["false", "true"]);
+    choose(/Draw/);
+    expect(pressed(/Draw/)).toBe("false");
+  });
+
+  it("keeps the spotlight closed when zoom keys arrive right after Escape", () => {
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Fast keys"
+        content={richHtml}
+        spaceName="Engineering"
+        spaceKey="ENG"
+      />,
+    );
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    for (const key of ["+", "-"]) {
+      fireEvent.click(screen.getByTitle("Click to spotlight zoom"));
+      expect(screen.getByText("100%")).toBeInTheDocument();
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      });
+      expect(screen.queryByTitle("Zoom in (+)")).not.toBeInTheDocument();
+    }
+  });
+
+  it("sends the laser trail to the audience window only while the laser is on", () => {
+    const sent: { type: string; trail?: unknown[] }[] = [];
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        onmessage = null;
+        postMessage(message: { type: string }) {
+          sent.push(message);
+        }
+        close() {}
+      },
+    );
+    vi.spyOn(window, "open").mockReturnValue(null);
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Audience"
+        content={richHtml}
+        spaceName="Engineering"
+        spaceKey="ENG"
+      />,
+    );
+    const stageEl = screen.getByRole("dialog").querySelector('[style*="1920px"]') as HTMLElement;
+    vi.spyOn(stageEl, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 1920, height: 1080, right: 1920, bottom: 1080, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(screen.getByRole("button", { name: /Slide Show/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Presenter View/ }));
+    const lastTrail = () => sent.filter((message) => message.type === "laser").at(-1)?.trail;
+    expect(lastTrail()).toEqual([]);
+    fireEvent.keyDown(window, { key: "l" });
+    fireEvent.pointerMove(stageEl, { pointerId: 1, clientX: 960, clientY: 540 });
+    expect(lastTrail()).toHaveLength(1);
+    fireEvent.keyDown(window, { key: "l" });
+    expect(lastTrail()).toEqual([]);
+  });
 });

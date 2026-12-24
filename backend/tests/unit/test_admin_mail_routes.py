@@ -186,3 +186,17 @@ async def test_a_notice_for_a_missing_user_is_not_found(guards) -> None:
 
     with pytest.raises(NotFoundError):
         await routes.notify_account_created(payload, Mock(), Mock(), _service())
+
+
+async def test_a_protected_admin_can_email_themselves_but_nobody_else_can_email_them() -> None:
+    from app.core.exceptions import PermissionDeniedError
+
+    protected = SimpleNamespace(id=uuid.uuid4(), is_protected=True, is_superuser=True)
+    other = SimpleNamespace(id=uuid.uuid4(), is_protected=False, is_superuser=True)
+    peers = AsyncMock()
+
+    with patch.object(routes.AuthService, "assert_peer_admin_editable", peers):
+        await routes._assert_may_notify(Mock(), protected, protected)
+        peers.assert_awaited_once_with(protected)
+        with pytest.raises(PermissionDeniedError):
+            await routes._assert_may_notify(Mock(), other, protected)

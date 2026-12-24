@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "next-themes";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RefreshButton } from "@/components/admin/refresh-button";
@@ -15,6 +16,7 @@ import { NavigationLoading } from "@/components/navigation-loading";
 import { PageContentLoading } from "@/components/pages/page-content-loading";
 import { RecordVisit } from "@/components/pages/record-visit";
 import { SpaceList } from "@/components/spaces/space-list";
+import { translate } from "@/lib/i18n/core";
 import { readRecentlyVisited } from "@/lib/recently-visited";
 import type { Space } from "@/types/api";
 import { Package } from "lucide-react";
@@ -197,5 +199,16 @@ describe("PageContentLoading", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await userEvent.click(screen.getByText("go"));
     expect(await screen.findByRole("status")).toHaveAttribute("aria-busy", "true");
+  });
+});
+
+describe("ThemeToggle in the page the server sends", () => {
+  it("is the light one, as the server cannot know the reader's choice", () => {
+    const html = renderToString(
+      <ThemeProvider attribute="class" forcedTheme="dark" defaultTheme="dark" enableSystem={false}>
+        <ThemeToggle />
+      </ThemeProvider>,
+    );
+    expect(html).toContain(`title="${translate("en", "topbar.themeLight")}"`);
   });
 });

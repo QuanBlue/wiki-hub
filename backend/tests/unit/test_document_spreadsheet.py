@@ -446,3 +446,16 @@ class TestColumnWidths:
         first, second, third, fourth = fit_column_widths(grid)
         assert second == spreadsheet._chars_px(len(line.strip()))
         assert min(first, third, fourth) > spreadsheet._chars_px(spreadsheet._READABLE_CHARS)
+
+
+def test_a_merge_outside_the_filled_cells_does_not_widen_the_table(tmp_path: Path) -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Name", "Age"])
+    sheet.append(["An", 30])
+    sheet.merge_cells("F10:G11")
+
+    html = _plain(extract_spreadsheet(_save(workbook, tmp_path), doc_format="xlsx").html)
+
+    assert "span=" not in html
+    assert html.count("<tr>") == 2 and html.count("<th>") == 2 and html.count("<td>") == 2

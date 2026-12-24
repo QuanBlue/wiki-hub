@@ -1391,3 +1391,64 @@ async def test_run_with_heartbeat_stops_cleanly_when_the_call_returns_at_once():
 
     assert await import_module._run_with_heartbeat(session, job, lambda: 42) == 42
     session.commit.assert_not_awaited()
+
+
+async def test_a_file_sent_for_the_first_time_starts_a_new_upload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = Mock(flush=AsyncMock())
+    session.execute = AsyncMock(return_value=_ScalarResult([]))
+    storage = Mock(start_multipart_upload=AsyncMock(return_value="upload-1"))
+    monkeypatch.setattr(
+        "app.services.site_settings.SiteSettingsService.get_effective",
+        AsyncMock(return_value=SimpleNamespace(max_backup_import_size_bytes=10)),
+    )
+
+    archive = await ConfluenceImportService(session, storage).start_upload(
+        filename="export.zip", size_bytes=5, actor_id=uuid.uuid4(), sha256="a" * 64
+    )
+
+    session.add.assert_called_once_with(archive)
+    assert (archive.sha256, archive.multipart_upload_id) == ("a" * 64, "upload-1")
+
+
+async def test_an_archive_that_was_not_scanned_yet_has_no_space_conflicts_to_look_up() -> None:
+    archive = SimpleNamespace(id=uuid.uuid4(), spaces=[])
+    session = Mock(get=AsyncMock(return_value=archive), execute=AsyncMock())
+
+    found = await ConfluenceImportService(session, Mock()).get_archive(archive.id)
+
+    assert found is archive and found.spaces == []
+    session.execute.assert_not_awaited()
+
+
+@pytest.mark.parametrize("error", [ImportCancelled("stop"), ValueError("broken")])
+async def test_a_job_deleted_while_it_ran_has_nothing_left_to_record(error: Exception) -> None:
+    job = SimpleNamespace(
+        id=uuid.uuid4(), archive_id=uuid.uuid4(), status="queued", phase="queued", counters={}
+    )
+    archive = SimpleNamespace(object_key="archive.zip", size_bytes=1)
+    session = Mock(commit=AsyncMock(), rollback=AsyncMock(), new=[])
+    session.get = AsyncMock(side_effect=[job, archive, None])
+    storage = Mock(download_to_file=AsyncMock(side_effect=error))
+
+    await import_module.run_import(session, storage, job.id)
+
+    session.rollback.assert_awaited_once()
+    assert session.commit.await_count == 1  # only the start: nothing was written after it
+
+
+async def test_a_worker_stopped_after_its_job_was_deleted_still_stops() -> None:
+    job = SimpleNamespace(
+        id=uuid.uuid4(), archive_id=uuid.uuid4(), status="queued", phase="queued", counters={}
+    )
+    archive = SimpleNamespace(object_key="archive.zip", size_bytes=1)
+    session = Mock(commit=AsyncMock(), rollback=AsyncMock(), new=[])
+    session.get = AsyncMock(side_effect=[job, archive, None])
+    storage = Mock(download_to_file=AsyncMock(side_effect=asyncio.CancelledError()))
+
+    with pytest.raises(asyncio.CancelledError):
+        await import_module.run_import(session, storage, job.id)
+
+    session.rollback.assert_awaited_once()
+    assert session.commit.await_count == 1

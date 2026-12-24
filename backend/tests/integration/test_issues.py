@@ -689,3 +689,32 @@ class TestUndeliverableAddresses:
         assert not is_deliverable_address("a@host.invalid")
         assert not is_deliverable_address("no-at-sign")
         assert not is_deliverable_address(None)
+
+
+async def test_a_status_of_a_newer_version_is_left_out_of_the_counts(session: AsyncSession) -> None:
+    reporter = await _user(session)
+    await _report(session, reporter, "A")
+    odd = await _report(session, reporter, "B")
+    await session.execute(update(Issue).where(Issue.id == odd.id).values(status="snoozed"))
+
+    counts = await IssueService(session, await _superuser(session)).counts()
+
+    assert counts.open == 1
+    assert sum(counts.model_dump().values()) == 1
+
+
+async def test_assigning_in_bulk_to_who_already_has_it_is_no_new_assignment(
+    session: AsyncSession,
+) -> None:
+    boss, manager = await _superuser(session), await _manager(session)
+    issue = await _report(session, await _user(session))
+    service = IssueService(session, boss)
+    _, _, _, first = await service.bulk([issue.id], action="assign", assignee_id=manager.id)
+
+    updated, failed, _, again = await service.bulk(
+        [issue.id], action="assign", assignee_id=manager.id
+    )
+
+    assert [i.id for i in first] == [issue.id]
+    assert [i.assignee.id for i in updated if i.assignee] == [manager.id]
+    assert failed == [] and again == []

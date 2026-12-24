@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ServiceUnavailableError
 from app.modules.ai import chat as chat_module
+from app.modules.ai import reviewer
+from app.modules.ai.client import ChatReply
 from app.modules.ai.websearch import WebConfig, WebResult
 from tests.integration.test_ai_chat import (  # noqa: F401 - fixtures
     Model,
@@ -466,3 +468,89 @@ async def test_a_weather_place_unknown_to_the_service_and_a_failing_search_says_
     done = events[-1]["result"]
     assert done["found"] and done["basis"] == "clarify"
     assert "could not get the weather" in done["answer"]
+
+
+async def test_a_search_request_written_at_length_is_never_shown(
+    installed: AsyncSession, model: Model, web: Web
+) -> None:
+    owner, space, pages = await _setup(installed)
+    await _page(pages, space, owner, "Holiday policy", "Twenty days a year")
+    # The request to search arrives in pieces, and is kept back to its end.
+    model.script = [
+        ["SEARCH_WEB: haproxy", " reload", " vs restart"],
+        ["GENERAL:       ", "Reload is graceful."],
+    ]
+
+    events = await run(installed, owner, conversation("haproxy reload vs restart?"))
+
+    assert web.queries == ["haproxy reload vs restart"]
+    # Nor is the marker, when nothing but spaces has followed it yet.
+    assert [e["text"] for e in events if e["type"] == "delta"] == ["Reload is graceful."]
+
+
+async def test_reading_on_works_with_a_gateway_that_counts_no_tokens(
+    installed: AsyncSession, model: Model, web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, space, pages = await _setup(installed)
+    await _page(pages, space, owner, "Holiday policy", "Twenty days a year")
+    web.unread = "4. Creativity is vitality."
+    script = ["SEARCH_WEB: acme core values", "READ_MORE: w1", "The values are 1 to 4 [w1]."]
+
+    async def uncounted(config, messages, *, max_tokens: int = 900):
+        yield script.pop(0)
+
+    async def uncounted_reply(config, messages, **kwargs) -> ChatReply:
+        return ChatReply(model.rewrite, None)
+
+    monkeypatch.setattr(chat_module, "chat_stream", uncounted)
+    # The small model that decides where to look goes through the same gateway.
+    monkeypatch.setattr(reviewer, "chat_with_usage", uncounted_reply)
+
+    events = await run(installed, owner, conversation("acme core values?"))
+
+    done = events[-1]["result"]
+    assert done["answer"] == "The values are 1 to 4 [w1]." and script == []
+    assert done["usage"] is None
+
+
+async def test_with_the_internet_off_an_unknown_place_is_not_searched_for(
+    installed: AsyncSession, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, space, pages = await _setup(installed)
+    await _page(pages, space, owner, "Weather station", "The weather station is on the roof")
+
+    async def no_reading(place: str) -> list[WebResult]:
+        return []
+
+    async def no_search(config, query: str) -> list[WebResult]:
+        raise AssertionError("the internet is off")
+
+    monkeypatch.setattr(chat_module, "get_weather", no_reading)
+    monkeypatch.setattr(chat_module, "search_web", no_search)
+    model.script = [["WEATHER: Atlantis"]]
+
+    events = await run(installed, owner, conversation("weather station"))
+
+    assert "Atlantis" in events[-1]["result"]["answer"]
+    assert len(model.streams) == 1
+
+
+def test_a_page_and_a_file_cited_twice_are_listed_once() -> None:
+    from app.schemas.ai import FileSource, WebSource
+
+    page = WebSource(
+        n=1, title="Docs", url="https://docs.example/", host="docs.example", snippet=""
+    )
+    file = FileSource(n=1, filename="a.txt", excerpt="")
+
+    result = chat_module.finish(
+        "Reload [w1] is graceful [w1], as planned [f1] in May [f1].",
+        "answer",
+        [],
+        [page],
+        files=[file],
+    )
+
+    assert [w.n for w in result.web_sources] == [1]
+    assert [f.n for f in result.file_sources] == [1]
+    assert result.answer.count("[w1]") == 2 and result.answer.count("[f1]") == 2

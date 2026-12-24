@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -594,6 +595,32 @@ describe("MessagesWorkspace - timeline actions, info pane, media, and dialogs", 
 
     await user.click(screen.getAllByRole("button", { name: "New message" })[0]!);
     await user.click(screen.getByRole("button", { name: "Close" }));
+  });
+
+  it("drops the files of a conversation that was left while they loaded", async () => {
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessagesWorkspace initialConversationId="c-admin-group" />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByAltText("shot1.png")).toBeInTheDocument();
+
+    let deliver!: (files: ChatAttachment[]) => void;
+    m.listConversationMedia.mockImplementationOnce(
+      () => new Promise((resolve) => (deliver = resolve)),
+    );
+    await user.click(screen.getByRole("button", { name: "Files" }));
+    m.listConversationMedia.mockResolvedValue([]);
+    const list = document.querySelector('[data-workspace-card="list"]') as HTMLElement;
+    await user.click(within(list).getByText("Bob Tran"));
+    expect(await screen.findByText("No shared files yet")).toBeInTheDocument();
+
+    await act(async () =>
+      deliver([{ ...SHARED_FILES[0]!, id: "late", filename: "late.pdf" }]),
+    );
+    expect(screen.queryByText("late.pdf")).not.toBeInTheDocument();
+    expect(screen.getByText("No shared files yet")).toBeInTheDocument();
   });
 
   it("handles direct conversation info pane, unmute, non-manager group view, and responsive info pane", async () => {

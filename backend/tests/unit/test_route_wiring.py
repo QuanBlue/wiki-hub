@@ -230,3 +230,14 @@ async def test_the_mailbox_healthcheck_logs_by_outcome(needs_attention: int, lev
 
     service.run_healthcheck.assert_awaited_once_with()
     getattr(logger, level).assert_called_once()
+
+
+async def test_opening_a_share_without_a_password_is_not_counted_as_a_guess() -> None:
+    service = Mock(get_share=AsyncMock(return_value="public_share_view"))
+    limit = AsyncMock()
+    with patch.object(shares.rate_limit, "enforce", limit):
+        view = await shares.get_public_share("token123", Mock(), service)
+
+    assert view == "public_share_view"
+    limit.assert_not_awaited()
+    service.get_share.assert_awaited_once_with("token123", password=None)

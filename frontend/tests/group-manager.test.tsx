@@ -2,7 +2,14 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BulkSelectionProvider, SelectionColumn, SelectionHeaderCell, SelectModeButton } from "@/components/admin/bulk-select";
+import {
+  BulkDeleteBar,
+  BulkSelectionProvider,
+  SelectionCell,
+  SelectionColumn,
+  SelectionHeaderCell,
+  SelectModeButton,
+} from "@/components/admin/bulk-select";
 import { CreateGroupDialog } from "@/components/admin/create-group-dialog";
 import { GroupManager } from "@/components/admin/group-manager";
 import { ApiError, api } from "@/lib/api-client";
@@ -468,5 +475,89 @@ describe("GroupManager creating groups", () => {
     await actor.click(screen.getByRole("button", { name: "Create group" }));
 
     expect(screen.getByLabelText("Group name")).toHaveValue("");
+  });
+});
+
+describe("group manager, remaining paths", () => {
+  it("starts the create form afresh even when there is nobody to own a group", async () => {
+    const actor = userEvent.setup();
+    render(<CreateGroupDialog users={[]} onCreated={vi.fn()} />);
+    await actor.click(screen.getByRole("button", { name: "Create group" }));
+    await actor.type(screen.getByLabelText("Group name"), "Draft");
+    await actor.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await actor.click(screen.getByRole("button", { name: "Create group" }));
+
+    expect(screen.getByLabelText("Group name")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Group owner" })).toHaveTextContent("Choose an owner");
+  });
+
+  it("goes back from Global access to the directory", async () => {
+    const actor = renderManager();
+    await actor.click(screen.getByRole("button", { name: /Global access/ }));
+    // Ops grants no global permission, so only the directory lists it.
+    expect(screen.getByRole("heading", { name: "Global access" })).toBeInTheDocument();
+    expect(screen.queryByText("Ops")).toBeNull();
+    await actor.click(screen.getByRole("button", { name: /Group directory/ }));
+    expect(screen.getByText("Ops")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Global access" })).toBeNull();
+  });
+
+  it("loads a group's access grants again when reopened after a failure", async () => {
+    let broken = true;
+    mocked.get.mockImplementation(async () => {
+      if (broken) throw new Error("offline");
+      return {
+        spaces: [{ space_id: "s1", space_key: "ENG", space_name: "Engineering", permissions: ["view"] }],
+        pages: [],
+      };
+    });
+    const actor = renderManager();
+
+    await actor.click(screen.getByRole("button", { name: "2 spaces" }));
+    await screen.findByRole("dialog", { name: /"Ops" — Access grants/ });
+    await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull());
+    expect(screen.queryByText("Engineering")).toBeNull();
+    await actor.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    broken = false;
+    await actor.click(screen.getByRole("button", { name: "2 spaces" }));
+    expect(await screen.findByText("Engineering")).toBeInTheDocument();
+  });
+
+  it("counts several deletions and several failures, and warns by default", async () => {
+    const actor = userEvent.setup();
+    render(
+      <BulkSelectionProvider>
+        <SelectModeButton />
+        <BulkDeleteBar deleteEndpointBase="/api/v1/things" itemNoun="thing" />
+        <table>
+          <tbody>
+            {["a", "b", "c", "d"].map((id) => (
+              <tr key={id}>
+                <SelectionCell id={id} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </BulkSelectionProvider>,
+    );
+    mocked.delete
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new ApiError(409, "x", "In use."));
+
+    await actor.click(screen.getByRole("button", { name: "Select" }));
+    for (const box of screen.getAllByLabelText("Select row")) await actor.click(box);
+    await actor.click(screen.getByRole("button", { name: "Delete selected" }));
+    const confirm = within(screen.getByRole("alertdialog"));
+    expect(confirm.getByText("This cannot be undone.")).toBeInTheDocument();
+    await actor.click(confirm.getByRole("button", { name: "Delete selected" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith("Could not delete 2 things: In use."),
+    );
+    expect(toastSuccess).toHaveBeenCalledWith("Deleted 2 things.");
   });
 });

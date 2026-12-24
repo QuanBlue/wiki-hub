@@ -178,3 +178,54 @@ describe("detectArchiveFormat", () => {
     expect(bytesRead).toBeLessThan(file.size);
   });
 });
+
+describe("detectArchiveFormat on damaged archives", () => {
+  /** The same archive with some of its bytes changed. */
+  async function damaged(
+    file: File,
+    change: (view: DataView, end: number) => void,
+  ): Promise<File> {
+    const bytes = await file.arrayBuffer();
+    change(new DataView(bytes), bytes.byteLength);
+    return new File([bytes], "archive.zip");
+  }
+  const backup = { "data/workspace.json": "{}" };
+  // From the end: the directory record (22 bytes), its ZIP64 locator (20), the ZIP64 record (56).
+  const EOCD = 22;
+  const LOCATOR = EOCD + 20;
+  const ZIP64_RECORD = LOCATOR + 56;
+
+  it.each<[string, (view: DataView, end: number) => void]>([
+    ["without a locator", (view, end) => view.setUint32(end - LOCATOR, 0, true)],
+    [
+      "with a locator that points past the record",
+      (view, end) => view.setUint32(end - LOCATOR + 8, end - EOCD, true),
+    ],
+    ["without its record's signature", (view, end) => view.setUint32(end - ZIP64_RECORD, 0, true)],
+  ])("does not classify a ZIP64 archive %s", async (_name, change) => {
+    const file = await damaged(zip(backup, { zip64: true }), change);
+    expect(await detectArchiveFormat(file)).toBe("unknown");
+  });
+
+  it.each<[string, (view: DataView, end: number) => void]>([
+    [
+      "directory is not one",
+      (view, end) => view.setUint32(view.getUint32(end - EOCD + 16, true), 0, true),
+    ],
+    [
+      "entry name runs past the directory",
+      (view, end) => view.setUint16(view.getUint32(end - EOCD + 16, true) + 28, 0xffff, true),
+    ],
+    [
+      "directory is too large to read",
+      (view, end) => view.setUint32(end - EOCD + 12, 65 * 1024 * 1024, true),
+    ],
+    [
+      "directory lies past the end of the file",
+      (view, end) => view.setUint32(end - EOCD + 16, end + 1000, true),
+    ],
+  ])("does not classify an archive whose %s", async (_name, change) => {
+    const file = await damaged(zip(backup), change);
+    expect(await detectArchiveFormat(file)).toBe("unknown");
+  });
+});

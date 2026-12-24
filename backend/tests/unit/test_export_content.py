@@ -601,3 +601,15 @@ class TestAttachmentInlining:
             p, storage=fake_storage, session=session_returning({attachment_id: att})
         )
         fake_storage.get.assert_awaited_once()
+
+
+def test_the_contents_links_to_the_id_a_heading_already_had() -> None:
+    soup = BeautifulSoup(
+        '<nav data-type="table-of-contents"></nav><h1 id="intro">Welcome</h1><h1>Intro</h1>',
+        "html.parser",
+    )
+
+    export_content._render_table_of_contents(soup)
+
+    assert [heading["id"] for heading in soup.find_all("h1")] == ["intro", "intro-2"]
+    assert [link["href"] for link in soup.find_all("a")] == ["#intro", "#intro-2"]

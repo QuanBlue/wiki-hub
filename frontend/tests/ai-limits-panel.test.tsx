@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -101,5 +101,20 @@ describe("AiLimitsPanel", () => {
 
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(requests).toHaveValue("200");
+  });
+});
+
+describe("AiLimitsPanel with saved limits", () => {
+  it("shows the saved translation limit, and never sends an invalid one", async () => {
+    vi.mocked(api.get).mockResolvedValue({ ...DEFAULTS, translate_requests_per_hour: 300 });
+    const actor = userEvent.setup();
+    render(<AiLimitsPanel />);
+    const translate = await screen.findByLabelText("Document translation calls per person");
+    expect(translate).toHaveValue("300");
+    await actor.clear(translate);
+    await actor.type(translate, "0");
+    fireEvent.submit(translate.closest("form")!);
+    expect(api.put).not.toHaveBeenCalled();
+    expect(translate).toHaveValue("0");
   });
 });

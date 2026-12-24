@@ -200,4 +200,35 @@ describe("AiClarifyQuestions", () => {
     ).toBeDisabled();
     expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
   });
+
+  it("takes a single choice back when it is clicked again, and will not go on without an answer", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <AiClarifyQuestions
+        questions={[{ ...QUESTIONS[0], multi_select: false }] as never}
+        busy={false}
+        onSubmit={onSubmit}
+        onSkip={vi.fn()}
+      />,
+    );
+    const setupChoice = screen.getByRole("radio", { name: /Setup/ });
+
+    await user.click(setupChoice);
+    expect(setupChoice).toBeChecked();
+    await user.click(setupChoice);
+    expect(setupChoice).not.toBeChecked();
+
+    expect(screen.getByRole("button", { name: "Write the page" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Or write your own answer"), "{Enter}");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing when there is no question to ask", () => {
+    const { container } = render(
+      <AiClarifyQuestions questions={[]} busy={false} onSubmit={vi.fn()} onSkip={vi.fn()} />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
 });

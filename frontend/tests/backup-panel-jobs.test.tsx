@@ -393,3 +393,34 @@ describe("starting an export", () => {
     void exportTab;
   });
 });
+
+describe("jobs with little to tell", () => {
+  it("starts a restore's download at zero, and asks before cancelling it", async () => {
+    const user = await openPanel(
+      jobRoutes(
+        portableJob({ kind: "full_import", phase: "downloading", counters: { items_total: 4096 } }),
+      ),
+    );
+    expect(await screen.findByText(/Downloading archive: 0 B \/ 4\.0 KB/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel restore" }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("lets a link within the page through while an export runs", async () => {
+    const user = await openPanel(jobRoutes(portableJob()));
+    await screen.findByRole("button", { name: "Cancel export" });
+    const link = document.createElement("a");
+    link.href = "#history";
+    link.textContent = "History";
+    document.body.append(link);
+    try {
+      await user.click(link);
+      expect(window.location.hash).toBe("#history");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    } finally {
+      link.remove();
+      window.history.pushState(null, "", window.location.pathname);
+    }
+  });
+});

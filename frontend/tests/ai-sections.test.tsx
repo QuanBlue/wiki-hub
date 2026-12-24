@@ -94,3 +94,21 @@ describe("AiSections", () => {
     expect(screen.getByText("sk-adc2****297a")).toBeVisible();
   });
 });
+
+describe("AiSections, sections that load when opened", () => {
+  it.each([
+    ["Web search", "/api/v1/ai/web-search", "Could not load the web search settings."],
+    ["Usage limits", "/api/v1/ai/limits", "The usage limits could not be loaded."],
+    ["Unanswered questions", "/api/v1/ai/questions?status=open", "The questions could not be loaded."],
+  ])("asks for %s only once it is chosen", async (tab, url, failure) => {
+    vi.mocked(api.get).mockReset().mockRejectedValue(new Error("offline"));
+    renderSections();
+    expect(api.get).not.toHaveBeenCalledWith(url);
+
+    await userEvent.click(screen.getByRole("tab", { name: tab }));
+
+    expect(api.get).toHaveBeenCalledWith(url);
+    expect(await screen.findByText(failure)).toBeVisible();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});

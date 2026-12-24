@@ -6,6 +6,7 @@ import {
   formatSystemEvent,
   getConversationDisplayName,
   getOtherDirectParticipant,
+  getParticipantDisplayName,
   getParticipantReadSummary,
   MessagesProvider,
   useMessages,
@@ -208,6 +209,8 @@ describe("MessagesProvider helpers and default context", () => {
     render(<Probe />);
     ctxRef.setActiveWorkspaceConversationId("c1");
     ctxRef.setSoundEnabled(false);
+    await expect(ctxRef.toggleDesktopNotify()).resolves.toBe("default");
+    await expect(ctxRef.requestDesktopNotify()).resolves.toBe("default");
     await expect(ctxRef.openDirectChat("u2")).resolves.toBeNull();
     ctxRef.openConversation("c1");
     ctxRef.minimizeWindow("c1");
@@ -263,6 +266,21 @@ describe("MessagesProvider helpers and default context", () => {
     const t = (key: string, vars?: Record<string, string | number>) =>
       vars ? `${key}:${JSON.stringify(vars)}` : key;
 
+    expect(getParticipantDisplayName(null)).toBe("");
+    // Events stored before a field existed still read as a sentence.
+    for (const [event, expected] of [
+      [{}, ""],
+      [{ action: "group_created" }, 'messages.sysGroupCreated:{"actor":"","title":""}'],
+      [{ action: "title_changed" }, 'messages.sysTitleChanged:{"actor":"","title":""}'],
+      [{ action: "member_removed" }, 'messages.sysMemberRemoved:{"actor":"","name":""}'],
+      [
+        { action: "nickname_changed" },
+        'messages.sysNicknameChanged:{"actor":"","target":"","nickname":""}',
+      ],
+      [{ action: "nickname_cleared" }, 'messages.sysNicknameCleared:{"actor":"","target":""}'],
+    ] as const) {
+      expect(formatSystemEvent(t, event)).toBe(expected);
+    }
     expect(formatSystemEvent(t, null)).toBe("");
     expect(formatSystemEvent(t, { action: "unknown" })).toBe("");
     expect(

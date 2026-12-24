@@ -260,3 +260,47 @@ describe("SearchableSelect", () => {
     expect(screen.getByRole("button")).toBeDisabled();
   });
 });
+
+describe("ListFilters clearing", () => {
+  it("clears a search before its pause is over, without searching for it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<ListFilters searchValue="" searchPlaceholder="Search" />);
+      const box = screen.getByRole("textbox", { name: "Search" });
+      fireEvent.change(box, { target: { value: "ann" } });
+      fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(350);
+      });
+      expect(box).toHaveValue("");
+      expect(nav.push.mock.calls).toEqual([["/admin/users"]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows everything when an empty search is submitted", async () => {
+    nav.search = "q=ann";
+    render(<ListFilters searchValue="ann" />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "  " } });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Search" }));
+    expect(nav.push).toHaveBeenCalledWith("/admin/users");
+  });
+});
+
+describe("SearchableSelect without an id", () => {
+  it("still moves the cursor to its search box when it opens", async () => {
+    render(
+      <SearchableSelect
+        value=""
+        onValueChange={vi.fn()}
+        items={[{ value: "a", label: "Alpha" }]}
+        placeholder="Pick one"
+      />,
+    );
+    await userEvent.click(screen.getByRole("button"));
+    const box = await screen.findByRole("searchbox");
+    expect(box).toHaveAttribute("id", "searchable-select-search");
+    expect(box).toHaveFocus();
+  });
+});

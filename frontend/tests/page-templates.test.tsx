@@ -198,6 +198,38 @@ describe("CreatePageDialog with templates", () => {
       }),
     );
   });
+
+  it("goes back to the blank page from the list, or when the chosen template is gone", async () => {
+    let offered = [BUILTIN_TEMPLATE, SPACE_TEMPLATE];
+    mockedApi.get.mockImplementation(async (path: string) =>
+      path === "/api/v1/spaces/ENG/templates"
+        ? offered
+        : { enabled: false, can_configure: false },
+    );
+    const actor = userEvent.setup();
+    render(<CreatePageDialog spaceKey="ENG" />);
+    await actor.click(screen.getByRole("button", { name: "Create page" }));
+    let dialog = await screen.findByRole("dialog");
+
+    const chosen = await within(dialog).findByRole("radio", { name: /Meeting notes/i });
+    await actor.click(chosen);
+    expect(chosen).toBeChecked();
+    await actor.click(within(dialog).getByRole("radio", { name: /Blank page/i }));
+    expect(chosen).not.toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: /Blank page/i })).toBeChecked();
+
+    // Chosen again, then deleted by someone else before the dialog is reopened.
+    await actor.click(chosen);
+    await actor.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    offered = [SPACE_TEMPLATE];
+    await actor.click(screen.getByRole("button", { name: "Create page" }));
+    dialog = await screen.findByRole("dialog");
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("radio", { name: /Meeting notes/i })).toBeNull(),
+    );
+    expect(within(dialog).getByRole("radio", { name: /Blank page/i })).toBeChecked();
+  });
 });
 
 describe("SaveAsTemplateDialog", () => {
@@ -283,6 +315,34 @@ describe("SaveAsTemplateDialog", () => {
         },
       ),
     );
+  });
+});
+
+describe("SaveAsTemplateDialog choices", () => {
+  it("goes back from Global to this space, and closes from Cancel without saving", async () => {
+    const onOpenChange = vi.fn();
+    mockedApi.post.mockClear();
+    const actor = userEvent.setup();
+    render(
+      <SaveAsTemplateDialog
+        spaceKey="ENG"
+        page={{ id: "page-7", title: "Checklist" }}
+        open
+        onOpenChange={onOpenChange}
+        canCreateGlobal
+      />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    const [space, global] = within(dialog).getAllByRole("radio");
+    await actor.click(global);
+    expect(global).toBeChecked();
+    await actor.click(space);
+    expect(space).toBeChecked();
+    expect(global).not.toBeChecked();
+
+    await actor.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(mockedApi.post).not.toHaveBeenCalled();
   });
 });
 
@@ -437,5 +497,42 @@ describe("TemplateManager", () => {
     expect(
       screen.getByRole("button", { name: "Duplicate Architecture RFC" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("TemplateManager in a space - list view", () => {
+  it("fills the space's panel, and says so when nothing matches", async () => {
+    mockedApi.get.mockResolvedValue([{ ...SPACE_TEMPLATE, category: "  " }]);
+    const actor = userEvent.setup();
+    render(<TemplateManager mode="space" spaceKey="ENG" />);
+    await screen.findByText("Service Runbook");
+
+    await actor.click(screen.getByRole("button", { name: "List view" }));
+    const body = screen.getByText("Service Runbook").closest("table")!.parentElement!;
+    expect(body).toHaveClass("flex-1", "overflow-y-auto");
+    expect(body.parentElement).toHaveClass("flex-1");
+
+    await actor.type(screen.getByLabelText("Search templates..."), "zzz");
+    const empty = screen.getByText("No templates found").parentElement!;
+    expect(empty).toHaveClass("flex-1");
+  });
+
+  it("opens a Markdown template in the Markdown editor, and duplicates it from its row", async () => {
+    mockedApi.get.mockResolvedValue([SPACE_TEMPLATE]);
+    const actor = userEvent.setup();
+    render(<TemplateManager mode="space" spaceKey="ENG" />);
+    await screen.findByText("Service Runbook");
+    await actor.click(screen.getByRole("button", { name: "List view" }));
+
+    await actor.click(screen.getByRole("button", { name: "Edit Service Runbook" }));
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Format")).toHaveValue("markdown");
+    expect(within(dialog).getByDisplayValue(/## Recovery Steps/)).toBeInTheDocument();
+    await actor.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await actor.click(screen.getByRole("button", { name: "Duplicate Service Runbook" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("Service Runbook (copy)");
+    expect(within(dialog).getByLabelText("Format")).toHaveValue("markdown");
   });
 });

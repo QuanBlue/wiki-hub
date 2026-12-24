@@ -123,10 +123,17 @@ describe("PublicSharePage presentation listeners", () => {
       view_count: 1,
     });
 
+    const listen = vi.spyOn(window, "addEventListener");
     const first = render(
       <PublicSharePage params={Promise.resolve({ token: "pub-tok" })} />,
     );
     expect(await screen.findByText("Shared Runbook")).toBeInTheDocument();
+    // The listeners attach in an effect after the text shows. Until then the
+    // "is ignored" checks below would pass without testing anything.
+    await waitFor(() =>
+      expect(listen).toHaveBeenCalledWith(PRESENT_OPEN_EVENT, expect.any(Function)),
+    );
+    listen.mockRestore();
 
     // 1. Default-prevented keydown is ignored
     const prevented = new KeyboardEvent("keydown", {

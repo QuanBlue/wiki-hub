@@ -347,3 +347,20 @@ class TestReadStorageObjectForOffice:
 
         assert response.headers["content-length"] == "9"
         assert 'filename="original.docx"' in response.headers["content-disposition"]
+
+
+    @pytest.mark.asyncio
+    async def test_an_object_of_unknown_size_is_sent_without_a_length(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(f"{MODULE}.require_onlyoffice_enabled", Mock())
+        monkeypatch.setattr(f"{MODULE}.verify_preview_ticket", Mock())
+        storage = AsyncMock(
+            exists=AsyncMock(return_value=True),
+            get_stream=AsyncMock(return_value=(None, iter([b"docx bytes"]))),
+        )
+
+        response = await read_storage_object_for_office(storage, key="a/plan.docx", token="t")
+
+        assert "content-length" not in response.headers
+        assert b"".join([chunk async for chunk in response.body_iterator]) == b"docx bytes"

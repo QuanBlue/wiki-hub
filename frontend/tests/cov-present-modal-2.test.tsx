@@ -415,4 +415,26 @@ describe("PagePresentationModal — Inline Edit Mode, Save/Discard & AI Deck (pa
     const stored = JSON.parse(window.localStorage.getItem("wikihub.present.deck:ENG:ai-flow") || "{}");
     expect(stored.granularity).toBe("standard");
   });
+
+  it("goes back to the page's own slides after AI slides fail", async () => {
+    vi.spyOn(api, "post").mockRejectedValue(new Error("Model timed out"));
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="AI fallback"
+        content={sampleHtml}
+        spaceName="Engineering"
+        spaceKey="ENG"
+        pageSlug="ai-fallback"
+      />,
+    );
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    fireEvent.keyDown(window, { key: "e" });
+    fireEvent.click(screen.getByRole("button", { name: "AI Summary" }));
+    expect(await screen.findByText("Model timed out")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use standard slides" }));
+    expect(screen.queryByText("Model timed out")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "AI fallback" })).toBeInTheDocument();
+  });
 });

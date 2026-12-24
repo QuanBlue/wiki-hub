@@ -314,3 +314,10 @@ async def test_asking_about_one_file_of_a_page_reads_that_file_and_nothing_else(
     assert turn.scoped and not turn.web.ready
     assert "4200 per seat" in model.streams[-1][-1]["content"]
     assert events[-1]["result"]["found"] is True
+
+
+def test_a_file_of_a_few_short_lines_over_its_share_is_cut_at_the_share() -> None:
+    text = "\n".join(f"line {number} of the notes" for number in range(10))
+    file = chat_files.ChatFileText(id=None, filename="n.txt", text=text)  # type: ignore[arg-type]
+
+    assert chat_files.passages([file], ["line 9"], total_chars=100) == [("n.txt", text[:100])]

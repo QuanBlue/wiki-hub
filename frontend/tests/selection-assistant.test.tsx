@@ -354,4 +354,167 @@ describe("SelectionAssistant edge cases", () => {
       }),
     );
   });
+
+  const aiButton = () =>
+    screen.queryByRole("button", { name: "Explain or translate with AI" });
+
+  const findAiButton = () =>
+    screen.findByRole("button", { name: "Explain or translate with AI" });
+
+  async function selectRange(fill: (range: Range) => void) {
+    await act(async () => {
+      const range = document.createRange();
+      fill(range);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+  }
+
+  async function mountAround(children: React.ReactNode) {
+    const { SelectionAssistant } =
+      await import("@/components/pages/selection-assistant");
+    const { api: fresh } = await import("@/lib/api-client");
+    vi.mocked(fresh.get).mockResolvedValue({ enabled: true, can_configure: false });
+    vi.mocked(fresh.post).mockResolvedValue({ result: "Answer." });
+    render(
+      <>
+        <SelectionAssistant spaceKey="ENG" pageSlug="runbook">
+          {children}
+        </SelectionAssistant>
+        <p data-testid="outside">Words outside the page.</p>
+      </>,
+    );
+    return vi.mocked(fresh);
+  }
+
+  it("offers nothing for words outside the page, or for far too many of them", async () => {
+    await mountAround(
+      <>
+        <p data-testid="short">Short words.</p>
+        <p data-testid="long">{"word ".repeat(500)}</p>
+      </>,
+    );
+    const select = (id: string) =>
+      selectRange((range) => range.selectNodeContents(screen.getByTestId(id)));
+
+    await select("short");
+    expect(await findAiButton()).toBeInTheDocument();
+    await select("outside");
+    expect(aiButton()).toBeNull();
+    await select("short");
+    expect(await findAiButton()).toBeInTheDocument();
+    await select("long");
+    expect(aiButton()).toBeNull();
+  });
+
+  it("uses the selection's own box when it has no line boxes, and hides without any", async () => {
+    Range.prototype.getClientRects = (() => []) as unknown as () => DOMRectList;
+    await mount();
+    await selectParagraph();
+    expect((await findAiButton()).style.left).toBe(`${RECT.right + 4}px`);
+
+    Range.prototype.getBoundingClientRect = (() => ({
+      ...RECT,
+      width: 0,
+      height: 0,
+    })) as unknown as () => DOMRect;
+    await selectParagraph();
+    expect(aiButton()).toBeNull();
+  });
+
+  it("sends the whole paragraph as context for a few of its words", async () => {
+    const fresh = await mountAround(<p data-testid="para">Query it with PromQL today.</p>);
+    await selectRange((range) => {
+      const words = screen.getByTestId("para").firstChild!;
+      range.setStart(words, 14);
+      range.setEnd(words, 20);
+    });
+    await userEvent.click(await findAiButton());
+    expect(fresh.post).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        text: "PromQL",
+        context: "Query it with PromQL today.",
+      }),
+    );
+  });
+
+  it("adds a table's first row as context only when it was not selected itself", async () => {
+    const fresh = await mountAround(
+      <table>
+        <tbody data-testid="body">
+          <tr>
+            <td>Metric</td>
+            <td>Limit</td>
+          </tr>
+          <tr>
+            <td>CPU</td>
+            <td>90%</td>
+          </tr>
+        </tbody>
+      </table>,
+    );
+    const rows = () => screen.getByTestId("body").children;
+
+    await selectRange((range) => range.selectNodeContents(rows()[1]));
+    await userEvent.click(await findAiButton());
+    expect(fresh.post).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        text: "| CPU | 90% |",
+        context: "| Metric | Limit |",
+      }),
+    );
+    await userEvent.keyboard("{Escape}");
+
+    await selectRange((range) => range.selectNodeContents(screen.getByTestId("body")));
+    await userEvent.click(await findAiButton());
+    expect(fresh.post).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        text: "| Metric | Limit |\n| CPU | 90% |",
+        context: "",
+      }),
+    );
+  });
+
+  it("does not bring the button back for a scroll right after the words were let go", async () => {
+    await mount();
+    await selectParagraph();
+    expect(await findAiButton()).toBeInTheDocument();
+
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        window.getSelection()!.removeAllRanges();
+        document.dispatchEvent(new Event("selectionchange"));
+        vi.advanceTimersByTime(150);
+        window.dispatchEvent(new Event("scroll"));
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(aiButton()).toBeNull();
+  });
+
+  it("renders the page it wraps on the server", async () => {
+    const { SelectionAssistant } =
+      await import("@/components/pages/selection-assistant");
+    const { renderToString } = await import("react-dom/server");
+    vi.stubGlobal("window", undefined);
+    try {
+      expect(
+        renderToString(
+          <SelectionAssistant>
+            <p>Page body</p>
+          </SelectionAssistant>,
+        ),
+      ).toContain("<p>Page body</p>");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

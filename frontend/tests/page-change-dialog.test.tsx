@@ -175,4 +175,17 @@ describe("PageChangeDialog", () => {
       "could not be loaded",
     );
   });
+
+  it("loads nothing until it is opened", async () => {
+    const dialog = (open: boolean) => (
+      <LocaleProvider initialLocale="en">
+        <PageChangeDialog open={open} onOpenChange={() => {}} spaceKey="ENG" slug="runbook" pageTitle="Runbook" at="2026-10-03T10:00:05Z" />
+      </LocaleProvider>
+    );
+    const { rerender } = render(dialog(false));
+    expect(listPageRevisions).not.toHaveBeenCalled();
+    rerender(dialog(true));
+    expect(await screen.findByText("1 removal")).toBeInTheDocument();
+    expect(listPageRevisions).toHaveBeenCalledWith("ENG", "runbook");
+  });
 });

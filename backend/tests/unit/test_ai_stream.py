@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 
 import httpx
@@ -259,3 +260,52 @@ async def test_a_reply_stopped_for_length_is_marked_as_cut_off(
 
     assert pieces[0] == "Part of a long ans"
     assert pieces[-1] is CUT_OFF
+
+
+async def test_a_request_refused_with_nothing_left_to_give_up_is_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content))
+        return httpx.Response(400, json={"error": "no"})
+
+    _gateway(monkeypatch, handler)
+
+    with pytest.raises(ServiceUnavailableError):
+        await _read()
+    # Without the two hints, then no further: 900 tokens is not too much for any model.
+    assert len(asked) == 3 and {body["max_tokens"] for body in asked} == {900}
+
+
+async def test_a_whole_reply_without_a_token_count_is_only_its_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _gateway(
+        monkeypatch,
+        lambda request: httpx.Response(200, json={"choices": [{"message": {"content": "Hi"}}]}),
+    )
+
+    assert await _read() == ["Hi"]
+
+
+async def test_a_whole_reply_with_no_words_shows_no_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    _gateway(
+        monkeypatch,
+        lambda request: httpx.Response(200, json={"choices": [{"message": {"content": None}}]}),
+    )
+
+    shown: list[object] = []
+    with contextlib.suppress(ServiceUnavailableError):
+        async for piece in chat_stream(CONFIG, MESSAGES):
+            shown.append(piece)
+    assert shown == []
+
+
+async def test_a_stream_that_ends_without_the_done_marker_is_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _gateway(monkeypatch, lambda request: _sse(_chunk("All"), _chunk(" of it")))
+
+    assert await _read() == ["All", " of it"]

@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MailboxPasswordBanner } from "@/components/layout/mailbox-password-banner";
@@ -9,7 +8,7 @@ import { formatBadgeCount } from "@/components/layout/notification-bell";
 import { Sidebar } from "@/components/layout/sidebar";
 import { SidebarProvider } from "@/components/layout/sidebar-context";
 import { api } from "@/lib/api-client";
-import type { InboxItem, MailSummary, Me, SidebarPermissions } from "@/types/api";
+import type { MailSummary, Me, SidebarPermissions } from "@/types/api";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -50,24 +49,6 @@ function withSummary(summary: MailSummary, ui: React.ReactNode) {
       </MailSummaryProvider>
     </QueryClientProvider>,
   );
-}
-
-function item(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    id: "req-1",
-    kind: "password_reset",
-    requester_name: "Alice",
-    requester_email: "alice@example.org",
-    requester_username: null,
-    message: "I forgot my password",
-    created_at: "2026-09-28T08:00:00Z",
-    read_at: null,
-    resolved_at: null,
-    delivery_status: "sent",
-    delivery_error: null,
-    mailbox_email: "ops@example.test",
-    ...overrides,
-  };
 }
 
 describe("formatBadgeCount", () => {
@@ -238,5 +219,17 @@ describe("Sidebar mail entries", () => {
     fireEvent.focus(window);
 
     await waitFor(() => expect(api.get).not.toHaveBeenCalled());
+  });
+});
+
+describe("MailboxPasswordBanner without the mailbox's details", () => {
+  it("still says what is wrong and leads to the mailboxes", () => {
+    withSummary(
+      { ...WORKING, health_status: "auth_failed", mailbox_email: null, mailbox_id: null },
+      <MailboxPasswordBanner />,
+    );
+    const banner = screen.getByRole("alert");
+    expect(banner).not.toHaveTextContent("null");
+    expect(within(banner).getByRole("link")).toHaveAttribute("href", "/admin/mail?update=");
   });
 });

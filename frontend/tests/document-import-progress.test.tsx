@@ -728,4 +728,98 @@ describe("DocumentImportProgress", () => {
 
     expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
   });
+
+  it("marks the file being read and the ones left out by a cancel differently from the waiting one", () => {
+    stubFetch({});
+    renderProgress(
+      job({
+        items: [
+          item({ id: "a", filename: "now.docx", status: "running" }),
+          item({ id: "b", filename: "dropped.docx", status: "cancelled" }),
+          item({ id: "c", filename: "later.docx", status: "queued" }),
+        ],
+      }),
+    );
+
+    const icon = (name: string) =>
+      screen.getByText(name).closest("li")!.querySelector("svg")!;
+    expect(icon("now.docx")).toHaveClass("animate-spin");
+    expect(icon("dropped.docx")).toHaveClass("lucide-circle-minus");
+    expect(icon("later.docx")).toHaveClass("lucide-clock");
+  });
+
+  it("shows a translation that has no log yet", () => {
+    stubFetch({});
+    renderProgress(
+      job({
+        items: [
+          item({
+            status: "complete",
+            translation: {
+              status: "running",
+              language: "vi",
+              units_left: 3,
+              notes: [],
+            } as unknown as DocumentImportTranslation,
+          }),
+        ],
+      }),
+    );
+
+    expect(screen.getByText(/Translating/)).toBeInTheDocument();
+  });
+
+  it("reports a job that failed before any file was read, once", async () => {
+    stubFetch({});
+    const failed = {
+      ...job({ status: "failed", counters: {}, error: null }),
+      items: undefined,
+    } as unknown as DocumentImportJob;
+    const props = {
+      job: failed,
+      spaceKey: "ENG",
+      onJobChange: vi.fn(),
+      onDismiss: vi.fn(),
+      onFinished: vi.fn(),
+    };
+    const { rerender } = render(<DocumentImportProgress {...props} />);
+
+    expect(toast.error).toHaveBeenCalledWith("The import failed.");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("listitem")).toBeNull();
+
+    // The parent hands over the same finished job again: nothing is announced twice.
+    const onFinished = vi.fn();
+    rerender(<DocumentImportProgress {...props} job={{ ...failed }} onFinished={onFinished} />);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(props.onFinished).toHaveBeenCalledTimes(1);
+    expect(onFinished).not.toHaveBeenCalled();
+  });
+
+  it("names a file that failed without a reason", async () => {
+    stubFetch({});
+    renderProgress(
+      job({
+        status: "complete",
+        counters: { items_total: 1, items_processed: 1, pages_created: 0, items_failed: 1 },
+        items: [item({ filename: "bad.pdf", status: "failed", error: null })],
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("listitem")).toHaveTextContent(/^bad\.pdf$/);
+  });
+
+  it("goes on importing when the cancel is not confirmed", async () => {
+    const spy = stubFetch({});
+    const user = userEvent.setup();
+    renderProgress(job());
+
+    await user.click(screen.getByRole("button", { name: /cancel import/i }));
+    await user.click(await screen.findByRole("button", { name: "Keep importing" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(spy.mock.calls.filter(([url]) => String(url).includes("cancel"))).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /cancel import/i })).toBeEnabled();
+  });
 });

@@ -224,3 +224,16 @@ async def test_delete_endpoint_and_public_read_endpoint() -> None:
 
 def test_login_image_storage_dependency_builds_a_storage() -> None:
     assert get_login_image_storage() is not None
+
+
+@pytest.mark.asyncio
+async def test_an_image_changed_by_the_system_keeps_the_last_editor() -> None:
+    row = _row(updated_by_id="someone")
+    service = _service(row)
+    service.actor = None
+    storage = AsyncMock()
+
+    await service.set_login_image(storage, data=b"i", content_type="image/png", extension="png")
+    assert row.login_image_object_key is not None and row.updated_by_id == "someone"
+    await service.clear_login_image(storage)
+    assert row.login_image_object_key is None and row.updated_by_id == "someone"

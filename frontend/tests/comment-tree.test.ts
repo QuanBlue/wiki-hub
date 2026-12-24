@@ -112,3 +112,22 @@ describe("arranging threads", () => {
     expect(ancestorsOfMatches(list, NO_COMMENT_FILTER)).toEqual([]);
   });
 });
+
+describe("sorting by likes", () => {
+  it("puts the older of two equally liked threads first", () => {
+    const at = (id: string, created_at: string, like_count: number) => ({
+      ...comment(id),
+      created_at,
+      like_count,
+    });
+    const roots = buildCommentTree([
+      at("newer", "2026-10-08T08:00:00Z", 2),
+      at("older", "2026-10-07T08:00:00Z", 2),
+      at("best", "2026-10-09T08:00:00Z", 5),
+    ]);
+
+    expect(
+      arrangeThreads(roots, "liked", NO_COMMENT_FILTER).map((node) => node.comment.id),
+    ).toEqual(["best", "older", "newer"]);
+  });
+});

@@ -96,3 +96,56 @@ async def test_a_timed_out_restore_is_recorded_as_failed_and_still_raises(monkey
     assert "interrupted" in job.error
     session.add_all.assert_called_once_with([pending])
     session.commit.assert_awaited()
+
+@pytest.mark.parametrize(
+    ("error", "raised"),
+    [
+        (ExportCancelled("stop"), None),
+        (RuntimeError("boom"), RuntimeError),
+        (asyncio.CancelledError(), asyncio.CancelledError),
+    ],
+)
+async def test_a_restore_job_deleted_while_it_ran_is_not_written_back(monkeypatch, error, raised):
+    session, job, _pending = _restore_setup(monkeypatch, error)
+    lookup = session.get.side_effect
+    session.get.side_effect = lambda model, pk: (
+        None if session.rollback.await_count else lookup(model, pk)
+    )
+
+    if raised is None:
+        await run_backup_job(session, AsyncMock(), job.id)
+    else:
+        with pytest.raises(raised):
+            await run_backup_job(session, AsyncMock(), job.id)
+
+    session.rollback.assert_awaited_once()
+    session.add_all.assert_not_called()
+    assert job.status == "running"
+
+
+@pytest.mark.parametrize("error", [ExportCancelled("stop"), RuntimeError("boom")])
+async def test_an_export_job_deleted_while_it_ran_is_not_written_back(monkeypatch, error):
+    job = BackupJob(
+        id=uuid.uuid4(),
+        kind="full_export",
+        status="queued",
+        cancel_requested=False,
+        created_at=datetime.now(UTC),
+    )
+    session = AsyncMock()
+    session.get.side_effect = lambda _model, _pk: None if session.rollback.await_count else job
+
+    async def failing_export(self, path, storage, **kwargs):
+        raise error
+
+    monkeypatch.setattr("app.modules.backup.jobs.BackupService.export_full_package", failing_export)
+
+    if isinstance(error, ExportCancelled):
+        await run_backup_job(session, AsyncMock(), job.id)
+    else:
+        with pytest.raises(RuntimeError, match="boom"):
+            await run_backup_job(session, AsyncMock(), job.id)
+
+    assert job.status == "running"
+    # What was saved before the failure is all that is saved.
+    assert session.method_calls[-1][0] == "get"

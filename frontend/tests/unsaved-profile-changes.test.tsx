@@ -53,6 +53,7 @@ async function startEditing() {
   const actor = userEvent.setup();
   render(
     <>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link, as the guard sees it */}
       <a href="/spaces">Spaces</a>
       <AccountSettings user={user} />
     </>,
@@ -191,6 +192,10 @@ describe("leaving the profile form with unsaved changes", () => {
       expect(await screen.findByText(DIALOG)).toBeInTheDocument();
       await actor.click(screen.getByRole("button", { name: "Leave without saving" }));
       expect(assign).toHaveBeenCalledWith("https://example.com/external");
+      // Already confirmed: the browser must not ask a second time.
+      const unload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -259,5 +264,17 @@ describe("linkNavigationTarget", () => {
     );
     a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     expect(result).toBeNull();
+  });
+});
+
+describe("linkNavigationTarget", () => {
+  it("is nowhere for a click on the page itself", () => {
+    const seen: unknown[] = [];
+    const listener = (event: MouseEvent) => seen.push(linkNavigationTarget(event));
+    document.addEventListener("click", listener);
+    document.dispatchEvent(new MouseEvent("click", { button: 0 }));
+    document.removeEventListener("click", listener);
+
+    expect(seen).toEqual([null]);
   });
 });

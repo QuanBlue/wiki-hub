@@ -290,3 +290,82 @@ describe("frontend-slides themes & standalone HTML generator", () => {
     expect(html).toContain("M 100.0 200.0 L 400.0 350.0");
   });
 });
+
+describe("slides from pages with little in them", () => {
+  const build = (content: string, extra: object = {}) =>
+    buildSlidesFromPage({
+      title: "Plan",
+      content,
+      contentFormat: "html",
+      spaceName: "Engineering",
+      spaceKey: "ENG",
+      granularity: "standard",
+      ...extra,
+    });
+
+  it("is the cover alone for an empty page, in either format", () => {
+    for (const contentFormat of ["html", "markdown"]) {
+      const slides = build("", { contentFormat });
+      expect(slides.map((slide) => slide.layout)).toEqual(["cover"]);
+      expect(slides[0].eyebrow).toBe("Engineering (ENG)");
+    }
+  });
+
+  it("names the space without a key when it has none", () => {
+    expect(build("", { spaceKey: "" })[0].eyebrow).toBe("Engineering");
+    expect(
+      buildSlidesFromAiDeck([], { title: "Plan", spaceName: "Engineering", spaceKey: "" })[0].eyebrow,
+    ).toBe("Engineering");
+  });
+
+  it("shows images that have neither words nor a description", () => {
+    const [, direct, wrapped] = build(
+      '<h2>One</h2><img src="/a.png"><h2>Two</h2><p><img src="/b.png"></p>',
+    );
+    expect(direct.visuals[0]).toMatchObject({ kind: "image", imageSrc: "/a.png", imageAlt: "" });
+    expect(wrapped.visuals[0]).toMatchObject({ kind: "image", imageSrc: "/b.png", imageAlt: "" });
+    expect(wrapped.visuals[0].caption).toBeUndefined();
+  });
+
+  it("keeps a callout of no named kind on the slide, and a note for the speaker", () => {
+    const [, slide] = build(
+      '<h2>Setup</h2><p>Body text</p><div data-callout><p>Plain callout</p></div><div data-callout data-type="note"><p>Say this</p></div>',
+    );
+    expect(slide.bodyHtml).toContain("Plain callout");
+    expect(slide.speakerNotes).toEqual(["Say this"]);
+  });
+
+  it("gives a heading that a rule follows a slide of its own", () => {
+    const slides = build("<h2>Part one</h2><hr><h2>Part two</h2><p>Text</p>");
+    expect(slides.slice(1).map((slide) => [slide.title, slide.layout])).toEqual([
+      ["Part one", "section"],
+      ["Part two", "standard"],
+    ]);
+  });
+
+  it("takes an AI slide without points", () => {
+    const slides = buildSlidesFromAiDeck([{ title: "Thanks" } as never], {
+      title: "Plan",
+      spaceName: "Engineering",
+      spaceKey: "ENG",
+    });
+    expect(slides[1]).toMatchObject({ title: "Thanks", bullets: [], bodyHtml: "" });
+  });
+});
+
+describe("the nonce of a standalone deck", () => {
+  const deck = (nonce?: string) =>
+    generateStandaloneFrontendSlidesHtml({
+      title: "Deck",
+      spaceName: "Engineering",
+      slides: [],
+      theme: getSlideThemeById("notebook-tabs"),
+      nonce,
+    });
+
+  it("is on its scripts when it is a real one, and never lets markup in", () => {
+    expect(deck("abc123==")).toContain('<script nonce="abc123==">');
+    expect(deck('"><img src=x>')).not.toContain("<img src=x>");
+    expect(deck()).not.toContain("nonce=");
+  });
+});

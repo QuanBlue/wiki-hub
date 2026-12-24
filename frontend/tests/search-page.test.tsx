@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SearchPage } from "@/components/search/search-page";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import type { SearchHistoryDetail, SearchHistoryItem, SearchResults } from "@/types/api";
 
 const { push, replace, params } = vi.hoisted(() => ({
@@ -158,5 +158,207 @@ describe("SearchPage", () => {
     await actor.click(await screen.findByRole("button", { name: "Clear history" }));
 
     await waitFor(() => expect(mocked.delete).toHaveBeenCalledWith("/api/v1/search/history"));
+  });
+
+  it("applies a new mode or space to the search on screen, and remembers the mode", async () => {
+    respond();
+    params.value = new URLSearchParams("q=vpn");
+    const actor = userEvent.setup();
+    render(<SearchPage spaces={[{ key: "ENG", name: "Engineering" }]} />);
+    await screen.findByRole("link", { name: /VPN setup/ });
+
+    await actor.click(screen.getByRole("radio", { name: "Regex" }));
+    expect(replace).toHaveBeenLastCalledWith("/search?q=vpn&mode=regex");
+    expect(window.localStorage.getItem("wikihub:search-options")).toContain('"regex"');
+
+    const space = screen.getByRole("button", { name: "Space" });
+    space.focus();
+    await actor.keyboard("{Enter}");
+    await actor.click(await screen.findByRole("menuitemradio", { name: "Engineering" }));
+    expect(replace).toHaveBeenLastCalledWith("/search?q=vpn&mode=regex&space=ENG");
+
+    space.focus();
+    await actor.keyboard("{Enter}");
+    await actor.click(await screen.findByRole("menuitemradio", { name: "All spaces" }));
+    expect(replace).toHaveBeenLastCalledWith("/search?q=vpn&mode=regex");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("follows the address when going back to an earlier search", async () => {
+    respond();
+    params.value = new URLSearchParams("q=vpn&mode=exact");
+    const view = render(<SearchPage spaces={[]} />);
+    const box = screen.getByRole("textbox", { name: "Search" });
+    expect(box).toHaveValue("vpn");
+
+    params.value = new URLSearchParams("q=wifi&mode=regex");
+    view.rerender(<SearchPage spaces={[]} />);
+    expect(box).toHaveValue("wifi");
+    expect(screen.getByRole("radio", { name: "Regex" })).toBeChecked();
+    await waitFor(() =>
+      expect(mocked.get).toHaveBeenCalledWith(
+        "/api/v1/search?q=wifi&mode=regex&limit=30",
+        expect.anything(),
+      ),
+    );
+
+    params.value = new URLSearchParams();
+    view.rerender(<SearchPage spaces={[]} />);
+    expect(box).toHaveValue("");
+    expect(screen.getByText("Type what you're looking for and press Enter")).toBeInTheDocument();
+  });
+
+  it("ignores the answer, or failure, of a search that was moved on from", async () => {
+    const waiting: { resolve: (value: unknown) => void; reject: (reason: unknown) => void }[] = [];
+    mocked.get.mockImplementation((path: string) =>
+      path.startsWith("/api/v1/search?")
+        ? new Promise((resolve, reject) => waiting.push({ resolve, reject }))
+        : Promise.resolve({ items: [], total: 0 }),
+    );
+    const view = render(<SearchPage spaces={[]} />);
+    for (const q of ["one", "two", "vpn"]) {
+      params.value = new URLSearchParams({ q });
+      view.rerender(<SearchPage spaces={[]} />);
+    }
+    expect(waiting).toHaveLength(3);
+
+    await act(async () => {
+      waiting[0].resolve({ ...RESULTS, pages: [{ ...RESULTS.pages[0], title: "Stale page" }] });
+      waiting[1].reject(new Error("aborted"));
+    });
+    expect(screen.getByText("Searching...")).toBeInTheDocument();
+    expect(screen.queryByText("Stale page")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(mocked.post).not.toHaveBeenCalled();
+
+    await act(async () => waiting[2].resolve(RESULTS));
+    expect(screen.getByRole("link", { name: /VPN setup/ })).toBeInTheDocument();
+  });
+
+  it("explains why the server refused an expression", async () => {
+    mocked.get.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/v1/search/history")) return { items: [], total: 0 };
+      throw new ApiError(400, "invalid_pattern", "Invalid regular expression: missing )");
+    });
+    params.value = new URLSearchParams({ q: "(", mode: "regex" });
+    render(<SearchPage spaces={[]} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That regular expression isn't valid: missing )",
+    );
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
+
+  it("says when nothing matched", async () => {
+    mocked.get.mockImplementation(async (path: string) =>
+      path.startsWith("/api/v1/search/history")
+        ? { items: [], total: 0 }
+        : { query: "zzz", pages: [], spaces: [] },
+    );
+    params.value = new URLSearchParams("q=zzz");
+    render(<SearchPage spaces={[]} />);
+    expect(await screen.findByText("Nothing matches “zzz”.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("stops at the most a smart search lists, and suggests narrowing it", async () => {
+    respond();
+    params.value = new URLSearchParams("q=vpn");
+    const actor = userEvent.setup();
+    render(<SearchPage spaces={[]} />);
+
+    await actor.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText(/Narrow the search or pick a space/)).toBeInTheDocument();
+    expect(mocked.get).toHaveBeenCalledWith("/api/v1/search?q=vpn&limit=50", expect.anything());
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("clears the box and submits nothing while it is empty", async () => {
+    respond();
+    const actor = userEvent.setup();
+    render(<SearchPage spaces={[]} />);
+    const box = screen.getByRole("textbox", { name: "Search" });
+    await actor.type(box, "vpn");
+    await actor.click(screen.getByRole("button", { name: "Clear search query" }));
+
+    expect(box).toHaveValue("");
+    expect(box).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
+    fireEvent.submit(screen.getByRole("search"));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("opens a past search from the history", async () => {
+    respond();
+    const actor = userEvent.setup();
+    render(<SearchPage spaces={[]} />);
+    await actor.click(await screen.findByText("INC-\\d+"));
+    expect(push).toHaveBeenCalledWith("/search?history=h1");
+  });
+
+  it("says when a past search is gone, and closes it", async () => {
+    respond();
+    params.value = new URLSearchParams("history=h9");
+    const actor = userEvent.setup();
+    render(<SearchPage spaces={[]} />);
+
+    expect(
+      await screen.findByText("This search is no longer in your history."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Run again/ })).toBeNull();
+    await actor.click(screen.getByRole("button", { name: "Close" }));
+    expect(push).toHaveBeenCalledWith("/search");
+  });
+
+  it("drops a past search that arrives after leaving it", async () => {
+    let arrive: (value: unknown) => void = () => {};
+    mocked.get.mockImplementation((path: string) =>
+      path.startsWith("/api/v1/search/history/")
+        ? new Promise((resolve) => (arrive = resolve))
+        : Promise.resolve({ items: [], total: 0 }),
+    );
+    params.value = new URLSearchParams("history=h1");
+    const view = render(<SearchPage spaces={[]} />);
+    expect(screen.getByLabelText("Loading...")).toBeInTheDocument();
+    params.value = new URLSearchParams();
+    view.rerender(<SearchPage spaces={[]} />);
+    await act(async () => arrive({ ...ITEM, hidden_count: 0, results: {} }));
+
+    expect(screen.getByRole("textbox", { name: "Search" })).toHaveValue("");
+    expect(screen.queryByText(/Results saved/)).toBeNull();
+  });
+
+  it.each([
+    ["leaves", false],
+    ["stays on", true],
+  ])("%s the past search on screen when the history is cleared (pinned: %s)", async (_, pinned) => {
+    respond({ ...ITEM, pinned, hidden_count: 0, results: {} });
+    mocked.delete.mockResolvedValue({ deleted: 1 });
+    params.value = new URLSearchParams("history=h1");
+    const actor = userEvent.setup();
+    render(<SearchPage spaces={[]} />);
+    await screen.findByText(/Results saved/);
+    expect(screen.getByText("Nothing matches “INC-\\d+”.")).toBeInTheDocument();
+
+    await actor.click(await screen.findByRole("button", { name: "Clear" }));
+    await actor.click(await screen.findByRole("button", { name: "Clear history" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    if (pinned) expect(push).not.toHaveBeenCalled();
+    else expect(push).toHaveBeenCalledWith("/search");
+  });
+
+  it("names no space for a past search that covered all of them", async () => {
+    respond({
+      ...ITEM,
+      space_key: null,
+      hidden_count: 0,
+      results: { pages: RESULTS.pages, spaces: [], users: [] },
+    });
+    params.value = new URLSearchParams("history=h1");
+    render(<SearchPage spaces={[]} />);
+
+    const summary = (await screen.findByText(/Results saved/)).parentElement!;
+    expect(summary).toHaveTextContent(/Regex/);
+    expect(summary).not.toHaveTextContent(/OPS|null/);
   });
 });

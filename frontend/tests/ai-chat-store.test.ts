@@ -11,6 +11,7 @@ import {
 } from "@/lib/ai-chat";
 import {
   activeThread,
+  CHAT_DROPPED_EVENT,
   chatIndexKey,
   chatThreadKey,
   deleteThread,
@@ -28,6 +29,7 @@ import {
   updateThread,
 } from "@/lib/ai-chat-store";
 import { api } from "@/lib/api-client";
+import { setChatKey } from "@/lib/chat-vault";
 
 const ask = (content: string, id = content): ChatEntry => ({
   id,
@@ -380,5 +382,72 @@ describe("names and searching", () => {
     expect(match.snippet!.startsWith("…")).toBe(true);
     expect(match.snippet!.endsWith("…")).toBe(true);
     expect(match.snippet!.slice(...match.at!)).toBe("cài đặt");
+  });
+});
+
+describe("what a browser or a thread may lack", () => {
+  it("cuts a first question without a single space where the room ends", () => {
+    expect(pendingTitle("x".repeat(80))).toBe(`${"x".repeat(60)}…`);
+  });
+
+  it("names a thread once it has a question", () => {
+    saveThread("u1", "a", thread(reply("Hello")));
+    expect(listThreads("u1")[0].title).toBe("");
+
+    saveThread("u1", "a", thread(reply("Hello"), ask("How are you?")));
+    expect(listThreads("u1")[0].title).toBe("How are you?");
+  });
+
+  it("leaves other settings alone when making room, and tells once of all that went", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("theme", "dark");
+    vi.setSystemTime(1000);
+    saveThread("u1", "first", thread(ask("First")));
+    vi.setSystemTime(2000);
+    saveThread("u1", "second", thread(ask("Second")));
+    const told = vi.fn();
+    const listener = (event: Event) => told((event as CustomEvent).detail);
+    window.addEventListener(CHAT_DROPPED_EVENT, listener);
+    const setItem = Storage.prototype.setItem;
+    let refusals = 2;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === chatThreadKey("u1", "new") && refusals > 0) {
+        refusals -= 1;
+        throw new DOMException("full", "QuotaExceededError");
+      }
+      setItem.call(this, key, value);
+    });
+
+    saveThread("u1", "new", thread(ask("New")));
+    await Promise.resolve();
+    window.removeEventListener(CHAT_DROPPED_EVENT, listener);
+
+    expect(listThreads("u1").map((meta) => meta.id)).toEqual(["new"]);
+    expect(window.localStorage.getItem("theme")).toBe("dark");
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledWith({ userId: "u1", titles: ["First", "Second"] });
+  });
+
+  it("changes nothing while the chats are locked", () => {
+    saveThread("u1", "a", thread(ask("Kept")));
+    window.localStorage.setItem(
+      "wikihub:chat:v1:u1",
+      JSON.stringify({ entries: [ask("Old")], slots: {} }),
+    );
+
+    setChatKey(null);
+    setActiveThread("u1", "a");
+    deleteThread("u1", "a");
+    expect(migrateLegacyChat("u1")).toBeUndefined();
+    expect(listThreads("u1")).toEqual([]);
+
+    setChatKey(new Uint8Array(32));
+    expect(listThreads("u1").map((meta) => meta.title)).toEqual(["Kept"]);
+    expect(activeThread("u1")).toBeUndefined();
+    expect(migrateLegacyChat("u1")).toBeTruthy();
   });
 });

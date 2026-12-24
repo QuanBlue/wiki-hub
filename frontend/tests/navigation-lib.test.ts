@@ -46,3 +46,10 @@ describe("getSidebarPermissions", () => {
     expect(await getSystemAnnouncement()).toBeNull();
   });
 });
+
+describe("getSystemAnnouncement", () => {
+  it("is null when the answer carries none", async () => {
+    serverGetMock.mockResolvedValue({});
+    expect(await getSystemAnnouncement()).toBeNull();
+  });
+});

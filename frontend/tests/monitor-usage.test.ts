@@ -116,6 +116,10 @@ describe("assignSlots", () => {
     expect(again).toEqual(first);
   });
 
+  it("claims nothing is free before there is any reading", () => {
+    expect(buildUsage({ items: [], total: 0, ...labels }).slices).toEqual([]);
+  });
+
   it("gives the chart's named slices distinct slots", () => {
     const chart = buildUsage({
       items: Array.from({ length: 6 }, (_, i) => item(`c${i}`, 10 + i)),
@@ -138,5 +142,14 @@ describe("ringArc", () => {
 
   it("marks an arc of more than half a turn as large", () => {
     expect(ringArc(10, 0, 0.75, 50)).toContain("A 10 10 0 1 1");
+  });
+});
+
+describe("assignSlots", () => {
+  it("tells two containers of one name apart by their key, whatever their order", () => {
+    const first = { key: "a", label: "web" };
+    const second = { key: "b", label: "web" };
+    expect(assignSlots([second, first])).toEqual({ a: 0, b: 1 });
+    expect(assignSlots([first, second])).toEqual({ a: 0, b: 1 });
   });
 });

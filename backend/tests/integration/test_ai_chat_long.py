@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.ai.chat import LONG_REPLY_TOKENS, ChatService
 from app.modules.ai.client import CUT_OFF
 from app.modules.ai.skills import CONTINUE_RULES, DETAIL_TOKENS
+from app.schemas.ai import ChatMessage, ChatRequest
 from tests.integration.test_ai_chat import (  # noqa: F401 - fixtures
     Model,
     _setup,
@@ -96,3 +97,23 @@ async def test_a_pasted_test_searches_and_answers_every_question(
     assert SEVERAL_QUESTIONS_RULES in system["content"]
     # The model reads the whole message, not the first 300 characters.
     assert "When do the nightly backups run?" in asked["content"]
+
+
+async def test_a_complaint_with_no_earlier_question_is_searched_by_its_own_words(
+    installed: AsyncSession, model: Model
+) -> None:
+    owner, space, pages = await _setup(installed)
+    await _page(pages, space, owner, "Billing servers", "billing-1 10.0.0.5, billing-2 10.0.0.6")
+    model.rewrite = "billing servers"
+    model.script = [["billing-2 is at 10.0.0.6 [1]."]]
+    # The browser sent only the end of a long conversation: an answer, then the complaint.
+    request = ChatRequest(
+        messages=[
+            ChatMessage(role="assistant", content="billing-1 is at 10.0.0.5."),
+            ChatMessage(role="user", content="sao tôi thấy 2 server mà chỉ liệt kê mỗi 1 server"),
+        ]
+    )
+
+    events = await run(installed, owner, request)
+
+    assert [s["title"] for s in events[-1]["result"]["sources"]] == ["Billing servers"]

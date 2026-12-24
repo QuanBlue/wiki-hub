@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -184,5 +184,51 @@ describe("UsageDonuts", () => {
       <UsageDonuts host={host} containers={[]} />,
     );
     expect(root).toBeEmptyDOMElement();
+  });
+
+  it("shows a slice's figures while the pointer is on the ring itself", () => {
+    render(<UsageDonuts host={host} containers={containers} />);
+    const memory = within(card("Memory"));
+    const slices = memory.getByRole("img").querySelectorAll("path");
+
+    fireEvent.pointerEnter(slices[0]!);
+    expect(memory.getByText("wikihub-backend-1 · 4.00 GB")).toBeInTheDocument();
+    expect(slices[1]).toHaveAttribute("opacity", "0.3");
+
+    fireEvent.pointerLeave(slices[0]!);
+    expect(memory.getByText("used by containers")).toBeInTheDocument();
+    expect(slices[1]).toHaveAttribute("opacity", "1");
+  });
+
+  it("goes back to the total when the keyboard leaves the rows", () => {
+    render(<UsageDonuts host={host} containers={containers} />);
+    const memory = within(card("Memory"));
+    const row = memory.getByRole("button", { name: /wikihub-backend-1/ });
+
+    fireEvent.focus(row);
+    expect(memory.getByText("wikihub-backend-1 · 4.00 GB")).toBeInTheDocument();
+    fireEvent.blur(row);
+
+    expect(memory.getByText("used by containers")).toBeInTheDocument();
+  });
+
+  it("gives no slice to a running container that has no reading yet", () => {
+    render(
+      <UsageDonuts
+        host={host}
+        containers={[
+          ...containers,
+          container("just-started", 0, 0, {
+            memory_bytes: null,
+            cpu_percent: null,
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText("just-started")).not.toBeInTheDocument();
+    expect(
+      within(card("CPU")).getByRole("button", { name: /wikihub-backend-1/ }),
+    ).toHaveTextContent("1.00 cores");
   });
 });

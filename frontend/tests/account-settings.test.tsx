@@ -140,6 +140,15 @@ describe("AccountSettings", () => {
     expect(screen.getByRole("heading", { name: "Change account password" })).toBeInTheDocument();
     expect(screen.getByLabelText("Current password")).toBeInTheDocument();
 
+    await actor.type(screen.getByLabelText("Current password"), "Old-secret-1");
+    await actor.type(screen.getByLabelText("New password"), "New-secret-22");
+    await actor.type(screen.getByLabelText("Confirm new password"), "New-secret-22");
+    await actor.click(screen.getByRole("button", { name: "Change password" }));
+    // Done with: the sign-in methods are shown again.
+    expect(await screen.findByRole("heading", { name: "Sign-in methods" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+
+    await actor.click(screen.getByRole("button", { name: "Change password" }));
     await actor.click(screen.getByRole("tab", { name: "Sessions" }));
     expect(screen.getByRole("heading", { name: "Web sessions" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();

@@ -7,7 +7,7 @@ import { LocaleProvider } from "@/lib/i18n/context";
 import type { ChatConversation, Me } from "@/types/api";
 
 const m = vi.hoisted(() => ({
-  pathname: "/spaces/ENG",
+  pathname: "/spaces/ENG" as string | null,
   chatEnabled: true,
   openWindowIds: [] as string[],
   minimizedIds: [] as string[],
@@ -129,6 +129,16 @@ describe("FloatingChatDock", () => {
         "--wh-messenger-dock-offset",
       ),
     ).toBe("");
+  });
+
+  it("shows the chats while the address is not known yet", () => {
+    m.pathname = null;
+    render(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatDock />
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId("dock-win-c1")).toBeInTheDocument();
   });
 
   it("renders open mini windows and minimized bubbles, handling actions and overflow", async () => {

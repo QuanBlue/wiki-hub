@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -128,5 +128,24 @@ describe("AuthPanels", () => {
           .value,
       ).toBe("");
     });
+  });
+
+  it("keeps what was typed when the contact form is opened again before it has slid away", () => {
+    vi.useFakeTimers();
+    try {
+      render(<AuthPanels siteName="WikiHub" />);
+      const contact = () =>
+        fireEvent.click(screen.getByRole("button", { name: "Contact an administrator" }));
+      contact();
+      fireEvent.change(screen.getByLabelText(/^Your name/u), { target: { value: "Alice" } });
+      fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+      contact();
+
+      act(() => void vi.advanceTimersByTime(5000));
+
+      expect(screen.getByLabelText(/^Your name/u)).toHaveValue("Alice");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

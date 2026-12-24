@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -133,5 +133,30 @@ describe("SpacesExplorer - Edit space access", () => {
       "title",
       "Only this space's Owner or an Admin can edit it.",
     );
+  });
+
+  it("falls back to the creator for a space without owners, or a dash", () => {
+    render(
+      <SpacesExplorer
+        spaces={[
+          makeSpace({ id: "s1", key: "OLD", name: "Migrated", owners: [], created_by_username: "carol" }),
+          makeSpace({ id: "s2", key: "NONE", name: "Orphan", owners: [], created_by_username: null }),
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: /Migrated/ })).toHaveTextContent("@carol");
+    expect(screen.getByRole("link", { name: /Orphan/ })).toHaveTextContent("—");
+  });
+
+  it("does not open the space when a click lands between its buttons", () => {
+    render(<SpacesExplorer spaces={[makeSpace()]} />);
+    const actions = screen.getByRole("button", { name: "Edit" }).parentElement!;
+    // Next's own handler on the row gives way once the click is prevented.
+    const onRow = vi.fn((event: Event) => event.defaultPrevented);
+    const row = screen.getByRole("link", { name: /Engineering/ });
+    row.addEventListener("click", onRow);
+    fireEvent.click(actions);
+    expect(onRow).toHaveBeenCalledTimes(1);
+    expect(fireEvent.click(actions)).toBe(false);
   });
 });

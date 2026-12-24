@@ -1,10 +1,12 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import PublicSharePage from "@/app/share/[token]/page";
+import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { ApiError, api } from "@/lib/api-client";
+import { LocaleProvider } from "@/lib/i18n/context";
 import type { PublicShareView } from "@/types/api";
 
 vi.mock("sonner", () => ({
@@ -189,6 +191,70 @@ describe("PublicSharePage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Print / Export" }));
     expect(print).toHaveBeenCalledOnce();
     print.mockRestore();
+  });
+
+  const shared = (title: string): PublicShareView => ({
+    title,
+    content_html: "<p>Content</p>",
+    space_key: "ENG",
+    space_name: "Engineering",
+    created_at: "2026-11-01T08:00:00Z",
+    updated_at: "2026-11-01T08:00:00Z",
+    expires_at: null,
+    has_password: false,
+    is_password_verified: true,
+    view_count: 3,
+  });
+
+  it("keeps the document shown when an earlier link fails only later", async () => {
+    let fail!: (error: Error) => void;
+    vi.mocked(api.get)
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }))
+      .mockResolvedValueOnce(shared("Second document"))
+      .mockRejectedValueOnce(new Error("offline"));
+    const view = render(<PublicSharePage params={Promise.resolve({ token: "first" })} />);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/v1/public/shares/first"));
+
+    view.rerender(<PublicSharePage params={Promise.resolve({ token: "second" })} />);
+    expect(await screen.findByText("Second document")).toBeInTheDocument();
+    await act(async () => fail(new Error("offline")));
+    expect(screen.getByText("Second document")).toBeInTheDocument();
+    expect(screen.queryByText("Document not found")).toBeNull();
+
+    // The same failure does show for the link that is open.
+    view.unmount();
+    render(<PublicSharePage params={Promise.resolve({ token: "third" })} />);
+    expect(await screen.findByText("Document not found")).toBeInTheDocument();
+  });
+
+  it("presents the document as slides, without the AI's help", async () => {
+    vi.mocked(api.get).mockResolvedValue(shared("Slides here"));
+    render(<PublicSharePage params={Promise.resolve({ token: "slides" })} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /Present/ }));
+
+    const stage = await screen.findByRole("dialog", { name: "Slide presentation for Slides here" });
+    expect(stage).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /\bAI\b/ })).toBeNull();
+  });
+
+  it("speaks Vietnamese, and calls a site without a name WikiHub", async () => {
+    window.localStorage.removeItem("wikihub:site-name");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+    vi.mocked(api.get).mockResolvedValue(shared("Tài liệu"));
+    try {
+      render(
+        <LocaleProvider initialLocale="vi">
+          <ThemeColorProvider initialSiteName="">
+            <PublicSharePage params={Promise.resolve({ token: "vi" })} />
+          </ThemeColorProvider>
+        </LocaleProvider>,
+      );
+      expect(await screen.findByText(/Cập nhật lúc/)).toBeInTheDocument();
+      expect(screen.getByRole("contentinfo")).toHaveTextContent(/^WikiHub •/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("omits the view count for a newly shared document", async () => {

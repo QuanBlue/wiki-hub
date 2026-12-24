@@ -7,6 +7,7 @@ import { PptxAttachmentPreview } from "@/components/pages/pptx-attachment-previe
 const deck = vi.hoisted(() => ({
   slideCount: 3,
   openError: null as unknown,
+  opening: null as Promise<void> | null,
   thumbnailHandle: true,
   viewers: [] as unknown[],
 }));
@@ -20,6 +21,7 @@ vi.mock("@aiden0z/pptx-renderer/browser", () => {
     handles: { dispose: ReturnType<typeof vi.fn> }[] = [];
     destroy = vi.fn();
     open = vi.fn(async () => {
+      if (deck.opening) await deck.opening;
       if (deck.openError) throw deck.openError;
     });
     renderThumbnailToContainer = vi.fn((_index: number, el: HTMLElement) => {
@@ -86,6 +88,7 @@ function removeFullscreen() {
 beforeEach(() => {
   deck.slideCount = 3;
   deck.openError = null;
+  deck.opening = null;
   deck.thumbnailHandle = true;
   deck.viewers = [];
   stubFetch();
@@ -358,5 +361,20 @@ describe("PptxAttachmentPreview", () => {
     });
 
     expect(deck.viewers).toHaveLength(0);
+  });
+
+  it("draws no slides for a file that finished parsing after the preview was closed", async () => {
+    let finish: () => void = () => {};
+    deck.opening = new Promise((resolve) => (finish = resolve));
+    const { unmount } = render(<PptxAttachmentPreview contentUrl="/a.pptx" filename="a.pptx" />);
+    await waitFor(() => expect(deck.viewers).toHaveLength(1));
+    const viewer = deck.viewers[0] as { destroy: ReturnType<typeof vi.fn>; renderThumbnailToContainer: ReturnType<typeof vi.fn> };
+    unmount();
+    await act(async () => {
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(viewer.destroy).toHaveBeenCalled();
+    expect(viewer.renderThumbnailToContainer).not.toHaveBeenCalled();
   });
 });

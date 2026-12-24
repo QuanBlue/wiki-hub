@@ -59,3 +59,25 @@ async def test_conflicts_skip_empty_space_and_filter_candidate_pairs() -> None:
     cross_space = await service._conflicts(space, [first, external], user)
     assert len(cross_space) == 1
     assert cross_space[0].page_a.id == first.id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("edges", "expected"),
+    [
+        ([("link", None), ("mention", None)], ("link", None)),
+        ([("similar", 0.89), ("link", None)], ("similar", 0.89)),
+    ],
+)
+async def test_the_stronger_relation_of_a_pair_is_the_one_shown(
+    edges: list[tuple[str, float | None]], expected: tuple[str, float | None]
+) -> None:
+    space = SimpleNamespace(id=uuid4(), key="ENG", name="Engineering")
+    first, second = _page(space, "Policy"), _page(space, "Guidance")
+    rows = [(first.id, second.id, kind, weight) for kind, weight in edges]
+    service = ContentHealthService(Mock(execute=AsyncMock(return_value=rows)))
+    service.permissions.can_view_page = AsyncMock(return_value=True)
+
+    [pair] = await service._conflicts(space, [first, second], SimpleNamespace(id=uuid4()))
+
+    assert (pair.relation, pair.similarity) == expected

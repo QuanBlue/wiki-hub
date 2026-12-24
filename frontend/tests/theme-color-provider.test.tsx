@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -290,5 +290,28 @@ describe("ThemeColorProvider", () => {
     screen.getByText("font").click();
     screen.getByText("icon").click();
     screen.getByText("logo").click();
+  });
+
+  it("treats a holiday the server named no decoration for as none", () => {
+    const { result } = renderHook(() => useThemeSettings(), {
+      wrapper: ({ children }) => (
+        <ThemeColorProvider initialSeasonalTheme={{ source: "auto" } as never}>
+          {children}
+        </ThemeColorProvider>
+      ),
+    });
+    expect(result.current.effectiveSeasonalPreset).toBe("none");
+    act(() => result.current.setPreviewSeasonalPreset("christmas"));
+    expect(result.current.effectiveSeasonalPreset).toBe("christmas");
+  });
+
+  it("stays plain outside the provider, whatever is asked of it", () => {
+    const { result } = renderHook(() => useThemeSettings());
+    act(() => {
+      result.current.setSeasonalTheme({ preset: "christmas" } as never);
+      result.current.setPreviewSeasonalPreset("christmas");
+    });
+    expect(result.current.effectiveSeasonalPreset).toBe("none");
+    expect(result.current.seasonalTheme.preset).toBe("none");
   });
 });

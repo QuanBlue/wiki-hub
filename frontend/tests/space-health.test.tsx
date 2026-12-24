@@ -8,6 +8,7 @@ import { SpaceHealthDialog } from "@/components/pages/space-health";
 import { aiStatus } from "@/lib/ai-summary";
 import { api, ApiError } from "@/lib/api-client";
 import {
+  checkConflict,
   checkStalePage,
   daysSince,
   firstBusyTab,
@@ -492,6 +493,60 @@ describe("SpaceHealthDialog", () => {
       "delete",
     ]);
     expect([diff.deleted_count, diff.added_count]).toEqual([2, 1]);
+  });
+
+  it("reads blocks that lack what they usually have", () => {
+    expect(
+      pageBlocks(
+        '<div data-type="diagram"></div><blockquote>Mind <em>this</em><!-- a remark --></blockquote><p><a>nowhere</a></p>',
+      ),
+    ).toEqual([
+      { text: "[diagram]", md: "```diagram\n\n```" },
+      { text: "Mind this", md: "> Mind _this_" },
+      { text: "nowhere", md: "nowhere" },
+    ]);
+  });
+
+  it("lists what only one page has, at its end and in very long pages", () => {
+    const block = (text: string) => ({ text, md: text });
+    expect(diffBlocks(["Same", "Gone"].map(block), ["Same"].map(block)).at(-1)).toEqual({
+      kind: "change",
+      a: block("Gone"),
+      b: null,
+    });
+
+    const long = Array.from({ length: 2001 }, (_, i) => block(`Block ${i}`));
+    const other = [...long.slice(0, 2000), block("Only here")];
+    expect(diffBlocks(long, other).filter((row) => row.kind === "change")).toEqual([
+      { kind: "change", a: block("Block 2000"), b: block("Only here") },
+    ]);
+  });
+
+  it("asks for the conflict check in the reader's language, English otherwise", async () => {
+    vi.mocked(api.post).mockResolvedValue({});
+    await checkConflict("OPS", "a", "b", "HR", "vi");
+    await checkConflict("OPS", "a", "b");
+
+    expect(vi.mocked(api.post).mock.calls.slice(-2).map(([, body]) => body)).toEqual([
+      { page_a_slug: "a", page_b_slug: "b", page_b_space_key: "HR", locale: "vi" },
+      { page_a_slug: "a", page_b_slug: "b", page_b_space_key: undefined, locale: "en" },
+    ]);
+  });
+
+  it("counts no conflicts in a report that does not speak of them", () => {
+    const report = {
+      stale_total: 1,
+      broken_total: 0,
+      orphans_total: 0,
+      duplicates_total: 0,
+    } as SpaceHealth;
+    expect(healthCounts(report).conflicts).toBe(0);
+  });
+
+  it("fills a short row of the table of contradictions, and sees none in an empty one", () => {
+    const head = "| Subject | A | B |\n| --- | --- | --- |\n";
+    expect(parseConflictTable(`${head}| Port | 80 |`)?.rows).toEqual([["Port", "80", ""]]);
+    expect(parseConflictTable(`${head}| | | |`)).toBeNull();
   });
 
   it("counts a diagram or an image as a line, though it has no words", () => {
@@ -1015,5 +1070,142 @@ describe("SpaceHealthDialog", () => {
       <SpaceHealthDialog space={space} open={false} onOpenChange={() => {}} />,
     );
     expect(api.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("SpaceHealthDialog in less common states", () => {
+  const pair = (extra: object = {}) => ({
+    id: "a:b",
+    page_a: page("a", "Gateway"),
+    page_b: page("b", "Firewall"),
+    relation: "similar" as const,
+    similarity: 0.9,
+    ...extra,
+  });
+
+  it("counts several newer pages in the plural", async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      report({
+        stale: [{ ...staleReport.stale[0]!, newer_count: 3 }],
+        stale_total: 1,
+      }),
+    );
+    render(<SpaceHealthDialog space={space} open onOpenChange={() => {}} />);
+
+    expect(
+      await screen.findByText("3 related pages were edited since:"),
+    ).toBeInTheDocument();
+  });
+
+  it("closes a page's preview with Escape and stays in the report", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url.includes("/health") ? staleReport : { content: "<p>The gateway</p>" },
+    );
+    const onOpenChange = vi.fn();
+    const actor = userEvent.setup();
+    render(<SpaceHealthDialog space={space} open onOpenChange={onOpenChange} />);
+    await actor.click(await screen.findByRole("button", { name: "VPN setup" }));
+    await screen.findByText("The gateway");
+
+    await actor.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByText("The gateway")).toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "VPN setup" })).toBeInTheDocument();
+  });
+
+  it("still lists pairs and groups that come without a similarity", async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      report({
+        conflicts: [pair({ similarity: null })],
+        conflicts_total: 1,
+        duplicates: [
+          {
+            kind: "content",
+            similarity: null,
+            pages: [page("7", "Pay day"), page("8", "Wages")],
+          },
+        ],
+        duplicates_total: 1,
+      }),
+    );
+    const actor = userEvent.setup();
+    render(<SpaceHealthDialog space={space} open onOpenChange={() => {}} />);
+
+    await actor.click(await screen.findByRole("tab", { name: /Duplicates/ }));
+    expect(screen.getByRole("button", { name: /Wages/ })).toBeInTheDocument();
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
+    await actor.click(screen.getByRole("tab", { name: /Possible conflicts/ }));
+    expect(screen.getByRole("button", { name: "Firewall" })).toBeInTheDocument();
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "70");
+  });
+
+  it("reads an answer without a verdict from whether it found a conflict", async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      report({ conflicts: [pair()], conflicts_total: 1 }),
+    );
+    vi.mocked(api.post).mockResolvedValue({
+      has_conflict: false,
+      result: "The port numbers agree.",
+      compared: [],
+    });
+    const actor = userEvent.setup();
+    render(<SpaceHealthDialog space={space} open onOpenChange={() => {}} />);
+    await actor.click(await screen.findByRole("tab", { name: /Possible conflicts/ }));
+    await actor.click(screen.getByRole("button", { name: "Detect conflicts" }));
+
+    expect(await screen.findByText("The port numbers agree.")).toBeInTheDocument();
+    expect(screen.getByText(/No conflict/)).toBeInTheDocument();
+  });
+
+  it("compares two pages the AI calls duplicates, their columns scrolling as one", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url.includes("/health")
+        ? report({ conflicts: [pair()], conflicts_total: 1 })
+        : { content: "<p>Open port 443</p>" },
+    );
+    vi.mocked(api.post).mockResolvedValue({
+      has_conflict: false,
+      verdict: "duplicate",
+      result: "They repeat each other.",
+      compared: [],
+    });
+    const actor = userEvent.setup();
+    render(<SpaceHealthDialog space={space} open onOpenChange={() => {}} />);
+    await actor.click(await screen.findByRole("tab", { name: /Possible conflicts/ }));
+    await actor.click(screen.getByRole("button", { name: "Detect conflicts" }));
+    await actor.click(await screen.findByRole("button", { name: "Compare" }));
+
+    const modal = await screen.findByRole("dialog", { name: "Compare pages" });
+    const paneOf = async (name: string, height: number) => {
+      const region = await within(modal).findByRole("region", { name });
+      const pane = region.querySelector('[class*="overflow-auto"]') as HTMLElement;
+      Object.defineProperties(pane, {
+        scrollHeight: { configurable: true, value: height },
+        clientHeight: { configurable: true, value: 500 },
+      });
+      return pane;
+    };
+    const left = await paneOf("Gateway", 1000);
+    const right = await paneOf("Firewall", 2000);
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((callback) => frames.push(callback));
+    try {
+      left.scrollTop = 250;
+      fireEvent.scroll(left);
+      expect(right.scrollTop).toBe(750);
+      // The scroll this caused in the other column must not come back to the first.
+      right.scrollTop = 300;
+      fireEvent.scroll(right);
+      expect(left.scrollTop).toBe(250);
+      // Once that is over, the other column leads as well.
+      frames.forEach((frame) => frame(0));
+      fireEvent.scroll(right);
+      expect(left.scrollTop).toBe(100);
+    } finally {
+      raf.mockRestore();
+    }
   });
 });

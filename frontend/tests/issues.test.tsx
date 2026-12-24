@@ -1025,3 +1025,96 @@ describe("IssuesList last gaps", () => {
     expect(option.textContent).toBe("carol");
   });
 });
+
+describe("IssuesList navigation", () => {
+  it("cuts a long description around the word that was searched for", async () => {
+    const user = userEvent.setup();
+    mockApi([
+      issue({
+        title: "Trouble",
+        description: `${"before ".repeat(12)}needle ${"after ".repeat(40)}`,
+      }),
+    ]);
+    render(<IssuesList />);
+    await screen.findByRole("button", { name: /Trouble/u });
+    await user.type(screen.getByRole("searchbox", { name: "Search issues" }), "needle{Enter}");
+
+    const mark = await waitFor(() => {
+      const found = document.querySelector("mark");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(mark.parentElement!.textContent).toMatch(/^….*needle.*…$/u);
+  });
+
+  it("goes back to the open issues, and to the previous page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/v1/issues/counts")) return COUNTS;
+      if (path.startsWith("/api/v1/issues/people")) return PEOPLE;
+      if (path.startsWith("/api/v1/issues/assignees")) return PEOPLE;
+      return { items: [issue()], total: 60, limit: 20, offset: 0 };
+    });
+    render(<IssuesList />);
+    await screen.findByRole("button", { name: /Page will not save/u });
+    const lastList = () =>
+      vi
+        .mocked(api.get)
+        .mock.calls.map(([path]) => String(path))
+        .filter((path) => path.startsWith("/api/v1/issues?"))
+        .at(-1)!;
+
+    await user.click(screen.getByRole("button", { name: /^Closed/u }));
+    await waitFor(() => expect(lastList()).toContain("state=closed"));
+    await user.click(screen.getByRole("button", { name: /^Open/u }));
+    await waitFor(() => expect(lastList()).toContain("state=open"));
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(lastList()).not.toMatch(/offset=0\b/u));
+    await user.click(screen.getByRole("button", { name: "Previous page" }));
+    await waitFor(() => expect(lastList()).toMatch(/offset=0\b/u));
+  });
+
+  it("clears the ticks", async () => {
+    const user = userEvent.setup();
+    mockApi([issue()]);
+    render(<IssuesList />);
+    const box = await screen.findByRole("checkbox", { name: "Select Page will not save" });
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(box).not.toBeChecked();
+    expect(screen.queryByText(/selected/u)).toBeNull();
+  });
+
+  it("stays closed when an issue is closed while it is being taken", async () => {
+    const user = userEvent.setup();
+    mockApi([issue()]);
+    let answer!: (updated: Issue) => void;
+    vi.mocked(api.post).mockImplementation(() => new Promise((resolve) => (answer = resolve as never)));
+    render(<IssuesList />);
+    await user.click(await screen.findByRole("button", { name: /Page will not save/u }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Take it" }));
+    await user.click(within(dialog).getByText("Close", { selector: "button" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    answer(issue({ status: "in_progress", can_claim: false }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("backs out of closing an issue", async () => {
+    const user = userEvent.setup();
+    mockApi([issue({ status: "in_progress", can_claim: false, can_set_status: true })]);
+    render(<IssuesList />);
+    await user.click(await screen.findByRole("button", { name: /Page will not save/u }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Mark done" }));
+    expect(dialog.getByLabelText("Closing note")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    expect(dialog.queryByLabelText("Closing note")).toBeNull();
+    expect(dialog.getByRole("button", { name: "Mark done" })).toBeInTheDocument();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+});

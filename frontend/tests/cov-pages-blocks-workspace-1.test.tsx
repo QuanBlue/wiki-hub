@@ -366,6 +366,143 @@ describe("WhiteboardNode & WhiteboardNodeView", () => {
     expect(container.querySelector('div[data-type="whiteboard"]')).toBeNull();
   });
 
+  it("saves a shape of an unknown colour in the primary one", () => {
+    const scene = JSON.stringify({
+      elements: [{ id: "u1", type: "rect", x: 10, y: 10, w: 40, h: 30, tone: "mauve" }],
+    }).replace(/"/g, "&quot;");
+    let container!: HTMLElement;
+    act(() => {
+      ({ container } = render(
+        <TestEditor content={`<div data-type="whiteboard" data-scene="${scene}"></div>`} />,
+      ));
+    });
+    const svg = getCanvasSvg(container);
+    mockSvgGeometry(svg);
+    act(() => {
+      fireEvent.click(screen.getByTitle("danger"));
+      fireEvent.click(screen.getByTitle("Arrow"));
+    });
+    drawOnSvg(svg, { x: 200, y: 200 }, { x: 300, y: 300 });
+
+    const picture = atob(
+      String(activeEditor!.getJSON().content![0]!.attrs!.svg).split(",")[1]!,
+    );
+    expect(picture).toMatch(/<rect [^>]*stroke="#216fc0"/);
+    expect(picture).toMatch(/<line [^>]*stroke="#b91c1c"/);
+  });
+
+  it("moves a shape by as much as it is dragged", () => {
+    const scene = JSON.stringify({
+      elements: [{ id: "u1", type: "rect", x: 10, y: 10, w: 40, h: 30, tone: "primary" }],
+    }).replace(/"/g, "&quot;");
+    let container!: HTMLElement;
+    act(() => {
+      ({ container } = render(
+        <TestEditor content={`<div data-type="whiteboard" data-scene="${scene}"></div>`} />,
+      ));
+    });
+    const svg = getCanvasSvg(container);
+    mockSvgGeometry(svg);
+    act(() => {
+      fireEvent.click(screen.getByTitle("Select"));
+    });
+    act(() => {
+      fireEvent.pointerDown(svg.querySelector("g rect")!, { clientX: 20, clientY: 20 });
+    });
+    act(() => {
+      fireEvent.pointerMove(svg, { clientX: 25, clientY: 60 });
+    });
+    act(() => {
+      fireEvent.pointerMove(svg, { clientX: 50, clientY: 100 });
+    });
+    act(() => {
+      fireEvent.pointerUp(svg);
+    });
+
+    const shape = svg.querySelector("g rect")!;
+    expect([shape.getAttribute("x"), shape.getAttribute("y")]).toEqual(["40", "90"]);
+  });
+
+  it("saves the last move of a drag released before it was drawn", () => {
+    const scene = JSON.stringify({
+      elements: [{ id: "u1", type: "rect", x: 10, y: 10, w: 40, h: 30, tone: "primary" }],
+    }).replace(/"/g, "&quot;");
+    let container!: HTMLElement;
+    act(() => {
+      ({ container } = render(
+        <TestEditor content={`<div data-type="whiteboard" data-scene="${scene}"></div>`} />,
+      ));
+    });
+    const svg = getCanvasSvg(container);
+    mockSvgGeometry(svg);
+    act(() => {
+      fireEvent.click(screen.getByTitle("Select"));
+    });
+    act(() => {
+      fireEvent.pointerDown(svg.querySelector("g rect")!, { clientX: 20, clientY: 20 });
+    });
+    act(() => {
+      // One batch: the release arrives before React has rendered the move.
+      fireEvent.pointerMove(svg, { clientX: 50, clientY: 100 });
+      fireEvent.pointerUp(svg);
+    });
+
+    const saved = JSON.parse(
+      String(activeEditor!.getJSON().content![0]!.attrs!.scene),
+    ) as { elements: { x: number; y: number }[] };
+    expect(saved.elements[0]).toMatchObject({ x: 40, y: 90 });
+  });
+
+  it("names an untitled board to readers, and labels its text box in Vietnamese", () => {
+    let view!: ReturnType<typeof render>;
+    act(() => {
+      view = render(
+        <TestEditor editable={false} content='<div data-type="whiteboard"></div>' />,
+      );
+    });
+    expect(screen.getByText("Whiteboard")).toBeInTheDocument();
+    act(() => {
+      view.unmount();
+      activeEditor?.destroy();
+    });
+
+    act(() => {
+      view = render(
+        <TestEditor locale="vi" content='<div data-type="whiteboard"></div>' />,
+      );
+    });
+    const svg = getCanvasSvg(view.container);
+    mockSvgGeometry(svg);
+    act(() => {
+      fireEvent.click(screen.getByTitle("Văn bản"));
+    });
+    act(() => {
+      fireEvent.pointerDown(svg, { clientX: 20, clientY: 20, pointerId: 1 });
+    });
+    act(() => {
+      fireEvent.change(screen.getByPlaceholderText("Nhập nội dung chữ..."), {
+        target: { value: "Bỏ đi" },
+      });
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+    });
+    expect(screen.queryByText("Bỏ đi")).toBeNull();
+    act(() => {
+      fireEvent.pointerDown(svg, { clientX: 20, clientY: 20, pointerId: 1 });
+    });
+    act(() => {
+      fireEvent.change(screen.getByPlaceholderText("Nhập nội dung chữ..."), {
+        target: { value: "Máy chủ" },
+      });
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    });
+    expect(screen.getByText("Máy chủ")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Nhập nội dung chữ...")).toBeNull();
+  });
+
   it("handles parseScene edge cases, unknown tone, encodeSvgDataUri failure, Vietnamese labels, and read-only mode", () => {
     // Broken JSON falls back to DEFAULT_SCENE
     let broken!: ReturnType<typeof render>;

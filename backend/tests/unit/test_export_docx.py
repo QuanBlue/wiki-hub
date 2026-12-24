@@ -797,3 +797,126 @@ class TestConstrainImageWidths:
         expected_w = (2240 - 240) * 635
         assert shape.width == expected_w
         assert abs(shape.height - expected_w // 2) <= 5
+
+
+def _styled(document: object, html: str, **overrides: str) -> None:
+    export_docx._apply_html_table_styles(document, html, theme(**overrides))
+
+
+class TestIncompleteThemesAndTables:
+    def test_a_callout_without_theme_colours_is_left_unpainted(self) -> None:
+        document = Document()
+        style = document.styles.add_style("WikiHub Callout Info", WD_STYLE_TYPE.PARAGRAPH)
+        paragraph = document.add_paragraph("Heads up.", style=style)
+
+        export_docx._apply_named_styles(document, {})
+
+        properties = paragraph._p.pPr
+        assert properties.find(qn("w:shd")) is None and properties.find(qn("w:pBdr")) is None
+        assert style.font.color.rgb is None
+        assert style.paragraph_format.left_indent.pt == 8
+
+    def test_an_empty_heading_is_not_in_the_table_of_contents(self) -> None:
+        document = Document()
+        document.add_heading("  ", level=1)
+        document.add_heading("Scope", level=2)
+
+        assert export_docx._collect_toc_headings(document) == [(2, "Scope")]
+
+    def test_the_title_is_underlined_even_when_the_template_drew_no_line(self) -> None:
+        document = Document()
+        title = document.styles["Title"].element.get_or_add_pPr()
+        title.remove(title.find(qn("w:pBdr")))
+
+        export_docx._style_prose_hierarchy(document, theme())
+
+        [line] = title.findall(qn("w:pBdr"))
+        assert line.find(qn("w:bottom")).get(qn("w:color")) == "cfd7e3"
+
+    def test_a_template_without_a_title_style_still_gets_its_headings_styled(self) -> None:
+        document = Document()
+        document.styles["Title"].delete()
+
+        export_docx._style_prose_hierarchy(document, theme())
+
+        assert "Title" not in document.styles
+        assert document.styles["Heading 1"].font.bold is True
+
+    def test_an_unknown_part_of_an_inline_style_name_is_ignored(self) -> None:
+        document = Document()
+        style = document.styles.add_style("WH Inline x=1 s=140", WD_STYLE_TYPE.CHARACTER)
+
+        export_docx._apply_inline_custom_styles(document)
+
+        assert style.font.size.pt == 14
+        assert style.font.color.rgb is None
+
+    def test_widths_are_written_where_the_table_had_none(self) -> None:
+        document = Document()
+        table = document.add_table(rows=1, cols=1)
+        table._tbl.tblPr.remove(table._tbl.tblPr.find(qn("w:tblW")))
+        cell = OxmlElement("w:tc")
+
+        export_docx._set_table_width(table, 5000, "pct")
+        export_docx._set_tc_width(cell, 1000)
+
+        [width] = table._tbl.tblPr.findall(qn("w:tblW"))
+        assert (width.get(qn("w:w")), width.get(qn("w:type"))) == ("5000", "pct")
+        assert cell.tcPr.find(qn("w:tcW")).get(qn("w:w")) == "1000"
+
+    def test_a_cell_beyond_the_known_columns_keeps_its_width(self) -> None:
+        document = Document()
+        table = document.add_table(rows=1, cols=2)
+        before = table.rows[0].cells[1].width
+
+        export_docx._apply_col_widths(table, [3000])
+
+        assert table.rows[0].cells[0].width.twips == 3000
+        assert table.rows[0].cells[1].width == before
+
+    @pytest.mark.parametrize("colours", [None, {}, {"border": "var(--unknown)"}])
+    def test_a_border_token_the_theme_cannot_resolve_uses_the_default_colour(
+        self, colours: dict[str, str] | None
+    ) -> None:
+        assert export_docx._resolve_border_color("var(--border)", colours) == "cfd7e3"
+
+    def test_only_the_first_colour_of_a_border_counts(self) -> None:
+        spec = export_docx._parse_css_border_spec("1px solid #123456 #abcdef")
+
+        assert spec == ("single", "6", "123456")
+
+    def test_a_colwidth_that_is_no_number_is_not_a_width(self) -> None:
+        from bs4 import BeautifulSoup
+
+        table = BeautifulSoup(
+            '<table><tr><td colwidth="auto">a</td><td colwidth="100">b</td></tr></table>',
+            "html.parser",
+        ).table
+
+        widths = export_docx._extract_html_col_widths(table, 2, total_twips=6000)
+        alone = export_docx._extract_html_col_widths(table, 1, total_twips=6000)
+
+        assert widths == [3000, 3000]  # the unknown one is taken as an average column
+        assert alone is None
+
+    def test_styling_a_table_keeps_what_the_row_and_header_already_have(self) -> None:
+        document = Document()
+        table = document.add_table(rows=2, cols=1)
+        header, body = table.rows[0].cells[0], table.rows[1].cells[0]
+        table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        export_docx._set_tc_shading(header._tc, "abcdef")
+        header.paragraphs[0].add_run("Name")
+        body.paragraphs[0].add_run("plain")
+
+        _styled(
+            document,
+            "<table><tr><th>Name</th></tr>"
+            '<tr><td style="text-align: center"><p>plain</p></td></tr></table>',
+        )
+
+        for row in table.rows:
+            assert len(row._tr.trPr.findall(qn("w:cantSplit"))) == 1
+        [shading] = header._tc.tcPr.findall(qn("w:shd"))
+        assert shading.get(qn("w:fill")) == "abcdef"
+        # The paragraph names no alignment of its own, so the cell's applies.
+        assert body.paragraphs[0].alignment == export_docx.WD_ALIGN_PARAGRAPH.CENTER

@@ -1392,3 +1392,26 @@ async def test_link_preview_unfurl_edit_and_unsend(
     )
     assert edited_new.status_code == 200
     lp.clear_link_preview_cache()
+
+
+async def test_a_heartbeat_from_an_inactive_tab_does_not_show_the_person_online(
+    client: AsyncClient, api_user: User, api_access_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.messages import presence
+
+    refreshed: list[uuid.UUID] = []
+
+    async def refresh(user_id: uuid.UUID) -> None:
+        refreshed.append(user_id)
+
+    monkeypatch.setattr(presence, "refresh_online", refresh)
+
+    response = await client.post(
+        "/api/v1/messages/presence/heartbeat",
+        json={"active": False},
+        headers=_auth(api_access_token),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_online"] is False
+    assert refreshed == []

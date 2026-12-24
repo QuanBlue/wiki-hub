@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -370,5 +370,96 @@ describe("AnswerFeedback", () => {
       <AnswerFeedback surface="chat" question="  " answer="A" pageIds={[]} />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("AiQuestionsPanel, more cases", () => {
+  it("shows a question asked once by nobody known, near two pages", async () => {
+    const page = (id: string, title: string) => ({ id, title, slug: id, space_key: "HR" });
+    vi.mocked(api.get).mockResolvedValue(
+      listOf([
+        group({
+          count: 1,
+          askers: [],
+          near_pages: [page("p1", "Leave policy"), page("p2", "Holidays")],
+        }),
+      ]),
+    );
+    render(<AiQuestionsPanel />);
+    const count = await screen.findByText("×1");
+    expect(count).not.toHaveClass("text-warning");
+    expect(screen.queryByText(/Asked by/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Came close:/)).toHaveTextContent("Came close: Leave policy, Holidays");
+  });
+
+  it("lets another page be chosen before confirming", async () => {
+    const found = { id: "p9", title: "Annual leave", slug: "annual-leave", space_key: "HR" };
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url.startsWith("/api/v1/search")
+        ? { query: "leave", spaces: [], pages: [{ ...found, space_name: "People", snippet: "" }] }
+        : listOf([group()]),
+    );
+    const actor = userEvent.setup();
+    render(<AiQuestionsPanel />);
+    await actor.click(await screen.findByRole("button", { name: "Mark answered" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await actor.type(dialog.getByLabelText("Search for the page that answers it"), "leave");
+    await actor.click(await dialog.findByRole("button", { name: /Annual leave/ }));
+    await actor.click(dialog.getByRole("button", { name: "Choose another page" }));
+    expect(dialog.queryByRole("button", { name: "Mark answered and notify" })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Mark answered" })).toBeInTheDocument();
+  });
+
+  it("turns recording back on", async () => {
+    vi.mocked(api.get).mockResolvedValue(listOf([], false));
+    vi.mocked(api.put).mockResolvedValue({ enabled: true });
+    const actor = userEvent.setup();
+    render(<AiQuestionsPanel />);
+    const toggle = await screen.findByRole("switch", { name: "Record questions" });
+    await actor.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Unanswered questions are recorded again."),
+    );
+  });
+
+  it("ignores the open list when it arrives after switching to the resolved one", async () => {
+    let finishOpen!: (value: QuestionGroupList) => void;
+    vi.mocked(api.get).mockImplementation((url: string) =>
+      url.endsWith("status=resolved")
+        ? Promise.resolve(listOf([group({ question: "Settled?", variants: ["Settled?"] })]))
+        : new Promise((resolve) => {
+            finishOpen = resolve;
+          }),
+    );
+    const actor = userEvent.setup();
+    render(<AiQuestionsPanel />);
+    await actor.click(screen.getByRole("tab", { name: "Resolved" }));
+    await screen.findByText("Settled?");
+    await act(async () => finishOpen(listOf([group()], false)));
+    expect(screen.getByText("Settled?")).toBeInTheDocument();
+    expect(screen.queryByText("How many leave days?")).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Record questions" })).toBeChecked();
+  });
+
+  it("finishes a dismissal even though the list shown since could not be loaded", async () => {
+    let finishDismiss!: () => void;
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url.endsWith("status=resolved")) throw new Error("down");
+      return listOf([group()]);
+    });
+    vi.mocked(api.post).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishDismiss = resolve;
+      }) as never,
+    );
+    const actor = userEvent.setup();
+    render(<AiQuestionsPanel />);
+    await actor.click(await screen.findByRole("button", { name: "Dismiss" }));
+    await actor.click(screen.getByRole("tab", { name: "Resolved" }));
+    await screen.findByText("The questions could not be loaded.");
+    await act(async () => finishDismiss());
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("The questions could not be loaded.");
   });
 });

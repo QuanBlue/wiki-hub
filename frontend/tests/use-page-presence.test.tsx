@@ -247,4 +247,37 @@ describe("usePagePresence", () => {
       unmount();
     });
   });
+
+  it("connects to the API's own address when there is one, else to this site", () => {
+    vi.mocked(apiBaseUrl).mockReturnValue("https://api.test");
+    const first = renderHook(() =>
+      usePagePresence({ spaceKey: "ENG", pageSlug: "runbook", editing: false }),
+    );
+    expect(FakeSocket.instances[0]!.url).toMatch(/^wss:\/\/api\.test\/api\/v1\/spaces\/ENG\//);
+    first.unmount();
+
+    vi.mocked(apiBaseUrl).mockReturnValue("");
+    const second = renderHook(() =>
+      usePagePresence({ spaceKey: "ENG", pageSlug: "runbook", editing: false }),
+    );
+    expect(FakeSocket.instances[1]!.url).toContain(`ws://${window.location.host}/api/v1/`);
+    second.unmount();
+  });
+
+  it("does nothing more once the reader has left", () => {
+    const saved = vi.fn();
+    const { unmount } = renderHook(() =>
+      usePagePresence({ spaceKey: "ENG", pageSlug: "runbook", editing: false, onPageSaved: saved }),
+    );
+    const socket = FakeSocket.instances[0]!;
+    unmount();
+
+    act(() => {
+      socket.message({ type: "page_saved", actor_id: "bob", saved_at: "t3", title: "New" });
+      socket.onerror?.();
+    });
+
+    expect(saved).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+  });
 });

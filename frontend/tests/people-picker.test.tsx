@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -56,5 +56,20 @@ describe("PeoplePicker", () => {
     await user.keyboard("{Enter}");
 
     expect(onPick).toHaveBeenCalledWith("alice");
+  });
+
+  it("moves through the list with the arrows, round its ends", async () => {
+    const { onPick, user } = setup();
+    await user.click(screen.getByRole("button", { name: /Author/ }));
+    const box = await screen.findByRole("combobox");
+
+    // Up from the first is the last; nobody is highlighted when nobody matches.
+    fireEvent.change(box, { target: { value: "zzz" } });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    fireEvent.keyDown(box, { key: "Enter" });
+
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("bob");
   });
 });

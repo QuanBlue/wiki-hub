@@ -7,11 +7,13 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SearchModal } from "@/components/layout/search-modal";
+import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { CHEAT_SHEET_OPEN_EVENT, triggerOpenSearch } from "@/lib/cheat-sheet";
 import { api } from "@/lib/api-client";
+import { LocaleProvider } from "@/lib/i18n/context";
 import { resetAllShortcuts, setBindings } from "@/lib/keyboard-shortcuts";
 import { markLocalFindActive } from "@/lib/local-find-registry";
 import type { Me, SearchResults } from "@/types/api";
@@ -72,6 +74,15 @@ function Harness({ initialOpen = true, user }: { initialOpen?: boolean; user?: M
     </>
   );
 }
+
+// The box loads the Help guides on first use. They are large: compiling them can outlast a
+// `findBy` on a busy machine, so have them ready before any test asks for one.
+beforeAll(async () => {
+  await Promise.all([
+    import("@/components/help/help-content.en"),
+    import("@/components/help/help-content.vi"),
+  ]);
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -474,7 +485,7 @@ describe("SearchModal", () => {
       ":help change password",
     );
 
-    expect(await screen.findByText("Help guides", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText("Help guides")).toBeInTheDocument();
     expect(searchCalls()).toHaveLength(0);
     await actor.keyboard("{Enter}");
     expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/help\/[a-z]+#/));
@@ -521,7 +532,7 @@ describe("SearchModal", () => {
     render(<Harness user={USER} />);
     await actor.type(screen.getByPlaceholderText("Search WikiHub..."), "change password");
 
-    const guides = await screen.findByText("Help guides", {}, { timeout: 5000 });
+    const guides = await screen.findByText("Help guides");
     const goTo = screen.getByText("Go to");
     expect(
       goTo.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -703,5 +714,161 @@ describe("SearchModal modes and history", () => {
 
     expect(navigate).toHaveBeenCalledWith("/search?q=ops");
     expect(screen.getByTestId("state")).toHaveTextContent("closed");
+  });
+
+  it("opens every result with Alt+Enter, but not for an empty box or a command", async () => {
+    const actor = userEvent.setup();
+    render(<Harness />);
+    const input = screen.getByPlaceholderText("Search WikiHub...");
+
+    await actor.type(input, "{Alt>}{Enter}{/Alt}");
+    await actor.type(input, ":help{Alt>}{Enter}{/Alt}");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId("state")).toHaveTextContent("open");
+
+    await actor.clear(input);
+    await actor.type(input, "ops{Alt>}{Enter}{/Alt}");
+    expect(navigate).toHaveBeenCalledWith("/search?q=ops");
+    expect(screen.getByTestId("state")).toHaveTextContent("closed");
+  });
+
+  it("marks people where an exact search found them, and opens one by clicking", async () => {
+    window.localStorage.setItem("wikihub:search-options", JSON.stringify({ mode: "exact" }));
+    mocked.get.mockResolvedValue({
+      query: "van",
+      mode: "exact",
+      spaces: [],
+      pages: [],
+      users: [
+        {
+          id: "u1",
+          username: "van.anh",
+          full_name: "Anh Van",
+          name_ranges: [[4, 7]],
+          username_ranges: [[0, 3]],
+        },
+        { id: "u2", username: "vancouver", full_name: "", username_ranges: [[0, 3]] },
+        // An older server gives no ranges: nothing is guessed.
+        { id: "u3", username: "evan", full_name: "Evan" },
+      ],
+    } satisfies SearchResults);
+    const actor = userEvent.setup();
+    try {
+      render(<Harness />);
+      await actor.type(screen.getByRole("textbox"), "van");
+
+      const row = async (username: string) =>
+        (await screen.findAllByRole("button")).find((button) =>
+          button.textContent?.endsWith(`@${username}`),
+        )!;
+      await screen.findByText("People (3)");
+      const marks = (element: HTMLElement) =>
+        [...element.querySelectorAll("mark")].map((mark) => mark.textContent);
+      expect(marks(await row("van.anh"))).toEqual(["Van", "van"]);
+      expect(marks(await row("vancouver"))).toEqual(["van", "van"]);
+      expect(marks(await row("evan"))).toEqual([]);
+
+      await actor.click(await row("van.anh"));
+      expect(navigate).toHaveBeenCalledWith("/users/van.anh");
+      expect(screen.getByTestId("state")).toHaveTextContent("closed");
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it("names the mode only of recent searches that had one, and leads to all of them", async () => {
+    const past = (id: string, query: string, mode: "smart" | "regex") => ({
+      id,
+      query,
+      mode,
+      case_sensitive: mode === "regex",
+      whole_word: false,
+      space_key: null,
+      result_count: 2,
+      has_more: false,
+      pinned: false,
+      run_count: 1,
+      searched_at: "2026-12-18T00:00:00Z",
+      created_at: "2026-12-18T00:00:00Z",
+    });
+    mocked.get.mockImplementation(async (path: string) =>
+      path.startsWith("/api/v1/search/history")
+        ? { total: 2, items: [past("h1", "INC-1", "regex"), past("h2", "wifi", "smart")] }
+        : RESULTS,
+    );
+    const actor = userEvent.setup();
+    render(<Harness />);
+
+    expect((await screen.findByText("INC-1")).closest("button")).toHaveTextContent(
+      "INC-1Regex · Aa",
+    );
+    expect(screen.getByText("wifi").closest("button")!.textContent).toBe("wifi");
+
+    await actor.click(screen.getByRole("button", { name: "All history" }));
+    expect(navigate).toHaveBeenCalledWith("/search");
+    expect(screen.getByTestId("state")).toHaveTextContent("closed");
+  });
+});
+
+describe("SearchModal on the edges", () => {
+  it("calls the site WikiHub when it has no name", () => {
+    render(
+      <ThemeColorProvider initialSiteName="">
+        <Harness />
+      </ThemeColorProvider>,
+    );
+    expect(screen.getByPlaceholderText("Search WikiHub...")).toBeInTheDocument();
+  });
+
+  it("ignores the answer, and the failure, of a search that was typed past", async () => {
+    const waiting = new Map<string, { resolve: (value: unknown) => void; reject: (e: Error) => void }>();
+    mocked.get.mockImplementation((path: string) => {
+      if (!path.startsWith("/api/v1/search?")) return Promise.resolve({ items: [] }) as never;
+      return new Promise((resolve, reject) => waiting.set(path, { resolve, reject })) as never;
+    });
+    const search = (words: string) => waiting.get(`/api/v1/search?q=${words}`);
+    render(<Harness />);
+    const box = screen.getByPlaceholderText("Search WikiHub...");
+    for (const words of ["one", "two", "ops"]) {
+      fireEvent.change(box, { target: { value: words } });
+      await waitFor(() => expect(search(words)).toBeDefined());
+    }
+
+    await act(async () => search("ops")!.resolve(RESULTS));
+    expect(await screen.findByText("Pages (2)")).toBeInTheDocument();
+    await act(async () => {
+      search("one")!.resolve({ query: "one", spaces: [], pages: [] });
+      search("two")!.reject(new Error("offline"));
+    });
+
+    expect(screen.getByText("Pages (2)")).toBeInTheDocument();
+    expect(screen.queryByText(/No spaces, pages or people matched/)).toBeNull();
+  });
+
+  it("offers the Vietnamese guides to a Vietnamese reader", async () => {
+    const actor = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="vi">
+        <Harness user={USER} />
+      </LocaleProvider>,
+    );
+    await actor.type(screen.getByRole("textbox"), ":help backup and restore");
+
+    const { sectionsVi } = await import("@/components/help/help-content.vi");
+    const own = sectionsVi.find((section) => section.id === "backup-and-restore")!;
+    expect(await screen.findByText(own.title, { exact: false })).toBeInTheDocument();
+  });
+
+  it("leaves the keys pressed on the mode switches to them", async () => {
+    render(<Harness />);
+    const box = screen.getByPlaceholderText("Search WikiHub...");
+    fireEvent.change(box, { target: { value: "ops" } });
+    await screen.findByText("Pages (2)");
+
+    const mode = document.querySelector("[data-search-options] button")!;
+    fireEvent.keyDown(mode, { key: "Enter" });
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });

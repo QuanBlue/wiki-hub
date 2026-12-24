@@ -267,6 +267,17 @@ describe("PageSummaryDialog", () => {
     expect(screen.queryByText("Summarizing…")).toBeNull();
   });
 
+  it("does not ask again for the language that is already chosen", async () => {
+    vi.resetModules();
+    const { api } = await import("@/lib/api-client");
+    vi.mocked(api.post).mockResolvedValue({ summary: "- A", cached: false, too_short: false });
+    await setup(true);
+    await screen.findByText("A");
+    await userEvent.click(screen.getByRole("radio", { name: "Page language" }));
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("A")).toBeInTheDocument();
+  });
+
   it("keeps the chosen language when the summary is asked for again", async () => {
     vi.resetModules();
     const { api } = await import("@/lib/api-client");
@@ -382,11 +393,14 @@ describe("PageSummaryDialog", () => {
   it("closes from the Close button", async () => {
     const { onOpenChange } = await setup(false);
 
-    // The corner "x" and the footer button share a name; use the footer one.
+    // The corner "x" and the footer button share a name: each closes the dialog.
     const closers = await screen.findAllByRole("button", { name: "Close" });
-    await userEvent.click(closers[closers.length - 1]!);
-
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(closers).toHaveLength(2);
+    for (const [index, closer] of closers.entries()) {
+      await userEvent.click(closer);
+      expect(onOpenChange).toHaveBeenCalledTimes(index + 1);
+    }
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
   it("turns into the set-up message, centred and with no live buttons, when the server says it was switched off", async () => {

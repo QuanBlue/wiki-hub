@@ -274,4 +274,27 @@ describe("OfficeAttachmentEditor", () => {
       vi.useRealTimers();
     }
   });
+
+  it("treats a missing server address as not configured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL", undefined);
+    await mount();
+
+    expect(
+      await screen.findByText("The workspace document editor is not configured."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not open an editor for a dialog closed while its settings were loading", async () => {
+    let answer: (value: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => { answer = resolve; })));
+    installDocsApi();
+    const { unmount } = await mount();
+
+    unmount();
+    await act(async () => {
+      answer({ ok: true, json: async () => ({ config: { document: {} } }) });
+    });
+
+    expect(editors).toHaveLength(0);
+  });
 });

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  changesFrom,
+  problemWith,
   TuningFields,
   type TuningDraft,
 } from "@/components/admin/tuning-fields";
@@ -181,5 +183,48 @@ describe("TuningFields", () => {
     await openSection(actor);
 
     expect(screen.getByRole("button", { name: /Test speed/i })).toBeDisabled();
+  });
+});
+
+describe("what is saved, and what is refused", () => {
+  const t = (key: string, vars?: Record<string, string | number>) =>
+    vars ? `${key} ${vars.min}..${vars.max}` : key;
+
+  it("sends only what differs: text for a choice, a number for the rest, null for a reset", () => {
+    const saved = { index_batch: 50, ollama_cpus: 2, ollama_keep_alive: null };
+
+    expect(
+      changesFrom({ index_batch: " 60 ", ollama_keep_alive: "-1" }, saved, SPECS),
+    ).toEqual({ index_batch: 60, ollama_cpus: null, ollama_keep_alive: "-1" });
+    expect(
+      changesFrom({ index_batch: "50", ollama_cpus: "2" }, saved, SPECS),
+    ).toBeUndefined();
+  });
+
+  it("names the one limit there is with a dash for the other", () => {
+    expect(problemWith(spec({ key: "k", minimum: 1 }), "0", t)).toBe(
+      "adminAi.tuneOutOfRange 1..-",
+    );
+    expect(problemWith(spec({ key: "k", maximum: 9 }), "10", t)).toBe(
+      "adminAi.tuneOutOfRange -..9",
+    );
+    expect(problemWith(spec({ key: "k" }), "-1000", t)).toBeNull();
+  });
+
+  it("counts the cores from zero when the server gives no lowest number", async () => {
+    const actor = userEvent.setup();
+    render(
+      <TuningFields
+        specs={[spec({ key: "ollama_cpus", maximum: 64, ollama_only: true })]}
+        draft={{ ollama_cpus: "70" }}
+        onChange={vi.fn()}
+        source="ollama"
+        hostCpus={4}
+        canBenchmark
+      />,
+    );
+    await openSection(actor);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/0\D+4/);
   });
 });

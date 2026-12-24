@@ -263,3 +263,18 @@ describe("GroupUsagePanel", () => {
     expect(screen.getByRole("button", { name: "Select" })).toBeDisabled();
   });
 });
+
+describe("GroupUsagePanel page grants", () => {
+  it("shows a permission it has no name for as it is, and goes back to the spaces", async () => {
+    const { actor } = renderPanel({
+      ...USAGE,
+      pages: [{ ...USAGE.pages[0]!, entries: [{ permission: "sign" as never, denied: false }] }],
+    });
+
+    await actor.click(screen.getByRole("tab", { name: /^Pages/ }));
+    expect(screen.getByText("sign")).toBeInTheDocument();
+    await actor.click(screen.getByRole("tab", { name: /^Spaces/ }));
+    expect(screen.queryByText("sign")).toBeNull();
+    expect(screen.getByRole("link", { name: /Operations/ })).toBeInTheDocument();
+  });
+});

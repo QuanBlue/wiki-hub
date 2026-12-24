@@ -328,3 +328,50 @@ async def test_summarize_diff_recomputes_invalid_cache_without_commit_tag(monkey
         "ENG", "runbook", RevisionDiffSummaryRequest(from_version=1, to_version=2, prompt="refresh")
     )
     assert fallback.commit_message == "Updated content"
+
+
+async def test_a_real_change_is_summarised_by_the_model_without_being_asked_anything_special(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_module, "get_redis", lambda redis=FakeRedis(): redis)
+    monkeypatch.setattr(
+        service_module,
+        "load_config",
+        AsyncMock(return_value=SimpleNamespace(ready=True, model="gpt-4o")),
+    )
+    monkeypatch.setattr(service_module.rate_limit, "enforce", AsyncMock())
+    page = SimpleNamespace(
+        id=uuid.uuid4(), title="Leave", slug="leave", content="<p>x</p>", updated_at=None
+    )
+    diff = PageRevisionDiffRead(
+        from_version=2,
+        to_version=3,
+        title_changed=False,
+        from_title="Leave",
+        to_title="Leave",
+        chunks=[],
+        added_count=1,
+        deleted_count=0,
+        lines=[
+            PageRevisionDiffLine(
+                operation="add",
+                old_text=None,
+                new_text="Everyone now gets twenty five days of paid leave a year, up from twenty.",
+            )
+        ],
+    )
+    service = AIService(session=SimpleNamespace(), user=SimpleNamespace(id=uuid.uuid4()))
+    monkeypatch.setattr(service, "_visible_page", AsyncMock(return_value=page))
+    monkeypatch.setattr(service.pages, "calculate_diff", AsyncMock(return_value=diff))
+    chat = AsyncMock(
+        return_value="Leave grows by five days.\n<commit_message>More leave</commit_message>"
+    )
+    fake_chat(monkeypatch, chat)
+
+    result = await service.summarize_revision_diff(
+        "HR", "leave", RevisionDiffSummaryRequest(from_version=2, to_version=3, lang="en")
+    )
+
+    chat.assert_awaited_once()
+    assert "Leave grows by five days." in result.summary
+    assert result.commit_message == "More leave"

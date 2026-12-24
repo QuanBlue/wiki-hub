@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnswerResult } from "@/lib/ai-answer";
 import {
+  chatStorage,
   ChatStreamError,
   executePlan,
+  keepChatsInMemory,
   messagesToSend,
   openChat,
+  parseChatState,
   parseEvents,
   readDetail,
   saveDetail,
@@ -803,5 +806,120 @@ describe("executePlan", () => {
     await expect(
       executePlan(steps, { lang: "en", idleTimeoutMs: 20 }),
     ).rejects.toMatchObject({ failure: "timeout" });
+  });
+});
+
+describe("what is sent, stopped and kept in the page", () => {
+  beforeEach(() => vi.restoreAllMocks());
+  afterEach(() => keepChatsInMemory(false));
+
+  const steps = [
+    {
+      type: "create_space" as const,
+      args: { name: "abc", key: "ABC" },
+      label_en: "Create",
+      label_vi: "Tạo",
+    },
+  ];
+
+  it("sends the gist of the turns that no longer fit", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(streamed([event("done", { result: RESULT })]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await streamChat([{ role: "user", content: "and then?" }], {
+      summary: "We set up k3s.",
+    });
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).summary).toBe("We set up k3s.");
+  });
+
+  it("stops a plan when the person stops it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: unknown, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      ),
+    );
+    const stop = new AbortController();
+    const running = executePlan(steps, { lang: "en", signal: stop.signal });
+    stop.abort();
+
+    await expect(running).rejects.toMatchObject({ failure: "error" });
+  });
+
+  it("tells a plan that falls silent from one whose connection breaks", async () => {
+    const encoder = new TextEncoder();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementationOnce(
+          async (_url: unknown, init?: RequestInit) =>
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(
+                    encoder.encode(event("step", { index: 1, ok: true })),
+                  );
+                  init?.signal?.addEventListener("abort", () =>
+                    controller.error(new DOMException("aborted", "AbortError")),
+                  );
+                },
+              }),
+            ),
+        )
+        .mockImplementationOnce(
+          async () =>
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.error(new TypeError("cut"));
+                },
+              }),
+            ),
+        ),
+    );
+    const onStep = vi.fn();
+
+    await expect(
+      executePlan(steps, { lang: "en", onStep, idleTimeoutMs: 20 }),
+    ).rejects.toMatchObject({ failure: "timeout" });
+    expect(onStep).toHaveBeenCalledTimes(1);
+    await expect(executePlan(steps, { lang: "en" })).rejects.toMatchObject({
+      failure: "error",
+    });
+  });
+
+  it("keeps chats in the page with a storage that works like the browser's", () => {
+    keepChatsInMemory(true);
+    const store = chatStorage()!;
+    store.setItem("a", "1");
+    store.setItem("b", "2");
+
+    expect([store.key(0), store.key(1), store.key(2)]).toEqual(["a", "b", null]);
+    store.removeItem("a");
+    expect(store.getItem("a")).toBeNull();
+    expect(store.getItem("b")).toBe("2");
+    store.clear();
+    expect(store.length).toBe(0);
+    expect(window.localStorage.getItem("b")).toBeNull();
+  });
+
+  it("reads an unreadable version of an edited question as an empty one", () => {
+    const asked: ChatEntry = { id: "q", role: "user", content: "first" };
+
+    const { slots } = parseChatState({
+      entries: [asked],
+      slots: { q: { variants: [[asked], "broken"], active: 0 } },
+    });
+
+    expect(slots.q).toEqual({ variants: [[asked], []], active: 0 });
   });
 });

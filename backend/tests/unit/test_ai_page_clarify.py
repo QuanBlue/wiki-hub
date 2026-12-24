@@ -298,3 +298,23 @@ async def test_deep_clarify_runs_adaptively_and_stops_at_max_questions(
     assert maxed.done is True
     assert maxed.questions == []
     assert len(harness.messages) == 1
+
+
+async def test_the_first_deep_question_is_asked_with_no_answers_and_no_wiki_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    harness = Harness(monkeypatch, '{"done": true, "summary": "Clear"}')
+
+    async def nothing_related(*_args: object, **_kw: object) -> list[SimpleNamespace]:
+        return []
+
+    monkeypatch.setattr(service_module, "find_related", nothing_related)
+
+    result = await harness.service.clarify_page(
+        "IT", PageDraftRequest(prompt="Install Windows 11", mode="deep")
+    )
+
+    assert result.done is True and result.related == []
+    asked = harness.messages[0][1]["content"]
+    assert "Question 1 of at most" in asked
+    assert "<answers>" not in asked and "<wiki>" not in asked

@@ -68,6 +68,16 @@ describe("attachment links on a saved page", () => {
     }
   });
 
+  it("leaves a press reported on the words themselves to the browser", async () => {
+    await renderPage();
+    const words = screen.getByText("plain text", { exact: false }).firstChild!;
+    expect(words.nodeType).toBe(Node.TEXT_NODE);
+    expect(fireEvent.mouseDown(words)).toBe(true);
+    expect(fireEvent.click(words)).toBe(true);
+    expect(fireEvent.contextMenu(words)).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("opens the preview when asked by event, and ignores an event with no attachment", async () => {
     await renderPage();
 

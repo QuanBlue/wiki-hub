@@ -7,6 +7,7 @@ import { MultiTrendChart } from "@/components/admin/statistics/multi-trend-chart
 import { StackedBarChart } from "@/components/admin/statistics/stacked-bar-chart";
 import { StatCards } from "@/components/admin/statistics/stat-cards";
 import { StatisticsView } from "@/components/admin/statistics/statistics-view";
+import { SummaryMetrics } from "@/components/admin/summary-metrics";
 import { TopTable } from "@/components/admin/statistics/top-table";
 import { TrendChart } from "@/components/admin/statistics/trend-chart";
 import {
@@ -798,5 +799,122 @@ describe("StatisticsView full interactions", () => {
     await user.click((await screen.findAllByRole("menuitem"))[2]!);
     await user.click(screen.getByRole("button", { name: /Xuất CSV|Export CSV/ }));
     await user.click((await screen.findAllByRole("menuitem"))[5]!);
+  });
+
+  const plainView = (overrides: Partial<Parameters<typeof StatisticsView>[0]> = {}) => (
+    <StatisticsView
+      range="30d"
+      overview={makeOverview()}
+      ai={makeAi()}
+      pages={{}}
+      spaces={{}}
+      {...overrides}
+    />
+  );
+
+  it("shows zero new pages and spaces, and a dash for a contributor without a name", async () => {
+    const totals = { ...makeOverview().totals, new_pages: undefined, new_spaces: undefined };
+    render(
+      plainView({
+        initialTab: "content",
+        overview: makeOverview({ totals, start_date: undefined, end_date: undefined }),
+        contributors: {
+          range_days: 6,
+          items: [{ user_id: null, username: "", full_name: null, edits: 5, pages_created: 0 }],
+        },
+      }),
+    );
+
+    for (const label of ["New pages", "New spaces"]) {
+      expect(screen.getByText(label).parentElement).toHaveTextContent(/(^|\D)0(\D|$)/);
+    }
+    expect(screen.getByText("—")).toBeInTheDocument();
+    // The server named no period, so the custom range starts empty.
+    await userEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(screen.getByLabelText("From")).toHaveValue("");
+    expect(screen.getByLabelText("To")).toHaveValue("");
+  });
+
+  it("leaves a half-cleared custom range out of the address", async () => {
+    render(plainView({ initialStart: "2026-10-10", initialEnd: "2026-10-15" }));
+    await userEvent.click(screen.getByRole("button", { name: /Oct 10, 2026/ }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Content" }));
+
+    expect(window.location.search).toBe("?tab=content&range=30d");
+  });
+
+  it.each(["content", "ai"] as const)("dims the %s tab while another period loads", async (initialTab) => {
+    let fail: (error: Error) => void = () => {};
+    mockedGet.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    render(plainView({ initialTab }));
+    expect(screen.getByRole("tabpanel")).not.toHaveClass("opacity-60");
+
+    await userEvent.click(screen.getByRole("button", { name: "7 days" }));
+    expect(screen.getByRole("tabpanel")).toHaveClass("opacity-60");
+
+    fail(new Error("down"));
+    await waitFor(() => expect(screen.getByRole("tabpanel")).not.toHaveClass("opacity-60"));
+  });
+
+  it("counts a single request in the singular", () => {
+    render(plainView({ initialTab: "ai" }));
+    const hits = screen.getAllByTestId("trend-hit");
+
+    fireEvent.mouseEnter(hits[0]!);
+    expect(screen.getByText("Oct 10: 1 request")).toBeInTheDocument();
+    fireEvent.mouseEnter(hits[1]!);
+    expect(screen.getByText("Oct 11: 2 requests")).toBeInTheDocument();
+  });
+
+  it("offers the rankings it has when the first one is missing", async () => {
+    render(
+      <TopTable
+        kind="page"
+        rankings={{
+          stars: makeTopContent("stars", [
+            {
+              id: "p1",
+              title: "Starred page",
+              slug: "starred",
+              space_key: "DOC",
+              space_name: "Docs",
+              views: 1,
+              stars: 9,
+              saves: 0,
+              page_count: null,
+            },
+          ]),
+        }}
+      />,
+    );
+    expect(screen.getByText("Nothing to show for this period.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Stars" }));
+
+    expect(screen.getByRole("link", { name: "Starred page" })).toBeInTheDocument();
+  });
+
+  it("writes the summary numbers the way the language does, for any number of tiles", () => {
+    render(
+      <SummaryMetrics
+        label="Totals"
+        locale="vi"
+        items={[
+          { icon: FileText, label: "Trang", value: 12345 },
+          { icon: Activity, label: "Lượt xem", value: 6 },
+        ]}
+      />,
+    );
+
+    const tiles = screen.getByRole("region", { name: "Totals" });
+    expect(tiles).toHaveTextContent("12.345");
+    expect(tiles).toHaveClass("sm:grid-cols-3");
   });
 });

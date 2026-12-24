@@ -152,20 +152,21 @@ vi.mock("@/components/pages/source-code-editor", () => ({
 }));
 
 function dialogStub(name: string) {
-  return ({
+  return function DialogStub({
     open,
     onOpenChange,
   }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-  }) =>
-    open ? (
+  }) {
+    return open ? (
       <div role="dialog" aria-label={name}>
         <button type="button" onClick={() => onOpenChange(false)}>
           Close {name}
         </button>
       </div>
     ) : null;
+  };
 }
 vi.mock("@/components/admin/edit-space-modal", () => ({
   EditSpaceModal: ({
@@ -300,6 +301,9 @@ vi.mock("@/components/pages/share-page-dialog", () => ({
       <div role="dialog" aria-label="Share with people">
         <button type="button" onClick={() => props.onShared(5)}>
           Send share
+        </button>
+        <button type="button" onClick={() => props.onCopyLink()}>
+          Copy link in dialog
         </button>
       </div>
     ) : null,
@@ -922,6 +926,15 @@ describe("SpaceWorkspace page view", () => {
       expect(toastSuccess).toHaveBeenCalledWith("Page pinned."),
     );
 
+    await openMenu(actor, 0);
+    await actor.click(
+      await screen.findByRole("menuitem", { name: "Pinned" }),
+    );
+    await waitFor(() => expect(mocked.delete).toHaveBeenCalledTimes(2));
+    await openMenu(actor, 0);
+    await actor.click(await screen.findByRole("menuitem", { name: "Pin page" }));
+
+    await screen.findByRole("button", { name: "Pinned" });
     mocked.delete.mockRejectedValueOnce(new Error("Locked."));
     await actor.click(screen.getByRole("button", { name: "Pinned" }));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Locked."));
@@ -1085,6 +1098,9 @@ describe("SpaceWorkspace page view", () => {
     for (const [index, label, format] of [
       [0, "Export HTML", "HTML"],
       [0, "Export PDF", "PDF"],
+      [0, "Export Word", "DOCX"],
+      [1, "Export HTML", "HTML"],
+      [1, "Export PDF", "PDF"],
       [1, "Export Word", "DOCX"],
     ] as const) {
       await openMenu(actor, index);
@@ -1411,6 +1427,25 @@ describe("SpaceWorkspace editing", () => {
     expect(screen.getByRole("alertdialog", { name: "Overwrite recent changes?" })).toBeInTheDocument();
   });
 
+  it("copies the Markdown being written when someone else saved the page", async () => {
+    const { actor } = renderWorkspace({
+      currentPage: page("md", { content: "# Title", content_format: "markdown" }),
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await startEditing(actor, "Markdown source");
+    fireEvent.change(screen.getByLabelText("markdown source"), {
+      target: { value: "# Title\n\nMine" },
+    });
+    await act(async () => {
+      presence.onPageSaved?.({ actor_id: "other", actor_name: "Bob", saved_at: "", title: "md" });
+    });
+
+    await actor.click(screen.getByRole("button", { name: "Copy draft text" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("# Title\n\nMine"));
+  });
+
   it("shows another active editor in PagePresence while editing without a duplicate banner", async () => {
     presence.users = [{
       user_id: "other", username: "bob", full_name: "Bob", state: "editing",
@@ -1674,6 +1709,7 @@ describe("SpaceWorkspace editing", () => {
       "<ol><li>one</li><li>two</li></ol>",
       '<table><tbody><tr><td style="color:red">cell</td></tr></tbody></table>',
       "<p><span>wrapped</span></p>",
+      "<p>Plain<!-- a remark --> <a>without address</a></p>",
       "<p></p>",
     ].join("");
     const { actor } = renderWorkspace({
@@ -1693,6 +1729,8 @@ describe("SpaceWorkspace editing", () => {
     expect(source.value).toContain(
       "Hello **bold** **b** _i_ `x` [link](/l)\nnext",
     );
+    expect(source.value).toContain("Plain [without address]()");
+    expect(source.value).not.toContain("a remark");
     expect(source.value).toContain("- a\n- b");
     expect(source.value).toContain("1. one\n2. two");
     expect(source.value).toContain('<td style="color:red">cell</td>');
@@ -2385,5 +2423,133 @@ describe("SpaceWorkspace hooks from elsewhere", () => {
       "/spaces/ENG/pages/glossary",
     );
     expect(within(screen.getByTestId("rendered")).queryByRole("link")).not.toBeInTheDocument();
+  });
+});
+
+describe("SpaceWorkspace tools and access details", () => {
+  it("opens the space's map, templates and Trash from its options", async () => {
+    serve({
+      "/api/v1/spaces/ENG/trash": { items: [], retention_days: 30, can_purge: false },
+    });
+    const { actor } = renderWorkspace({ currentPage: GUIDES });
+
+    for (const [item, dialog] of [
+      ["Page map", /Page map/],
+      ["Templates", "Space templates"],
+      ["Trash", "Trash"],
+    ] as const) {
+      await actor.click(screen.getByRole("button", { name: "Space options" }));
+      await actor.click(await screen.findByRole("menuitem", { name: item }));
+      expect(await screen.findByRole("dialog", { name: dialog })).toBeInTheDocument();
+      await actor.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: dialog })).toBeNull(),
+      );
+    }
+  });
+
+  it("presents, summarizes, shares publicly and saves as a template from the page's menus", async () => {
+    const { actor } = renderWorkspace({ currentPage: GUIDES });
+    await screen.findByRole("button", {
+      name: "Shared 3 times - share with people",
+    });
+
+    await actor.click(screen.getByRole("button", { name: "Share" }));
+    await actor.click(await screen.findByRole("menuitem", { name: "Share publicly…" }));
+    expect(await screen.findByRole("dialog", { name: "Public share link" })).toBeInTheDocument();
+    await actor.keyboard("{Escape}");
+
+    await openMenu(actor);
+    await actor.click(await screen.findByRole("menuitem", { name: "TL;DR" }));
+    // The assistant is off here, and the dialog says so.
+    expect(await screen.findByRole("dialog", { name: /set up yet/ })).toBeInTheDocument();
+    await actor.keyboard("{Escape}");
+
+    await openMenu(actor);
+    await actor.click(await screen.findByRole("menuitem", { name: "Save as template" }));
+    expect(await screen.findByRole("dialog", { name: "Save as template" })).toBeInTheDocument();
+    await actor.keyboard("{Escape}");
+
+    await openMenu(actor);
+    await actor.click(await screen.findByRole("menuitem", { name: "Present" }));
+    expect(await screen.findByRole("dialog", { name: /Guides/ })).toBeInTheDocument();
+  });
+
+  it("copies the page link from the share dialog", async () => {
+    const { actor } = renderWorkspace({ currentPage: GUIDES });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await actor.click(screen.getByRole("button", { name: "Share" }));
+    await actor.click(await screen.findByRole("menuitem", { name: "Share internally…" }));
+
+    await actor.click(screen.getByRole("button", { name: "Copy link in dialog" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href));
+    expect(toastSuccess).toHaveBeenCalledWith("Page link copied to clipboard.");
+  });
+
+  it("opens the labels from beside them, and refreshes after the page's properties are saved", async () => {
+    const { actor } = renderWorkspace({ currentPage: GUIDES });
+    await actor.click(screen.getByRole("button", { name: "Manage page labels" }));
+    expect(screen.getByRole("dialog", { name: "Labels" })).toBeInTheDocument();
+    refresh.mockClear();
+
+    await actor.click(screen.getByRole("button", { name: "Page info & properties" }));
+    await actor.click(await screen.findByRole("button", { name: "Verified" }));
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(mocked.patch).toHaveBeenCalledWith(
+      "/api/v1/spaces/ENG/pages/guides/properties",
+      { status: "verified", owner_id: null, custom: [] },
+    );
+  });
+
+  it("counts many users and a single group in their own words", async () => {
+    serve({
+      "/api/v1/spaces/ENG/pages/guides/audience": { users: 3, groups: 1, everyone: false },
+    });
+    renderWorkspace({ currentPage: GUIDES });
+
+    expect(
+      await screen.findByText("3 users and 1 group can view this page"),
+    ).toBeInTheDocument();
+  });
+
+  it("counts readers again once the space says how many have access", async () => {
+    const { view, props } = renderWorkspace({
+      space: makeSpace({
+        group_permission_count: undefined,
+        direct_user_permission_count: undefined,
+      }),
+    });
+    const asked = () =>
+      mocked.get.mock.calls.filter(([path]) => path === "/api/v1/spaces/ENG/audience").length;
+    expect(
+      await screen.findByText("1 user and 2 groups have access to this space"),
+    ).toBeInTheDocument();
+    expect(asked()).toBe(1);
+
+    serve({ "/api/v1/spaces/ENG/audience": { users: 2, groups: 1, everyone: false } });
+    view.rerender(
+      <SpaceWorkspace
+        {...props}
+        space={makeSpace({ group_permission_count: 1, direct_user_permission_count: 2 })}
+      />,
+    );
+
+    expect(
+      await screen.findByText("2 users and 1 group have access to this space"),
+    ).toBeInTheDocument();
+    expect(asked()).toBe(2);
+  });
+
+  it("starts the breadcrumb at a page whose parent the reader cannot see", () => {
+    renderWorkspace({ currentPage: ORPHAN });
+
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByText("Orphan")).toBeInTheDocument();
+    expect(within(crumbs).queryByLabelText("Earlier pages")).toBeNull();
+    expect(within(crumbs).queryByText("Guides")).toBeNull();
   });
 });

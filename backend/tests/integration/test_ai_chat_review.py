@@ -511,3 +511,46 @@ async def test_a_second_look_that_cannot_be_had_leaves_an_answer_from_memory_as_
     turn = _turn("what is haproxy")
 
     assert await turn._second_look(_Pass(mode="general", text="GENERAL: a proxy")) == OK
+
+
+async def test_weather_decided_on_first_and_had_nowhere_says_so_without_writing(
+    installed: AsyncSession, model: Model, web: Web, look: Look
+) -> None:
+    owner, _, _ = await _setup(installed)
+    look.script = ["WEATHER: Atlantis"]
+    web.no_weather, web.results = True, []
+
+    events = await run(installed, owner, conversation("ngoài trời hôm nay ra sao"))
+
+    done = events[-1]["result"]
+    assert done["basis"] == "clarify" and "Atlantis" in done["answer"]
+    # Only the decision was asked of the model, so only that is counted.
+    assert model.streams == []
+    assert done["usage"] == {"prompt_tokens": 40, "completion_tokens": 8}
+
+
+async def test_a_verdict_without_a_token_count_is_followed_and_not_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.ai import reviewer
+
+    async def uncounted(config, messages, *, max_tokens: int, temperature: float) -> ChatReply:
+        return ChatReply("SEARCH: haproxy reload", None)
+
+    async def never(**kwargs) -> None:
+        raise AssertionError("there is nothing to count")
+
+    monkeypatch.setattr(reviewer, "chat_with_usage", uncounted)
+    monkeypatch.setattr(reviewer, "record_ai_usage", never)
+
+    verdict = await reviewer.second_look(
+        None,  # type: ignore[arg-type]
+        user_id=None,
+        question="haproxy?",
+        standalone="haproxy?",
+        did="It found nothing.",
+        reply="",
+        titles=[],
+    )
+
+    assert (verdict.kind, verdict.text, verdict.usage) == ("search", "haproxy reload", None)

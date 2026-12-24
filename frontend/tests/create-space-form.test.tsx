@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -264,5 +264,29 @@ describe("CreateSpaceForm", () => {
 
     await openDialog(actor);
     expect(screen.getByLabelText("Name")).toHaveValue("");
+  });
+
+  it("does not create a space without a name, however the form is sent", async () => {
+    render(<CreateSpaceForm />);
+    await openDialog(userEvent.setup());
+    const form = screen.getByLabelText("Name").closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "#bad" } });
+    fireEvent.submit(form);
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
+
+  it("shows the owner by username when they have no full name, and asks for one when unset", async () => {
+    const actor = userEvent.setup();
+    const { unmount } = render(<CreateSpaceForm users={[USERS[1]!]} />);
+    await openDialog(actor);
+    expect(screen.getByRole("button", { name: "Space owner" })).toHaveTextContent("bob");
+    unmount();
+
+    // People who arrive after the form was drawn: nobody is picked for them.
+    const late = render(<CreateSpaceForm />);
+    late.rerender(<CreateSpaceForm users={USERS} />);
+    await openDialog(actor);
+    expect(screen.getByRole("button", { name: "Space owner" })).toHaveTextContent("Choose an owner");
   });
 });

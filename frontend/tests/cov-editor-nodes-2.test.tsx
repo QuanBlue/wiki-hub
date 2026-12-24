@@ -219,9 +219,9 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
       resolveBlockDropTarget(editor.view, 50, 15, quoteNode, quotePos),
     ).toBeNull();
 
-    // 8. Non-doc-insertable node (doc itself) hits dropPoint === null
+    // 8. A node that fits nowhere (the doc itself) has no drop point at all
     expect(
-      resolveBlockDropTarget(editor.view, 50, 15, editor.state.doc, firstItemPos),
+      resolveBlockDropTarget(editor.view, 50, 15, editor.state.doc, docEnd + 1),
     ).toBeNull();
   });
 
@@ -256,6 +256,7 @@ describe("resolveBlockDropTarget & moveBlockNode edge cases", () => {
     // If dropPoint returns NaN, canInsertNodeAt catches doc.resolve(NaN) and returns false
     dropPointOverride.next = Number.NaN;
     expect(moveBlockNode(editor.view, listItemPos, 0)).toBe(false);
+    expect(editor.getHTML()).toContain("<li><p>Item</p></li>");
   });
 });
 

@@ -127,12 +127,12 @@ function mockFetch(
     if (blockMatch && (method === "PUT" || method === "DELETE")) {
       const [, kind, id, permission] = blockMatch;
       const blocked = method === "PUT";
-      const patch = (row: { view: boolean; edit: boolean }) =>
+      const patch = () =>
         permission === "view" && blocked ? { view: false, edit: false } : { [permission]: !blocked };
       if (kind === "users") {
-        rosterUsers = rosterUsers.map((row) => (row.id === id ? { ...row, ...patch(row) } : row));
+        rosterUsers = rosterUsers.map((row) => (row.id === id ? { ...row, ...patch() } : row));
       } else {
-        rosterGroups = rosterGroups.map((row) => (row.id === id ? { ...row, ...patch(row) } : row));
+        rosterGroups = rosterGroups.map((row) => (row.id === id ? { ...row, ...patch() } : row));
       }
       return new Response(null, { status: 204 });
     }
@@ -262,6 +262,15 @@ describe("PageRestrictionsDialog - Restricted mode (allow-list)", () => {
     const viewCheckbox = await screen.findByRole("checkbox", { name: /wikihub administrator: can view/i });
     expect(viewCheckbox).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /wikihub administrator: can edit/i })).not.toBeChecked();
+  });
+
+  it("offers someone without a full name by their username", async () => {
+    mockFetch([], { users: [{ id: "u3", username: "nameless", full_name: "", has_space_access: true }] });
+    const actor = await openDialog(RESTRICTED_PAGE);
+    await within(userSection()).findByText(/no users restricted/i);
+    await unlock(actor, userSection());
+    await actor.click(screen.getByRole("button", { name: /add a user/i }));
+    expect(await screen.findByText("nameless (@nameless)")).toBeInTheDocument();
   });
 
   it("shows a principal without space access, but disabled and labelled instead of hidden", async () => {

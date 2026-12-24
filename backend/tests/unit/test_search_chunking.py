@@ -86,3 +86,19 @@ async def test_a_self_hosted_model_that_was_idle_is_waited_for_but_other_sources
     assert await service._embed_query(replace(base, embedding_source="custom"), "q") is None
     # ...but a local Ollama gets time to load its model, so the first search is not keyword-only.
     assert await service._embed_query(replace(base, embedding_source="ollama"), "q") == [0.1, 0.2]
+
+
+def test_a_knob_without_limits_takes_the_value_as_it_is() -> None:
+    from app.modules.ai.tuning import Spec, _coerce
+
+    spec = Spec("anything", "Anything", 1)
+
+    assert _coerce(spec, "-5", fallback=1) == -5
+    assert _coerce(spec, "100000", fallback=1) == 100000
+    assert _coerce(spec, "many", fallback=1) == 1
+
+
+def test_an_empty_heading_does_not_name_the_passage_below_it() -> None:
+    markup = "<h1>Overview</h1><p>Intro.</p><h2> </h2><p>More.</p>"
+
+    assert chunk_page("Network", markup, max_chunks=5) == ["Network - Overview\nIntro.\nMore."]

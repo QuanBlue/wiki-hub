@@ -10,9 +10,11 @@ import os
 import uuid
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
+from app.models.audit import AuditAction, AuditLog
 from app.models.space import SpaceRole, SpaceStatus, SpaceVisibility
 from app.models.user import User
 from app.modules.auth.service import AuthService
@@ -302,3 +304,35 @@ class TestFavorites:
 
         assert len(await service.spaces.list_favorites(one.id)) == 1
         assert await service.spaces.list_favorites(two.id) == []
+
+
+async def test_a_restricted_space_is_listed_for_its_members_only(session: AsyncSession) -> None:
+    service = SpaceService(session)
+    owner, outsider = await _make_user(session), await _make_user(session)
+    await service.create(SpaceCreate(key="OPEN", name="Open", visibility="open"), owner)
+    await service.create(SpaceCreate(key="HID", name="Hidden", visibility="restricted"), owner)
+
+    mine = [space.key for space in await service.list_spaces(owner)]
+    theirs = [space.key for space in await service.list_spaces(outsider)]
+
+    assert {"OPEN", "HID"} <= set(mine)
+    assert "OPEN" in theirs and "HID" not in theirs
+
+
+async def test_saving_a_space_unchanged_leaves_no_trace_in_the_audit_log(
+    session: AsyncSession,
+) -> None:
+    service = SpaceService(session)
+    owner = await _make_user(session)
+    space = await service.create(SpaceCreate(key="ENG", name="Engineering"), owner)
+
+    async def updates() -> int:
+        found = await session.scalars(
+            select(AuditLog).where(AuditLog.action == AuditAction.space_updated)
+        )
+        return len(found.all())
+
+    await service.update(space, SpaceUpdate(name="Engineering"), owner)
+    assert await updates() == 0
+    await service.update(space, SpaceUpdate(name="Engineers"), owner)
+    assert await updates() == 1

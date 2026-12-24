@@ -1098,3 +1098,90 @@ def test_a_list_style_with_an_indent_of_its_own_and_one_without(tmp_path: Path) 
     document.save(str(path))
 
     assert _depths(path, "docx") == [0, 1]
+
+
+def test_blocks_with_nothing_in_them_are_not_part_of_the_source(tmp_path: Path) -> None:
+    document = Document()
+    document.add_table(rows=2, cols=2)
+    document.add_paragraph("The only words.")
+    document.save(str(tmp_path / "blank-table.docx"))
+    page = tmp_path / "page.html"
+    page.write_text(
+        "<h2> </h2><p></p><pre>\n</pre><blockquote> </blockquote>"
+        "<ul><li><ul><li>an inner item</li></ul></li></ul><p>The only words.</p>",
+        encoding="utf-8",
+    )
+    pdf = pymupdf.open()
+    sheet = pdf.new_page()
+    sheet.insert_text((72, 200), "The only words.")
+    sheet.insert_text((72, 400), "   ")
+    pdf.save(str(tmp_path / "blank-line.pdf"))
+
+    words = ("paragraph", "The only words.", 0)
+    assert _kinds(read_source_blocks(tmp_path / "blank-table.docx", "docx")) == [words]
+    assert _kinds(read_source_blocks(page, "html")) == [("list_item", "an inner item", 1), words]
+    assert _kinds(read_source_blocks(tmp_path / "blank-line.pdf", "pdf")) == [words]
+
+
+def test_a_list_item_that_only_holds_a_list_adds_no_text_of_its_own() -> None:
+    [block] = read_page_blocks("<ul><li><ul><li>inner</li></ul></li><li>outer</li></ul>")
+
+    assert (block.kind, block.text) == ("list", "inner outer")
+
+
+def test_a_heading_that_became_a_list_item_is_reported_but_the_list_is_not_retitled() -> None:
+    source = [SourceBlock("heading", "Deployment plan", 2)]
+    html = "<ul><li>Deployment plan</li></ul>"
+    comparison = compare(source, read_page_blocks(html))
+
+    mended = auto_fix(html, comparison)
+
+    assert [issue.kind for issue in comparison.issues] == ["heading"]
+    assert mended.html == html and mended.fixes == 0
+
+
+def test_text_that_runs_over_two_blocks_from_the_middle_of_a_word_is_still_found() -> None:
+    source = [SourceBlock("paragraph", "art one two")]
+
+    comparison = compare(source, read_page_blocks("<p>start one</p><p>two</p>"))
+
+    assert comparison.issues == [] and comparison.coverage == 1.0
+
+
+def test_items_nested_too_deep_are_brought_back_out() -> None:
+    source = [SourceBlock("list_item", "alpha", 0), SourceBlock("list_item", "beta", 0)]
+    html = "<ul><li>alpha<ul><li>beta</li></ul></li></ul>"
+
+    mended = auto_fix(html, compare(source, read_page_blocks(html)))
+
+    assert mended.html == "<ul><li>alpha</li><li>beta</li></ul>"
+
+
+def test_the_prompt_names_no_block_for_a_difference_of_the_whole_page() -> None:
+    page = read_page_blocks("<p>one</p><p>two</p>")
+
+    prompt = build_prompt([rv.Issue("order", "5 blocks are in a different order")], page)
+
+    assert "1. order: 5 blocks are in a different order\n</issues>" in prompt
+    assert "[0] paragraph" in prompt
+
+
+async def test_the_certain_fixes_stop_after_a_set_number_of_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    passes: list[str] = []
+    real = rv.auto_fix
+
+    def counted(html: str, comparison: rv.Comparison) -> rv.Mended:
+        passes.append(html)
+        return real(html, comparison)
+
+    monkeypatch.setattr(rv, "auto_fix", counted)
+    monkeypatch.setattr(rv, "_CERTAIN_PASSES", 1)
+
+    review = await review_import(
+        BROKEN_TABLE.replace("<h2>Plans</h2>", "<p>Plans</p>"), _docx(tmp_path), "docx"
+    )
+
+    assert len(passes) == 1
+    assert review.status == "partial" and "<h2>Plans</h2>" in review.html

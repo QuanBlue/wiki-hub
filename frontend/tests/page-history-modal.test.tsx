@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { highlightedRevisionHtml } from "@/components/pages/page-history-modal";
+import {
+  changedBlocks,
+  highlightedRevisionHtml,
+} from "@/components/pages/page-history-modal";
 import type { PageRevisionDiff } from "@/types/api";
 
 const attachment = (id: string, filename: string) =>
@@ -65,5 +68,66 @@ describe("highlightedRevisionHtml attachment diff", () => {
     );
 
     expect(html).toContain('class="wh-diff-line-add"');
+  });
+
+  it("marks an attachment that is only known by its file name", () => {
+    const html = highlightedRevisionHtml(
+      '<p><a data-attachment="notes.txt">notes.txt</a><a data-attachment="kept.txt">kept.txt</a></p>',
+      emptyDiff,
+      "new",
+      '<p><a data-attachment="kept.txt">kept.txt</a></p>',
+    );
+    const links = new DOMParser()
+      .parseFromString(html, "text/html")
+      .querySelectorAll("a");
+    expect(links[0].getAttribute("data-diff-kind")).toBe("add");
+    expect(links[1].hasAttribute("data-diff-kind")).toBe(false);
+  });
+
+  it("marks every changed term in reading order and leaves the rest alone", () => {
+    const html = highlightedRevisionHtml(
+      "<p>alpha then a longer beta</p>\n<p>untouched</p>",
+      {
+        ...emptyDiff,
+        lines: [
+          {
+            operation: "add",
+            old_line_number: null,
+            new_line_number: 1,
+            old_text: null,
+            // The server had no text for this side: the words are still marked.
+            new_text: null,
+            old_segments: [],
+            new_segments: [
+              { operation: "add", text: "longer beta" },
+              { operation: "add", text: "alpha" },
+            ],
+          },
+        ],
+      },
+      "new",
+      "",
+    );
+    const body = new DOMParser().parseFromString(html, "text/html").body;
+    expect(
+      Array.from(body.querySelectorAll("mark")).map((mark) => mark.textContent),
+    ).toEqual(["alpha", "longer beta"]);
+    expect(body.textContent).toBe("alpha then a longer beta\nuntouched");
+    expect(body.querySelectorAll("p")[1].hasAttribute("class")).toBe(false);
+  });
+});
+
+describe("comparing versions where there is no DOM", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("leaves the page unmarked instead of failing", () => {
+    vi.stubGlobal("DOMParser", undefined);
+    expect(
+      highlightedRevisionHtml("<p>new</p>", emptyDiff, "new", "<p>old</p>"),
+    ).toBe("<p>new</p>");
+    expect(changedBlocks("<pre>new</pre>", "<pre>old</pre>")).toEqual({
+      total: 0,
+      blocks: [],
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   SLASH_COMMAND_ITEMS,
@@ -51,6 +51,20 @@ describe("filterSlashCommandItems", () => {
 
   it("returns nothing for a query matching no label or keyword", () => {
     expect(filterSlashCommandItems("zzz-not-a-block")).toEqual([]);
+  });
+});
+
+describe("filterSlashCommandItems in Vietnamese", () => {
+  afterEach(() => document.documentElement.removeAttribute("lang"));
+
+  it("searches the labels people see, and still knows the English keywords", () => {
+    const item = SLASH_COMMAND_ITEMS.find(({ id }) => id === "quote")!;
+    const label = translate("vi", item.labelKey);
+    expect(filterSlashCommandItems(label)).not.toContain(item);
+
+    document.documentElement.lang = "vi";
+    expect(filterSlashCommandItems(label)).toContain(item);
+    expect(filterSlashCommandItems("blockquote")).toContain(item);
   });
 });
 
@@ -147,6 +161,16 @@ describe("SlashCommandList", () => {
     });
 
     expect(command).toHaveBeenCalledWith(items[1]);
+  });
+
+  it("leaves every key to the editor while nothing matches", () => {
+    const ref = createRef<SlashCommandListRef>();
+    const command = vi.fn();
+    render(<SlashCommandList ref={ref} items={[]} command={command} />);
+    for (const key of ["ArrowDown", "ArrowUp", "Enter"]) {
+      expect(ref.current!.onKeyDown(keyDownProps(key))).toBe(false);
+    }
+    expect(command).not.toHaveBeenCalled();
   });
 
   it("leaves other keys unhandled", () => {

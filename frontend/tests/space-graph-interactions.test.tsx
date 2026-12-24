@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -158,6 +158,37 @@ describe("the page map, by hand", () => {
       fireEvent.pointerDown(svg, { pointerId: 1, clientX: 100, clientY: 300 });
       fireEvent.pointerMove(svg, { pointerId: 1, clientX: 40, clientY: 300 });
       fireEvent.pointerUp(svg, { pointerId: 1 });
+    } finally {
+      box.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("leaves labels out when neither side has room for a readable one", async () => {
+    class Observer {
+      constructor(private readonly callback: () => void) {}
+      observe() {
+        this.callback();
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", Observer);
+    const box = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 30, height: 600, left: 0, top: 0 } as DOMRect);
+    try {
+      mocked.get.mockResolvedValue(crowded());
+      render(<SpaceGraphDialog space={space} open onOpenChange={() => {}} />);
+      await screen.findByRole("img");
+
+      expect(mapOf().querySelectorAll("[data-node]")).toHaveLength(12);
+      await waitFor(() =>
+        expect(mapOf().querySelectorAll("text")).toHaveLength(0),
+      );
+      // The list beside the map still names them all.
+      expect(
+        screen.getAllByRole("button", { name: /A rather long page title/ }),
+      ).toHaveLength(12);
     } finally {
       box.mockRestore();
       vi.unstubAllGlobals();

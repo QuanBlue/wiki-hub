@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -847,5 +847,28 @@ describe("CreatePageDialog with AI", () => {
     await actor.click(within(dialog).getByRole("button", { name: "Generate" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("The draft failed.");
+  });
+
+  it("ignores the assistant's availability once the dialog has been closed", async () => {
+    vi.resetModules();
+    let answer: (value: unknown) => void = () => {};
+    mocked.get.mockImplementation((path: string) =>
+      path.includes("/templates")
+        ? Promise.resolve([])
+        : new Promise((resolve) => {
+            answer = resolve;
+          }),
+    );
+    const { CreatePageDialog: Fresh } = await import("@/components/pages/create-page-dialog");
+    const actor = userEvent.setup();
+    render(<Fresh spaceKey="ENG" />);
+    await openDialog(actor);
+    await actor.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await act(async () => answer({ enabled: true, can_configure: true }));
+
+    expect(screen.queryByRole("button", { name: "Write with AI" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Create page" })).toBeEnabled();
   });
 });

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 from bs4 import BeautifulSoup
 
-from app.modules.document_import import convert
+from app.modules.document_import import convert, pdf_tables
 
 
 def _rect(x0, y0, x1, y1):
@@ -256,3 +256,38 @@ class TestPdfTableContinuation:
         assert convert._pdf_font_styles(document) == {
             "Type3 (3 0 R)": {"bold": True, "italic": True, "code": True}
         }
+
+
+class TestPdfTableText:
+    def test_a_line_of_spaces_in_a_cell_adds_no_empty_line(self):
+        page = FakePage(
+            blocks=[
+                {
+                    "type": 0,
+                    "lines": [
+                        _line(_span("Total"), bbox=(0, 0, 50, 10)),
+                        _line(_span("   "), bbox=(0, 10, 50, 20)),
+                        _line(_span("42"), bbox=(0, 20, 50, 30)),
+                    ],
+                }
+            ]
+        )
+
+        assert pdf_tables._pdf_clean_table_cell_text(page, (0, 0, 50, 30)) == "Total\n42"
+
+    def test_a_table_that_is_all_header_has_every_row_painted(self):
+        html = "<table><tr><th>Q1</th></tr><tr><td>DC</td></tr></table>"
+        rows = [SimpleNamespace(bbox=(0, 0, 100, 10)), SimpleNamespace(bbox=(0, 10, 100, 20))]
+
+        painted = convert._render_pdf_table(
+            html,
+            rows=rows,
+            background="background-color:#f00",
+            text_color=None,
+            header_bottom=20,
+        )
+        header = convert._pdf_table_header_rows_html(html, rows, 20)
+
+        cells = BeautifulSoup(painted, "html.parser").find_all(["th", "td"])
+        assert [cell["style"] for cell in cells] == ["background-color:#f00"] * 2
+        assert [row.get_text() for row in header] == ["Q1", "DC"]

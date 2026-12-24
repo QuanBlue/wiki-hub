@@ -952,3 +952,11 @@ class TestMediaTokenReplacement:
 
     def test_empty_input_is_returned_unchanged(self):
         assert replace_media_tokens("", {}) == ""
+
+async def test_a_format_with_no_styles_to_carry_over_is_kept_as_pandoc_wrote_it(tmp_path):
+    source = tmp_path / "notes.md"
+    source.write_text("# Notes", encoding="utf-8")
+    patcher, _captured = _patch_pandoc(tmp_path, html="<h1>Notes</h1>")
+    with patcher:
+        result = await convert.extract_with_pandoc(source, doc_format="markdown", workdir=tmp_path)
+    assert result.html == "<h1>Notes</h1>"

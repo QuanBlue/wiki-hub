@@ -8,6 +8,7 @@ import { OfficeAttachmentPreview } from "@/components/pages/office-attachment-pr
 const m = vi.hoisted(() => ({
   prepare: vi.fn(),
   theme: "light" as string | undefined,
+  detected: null as string | null,
   pptxProps: null as null | Record<string, unknown>,
   renderer: { node: null as ReactNode, onError: null as null | ((error: Error) => void), file: null as unknown },
 }));
@@ -30,7 +31,8 @@ vi.mock("next/dynamic", () => ({
 vi.mock("@lamberl-lee/file-preview", () => ({
   createBasePreviewRegistry: () => ({ list: () => [] }),
   createPreviewPluginRegistry: (plugins: unknown[]) => plugins,
-  detectFileType: (name: string) => (/\.(docx|xlsx|pptx)$/i.exec(name)?.[1] ?? "other").toLowerCase(),
+  detectFileType: (name: string) =>
+    m.detected ?? (/\.(docx|xlsx|pptx)$/i.exec(name)?.[1] ?? "other").toLowerCase(),
   enUS: {},
   LocaleProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   PluginPreviewRenderer: ({
@@ -52,14 +54,14 @@ vi.mock("@lamberl-lee/file-preview/plugins/xlsx", () => ({ xlsxPlugin: {} }));
 type Box = { left: number; top: number; width: number; height: number };
 const boxes = new WeakMap<Element, Box>();
 const widths = new WeakMap<Element, number>();
-const layout = { tableWidth: 300, contentWidth: 580, docxPage: 1000, hostWidth: 800 };
+const layout = { tableWidth: 300, contentWidth: 580, docxPage: 1000, hostWidth: 800, cardWidth: 600 };
 
 function box(el: Element): Box {
   const explicit = boxes.get(el);
   if (explicit) return explicit;
   const cls = (el as HTMLElement).className ?? "";
   if (typeof cls === "string") {
-    if (cls.includes("office-preview-card--xlsx")) return { left: 0, top: 0, width: 600, height: 350 };
+    if (cls.includes("office-preview-card--xlsx")) return { left: 0, top: 0, width: layout.cardWidth, height: 350 };
     if (cls.includes("fv-xlsx__table")) return { left: 0, top: 30, width: layout.tableWidth, height: 100 };
     if (cls.includes("fv-xlsx__content")) return { left: 0, top: 20, width: 600, height: 300 };
     if (cls.includes("fv-xlsx__col-header")) {
@@ -79,8 +81,12 @@ function box(el: Element): Box {
   return { left: 0, top: 0, width: 0, height: 0 };
 }
 
-function FakeXlsx({ info = "Sheet1 - 2 rows", extraHeaders = true }: { info?: string; extraHeaders?: boolean }) {
-  const [zoom, setZoom] = useState(100);
+function FakeXlsx({
+  info = "Sheet1 - 2 rows",
+  extraHeaders = true,
+  initialZoom = 100,
+}: { info?: string; extraHeaders?: boolean; initialZoom?: number }) {
+  const [zoom, setZoom] = useState(initialZoom);
   return (
     <div className="fv-xlsx">
       <div>
@@ -122,6 +128,7 @@ const frame = () =>
 
 beforeEach(() => {
   m.theme = "light";
+  m.detected = null;
   m.pptxProps = null;
   m.renderer.node = null;
   m.renderer.onError = null;
@@ -129,6 +136,7 @@ beforeEach(() => {
   layout.tableWidth = 300;
   layout.docxPage = 1000;
   layout.hostWidth = 800;
+  layout.cardWidth = 600;
   m.prepare.mockReset().mockResolvedValue(new ArrayBuffer(4));
   vi.stubGlobal(
     "fetch",
@@ -200,6 +208,25 @@ describe("OfficeAttachmentPreview presentations", () => {
     mount({ filename: "DECK.PPTX", contentType: "application/octet-stream" });
 
     expect(screen.getByTestId("pptx")).toBeInTheDocument();
+  });
+
+  it.each(["docx", "xlsx"])("keeps to the slide viewer when a presentation was uploaded as %s", (detected) => {
+    m.detected = detected;
+    const { container } = mount({ filename: "deck.pptx", contentUrl: "/d.pptx" });
+
+    expect(screen.getByTestId("pptx")).toBeInTheDocument();
+    expect(container.querySelector(".office-preview-content")).toBeNull();
+  });
+
+  it("offers to shrink an expanded presentation, and to expand one from the header", () => {
+    const { unmount } = mount({ filename: "deck.pptx", expanded: true });
+    expect(screen.getByRole("button", { name: "Shrink preview" })).toHaveAttribute("aria-expanded", "true");
+    unmount();
+
+    mount({ filename: "deck.pptx", expanded: false, toolbarContainer: document.createElement("div") });
+    expect(
+      within(screen.getByTestId("pptx")).getByRole("button", { name: "Expand preview" }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 });
 
@@ -481,5 +508,67 @@ describe("OfficeAttachmentPreview workbooks", () => {
 
     expect(container.querySelector(".office-xlsx-column-headers")).toBeNull();
     expect(screen.queryByText("100%")).toBeNull();
+  });
+
+  it("follows the sheet when the viewer draws it again", async () => {
+    m.renderer.node = <FakeXlsx key="first" />;
+    const props = { contentUrl: "/w.xlsx", filename: "book.xlsx", contentType: "application/xlsx" };
+    const { container, rerender } = xlsx();
+    await waitFor(() => expect(container.querySelector(".office-xlsx-column-headers")).not.toBeNull());
+    const headers = () => container.querySelector<HTMLElement>(".office-xlsx-column-headers")!;
+    const first = container.querySelector<HTMLElement>(".fv-xlsx__content")!;
+    const scrollTo = (content: HTMLElement, left: number) => {
+      Object.defineProperty(content, "scrollLeft", { configurable: true, value: left });
+      fireEvent.scroll(content);
+    };
+
+    // The viewer shows its loading state again: the old sheet has nothing to say any more.
+    const before = headers().style.transform;
+    m.renderer.node = <div>loading</div>;
+    rerender(<OfficeAttachmentPreview {...props} />);
+    await frame();
+    scrollTo(first, 30);
+    expect(headers().style.transform).toBe(before);
+
+    m.renderer.node = <FakeXlsx key="second" />;
+    rerender(<OfficeAttachmentPreview {...props} />);
+    await frame();
+    scrollTo(container.querySelector<HTMLElement>(".fv-xlsx__content")!, 45);
+    expect(headers().style.transform).toContain("translate3d(-45px");
+    scrollTo(first, 10);
+    expect(headers().style.transform).toContain("translate3d(-45px");
+  });
+
+  it("waits for a hidden card to be shown before it lays the sheet out", async () => {
+    layout.cardWidth = 0;
+    layout.tableWidth = 0;
+    m.renderer.node = <FakeXlsx />;
+    const { container } = xlsx();
+    await waitFor(() => expect(container.querySelector(".fv-xlsx")).not.toBeNull());
+    await frame();
+    expect(container.querySelector(".office-xlsx-column-headers")).toBeNull();
+    expect(container.querySelector(".fv-xlsx__zoom-label")).toHaveTextContent("100%");
+
+    layout.cardWidth = 600;
+    layout.tableWidth = 300;
+    fireEvent(window, new Event("resize"));
+    await waitFor(() => expect(container.querySelector(".office-xlsx-column-headers")).not.toBeNull());
+  });
+
+  it("zooms a sheet that starts small up to the width of the preview", async () => {
+    m.renderer.node = <FakeXlsx initialZoom={60} />;
+    const { container } = xlsx();
+
+    await waitFor(() => expect(container.querySelector(".fv-xlsx__zoom-label")).toHaveTextContent("100%"));
+  });
+
+  it("leaves any other kind of file to the viewer, without zoom controls", () => {
+    m.theme = "dark";
+    m.renderer.node = <p>Plain preview</p>;
+    const { container } = mount({ filename: "notes.odt", contentType: "application/odt" });
+
+    expect(screen.getByText("Plain preview")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
+    expect(container.querySelector('[data-fv-theme="dark"]')).not.toBeNull();
   });
 });

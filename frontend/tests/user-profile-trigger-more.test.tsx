@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getUserAvatarColor } from "@/components/ui/avatar";
 import { UserProfileTrigger } from "@/components/users/user-profile-trigger";
 import { api } from "@/lib/api-client";
 
@@ -163,5 +164,28 @@ describe("UserProfileTrigger details", () => {
     });
     expect(await screen.findByRole("link", { name: "View profile" })).toBeInTheDocument();
     expect(mocked.get).toHaveBeenCalledWith("/api/v1/users/alice/profile");
+  });
+
+  it("closes the card of an inline mention after the pointer leaves it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<UserProfileTrigger username="alice" variant="mention" asSpan />);
+    const mention = screen.getByRole("button", { name: "@alice" });
+    expect(mention.tagName).toBe("SPAN");
+
+    fireEvent.mouseEnter(mention);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(await screen.findByRole("link", { name: "View profile" })).toBeInTheDocument();
+    fireEvent.mouseLeave(mention);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(screen.queryByRole("link", { name: "View profile" })).toBeNull();
+  });
+
+  it("colours an avatar by name when there is no username", () => {
+    render(<UserProfileTrigger username="" fullName="Alice Nguyen" variant="avatar" />);
+    expect(screen.getByRole("button")).toHaveClass(...getUserAvatarColor("Alice Nguyen").split(" "));
   });
 });

@@ -104,6 +104,18 @@ describe("StatusBadgeNode complete coverage", () => {
       expect(screen.getByRole("button", { name: "STATUS" })).toBeInTheDocument(),
     );
 
+    // A blank label is saved as "STATUS" from a colour swatch and from Apply too
+    fireEvent.click(screen.getByRole("button", { name: "STATUS" }));
+    const blank = await screen.findByPlaceholderText("IN PROGRESS");
+    expect(blank).toHaveFocus();
+    fireEvent.change(blank, { target: { value: "" } });
+    fireEvent.click(screen.getByTitle("Red"));
+    await waitFor(() => expect(editor.getHTML()).toContain('data-color="red"'));
+    expect(editor.getHTML()).toContain('data-label="STATUS"');
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(screen.queryByPlaceholderText("IN PROGRESS")).toBeNull());
+    expect(editor.getHTML()).toContain('data-label="STATUS"');
+
     // Reopen -> change label -> click Apply
     fireEvent.click(screen.getByRole("button", { name: "STATUS" }));
     const input2 = await screen.findByPlaceholderText("IN PROGRESS");
@@ -270,12 +282,12 @@ describe("InlineMathNode & BlockMathNode complete coverage", () => {
       /\\int_/,
     )) as HTMLTextAreaElement;
     fireEvent.click(screen.getByText("√x").closest("button")!);
-    fireEvent.change(textarea, { target: { value: "\\sqrt{x}" } });
+    fireEvent.change(textarea, { target: { value: "\\sqrt{y}" } });
     fireEvent.click(screen.getByText("Done").closest("button")!);
     await waitFor(() =>
       expect(screen.queryByPlaceholderText(/\\int_/)).toBeNull(),
     );
-    expect(editor.getHTML()).toContain("\\sqrt{x}");
+    expect(editor.getHTML()).toContain("\\sqrt{y}");
 
     // Select node and click rendered math to re-enter edit mode
     const blockPos = findNodePos(editor, "blockMath");

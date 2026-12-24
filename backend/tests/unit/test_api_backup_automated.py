@@ -430,3 +430,24 @@ class TestBulkDeleteAutomatedBackups:
 
         assert outside.exists()
         session.delete.assert_awaited_once_with(job)
+
+
+    async def test_rows_go_even_when_the_folder_they_were_in_is_no_longer_configured(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # Nothing says where the file is any more, so only the history row is removed.
+        stored = tmp_path / "a.zip"
+        stored.write_bytes(b"a")
+        job = _job(local_filename="a.zip")
+        session = AsyncMock(delete=AsyncMock())
+        session.execute = AsyncMock(return_value=Mock(scalars=Mock(return_value=[job])))
+        monkeypatch.setattr(
+            "app.api.v1.backup.configured_directory", AsyncMock(return_value=None)
+        )
+
+        await bulk_delete_automated_backups(
+            AutomatedBackupBulkDelete(job_ids=[job.id]), Mock(), session
+        )
+
+        session.delete.assert_awaited_once_with(job)
+        assert stored.exists()

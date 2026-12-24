@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +8,6 @@ import {
 } from "@/components/layout/system-announcement-banner";
 import { SystemAnnouncementProvider } from "@/components/layout/system-announcement-provider";
 import { LocaleProvider } from "@/lib/i18n/context";
-import { api } from "@/lib/api-client";
 import type { SystemAnnouncement } from "@/types/api";
 
 const { refresh, toastSuccess, toastError } = vi.hoisted(() => ({
@@ -30,8 +29,6 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
-
-const mockedApi = vi.mocked(api);
 
 function makeAnnouncement(
   overrides: Partial<SystemAnnouncement> = {},
@@ -392,5 +389,29 @@ describe("SystemAnnouncementBanner", () => {
     unmount();
     expect(clearIntervalSpy).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+describe("SystemAnnouncementBanner for other readers", () => {
+  it("shows a level it does not know as information", () => {
+    const { container, rerender } = render(
+      <SystemAnnouncementBanner announcement={makeAnnouncement({ level: "info" })} />,
+    );
+    const plain = (container.firstElementChild as HTMLElement).className;
+    rerender(
+      <SystemAnnouncementBanner announcement={makeAnnouncement({ level: "celebration" as never })} />,
+    );
+    expect((container.firstElementChild as HTMLElement).className).toBe(plain);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("offers a Vietnamese administrator to edit it, in Vietnamese", () => {
+    render(
+      <LocaleProvider initialLocale="vi">
+        <SystemAnnouncementBanner announcement={makeAnnouncement()} isAdmin />
+      </LocaleProvider>,
+    );
+    const edit = screen.getByRole("link", { name: "Sửa" });
+    expect(edit).toHaveAttribute("title", "Chỉnh sửa thông báo");
   });
 });

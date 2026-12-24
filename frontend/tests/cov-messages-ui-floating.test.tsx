@@ -568,6 +568,24 @@ describe("FloatingChatWindow", () => {
     fireEvent.pointerDown(section);
     expect(m.markConversationRead).toHaveBeenCalledWith("c-dm", "m2");
   });
+
+  it("has nothing to mark when a read chat is clicked", async () => {
+    render(
+      <LocaleProvider initialLocale="en">
+        <FloatingChatWindow
+          conversation={{ ...DIRECT_CONV, unread_count: 0 }}
+          currentUserId="u-me"
+          onMinimize={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </LocaleProvider>,
+    );
+    expect(await screen.findByText("Hello Alice")).toBeInTheDocument();
+    m.markConversationRead.mockClear();
+
+    fireEvent.pointerDown(screen.getByLabelText("Bob Tran"));
+    expect(m.markConversationRead).not.toHaveBeenCalled();
+  });
 });
 
 describe("FloatingChatDock (unmocked FloatingChatWindow)", () => {

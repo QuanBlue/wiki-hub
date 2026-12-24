@@ -68,3 +68,13 @@ describe("session middleware", () => {
     expect(second).not.toBe(first);
   });
 });
+
+describe("a signed-in reader", () => {
+  it("reaches the page they asked for", () => {
+    const response = middleware(
+      new NextRequest("http://localhost/spaces", { headers: { cookie: "wikihub_access=token" } }),
+    );
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("content-security-policy")).toContain("script-src");
+  });
+});

@@ -306,5 +306,40 @@ describe("PublicShareDialog", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Cancel" }).at(-1)!);
     expect(screen.queryByRole("button", { name: "Revoke link" })).not.toBeInTheDocument();
   });
+
+  it("offers each expiry in the create form, and leaves it from either Cancel", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      enabled: true,
+      shares: [
+        {
+          id: "first",
+          token: "tok-first",
+          page_id: "p1",
+          created_at: "2026-11-01T10:00:00Z",
+          expires_at: null,
+          has_password: false,
+          view_count: 0,
+          is_active: true,
+          is_expired: false,
+          share_url: "/share/tok-first",
+        },
+      ],
+    });
+    renderPublicDialog();
+    for (const which of [0, 1]) {
+      await userEvent.click(await screen.findByRole("button", { name: "New link" }));
+      const expires = () => screen.getByLabelText("Link expires in");
+      for (const label of ["1 day", "30 days", "90 days"]) {
+        await userEvent.click(expires());
+        await userEvent.click(screen.getByRole("menuitemradio", { name: label }));
+        expect(expires()).toHaveTextContent(label);
+      }
+      const cancels = screen.getAllByRole("button", { name: "Cancel" });
+      expect(cancels).toHaveLength(2);
+      await userEvent.click(cancels[which]);
+      expect(screen.queryByRole("button", { name: "Create link" })).not.toBeInTheDocument();
+    }
+    expect(api.post).not.toHaveBeenCalled();
+  });
 });
 

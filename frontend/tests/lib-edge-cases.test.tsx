@@ -11,13 +11,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { ApiError, apiFetch, describeApiError } from "@/lib/api-client";
 import { detectArchiveFormat } from "@/lib/archive-format";
-import { apiBaseUrl } from "@/lib/env";
+import { apiBaseUrl, PUBLIC_API_BASE_URL } from "@/lib/env";
 import { getGroupUsage, listGroupMembers } from "@/lib/group-members";
+import { useTranslation } from "@/lib/i18n/context";
 import { isLocalFindActive, markLocalFindActive } from "@/lib/local-find-registry";
+import { describeNotification } from "@/lib/notification-meta";
 import { groupPermissionAssignments } from "@/lib/permissions";
 import { createFaviconDataUrl, renderFaviconPngDataUrl } from "@/lib/theme-presets";
 import { middleware } from "@/middleware";
-import type { SpacePermissionAssignment } from "@/types/api";
+import type { AppNotification, SpacePermissionAssignment } from "@/types/api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -250,5 +252,30 @@ describe("favicons", () => {
     stubImage("error");
     expect(await renderFaviconPngDataUrl("book", "#216fc0", "custom.png")).toBe("custom.png");
     expect(await renderFaviconPngDataUrl("book", "#216fc0")).toMatch(/^data:image\/svg\+xml/);
+  });
+});
+
+describe("apiBaseUrl without an internal address", () => {
+  it("falls back to the public one on the server", () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubEnv("API_INTERNAL_BASE_URL", undefined);
+    try {
+      expect(apiBaseUrl()).toBe(PUBLIC_API_BASE_URL);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("describeNotification", () => {
+  it("shows a role this build has no word for as it came", () => {
+    const { t } = renderHook(() => useTranslation()).result.current;
+    const sentence = describeNotification(t, {
+      kind: "space_member_added",
+      params: { space: "Docs", role: "auditor" },
+      actor_name: "Ada",
+    } as unknown as AppNotification);
+    expect(sentence).toContain("auditor");
+    expect(sentence).not.toContain("notifications.");
   });
 });

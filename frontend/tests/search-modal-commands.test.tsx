@@ -1,11 +1,13 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SearchModal } from "@/components/layout/search-modal";
+import { CHAT_OPEN_EVENT } from "@/lib/ai-chat";
 import { resetAiStatus } from "@/lib/ai-summary";
 import { api } from "@/lib/api-client";
+import { PRESENT_OPEN_EVENT } from "@/lib/page-presentation";
 import { TRASH_OPEN_EVENT } from "@/lib/space-trash";
 import type { Me } from "@/types/api";
 
@@ -41,6 +43,15 @@ function Harness() {
     </>
   );
 }
+
+// The box loads the Help guides on first use. They are large: compiling them can outlast a
+// `findBy` on a busy machine, so have them ready before any test asks for one.
+beforeAll(async () => {
+  await Promise.all([
+    import("@/components/help/help-content.en"),
+    import("@/components/help/help-content.vi"),
+  ]);
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -113,5 +124,49 @@ describe("SearchModal commands and app pages", () => {
       spaceKey: "OPS",
     });
     window.removeEventListener(TRASH_OPEN_EVENT, opened);
+  });
+
+  it("does nothing on Enter for a command that is switched off", async () => {
+    mocked.get.mockImplementation(async (url: string) =>
+      url.includes("/ai/status")
+        ? { enabled: false, can_configure: false }
+        : { query: "", spaces: [], pages: [] },
+    );
+    const opened = vi.fn();
+    window.addEventListener(CHAT_OPEN_EVENT, opened);
+    const actor = userEvent.setup();
+    render(<Harness />);
+
+    await actor.type(box(), ":chat");
+    await screen.findByRole("button", { name: /chat/i });
+    await actor.keyboard("{Enter}");
+
+    expect(opened).not.toHaveBeenCalled();
+    expect(screen.getByTestId("state")).toHaveTextContent("open");
+    window.removeEventListener(CHAT_OPEN_EVENT, opened);
+  });
+
+  it.each([
+    [":chat", CHAT_OPEN_EVENT],
+    [":present", PRESENT_OPEN_EVENT],
+  ])("closes the box and opens what %s names", async (command, event) => {
+    pathname.current = "/spaces/OPS/pages/runbook";
+    const opened = vi.fn();
+    window.addEventListener(event, opened);
+    const actor = userEvent.setup();
+    render(<Harness />);
+
+    await actor.type(box(), command);
+    await waitFor(() => expect(mocked.get).toHaveBeenCalledWith("/api/v1/ai/status"));
+    const row = await screen.findByRole("button", {
+      name: command === ":chat" ? /chat/i : /present/i,
+    });
+    await waitFor(() => expect(row).not.toHaveAttribute("aria-disabled", "true"));
+    await actor.click(row);
+
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("state")).toHaveTextContent("closed");
+    expect(navigate).not.toHaveBeenCalled();
+    window.removeEventListener(event, opened);
   });
 });

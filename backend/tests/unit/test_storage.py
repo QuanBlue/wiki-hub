@@ -510,3 +510,16 @@ async def test_storage_checksum_config_error_messages_and_bucket_retry(
         {"UploadId": "up-1"},
     ]
     assert await storage.start_multipart_upload("m.bin", content_type="application/octet-stream") == "up-1"
+
+
+@pytest.mark.asyncio
+async def test_a_link_to_view_a_file_does_not_force_a_download(storage: S3ObjectStorage) -> None:
+    signing = Mock()
+    signing.generate_presigned_url.return_value = "view-url"
+    storage._signing_client = signing
+
+    assert await storage.presigned_url("a", expires_in=10) == "view-url"
+
+    signing.generate_presigned_url.assert_called_once_with(
+        "get_object", Params={"Bucket": "test-bucket", "Key": "a"}, ExpiresIn=10
+    )

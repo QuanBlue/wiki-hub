@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AddAdminDialog } from "@/components/admin/add-admin-dialog";
 import { api, ApiError } from "@/lib/api-client";
+import { toast } from "sonner";
 import type { Page, User } from "@/types/api";
 
 const emailMocks = vi.hoisted(() => ({
@@ -390,5 +391,132 @@ describe("AddAdminDialog", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /create administrator/i })).toBeDisabled();
     });
+  });
+});
+
+describe("AddAdminDialog, less common cases", () => {
+  const usersPage = (items: User[]) =>
+    ({ items, total: items.length, limit: 100, offset: 0 }) as Page<User>;
+
+  function later<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  async function openDialog() {
+    const user = userEvent.setup();
+    render(<AddAdminDialog viewerIsSystemAdmin />);
+    await user.click(screen.getByRole("button", { name: /add administrator/i }));
+    return user;
+  }
+
+  it("names people without a full name by their username", async () => {
+    vi.mocked(api.get).mockResolvedValue(usersPage([{ ...member("u-3", "ops"), full_name: "" }]));
+    vi.mocked(api.patch).mockResolvedValue({} as never);
+    const user = await openDialog();
+    await user.click(await screen.findByRole("button", { name: /workspace member/i }));
+    await user.click(screen.getByText("ops (@ops)"));
+    expect(screen.getByText("ops", { selector: "p" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /add as administrator/i }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/\bops\b/)),
+    );
+  });
+
+  it("promotes nobody when the form is sent without a choice", async () => {
+    await openDialog();
+    const submit = screen.getByRole("button", { name: /add as administrator/i });
+    fireEvent.submit(submit.closest("form")!);
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("explains a promotion that failed without a reason", async () => {
+    vi.mocked(api.patch).mockRejectedValue(new Error("offline"));
+    const user = await openDialog();
+    await user.click(await screen.findByRole("button", { name: /workspace member/i }));
+    await user.click(screen.getByText("User alice (@alice)"));
+    await user.click(screen.getByRole("button", { name: /add as administrator/i }));
+    expect(
+      await screen.findByText("Could not promote user to administrator."),
+    ).toBeInTheDocument();
+  });
+
+  it("ignores a member list that arrives after the dialog was closed", async () => {
+    const slow = later<Page<User>>();
+    vi.mocked(api.get)
+      .mockReturnValueOnce(slow.promise)
+      .mockRejectedValueOnce(new Error("offline"));
+    const user = await openDialog();
+    await user.keyboard("{Escape}");
+    slow.resolve(usersPage([member("u-1", "alice")]));
+    await user.click(screen.getByRole("button", { name: /add administrator/i }));
+    // The second load failed, so there is nobody to offer - not the first load's list.
+    expect(
+      await screen.findByText("All active workspace users are already system administrators."),
+    ).toBeInTheDocument();
+  });
+
+  it("checks the username typed last, and refuses one that is taken", async () => {
+    const slow = later<Page<User>>();
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url.includes("?q=dave2&")) return Promise.resolve(usersPage([]));
+      if (url.includes("?q=dave&")) return slow.promise;
+      if (url.includes("?q=")) return Promise.resolve(usersPage([member("u-4", "Dave23")]));
+      return Promise.resolve(usersPage([]));
+    });
+    const user = await openDialog();
+    await user.click(screen.getByRole("button", { name: /create new administrator/i }));
+    const username = screen.getByLabelText(/username/i);
+    await user.type(username, "dave");
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(expect.stringContaining("?q=dave&")),
+    );
+    await user.type(username, "2");
+    expect(await screen.findByText("Available")).toBeInTheDocument();
+    slow.resolve(usersPage([member("u-5", "dave")]));
+    await slow.promise;
+    expect(screen.getByText("Available")).toBeInTheDocument();
+
+    await user.type(username, "3");
+    expect(await screen.findByText("Username is already taken")).toBeInTheDocument();
+    fireEvent.submit(username.closest("form")!);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("creates an administrator who gets the notification emails", async () => {
+    vi.mocked(api.get).mockResolvedValue(usersPage([]));
+    vi.mocked(api.post).mockResolvedValue({ ...member("u-6", "erin"), full_name: "" });
+    const user = await openDialog();
+    await user.click(screen.getByRole("button", { name: /create new administrator/i }));
+    await user.type(screen.getByLabelText(/first name/i), "Erin");
+    await user.type(screen.getByLabelText(/username/i), "erin");
+    await user.type(screen.getByLabelText(/e-mail/i), "erin@corp.com");
+    await user.type(screen.getByLabelText(/temporary password/i), "Secret123!");
+    const emails = screen.getByRole("switch");
+    await user.click(emails);
+    expect(emails).toHaveAttribute("aria-checked", "true");
+    await screen.findByText("Available");
+    await user.click(screen.getByRole("button", { name: /create administrator/i }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        "/api/v1/users",
+        expect.objectContaining({ username: "erin", receive_admin_emails: true }),
+      ),
+    );
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/\berin\b/));
+  });
+
+  it("goes back to promoting, and closes from the create tab", async () => {
+    const user = await openDialog();
+    await user.click(screen.getByRole("button", { name: /create new administrator/i }));
+    await user.click(screen.getByRole("button", { name: "Promote member" }));
+    expect(await screen.findByRole("button", { name: /workspace member/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /create new administrator/i }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

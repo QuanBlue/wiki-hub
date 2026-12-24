@@ -196,3 +196,17 @@ async def test_buttons_are_offered_even_when_the_guides_do_not_answer(model: Rec
     result = await _service().answer(HelpAskRequest(question="change my password please"))
 
     assert result.found is False and "/account" in [a.href for a in result.actions]
+
+
+async def test_a_gateway_that_counts_no_tokens_still_answers_from_the_help_page(
+    model: Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def uncounted(config, messages, *, max_tokens=2000, temperature=0.2) -> ChatReply:
+        return ChatReply(model.reply, None)
+
+    monkeypatch.setattr(module, "chat_with_usage", uncounted)
+
+    result = await _service().answer(HelpAskRequest(question="how do automatic backups work"))
+
+    assert result.found is True and result.answer == model.reply
+    assert model.usage == []

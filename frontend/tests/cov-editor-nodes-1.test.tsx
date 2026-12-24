@@ -208,6 +208,18 @@ describe("ImageContextMenu complete coverage", () => {
     );
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy image" }));
     await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(2));
+
+    // Case 3: an image that does not know its own size still becomes a picture of one pixel
+    vi.stubGlobal(
+      "Image",
+      class extends MockImage {
+        width = 0;
+      },
+    );
+    drawImage.mockClear();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy image" }));
+    await waitFor(() => expect(drawImage).toHaveBeenCalled());
+    expect(drawImage.mock.calls[0].slice(1)).toEqual([0, 0, 1, 1]);
   });
 
   it("handles copy failures: HTTP error, image decode error, missing canvas context, and null toBlob", async () => {
@@ -418,6 +430,7 @@ describe("AttachmentNode complete coverage", () => {
     const a3 = document.createElement("a");
     a3.setAttribute("href", "https://example.com/plain");
     expect(attachmentIdFromLink(a3)).toBeNull();
+    expect(attachmentIdFromLink(document.createElement("a"))).toBeNull();
   });
 
   it("supports editing captions in card and link modes, cancel, Enter key, and read-only captions", async () => {
@@ -566,8 +579,13 @@ describe("AttachmentNode complete coverage", () => {
       fireEvent.keyDown(cardEl, { key: "Enter" });
       expect(editor.getHTML()).toContain('data-uploading="true"');
 
-      // Exercise renderHTML & parseHTML edge cases on AttachmentNode
+      // A file that was inserted without a name is still shown and saved as one
       expect(AttachmentNode.name).toBe("attachment");
+      act(() => {
+        editor.commands.insertContent({ type: "attachment", attrs: { href: "/x" } });
+      });
+      expect(await screen.findByRole("button", { name: "attachment" })).toBeInTheDocument();
+      expect(editor.getHTML()).toContain('data-attachment="attachment"');
     } finally {
       window.removeEventListener("wikihub:open-attachment-modal", opened);
     }

@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { PageComments } from "@/components/comments/page-comments";
 import { api } from "@/lib/api-client";
+import { MAX_INDENT_DEPTH } from "@/lib/comments";
 import type { CommentLikeStatus, Page, PageComment } from "@/types/api";
 
 vi.mock("sonner", () => ({
@@ -397,5 +398,137 @@ describe("PageComments - liking among several", () => {
     await waitFor(() => expect(within(first).getByRole("button", { name: "Unlike" })).toBeInTheDocument());
     const second = screen.getByText("Two").closest("li")!;
     expect(within(second).getByRole("button", { name: "Like" })).toBeInTheDocument();
+  });
+});
+
+describe("PageComments - deleted authors, short names and deep threads", () => {
+  it("replies to a comment whose author is gone without naming anyone, and can back out", async () => {
+    load([comment({ id: "c1", body: "Orphan", author: null })]);
+    renderComments();
+    await screen.findByText("Orphan");
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(screen.getByPlaceholderText("Write a reply…")).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByPlaceholderText("Write a reply…")).not.toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("shows the username of an author without a full name", async () => {
+    load([
+      comment({ author: { id: "u2", username: "bob", full_name: "", avatar_url: null } }),
+    ]);
+    renderComments();
+    const item = (await screen.findByText("First comment")).closest("li")!;
+    expect(within(item).getByText("bob")).toBeInTheDocument();
+  });
+
+  it("stops indenting replies past the deepest rail", async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
+    const depth = MAX_INDENT_DEPTH + 2;
+    load(
+      Array.from({ length: depth }, (_, n) =>
+        comment({ id: id(n), parent_id: n ? id(n - 1) : null, body: `Level ${n}` }),
+      ),
+    );
+    window.history.pushState(null, "", `#comment-${id(depth - 1)}`);
+    try {
+      renderComments();
+      const last = (await screen.findByText(`Level ${depth - 1}`)).closest("ul")!;
+      expect(last).toHaveClass("-ml-8");
+      expect(screen.getByText("Level 1").closest("ul")).not.toHaveClass("-ml-8");
+    } finally {
+      window.history.pushState(null, "", window.location.pathname);
+    }
+  });
+});
+
+describe("PageComments - following a link to a comment", () => {
+  const root = "00000000-0000-4000-8000-000000000001";
+  const reply = "00000000-0000-4000-8000-000000000002";
+  const scroll = () => vi.mocked(window.Element.prototype.scrollIntoView);
+
+  async function openThread() {
+    load([
+      comment({ id: root, body: "Root" }),
+      comment({ id: reply, parent_id: root, body: "Linked reply" }),
+    ]);
+    renderComments();
+    await screen.findByText("Root");
+    scroll().mockClear();
+  }
+
+  function follow(id: string) {
+    window.history.pushState(null, "", `#comment-${id}`);
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.history.pushState(null, "", window.location.pathname);
+  });
+
+  it("scrolls again when the same link is followed twice", async () => {
+    await openThread();
+    follow(reply);
+    act(() => void vi.advanceTimersByTime(60));
+    expect(scroll()).toHaveBeenCalledTimes(1);
+    follow(reply);
+    act(() => void vi.advanceTimersByTime(60));
+    expect(scroll()).toHaveBeenCalledTimes(2);
+  });
+
+  it("jumps instead of gliding while the tab is in the background", async () => {
+    await openThread();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    follow(reply);
+    act(() => void vi.advanceTimersByTime(60));
+    expect(scroll()).toHaveBeenCalledWith({ block: "center", behavior: "instant" });
+  });
+
+  it("stays put when the linked comment is no longer there", async () => {
+    await openThread();
+    follow("00000000-0000-4000-8000-0000000000ff");
+    act(() => void vi.advanceTimersByTime(60));
+    expect(scroll()).not.toHaveBeenCalled();
+    expect(screen.queryByText("Linked reply")).not.toBeInTheDocument();
+  });
+
+  it("does not scroll when the thread is folded again right away", async () => {
+    await openThread();
+    follow(reply);
+    fireEvent.click(screen.getByRole("button", { name: "Hide replies" }));
+    act(() => void vi.advanceTimersByTime(60));
+    expect(scroll()).not.toHaveBeenCalled();
+  });
+
+  it("leaves the reader alone once they scroll, however the page still grows", async () => {
+    const observers: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      await openThread();
+      follow(reply);
+      const realign = () => act(() => observers.forEach((callback) => callback()));
+      act(() => void vi.advanceTimersByTime(60));
+      realign();
+      expect(scroll()).toHaveBeenCalledTimes(2);
+      fireEvent.wheel(window);
+      realign();
+      expect(scroll()).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

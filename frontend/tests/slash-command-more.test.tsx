@@ -328,6 +328,13 @@ describe("toggleToggleBlock", () => {
     expect(first.firstChild!.textContent).toBe("Plain text");
   });
 
+  it("is what the Toggle list item of the menu does", () => {
+    const h = harness(schema.node("doc", null, [p("From the menu")]), 6);
+    SLASH_COMMAND_ITEMS.find((item) => item.id === "toggle-list")!.run(h.editor);
+    expect(h.state.doc.firstChild!.type.name).toBe("toggle");
+    expect(h.state.doc.firstChild!.firstChild!.textContent).toBe("From the menu");
+  });
+
   it("inserts a toggle instead when the cursor is not in a paragraph", () => {
     const doc = schema.node("doc", null, [
       schema.node("heading", null, [schema.text("Title")]),

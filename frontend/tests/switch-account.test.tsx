@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SwitchAccountMenu } from "@/components/layout/switch-account-dialog";
 import { api } from "@/lib/api-client";
+import { translate } from "@/lib/i18n/core";
 import type { Me, Page, User } from "@/types/api";
 
 vi.mock("next/navigation", () => ({
@@ -204,5 +205,78 @@ describe("SwitchAccountMenu - edge cases", () => {
     await user.click(await screen.findByText("Bang Hoang"));
     await waitFor(() => expect(api.post).toHaveBeenCalled());
     expect(await screen.findByText("Bang Hoang")).toBeEnabled?.();
+  });
+});
+
+describe("SwitchAccountMenu with little to show", () => {
+  const nameless = (user: object) => ({ ...user, full_name: "" });
+  const page = (items: User[]) => ({ items, total: items.length, limit: 100, offset: 0 });
+
+  it("names people without a full name by their username, and closes with its button", async () => {
+    vi.spyOn(api, "get").mockResolvedValue(page([nameless(mockUsers[1]) as User]));
+    const user = userEvent.setup();
+    render(
+      <SwitchAccountMenu currentUser={nameless(mockCurrentUser) as Me} canSwitch onSwitched={vi.fn()} />,
+    );
+    expect(screen.getByTitle("admin")).toHaveTextContent("admin");
+
+    await user.click(screen.getByRole("button", { name: /switch account/i }));
+    const row = (await screen.findByText("@banghn")).closest("button")!;
+    expect(row).toHaveTextContent("banghn@banghn");
+
+    await user.click(screen.getByRole("button", { name: translate("en", "switchAccount.close") }));
+    await waitFor(() => expect(screen.queryByPlaceholderText(/filter by name/i)).toBeNull());
+  });
+
+  it("clears a search that found nobody from the box itself", async () => {
+    vi.spyOn(api, "get").mockImplementation(async (url) =>
+      page(String(url).includes("&q=") ? [] : mockUsers),
+    );
+    const user = userEvent.setup();
+    render(<SwitchAccountMenu currentUser={mockCurrentUser} canSwitch onSwitched={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /switch account/i }));
+    const box = await screen.findByPlaceholderText(/filter by name/i);
+    await user.type(box, "zzz");
+    await screen.findByText(translate("en", "switchAccount.noMatches"));
+
+    await user.click(within(box.parentElement!).getByRole("button", { name: "Clear search" }));
+
+    expect(box).toHaveValue("");
+    expect(await screen.findByText("Quan Nguyen")).toBeInTheDocument();
+  });
+
+  it("clears a search that found nobody from the message that says so", async () => {
+    vi.spyOn(api, "get").mockImplementation(async (url) =>
+      page(String(url).includes("q=") ? [] : mockUsers),
+    );
+    const user = userEvent.setup();
+    render(<SwitchAccountMenu currentUser={mockCurrentUser} canSwitch onSwitched={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /switch account/i }));
+    const box = await screen.findByPlaceholderText(/filter by name/i);
+    await user.type(box, "zzz");
+    const message = await screen.findByText(translate("en", "switchAccount.noMatches"));
+
+    await user.click(within(message.parentElement!).getByRole("button"));
+
+    expect(box).toHaveValue("");
+    expect(await screen.findByText("Quan Nguyen")).toBeInTheDocument();
+  });
+
+  it("does not report the failure of a search that was typed past", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    vi.spyOn(api, "get")
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)))
+      .mockResolvedValue(page(mockUsers));
+    const user = userEvent.setup();
+    render(<SwitchAccountMenu currentUser={mockCurrentUser} canSwitch onSwitched={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /switch account/i }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+    await user.type(await screen.findByPlaceholderText(/filter by name/i), "q");
+    expect(await screen.findByText("Quan Nguyen")).toBeInTheDocument();
+
+    await act(async () => fail(new Error("offline")));
+
+    expect(screen.getByText("Quan Nguyen")).toBeInTheDocument();
+    expect(screen.queryByText(translate("en", "switchAccount.loadError"))).toBeNull();
   });
 });

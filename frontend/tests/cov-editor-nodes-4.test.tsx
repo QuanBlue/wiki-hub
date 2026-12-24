@@ -270,6 +270,27 @@ describe("ChildPagesNode complete coverage", () => {
     viView.unmount();
   });
 
+  it("sorts pages without a status before the others", async () => {
+    const pages = [SAMPLE_PAGES[0], SAMPLE_PAGES[3], SAMPLE_PAGES[1], SAMPLE_PAGES[2]];
+    render(
+      <LocaleProvider initialLocale="en">
+        <EditorSpacePageProvider
+          value={{ spaceKey: "ENG", currentPageId: "root", currentPageSlug: "eng-hub", pages }}
+        >
+          <RichTextContent content='<div data-type="childPages"></div>' />
+        </EditorSpacePageProvider>
+      </LocaleProvider>,
+    );
+    const titles = () =>
+      screen.getAllByRole("link").map((link) => link.textContent);
+    await screen.findByText("Alpha Spec");
+
+    fireEvent.click(screen.getByRole("button", { name: "Status" }));
+    expect(titles()).toEqual(["Gamma Unassigned", "Beta Notes", "Alpha Spec"]);
+    fireEvent.click(screen.getByRole("button", { name: "Status" }));
+    expect(titles()).toEqual(["Alpha Spec", "Beta Notes", "Gamma Unassigned"]);
+  });
+
   it("supports read-only search input and local status filter in en and vi", async () => {
     render(
       <LocaleProvider initialLocale="en">

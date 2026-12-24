@@ -64,6 +64,8 @@ const ASSIGNMENTS = [
   grant("user", "u1", "view"),
 ];
 
+let refreshLists: (next: { users?: User[]; groups?: Group[] }) => void;
+
 function renderPanel({
   users = USERS,
   groups = GROUPS,
@@ -76,18 +78,21 @@ function renderPanel({
   assignments?: SpacePermissionAssignment[];
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = (shownUsers: User[], shownGroups: Group[]) => (
     <QueryClientProvider client={client}>
       <MailSummaryProvider initial={summary} poll={false}>
         <SpaceAccessPanel
           space={SPACE}
-          groups={groups}
-          users={users}
+          groups={shownGroups}
+          users={shownUsers}
           initialAssignments={assignments}
         />
       </MailSummaryProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(tree(users, groups));
+  // The page sending a newer list while the panel is open.
+  refreshLists = (next) => rerender(tree(next.users ?? users, next.groups ?? groups));
   return userEvent.setup();
 }
 
@@ -457,6 +462,7 @@ describe("SpaceAccessPanel leaving with unsaved changes", () => {
   it("lets ordinary clicks and links it should not catch through", async () => {
     await dirty();
 
+    fireEvent.click(document);
     fireEvent.click(document.body);
     fireEvent.click(link("/other"), { ctrlKey: true });
     fireEvent.click(link("/other"), { button: 1 });
@@ -521,5 +527,66 @@ describe("SpaceAccessPanel leaving with unsaved changes", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("SpaceAccessPanel while the lists change", () => {
+  it("can save one permission swapped for another", async () => {
+    const actor = renderPanel();
+    await actor.click(within(section("Groups")).getByRole("button", { name: "Edit" }));
+    const save = screen.getByRole("button", { name: "Save" });
+
+    await actor.click(screen.getByLabelText("Docs: Add/Edit"));
+    await actor.click(screen.getByLabelText("Docs: Delete"));
+    expect(save).toBeEnabled();
+    await actor.click(save);
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Group permissions updated."));
+    expect(mocked.put.mock.calls).toEqual([["/api/v1/spaces/ENG/permissions/groups/g1/delete"]]);
+    expect(mocked.delete.mock.calls).toEqual([["/api/v1/spaces/ENG/permissions/groups/g1/add"]]);
+  });
+
+  it("starts groups that appear during an edit with nothing, and saves only what was given", async () => {
+    const actor = renderPanel();
+    await actor.click(within(section("Groups")).getByRole("button", { name: "Edit" }));
+    refreshLists({
+      groups: [...GROUPS, { id: "g3", name: "New" }, { id: "g4", name: "Newer" }] as Group[],
+    });
+    expect(screen.getByLabelText("New: Delete")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await actor.click(screen.getByLabelText("New: Delete"));
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Group permissions updated."));
+    expect(mocked.put.mock.calls).toEqual([
+      ["/api/v1/spaces/ENG/permissions/groups/g3/view"],
+      ["/api/v1/spaces/ENG/permissions/groups/g3/delete"],
+    ]);
+    expect(mocked.delete).not.toHaveBeenCalled();
+  });
+
+  it("starts users that appear during an edit with nothing, and saves only what was given", async () => {
+    const actor = renderPanel();
+    await actor.click(within(section("Individual users")).getByRole("button", { name: "Edit" }));
+    refreshLists({
+      users: [
+        ...USERS,
+        { id: "u3", username: "cat", full_name: "Cat", email: "cat@example.test" },
+        { id: "u4", username: "dan", full_name: "Dan", email: "dan@example.test" },
+      ] as User[],
+    });
+    expect(screen.getByLabelText("cat: Delete")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await actor.click(screen.getByLabelText("cat: Delete"));
+    await actor.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("User permissions updated."));
+    expect(mocked.put.mock.calls).toEqual([
+      ["/api/v1/spaces/ENG/permissions/users/u3/view"],
+      ["/api/v1/spaces/ENG/permissions/users/u3/delete"],
+    ]);
+    expect(mocked.delete).not.toHaveBeenCalled();
   });
 });

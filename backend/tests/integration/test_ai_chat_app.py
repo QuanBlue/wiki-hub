@@ -415,3 +415,19 @@ async def test_the_level_of_detail_is_said_again_as_the_last_line_of_the_questio
     # guide stays the last line.
     assert "Length:" not in last[1] and last[1].endswith("or reply NOT_FOUND.)")
     assert "DETAILED" in last[2] and last[2].endswith("cite every fact.)")
+
+
+async def test_a_topic_the_help_page_says_nothing_about_is_still_answered_from_the_guide(
+    installed: AsyncSession, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, _, _ = await _wiki(installed)
+    await _connect(installed, "")
+    monkeypatch.setattr(chat_module, "search_help", lambda *args, **kwargs: [])
+    model.pieces = ["APP: Open Account and choose Password."]
+
+    events = await run(installed, owner, conversation("how do I change my password"))
+
+    asked = model.streams[0][-1]["content"]
+    # The closing reminder names <help> whatever is offered: it is the block that is left out.
+    assert "</help>" not in asked and "</app_guide>" in asked
+    assert events[-1]["result"]["answer"] == "Open Account and choose Password."

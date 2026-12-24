@@ -338,7 +338,9 @@ async def test_set_user_permission_overrides_tracks_changes_and_clears_cache() -
 async def test_space_and_page_permission_assignments() -> None:
     service = svc()
     actor = user(is_superuser=True)
-    space = SimpleNamespace(id=uuid.uuid4(), visibility=SpaceVisibility.open, name="Docs", key="docs")
+    space = SimpleNamespace(
+        id=uuid.uuid4(), visibility=SpaceVisibility.open, name="Docs", key="docs"
+    )
     page = SimpleNamespace(id=uuid.uuid4(), space_id=space.id, view_restricted=False)
     principal = SimpleNamespace(id=uuid.uuid4(), is_active=True)
     service.require = AsyncMock()
@@ -492,7 +494,8 @@ async def test_group_lifecycle_and_space_admin_removal_checks() -> None:
 
     service.can_manage_group = AsyncMock(return_value=True)
     service.session.get = AsyncMock(return_value=owner)
-    service.session.scalar = AsyncMock(side_effect=[None, None])
+    # Not a member yet, not an owner yet, and nobody else has the new name.
+    service.session.scalar = AsyncMock(side_effect=[None, None, None])
     await service.update_group(
         group, GroupUpdate(owner_id=owner.id, name="Renamed", is_active=False), actor
     )

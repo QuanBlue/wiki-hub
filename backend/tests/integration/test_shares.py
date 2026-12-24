@@ -12,10 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import PermissionDeniedError
 from app.models.message import ChatConversation, ChatMessage
 from app.models.notification import Notification
+from app.models.page import WikiPage
 from app.models.share import PageShare
 from app.models.space import Space, SpaceVisibility
 from app.models.user import User
 from app.modules.auth.service import AuthService
+from app.modules.messages.service import MessageService
 from app.modules.pages.service import PageService
 from app.modules.shares.service import ShareService
 from app.modules.spaces.service import SpaceService
@@ -223,3 +225,33 @@ class TestCandidates:
 
         assert [person.username for person in found] == [target.username]
         assert none == []
+
+    async def test_offers_people_before_anything_is_typed(self, session: AsyncSession) -> None:
+        owner, _, slug = await _setup(session)
+        first, second = await _user(session), await _user(session)
+
+        found = await ShareService(session, owner).candidates("SHR", slug, "")
+
+        names = [person.username for person in found]
+        assert {first.username, second.username} <= set(names)
+        assert owner.username not in names and names == sorted(names)
+
+
+async def test_a_shared_page_that_went_to_the_trash_is_no_longer_open_in_the_chat(
+    session: AsyncSession,
+) -> None:
+    owner, space, slug = await _setup(session)
+    alice = await _user(session)
+    await ShareService(session, owner).share("SHR", slug, ShareCreate(recipients=[alice.username]))
+    chat = (await session.scalars(select(ChatConversation))).one()
+    page = (await session.scalars(select(WikiPage).where(WikiPage.slug == slug))).one()
+    messages = MessageService(session)
+
+    before = (await messages.list_messages(alice, chat.id)).items[-1]
+    await PageService(session).trash(space, page, owner)
+    after = (await messages.list_messages(alice, chat.id)).items[-1]
+
+    assert before.shared_page is not None and before.shared_page.accessible is True
+    assert after.shared_page is not None
+    assert (after.shared_page.id, after.shared_page.accessible) == (page.id, False)
+    assert after.shared_page.title != "Runbook"

@@ -4,6 +4,8 @@ Redis, a controller that cannot be reached."""
 from __future__ import annotations
 
 import time
+import uuid
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -32,6 +34,7 @@ from app.modules.ai.service import AIService
 from app.modules.search.query import IP_MARKER, best_snippet
 from app.schemas.ai import AnswerRequest, EmbeddingModelsRequest, ExplainRequest
 from app.schemas.pagination import Page
+from app.schemas.user import PublicUserRead
 from app.workers import tasks
 
 # ---------------------------------------------------------------- settings written as lists
@@ -300,3 +303,30 @@ async def test_the_daily_purge_forgets_old_unanswered_questions(
     await tasks.purge_unanswered_questions({})
 
     assert used == [session]
+
+
+@pytest.mark.parametrize("zone", [UTC, None])
+def test_a_status_is_shown_until_its_time_is_over(zone: object) -> None:
+    def read(ends: datetime) -> PublicUserRead:
+        return PublicUserRead(
+            id=uuid.uuid4(),
+            username="ann",
+            full_name="Ann",
+            avatar_url=None,
+            bio="",
+            pronouns="",
+            profile_url="",
+            company="",
+            email="ann@example.org",
+            created_at=ends,
+            status_emoji="🌴",
+            status_text="On leave",
+            status_expires_at=ends.replace(tzinfo=zone),
+        )
+
+    now = datetime.now(UTC)
+    later, over = read(now + timedelta(days=1)), read(now - timedelta(days=1))
+
+    assert (later.status_emoji, later.status_text) == ("🌴", "On leave")
+    assert later.status_expires_at is not None
+    assert (over.status_emoji, over.status_text, over.status_expires_at) == ("", "", None)

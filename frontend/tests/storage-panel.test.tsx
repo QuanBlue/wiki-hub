@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -382,5 +382,58 @@ describe("StoragePanel previews", () => {
     await actor.click(screen.getByRole("button", { name: "Preview top-level.txt" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("img")).toBeNull();
+  });
+});
+
+describe("StoragePanel with unusual contents", () => {
+  it("counts one object in the singular, and forgets a filter on a page that is gone", async () => {
+    const actor = await renderPanel();
+    await actor.click(screen.getByRole("button", { name: "Filter by page" }));
+    await actor.click(screen.getByRole("checkbox", { name: "Audio" }));
+    await actor.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Filter by page" })).toHaveTextContent("Audio");
+
+    serve([object("attachments/p1/notes.md")]);
+    await actor.click(screen.getByRole("button", { name: "Refresh storage list" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /Total/ })).toHaveTextContent(/1 object$/));
+    expect(screen.getByRole("button", { name: "Filter by page" })).toHaveTextContent("All pages");
+  });
+
+  it("puts folders above files whichever the bucket lists first", async () => {
+    serve([object("b.txt"), object("z/inner.txt"), object("a.txt"), object("y/inner.txt")]);
+    await renderPanel();
+
+    const rows = ["y", "z", "a.txt", "b.txt"].map((name) => screen.getByText(name));
+    for (let i = 1; i < rows.length; i += 1) {
+      expect(rows[i - 1]!.compareDocumentPosition(rows[i]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
+  it("keeps the object when the confirmation is dismissed, even if Delete is hit as it fades out", async () => {
+    const actor = await renderPanel();
+    await openFolder(actor, "avatars");
+    // Let the dialog have the closing animation it has in a browser.
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === "animationName")
+            return element.getAttribute("data-state") === "closed" ? "fade-out" : "none";
+          const value = Reflect.get(target, key, target) as unknown;
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+
+    await actor.click(screen.getByRole("button", { name: "Delete u1.jpg" }));
+    const confirm = await screen.findByRole("button", { name: "Delete permanently" });
+    await actor.keyboard("{Escape}");
+    expect(confirm).toBeInTheDocument();
+    fireEvent.click(confirm);
+
+    expect(mockedFetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
+    expect(screen.getByRole("button", { name: "Delete u1.jpg", hidden: true })).toBeInTheDocument();
   });
 });

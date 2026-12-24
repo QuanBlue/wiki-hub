@@ -318,4 +318,101 @@ describe("diagram block directly", () => {
     expect(log).toHaveBeenCalledTimes(2);
     expect(toasts.error).toHaveBeenCalledTimes(2);
   });
+
+  it("shows only the newest version of a diagram that changes while it is drawn", async () => {
+    const pending: { code: string; resolve: (value: { svg: string }) => void; reject: (reason: unknown) => void }[] = [];
+    mermaid.render.mockImplementation(
+      (_id: string, code: string) =>
+        new Promise((resolve, reject) => {
+          pending.push({ code, resolve, reject });
+        }),
+    );
+    vi.useFakeTimers();
+    try {
+      const props = (code: string) =>
+        ({
+          editor: { isEditable: false },
+          node: { attrs: { code } },
+          updateAttributes: vi.fn(),
+          deleteNode: vi.fn(),
+        }) as unknown as NodeViewProps;
+      const ui = (code: string) => (
+        <LocaleProvider initialLocale="en">
+          <DiagramBlockComponent {...props(code)} />
+        </LocaleProvider>
+      );
+      const { rerender, container } = render(ui("one"));
+      const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      const change = async (code: string) => {
+        rerender(ui(code));
+        await settle();
+      };
+      await settle();
+      await vi.dynamicImportSettled();
+      await settle();
+      expect(pending.map((item) => item.code)).toEqual(["one"]);
+
+      // "two" waits its turn and is out of date before it comes: it is never drawn.
+      await change("two");
+      await change("three");
+      await act(async () => pending[0].resolve({ svg: "<svg><text>one</text></svg>" }));
+      await settle();
+      expect(pending.map((item) => item.code)).toEqual(["one", "three"]);
+      expect(container).not.toHaveTextContent("one");
+
+      await change("four");
+      await act(async () => pending[1].reject(new Error("three is wrong")));
+      await settle();
+      expect(container).not.toHaveTextContent("three is wrong");
+      await act(async () => pending[2].resolve({ svg: "<svg><text>four</text></svg>" }));
+      await settle();
+      expect(container).toHaveTextContent("four");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a refusal that is not an error object, and removes the drawing Mermaid left behind", async () => {
+    mermaid.render.mockImplementationOnce(async (elementId: string) => {
+      const leftover = document.createElement("div");
+      leftover.id = elementId;
+      document.body.appendChild(leftover);
+      throw "unknown diagram";
+    });
+    mount(false, { code: undefined });
+
+    expect(await screen.findByText("unknown diagram")).toBeInTheDocument();
+    expect(document.querySelector('[id^="mermaid_"]')).toBeNull();
+    // A block without code draws the sample diagram.
+    expect(mermaid.render.mock.lastCall![1]).toContain("flowchart TD");
+  });
+
+  it.each([
+    ["left", "mr-auto"],
+    ["right", "ml-auto"],
+  ])("sets a reader's diagram to the %s", (alignment, className) => {
+    const view = mount(false, { alignment });
+
+    expect(view.container.querySelector('[data-type="diagram"] > div')).toHaveClass(className);
+  });
+
+  it("opens a reader's diagram on click and closes it again", async () => {
+    const view = mount(false);
+    const output = await waitFor(() => {
+      const el = view.container.querySelector(".mermaid-render-output");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+
+    fireEvent.click(output);
+    expect(view.container.querySelector(".cursor-grab")).not.toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(view.container.querySelector(".cursor-grab")).toBeNull();
+  });
+
+  it("shows the saved width beside its reset button when there is room for it", () => {
+    mount(true, { width: 700 });
+
+    expect(screen.getByText("700px")).toBeInTheDocument();
+  });
 });

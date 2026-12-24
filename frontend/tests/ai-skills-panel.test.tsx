@@ -250,3 +250,17 @@ describe("AiSkillsPanel page-draft card", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("AiSkillsPanel closing", () => {
+  it("closes from the footer button and with Escape", async () => {
+    render(<AiSkillsPanel initialSummary={custom} />);
+    const dialog = await openView();
+    await userEvent.click(dialog.getByText("Close", { selector: "button" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await openView();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.put).not.toHaveBeenCalled();
+  });
+});

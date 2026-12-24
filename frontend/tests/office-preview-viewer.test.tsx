@@ -198,4 +198,27 @@ describe("OfficePreviewViewer", () => {
       vi.useRealTimers();
     }
   });
+
+  it("treats a server address that was never set like an empty one", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL", undefined);
+    await mount();
+
+    expect(await screen.findByText("The document viewer is not configured.")).toBeInTheDocument();
+  });
+
+  it("loads the script once for two previews, and starts none for the one already closed", async () => {
+    const first = await mount("avatars/ada.docx");
+    await mount("avatars/bob.docx");
+    await waitFor(() => expect(m.apiFetch).toHaveBeenCalledTimes(2));
+    expect(scripts).toHaveLength(1);
+    first.unmount();
+    installDocsApi();
+
+    await act(async () => {
+      scripts[0]!.onload?.(new Event("load"));
+    });
+
+    await waitFor(() => expect(editors).toHaveLength(1));
+    expect(editors[0]!.id).toBe("onlyoffice-preview-avatars_bob_docx");
+  });
 });

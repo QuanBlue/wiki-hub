@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -222,6 +222,55 @@ describe("MessengerTopBarButton", () => {
     await user.click(screen.getByRole("button", { name: "All" }));
     await user.click(screen.getByRole("button", { name: /Bob Tran/ }));
     expect(m.openConversation).toHaveBeenCalledWith("c-bob");
+  });
+
+  it("finds a chat by its name or by a member's nickname", async () => {
+    const team = makeGroup("c-team", "Platform Team");
+    const guild = makeGroup("c-guild", "Guild");
+    guild.participants.push({
+      ...makeDirect("x", "Dana Vu", 0).participants[1]!,
+      nickname: "Captain",
+    });
+    m.conversations = [team, guild];
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessengerTopBarButton />
+      </LocaleProvider>,
+    );
+    await user.click(screen.getAllByRole("button")[0]!);
+    const box = await screen.findByPlaceholderText(
+      "Search conversations and people...",
+    );
+    await user.type(box, "platform");
+    expect(screen.getByText("Platform Team")).toBeInTheDocument();
+    expect(screen.queryByText("Guild")).not.toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, "captain");
+    expect(screen.getByText("Guild")).toBeInTheDocument();
+    expect(screen.queryByText("Platform Team")).not.toBeInTheDocument();
+  });
+
+  it("dismisses the notification offer, and closes when the full page opens", async () => {
+    m.desktopNotifyPermission = "default";
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="en">
+        <MessengerTopBarButton />
+      </LocaleProvider>,
+    );
+    await user.click(screen.getAllByRole("button")[0]!);
+    const offer = await screen.findByText(
+      "Get Windows/desktop popups for new messages",
+    );
+    await user.click(
+      within(offer.parentElement!).getByRole("button", { name: "Close" }),
+    );
+    expect(offer).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Open in Messages" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    await user.click(link);
+    await waitFor(() => expect(link).not.toBeInTheDocument());
   });
 
   it("searches people, toggles sound & desktop notifications, and links to /messages", async () => {

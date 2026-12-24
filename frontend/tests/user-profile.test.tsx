@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UserProfile } from "@/components/users/user-profile";
+import { getUserAvatarColor } from "@/components/ui/avatar";
 import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { ApiError, api } from "@/lib/api-client";
 import { LocaleProvider } from "@/lib/i18n/context";
@@ -105,6 +106,9 @@ vi.mock("@/components/users/welcome-effect-dialog", () => ({
         <button type="button" onClick={() => onSaved("phoenix", "Hello")}>
           Save welcome
         </button>
+        <button type="button" onClick={() => onSaved("", "")}>
+          Save no welcome
+        </button>
         <button type="button" onClick={() => onOpenChange(false)}>
           Close welcome
         </button>
@@ -129,6 +133,9 @@ vi.mock("@/components/account/status-dialog", async (importOriginal) => {
             onClick={() => onUpdated({ status_emoji: "🔥", status_text: "Busy", status_expires_at: null })}
           >
             Save status
+          </button>
+          <button type="button" onClick={() => onUpdated({})}>
+            Clear status
           </button>
         </div>
       ) : null,
@@ -353,6 +360,51 @@ describe("UserProfile summary", () => {
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
+  it("says a member was here just now", () => {
+    renderProfile({ isOwner: false, user: { ...USER, last_active_at: minutesAgo(0) } });
+    expect(screen.getByText("Last active").parentElement).toHaveTextContent("Just now");
+  });
+
+  it("goes by the username, then the name, when the other is missing", () => {
+    const { view } = renderProfile({ user: { ...USER, full_name: "" } });
+    expect(screen.getByRole("heading", { level: 1, name: "ann" })).toBeInTheDocument();
+    view.unmount();
+
+    const named = renderProfile({ user: { ...USER, username: "" } });
+    expect(screen.getByText("AL")).toHaveClass(...getUserAvatarColor("Ann Lee").split(" "));
+    named.view.unmount();
+
+    const { view: nameless } = renderProfile({ user: { ...USER, username: "", full_name: "" } });
+    expect(
+      nameless.container.querySelector("span.size-20")!,
+    ).toHaveClass(...getUserAvatarColor("").split(" "));
+  });
+
+  it("restarts an animated avatar and cover together once both have loaded", () => {
+    const { view } = renderProfile({
+      user: {
+        ...USER,
+        avatar_url: "/a.gif",
+        avatar_content_type: "image/gif",
+        cover_url: "/c.gif",
+        cover_content_type: "image/gif",
+      },
+    });
+    const picture = (src: string) => view.container.querySelector(`img[src="${src}"]`)!;
+    const load = (image: Element) => {
+      Object.defineProperty(image, "naturalWidth", { configurable: true, value: 100 });
+      Object.defineProperty(image, "naturalHeight", { configurable: true, value: 100 });
+      fireEvent.load(image);
+    };
+    const [avatar, cover] = [picture("/a.gif"), picture("/c.gif")];
+    load(avatar);
+    expect(picture("/a.gif")).toBe(avatar);
+    load(cover);
+    // New elements: both animations start again on the same frame.
+    expect(picture("/a.gif")).not.toBe(avatar);
+    expect(picture("/c.gif")).not.toBe(cover);
+  });
+
   it("omits Last active on your own profile but shows it on someone else's", () => {
     const { view } = renderProfile({ isOwner: true });
     expect(screen.queryByText("Last active")).toBeNull();
@@ -407,6 +459,25 @@ describe("UserProfile activity", () => {
       window.matchMedia = originalMatchMedia;
     }
   });
+
+  it("brings a scrolled page back to the top, also where resizes cannot be watched", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const scrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    try {
+      renderProfile();
+      expect(scrollTo).not.toHaveBeenCalled();
+      Object.defineProperty(window, "scrollY", { configurable: true, value: 40 });
+      fireEvent.resize(window);
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    } finally {
+      if (scrollY) Object.defineProperty(window, "scrollY", scrollY);
+      else Reflect.deleteProperty(window, "scrollY");
+    }
+  });
+
   it("groups the workspace feed by person and time, and opens a change's history", async () => {
     const { actor } = renderProfile();
 
@@ -830,6 +901,21 @@ describe("UserProfile knowledge", () => {
     expect(screen.getByText("Runbook")).toBeInTheDocument();
   });
 
+  it("keeps naming a chosen space by its key once its last page is unpinned", async () => {
+    const { actor, view, props } = await openKnowledge();
+    await actor.click(screen.getByRole("button", { name: /Pinned pages/ }));
+    const filter = screen.getByRole("button", { name: "Filter by space" });
+    await actor.click(filter);
+    await actor.click(screen.getByRole("option", { name: "Operations" }));
+    expect(filter).toHaveTextContent("Operations");
+
+    view.rerender(<UserProfile {...props} pinnedPages={[PINNED[0]!]} />);
+    expect(filter).toHaveTextContent("OPS");
+    expect(
+      screen.getByText("No pinned pages match the current filters."),
+    ).toBeInTheDocument();
+  });
+
   it("says so when no pinned page matches", async () => {
     const { actor } = await openKnowledge({ pinnedPages: [] });
     await actor.click(screen.getByRole("button", { name: /Pinned pages/ }));
@@ -963,6 +1049,12 @@ describe("UserProfile knowledge", () => {
     act(() => window.dispatchEvent(new Event("wikihub:saved-pages-changed")));
     expect(await screen.findByText("Fresh")).toBeInTheDocument();
 
+    // Told again about the same list: everything on it is known already.
+    const asked = mocked.get.mock.calls.length;
+    act(() => window.dispatchEvent(new Event("wikihub:saved-pages-changed")));
+    expect(screen.getByText("Fresh")).toBeInTheDocument();
+    expect(mocked.get).toHaveBeenCalledTimes(asked);
+
     window.localStorage.setItem("wikihub:saved-page-keys", "{broken");
     act(() => window.dispatchEvent(new Event("storage")));
     expect(
@@ -979,7 +1071,10 @@ describe("UserProfile knowledge", () => {
     ).toBeInTheDocument();
   });
 
-  it("prunes a dead page even if storage was overwritten with something else meanwhile", async () => {
+  it.each([
+    ["overwritten with something else", JSON.stringify({ not: "a list" })],
+    ["cleared", null],
+  ])("prunes a dead page even if storage was %s meanwhile", async (_how, stored) => {
     window.localStorage.setItem(
       "wikihub:saved-page-keys",
       JSON.stringify(["ENG/gone"]),
@@ -997,10 +1092,8 @@ describe("UserProfile knowledge", () => {
     renderProfile();
     await act(async () => vi.advanceTimersByTime(1));
 
-    window.localStorage.setItem(
-      "wikihub:saved-page-keys",
-      JSON.stringify({ not: "a list" }),
-    );
+    if (stored === null) window.localStorage.removeItem("wikihub:saved-page-keys");
+    else window.localStorage.setItem("wikihub:saved-page-keys", stored);
     await act(async () => release());
 
     await waitFor(() =>
@@ -1120,6 +1213,9 @@ describe("UserProfile knowledge", () => {
     await actor.click(statusBubble);
     expect(await screen.findByRole("dialog", { name: "Status dialog" })).toBeInTheDocument();
     await actor.click(screen.getByRole("button", { name: "Save status" }));
+    expect(screen.getByText("Busy")).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Clear status" }));
+    expect(screen.queryByText("Busy")).toBeNull();
   });
 
   it("handles storage errors gracefully when playing and skipping seasonal welcome effect", async () => {
@@ -1186,6 +1282,8 @@ describe("UserProfile knowledge", () => {
     expect(await screen.findByRole("dialog", { name: "Welcome effect dialog" })).toBeInTheDocument();
     await actor.click(screen.getByRole("button", { name: "Save welcome" }));
     expect(screen.getByRole("button", { name: "Replay welcome" })).toBeInTheDocument();
+    await actor.click(screen.getByRole("button", { name: "Save no welcome" }));
+    expect(screen.queryByRole("button", { name: "Replay welcome" })).not.toBeInTheDocument();
     await actor.click(screen.getByRole("button", { name: "Close welcome" }));
     expect(screen.queryByRole("dialog", { name: "Welcome effect dialog" })).not.toBeInTheDocument();
   });
@@ -1227,5 +1325,31 @@ describe("UserProfile knowledge", () => {
     await actor.click(screen.getByRole("button", { name: "Welcome effect" }));
     await actor.click(screen.getByRole("button", { name: "Save welcome" }));
     expect(await screen.findByRole("status")).toBeInTheDocument();
+  });
+
+  it("ends the welcome once however often Skip is pressed", async () => {
+    renderProfile({
+      user: { ...USER, welcome_effect: "phoenix", welcome_message: "Hi!" },
+      isHome: true,
+    });
+    const skip = await screen.findByRole("button", { name: "Skip" });
+    act(() => {
+      skip.click();
+      skip.click();
+    });
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Replay welcome" })).toBeInTheDocument();
+  });
+
+  it("offers a member's effect from a newer server under a plain play icon", async () => {
+    const { actor } = renderProfile(
+      { user: { ...USER, welcome_effect: "hologram" as never }, isHome: true },
+      { preset: "christmas", source: "auto" },
+    );
+    await actor.click(await screen.findByRole("button", { name: "Skip" }));
+    await actor.click(screen.getByRole("button", { name: "Replay welcome" }));
+    const [festival, own] = await screen.findAllByRole("menuitem");
+    expect(own!.querySelector("svg")).toHaveClass("lucide-play");
+    expect(festival!.querySelector("svg")).not.toHaveClass("lucide-play");
   });
 });

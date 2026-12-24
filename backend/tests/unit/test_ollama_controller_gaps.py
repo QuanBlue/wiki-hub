@@ -326,3 +326,59 @@ def test_running_the_package_serves_the_controller_on_the_compose_network(
 
     assert started[0][0] == ("app.ollama_controller.app:app",)
     assert started[0][1]["port"] == 8765
+
+
+def test_importing_the_entry_point_starts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    import runpy
+
+    import uvicorn
+
+    started: list[object] = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(args))
+
+    runpy.run_module("app.ollama_controller.__main__", run_name="imported")
+
+    assert started == []
+
+
+async def test_the_status_of_an_ollama_that_was_never_installed_is_all_absent() -> None:
+    async with docker(lambda request: httpx.Response(404)) as http:
+        found = await docker_api.status(http)
+
+    assert not found.image_present and not found.volume_present
+    assert found.container == docker_api.Status().container
+    assert found.memory_bytes is None and found.cpu_percent is None
+
+
+async def test_a_running_ollama_is_still_running_when_docker_cannot_measure_it() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/stats"):
+            return httpx.Response(500)
+        if request.url.path.startswith("/containers/"):
+            return httpx.Response(200, json={"State": {"Status": "running"}})
+        return httpx.Response(200, json={"Size": 7})
+
+    async with docker(handler) as http:
+        found = await docker_api.status(http)
+
+    assert (found.container, found.image_bytes) == ("running", 7)
+    assert found.memory_bytes is None and found.cpu_percent is None
+
+
+async def test_a_pull_that_named_no_layer_yet_is_at_zero_percent() -> None:
+    body = lines({"status": "Pulling from ollama/ollama"}, {"status": "Pull complete", "id": "a"})
+    async with docker(lambda request: httpx.Response(200, content=body)) as http:
+        percents = [event["percent"] async for event in docker_api.pull_image(http)]
+
+    assert percents == [0, 100]
+
+
+async def test_a_container_docker_cannot_describe_is_listed_without_measurements() -> None:
+    summary = {"Id": "f" * 64, "Names": ["/web"], "State": "running", "Status": "Up 2 hours"}
+    async with docker(lambda request: httpx.Response(500)) as http:
+        row = await monitor._one(http, summary)
+
+    assert (row["name"], row["state"], row["status"]) == ("web", "running", "Up 2 hours")
+    assert row["restarts"] == 0
+    for measured in ("uptime_seconds", "cpu_percent", "memory_bytes", "memory_limit"):
+        assert row[measured] is None

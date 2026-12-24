@@ -62,6 +62,19 @@ describe("RelatedPagesDialog", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("lists a page with no stated tie under similar content", () => {
+    render(
+      <RelatedPagesDialog
+        related={{ pages: [{ ...related.pages[0], via: [] }], mentions: [] }}
+        spaceKey="HR"
+        open
+        onOpenChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Similar content")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Leave request form/ })).toBeInTheDocument();
+  });
+
   it("explains that the links are automatic and how to get more of them", () => {
     render(<RelatedPagesDialog related={related} spaceKey="HR" open onOpenChange={vi.fn()} />);
     expect(screen.getByText(/WikiHub finds these automatically/)).toBeInTheDocument();

@@ -72,6 +72,27 @@ function reminder(overrides: Partial<UpcomingSeasonalReminder> = {}): UpcomingSe
   };
 }
 
+function christmasEntry(): SeasonalCalendarEntry {
+  return {
+    event_id: "christmas",
+    name_en: "Christmas",
+    name_vi: "Giáng sinh",
+    preset: "christmas",
+    calendar_type: "solar",
+    event_date: "2026-12-25",
+    starts_on: "2026-12-20",
+    ends_on: "2026-12-26",
+    days_until: 8,
+    is_today: false,
+    is_active: false,
+    is_public_holiday: false,
+    holiday_days: 0,
+    holiday_note_en: null,
+    holiday_note_vi: null,
+    lunar_label: null,
+  };
+}
+
 function christmasEvent(): SeasonalEventItem {
   return {
     id: "christmas",
@@ -202,27 +223,9 @@ describe("seasonal early start", () => {
     vi.mocked(api.post).mockRejectedValueOnce(new Error("nope"));
     vi.mocked(api.post).mockResolvedValueOnce(CHRISTMAS_EARLY);
     const user = userEvent.setup();
-    const entry: SeasonalCalendarEntry = {
-      event_id: "christmas",
-      name_en: "Christmas",
-      name_vi: "Giáng sinh",
-      preset: "christmas",
-      calendar_type: "solar",
-      event_date: "2026-12-25",
-      starts_on: "2026-12-20",
-      ends_on: "2026-12-26",
-      days_until: 8,
-      is_today: false,
-      is_active: false,
-      is_public_holiday: false,
-      holiday_days: 0,
-      holiday_note_en: null,
-      holiday_note_vi: null,
-      lunar_label: null,
-    };
     render(
       <LocaleProvider initialLocale="en">
-        <UpcomingHolidaysCard entries={[entry]} isAdmin />
+        <UpcomingHolidaysCard entries={[christmasEntry()]} isAdmin />
       </LocaleProvider>,
     );
 
@@ -239,5 +242,189 @@ describe("seasonal early start", () => {
     expect(themeState.setSeasonalTheme).toHaveBeenCalledWith(CHRISTMAS_EARLY);
     expect(within(status).getByText("Christmas: showing early")).toBeInTheDocument();
     expect(within(status).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  });
+
+  it("starts only the holiday asked for, leaving the next one on schedule", async () => {
+    const tet = {
+      event_id: "tet",
+      name_en: "Lunar New Year",
+      name_vi: "Tết Nguyên Đán",
+      preset: "lunar_new_year" as const,
+    };
+    vi.mocked(api.get).mockResolvedValue([
+      reminder(),
+      reminder({ ...tet, occurrence_key: "tet:2027", days_until: 6 }),
+    ]);
+    vi.mocked(api.post).mockResolvedValueOnce(CHRISTMAS_EARLY);
+    const user = userEvent.setup();
+    render(
+      <LocaleProvider initialLocale="en">
+        <UpcomingHolidaysCard entries={[christmasEntry(), { ...christmasEntry(), ...tet }]} isAdmin />
+      </LocaleProvider>,
+    );
+    const status = await screen.findByRole("status");
+    await user.click(within(status).getByRole("button", { name: "Start early" }));
+    expect(await within(status).findByText("Christmas: showing early")).toBeInTheDocument();
+
+    // Both fall on the same day here, so the details of that day show one beside the other.
+    await user.click(screen.getByRole("button", { name: /^Next:/ }));
+    const dialog = await screen.findByRole("dialog");
+    const details = (name: string) =>
+      within(within(dialog).getByRole("heading", { name }).closest("div.rounded-lg") as HTMLElement);
+    expect(details("Lunar New Year").getByRole("button", { name: "Start early" })).toBeInTheDocument();
+    expect(details("Lunar New Year").queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(details("Christmas").getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(details("Christmas").queryByRole("button", { name: "Start early" })).toBeNull();
+  });
+
+  it("leaves the list as it was when starting or cancelling early fails in the admin panel", async () => {
+    vi.mocked(api.get).mockResolvedValue([
+      reminder(),
+      reminder({
+        event_id: "tet",
+        occurrence_key: "tet:2027",
+        name_en: "Lunar New Year",
+        preset: "lunar_new_year",
+        started_early: true,
+      }),
+    ]);
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("nope"));
+    vi.mocked(api.delete).mockRejectedValueOnce(new Error("nope"));
+    const user = userEvent.setup();
+    renderPanel(settings());
+    const section = await screen.findByRole("region", { name: "Coming up" });
+
+    await user.click(await within(section).findByRole("button", { name: "Start early" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenLastCalledWith("Could not start the seasonal effect early."),
+    );
+    await waitFor(() =>
+      expect(within(section).getByRole("button", { name: "Cancel" })).toBeEnabled(),
+    );
+    await user.click(within(section).getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenLastCalledWith("Could not cancel the early start."),
+    );
+
+    expect(within(section).getByRole("button", { name: "Start early" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(themeState.setSeasonalTheme).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("offers no early start for the holiday already showing, and says which need switching on", async () => {
+    themeState.seasonalTheme = { ...CHRISTMAS_EARLY, started_early: false };
+    vi.mocked(api.get).mockResolvedValue([reminder({ auto_activate: false })]);
+    renderPanel(settings());
+
+    const section = await screen.findByRole("region", { name: "Coming up" });
+    expect(await within(section).findByText(/Does not turn on by itself/)).toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: "Start early" })).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it.each([
+    ["en", "Cancel", "Christmas: showing early", /^Christmas is back on schedule \(12\/20\)\.$/],
+    ["vi", "Hủy", "Giáng sinh", /^Giáng sinh đã quay về lịch \(20[-/]12\)\.$/],
+  ] as const)(
+    "cancels an early start from the Home calendar and its details (%s)",
+    async (locale, cancel, showing, toastText) => {
+      vi.mocked(api.get).mockResolvedValue([reminder({ started_early: true })]);
+      vi.mocked(api.delete).mockRejectedValueOnce(new Error("nope"));
+      vi.mocked(api.delete).mockResolvedValueOnce(AUTO_NONE);
+      const user = userEvent.setup();
+      render(
+        <LocaleProvider initialLocale={locale}>
+          <UpcomingHolidaysCard entries={[christmasEntry()]} isAdmin />
+        </LocaleProvider>,
+      );
+      const status = await screen.findByRole("status");
+      expect(status).toHaveTextContent(showing);
+
+      // From the card: the server refuses, so the holiday keeps showing early.
+      await user.click(within(status).getByRole("button", { name: cancel }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+      expect(themeState.setSeasonalTheme).not.toHaveBeenCalled();
+      expect(status).toHaveTextContent(showing);
+
+      // From the holiday's details: back on schedule, and it can be started early again.
+      const inCard = screen
+        .getAllByRole("button")
+        .find((button) => !status.contains(button) && /Christmas|Giáng sinh/.test(button.textContent!))!;
+      await user.click(inCard);
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent(locale === "en" ? "it turns on 12/20" : /vào ngày 20[-/]12/);
+      await user.click(within(dialog).getByRole("button", { name: cancel }));
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(toastText)));
+      expect(api.delete).toHaveBeenLastCalledWith(
+        "/api/v1/settings/seasonal-theme/early-start/christmas",
+      );
+      expect(themeState.setSeasonalTheme).toHaveBeenCalledWith(AUTO_NONE);
+      expect(within(dialog).queryByRole("button", { name: cancel })).toBeNull();
+    },
+  );
+
+  it("lists what is coming in Vietnamese, also for a decoration it does not know", async () => {
+    vi.mocked(api.get).mockResolvedValue([
+      reminder(),
+      reminder({
+        event_id: "future",
+        occurrence_key: "future:2027",
+        name_vi: "Lễ mới",
+        preset: "from_a_newer_server" as never,
+        starts_on: "2027-03-01",
+        ends_on: "2027-03-02",
+      }),
+    ]);
+    render(
+      <LocaleProvider initialLocale="vi">
+        <SeasonalThemeSettingsPanel
+          value={settings()}
+          onChange={vi.fn()}
+          onResetDefaults={vi.fn()}
+          pending={false}
+        />
+      </LocaleProvider>,
+    );
+
+    const known = (await screen.findByText("Giáng sinh", { selector: "li span" })).closest("li")!;
+    // Day before month, as dates are written in Vietnamese.
+    expect(known).toHaveTextContent(/20[/-]12/);
+    expect(known.querySelector("span[aria-hidden]")).toHaveAttribute("style");
+    const unknown = screen.getByText("Lễ mới").closest("li")!;
+    expect(unknown).toHaveTextContent(/01[/-]03/);
+    expect(unknown.querySelector("span[aria-hidden]")).not.toHaveAttribute("style");
+  });
+
+  it("edits a computed holiday in Vietnamese, reading an emptied day count as none", async () => {
+    vi.mocked(api.get).mockResolvedValue([]);
+    const onCommit = vi.fn();
+    render(
+      <LocaleProvider initialLocale="vi">
+        <SeasonalThemeSettingsPanel
+          value={settings({ events: [{ ...christmasEvent(), id: "easter", calendar_type: "easter", preset: "easter" }] })}
+          onChange={vi.fn()}
+          onCommit={onCommit}
+          onResetDefaults={vi.fn()}
+          pending={false}
+        />
+      </LocaleProvider>,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByRole("button", { name: "Chỉnh sửa sự kiện" }));
+    const dialog = await screen.findByRole("dialog");
+    const [before, after] = within(dialog).getAllByRole("spinbutton");
+    await user.clear(before!);
+    await user.clear(after!);
+    await user.click([...dialog.querySelectorAll('button[aria-haspopup="menu"]')].at(-1)!);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Giáng sinh" }));
+    await user.click(within(dialog).getByRole("button", { name: "Lưu" }));
+
+    expect(onCommit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        events: [expect.objectContaining({ window_before: 0, window_after: 0, preset: "christmas" })],
+      }),
+    );
   });
 });

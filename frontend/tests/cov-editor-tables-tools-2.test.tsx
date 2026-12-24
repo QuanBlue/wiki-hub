@@ -13,7 +13,7 @@ import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { EditorView } from "@tiptap/pm/view";
 import { useRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildEditorExtensions } from "@/components/pages/editor/extensions";
 import {
@@ -845,4 +845,255 @@ describe("TableBorderMenu full interactions", () => {
       (screen.getByLabelText("Custom border colour") as HTMLInputElement).value,
     ).toBe("#dc2626");
   });
+});
+
+describe("Format Painter on unusual selections", () => {
+  const boldFormat = () => {
+    const source = createEditor("<p><strong>Bold</strong></p>");
+    source.commands.setTextSelection({ from: 1, to: 5 });
+    return captureFormatFromState(source.state);
+  };
+
+  it("reads a blank saved alignment as none, and a selection without text as plain", () => {
+    const editor = createEditor("<p>One</p>");
+    editor.view.dispatch(
+      editor.state.tr.setNodeMarkup(0, undefined, { textAlign: "  " }),
+    );
+    expect(captureFormatFromState(editor.state).block.textAlign).toBeNull();
+
+    const empty = createEditor("<p></p><p></p>");
+    empty.commands.setTextSelection({ from: 1, to: 3 });
+    expect(empty.state.selection.empty).toBe(false);
+    expect(captureFormatFromState(empty.state)).toMatchObject({
+      text: { bold: false, textStyle: { color: null } },
+      block: { blockType: "paragraph" },
+      table: null,
+    });
+  });
+
+  it("takes the block format from the first paragraph after a code block", () => {
+    const editor = createEditor(
+      `<pre><code>x</code></pre><p style="text-align: center">a</p><p style="text-align: right">b</p>`,
+    );
+    editor.commands.setTextSelection({
+      from: findTextPos(editor, "x"),
+      to: findTextPos(editor, "b") + 1,
+    });
+    expect(captureFormatFromState(editor.state).block.textAlign).toBe("center");
+  });
+
+  it("captures heading cells, empty cells, and the marks at a caret in a cell", () => {
+    const editor = createEditor(
+      `<table><tbody><tr><td><h2>Big</h2></td><td><p></p></td><td><p>a<strong>b</strong></p></td></tr></tbody></table>`,
+    );
+    const cells = getCells(editor);
+    editor.view.dispatch(
+      editor.state.tr.setSelection(
+        CellSelection.create(editor.state.doc, cells[0]!, cells[1]!),
+      ),
+    );
+    const [heading, blank] = captureFormatFromState(editor.state).table!.cells[0]!;
+    expect(heading!.block).toMatchObject({ blockType: "heading", headingLevel: 2 });
+    expect(blank!.text).toMatchObject({ bold: false, textStyle: { color: null } });
+
+    const boldAt = (pos: number) => {
+      editor.commands.setTextSelection(pos);
+      return captureFormatFromState(editor.state).table!.cells[0]![0]!.text.bold;
+    };
+    const text = findTextPos(editor, "a");
+    expect(boldAt(text)).toBe(false);
+    expect(boldAt(text + 2)).toBe(true);
+    expect(boldAt(cells[1]! + 2)).toBe(false);
+    editor.commands.setTextSelection(text);
+    editor.commands.toggleBold();
+    expect(editor.state.storedMarks).not.toBeNull();
+    expect(
+      captureFormatFromState(editor.state).table!.cells[0]![0]!.text.bold,
+    ).toBe(true);
+  });
+
+  it("only sets the marks for typing when the caret touches no word", () => {
+    const format = boldFormat();
+    const paint = (editor: Editor, pos: number) => {
+      editor.commands.setTextSelection(pos);
+      const before = editor.getHTML();
+      expect(applyFormatToView(editor.view, format)).toBe(true);
+      expect(editor.getHTML()).toBe(before);
+      expect(editor.state.storedMarks?.map((mark) => mark.type.name)).toEqual(["bold"]);
+    };
+    paint(createEditor("<p></p>"), 1);
+    paint(createEditor("<p>a -- b</p>"), 4);
+    paint(createEditor("<pre><code>let a</code></pre>"), 2);
+
+    const breaks = createEditor("<p></p>");
+    breaks.commands.setContent({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "hardBreak" }, { type: "hardBreak" }] },
+      ],
+    });
+    paint(breaks, 2);
+  });
+
+  it("paints the cell when all its text is selected, and only the text otherwise", () => {
+    const editor = createEditor(
+      `<table><tbody><tr><td style="background-color: #fef3c7"><p><strong>From</strong></p></td><td><p>Target</p></td></tr></tbody></table>`,
+    );
+    const [from, target] = getCells(editor);
+    const cell = (pos: number) => editor.state.doc.nodeAt(pos)!;
+    const fill = cell(from!).attrs.backgroundColor;
+    expect(fill).toBeTruthy();
+    editor.commands.setTextSelection(from! + 3);
+    const format = captureFormatFromState(editor.state);
+
+    const start = findTextPos(editor, "Target");
+    editor.commands.setTextSelection({ from: start, to: start + 3 });
+    applyFormatToView(editor.view, format);
+    expect(cell(target!).attrs.backgroundColor).toBeNull();
+    expect(editor.getHTML()).toContain("<strong>Tar</strong>get");
+
+    editor.commands.setTextSelection({ from: start, to: start + 6 });
+    applyFormatToView(editor.view, format);
+    expect(cell(target!).attrs.backgroundColor).toBe(fill);
+    expect(editor.getHTML()).toContain("<strong>Target</strong>");
+  });
+});
+
+describe("table sticky headers on read-only pages", () => {
+  let frames: FrameRequestCallback[] = [];
+  const flush = () => act(() => frames.splice(0).forEach((run) => run(0)));
+
+  beforeEach(() => {
+    frames = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) =>
+      frames.push(run),
+    );
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+  });
+
+  function Page({ html, shown = true }: { html: string; shown?: boolean }) {
+    const ref = useRef<HTMLDivElement | null>(null);
+    return (
+      <div>
+        {shown ? (
+          <div ref={ref} dangerouslySetInnerHTML={{ __html: html }} />
+        ) : null}
+        <TableStickyHeaders containerRef={ref} editable />
+      </div>
+    );
+  }
+
+  /** Every table starts 40px above the top of the window; rows are 40px. */
+  function open(...tables: string[]) {
+    const html = tables
+      .map((rows) => `<div class="tableWrapper"><table><tbody>${rows}</tbody></table></div>`)
+      .join("");
+    const view = render(<Page html={html} />);
+    view.container.querySelectorAll(".tableWrapper").forEach((wrapper) => {
+      rect(wrapper, 0, 400, -40, 600);
+      rect(wrapper.querySelector("table")!, 0, 400, -40, 600);
+      wrapper
+        .querySelectorAll("tr")
+        .forEach((row, i) => rect(row, 0, 400, -40 + 40 * i, 40));
+    });
+    flush();
+    const overlays = () =>
+      Array.from(
+        view.container.querySelectorAll<HTMLElement>("[data-sticky-table-overlay]"),
+      );
+    return { ...view, html, overlays };
+  }
+
+  const HEADER = '<tr data-header-level="1"><th>Name</th></tr><tr><td>Ann</td></tr>';
+
+  it("pins a second-level header that has no first level above it", () => {
+    const { overlays } = open(
+      '<tr data-header-level="2"><th>Sub</th></tr><tr><td>Ann</td></tr>',
+    );
+    expect(overlays()).toHaveLength(1);
+    expect(overlays()[0]).toHaveTextContent(/^Sub$/);
+    expect(overlays()[0]!.querySelector("tr")!.style.height).toBe("40px");
+  });
+
+  it("stays below the top bar in a window that reports no height", () => {
+    const bar = document.createElement("header");
+    rect(bar, 0, 1000, 0, 56);
+    document.body.appendChild(bar);
+    const height = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 0 });
+    try {
+      expect(open(HEADER).overlays()[0]!.style.top).toBe("56px");
+    } finally {
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
+      bar.remove();
+    }
+  });
+
+  it("skips tables without rows or headers", () => {
+    const { overlays } = open("", "<tr><td>Plain</td></tr>", HEADER);
+    expect(overlays()).toHaveLength(1);
+    expect(overlays()[0]).toHaveTextContent("Name");
+  });
+
+  it("jumps to a row only when a header cell that still exists is clicked", () => {
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const { overlays, container } = open(HEADER);
+    const [overlay] = overlays();
+    fireEvent.click(overlay!);
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.click(overlay!.querySelector("th")!);
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    container.querySelectorAll(".tableWrapper tr").forEach((row) => row.remove());
+    fireEvent.click(overlay!.querySelector("th")!);
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the pinned header when the page content goes away", () => {
+    const { overlays, rerender, html } = open(HEADER);
+    expect(overlays()).toHaveLength(1);
+    rerender(<Page html={html} shown={false} />);
+    fireEvent.scroll(window);
+    flush();
+    expect(overlays()).toHaveLength(0);
+  });
+
+  it("pins nothing for rows removed before the header is drawn", () => {
+    const { overlays, container } = open(HEADER);
+    fireEvent.scroll(window);
+    act(() => {
+      frames.splice(0).forEach((run) => run(0));
+      container.querySelectorAll(".tableWrapper tr").forEach((row) => row.remove());
+    });
+    expect(overlays()[0]!.querySelectorAll("tr")).toHaveLength(0);
+  });
+
+  it("pins a header column that the first row is too short to measure", () => {
+    const { overlays } = open(
+      `<tr data-header-level="1"><th>Title</th></tr>
+       <tr data-header-level="1"><th>A</th><th data-header-col="true">Key</th></tr>
+       <tr><td>1</td><td>2</td></tr>`,
+    );
+    const key = overlays()[0]!.querySelector('[data-header-col="true"]')!;
+    expect(key).toHaveTextContent("Key");
+    expect(key).toHaveAttribute("data-sticky-col-left", "0");
+    expect(key).toHaveAttribute("data-sticky-col-natural-left", "0");
+  });
+});
+
+it("previews the border placement that has keyboard focus", async () => {
+  const user = userEvent.setup();
+  const editor = createEditor(
+    "<table><tbody><tr><td><p>A</p></td></tr></tbody></table>",
+  );
+  editor.commands.setTextSelection(4);
+  render(
+    <TooltipProvider>
+      <TableBorderMenu editor={editor} />
+    </TooltipProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Table borders" }));
+  expect(screen.queryByText("Outside borders")).not.toBeInTheDocument();
+  act(() => screen.getByRole("radio", { name: "Outside borders" }).focus());
+  expect(screen.getByText("Outside borders")).toBeInTheDocument();
 });

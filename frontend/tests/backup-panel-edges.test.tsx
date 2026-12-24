@@ -437,6 +437,43 @@ describe("after an import finishes", () => {
 
     await waitFor(() => expect(screen.queryByText("Import complete")).toBeNull());
   });
+
+  it("closes what it says when no other import is wanted", async () => {
+    const running = {
+      id: "job-1",
+      archive_id: "conf-1",
+      import_all: true,
+      space_keys: [],
+      overwrite_existing: false,
+      status: "running",
+      phase: "importing",
+      counters: {},
+      cancel_requested: false,
+      error: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const { user } = await openPanel([
+      { method: "GET", match: (p) => p === "/api/v1/confluence-imports/jobs", handler: () => ({ body: [running] }) },
+      {
+        method: "GET",
+        match: (p) => p === "/api/v1/confluence-imports/jobs/job-1",
+        handler: () => ({
+          body: { ...running, status: "completed", phase: "completed", counters: { spaces_completed: 1, pages_processed: 2 } },
+        }),
+      },
+      {
+        method: "GET",
+        match: (p) => p === "/api/v1/confluence-imports/jobs/job-1/logs",
+        handler: () => ({ body: { items: [] } }),
+      },
+    ]);
+
+    await user.click(await screen.findByRole("button", { name: "No, close" }, { timeout: 5000 }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Yes, import another" })).toBeNull();
+  });
 });
 
 describe("restore leftovers", () => {

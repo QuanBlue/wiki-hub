@@ -294,3 +294,27 @@ async def test_the_steps_of_a_review_are_saved_as_they_happen(
     assert job.items[0].review["status"] == "clean"
     assert job.items[0].review["log"] == ["Reading the original file again.", "Done."]
     assert job.counters["pages_reviewed"] == 1
+
+async def test_a_reply_that_does_not_say_what_it_cost_is_used_but_not_counted(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usage: list[dict] = []
+
+    async def chat(*_args, **_kwargs):
+        return ChatReply("[]", None)
+
+    async def record(**kwargs) -> None:
+        usage.append(kwargs)
+
+    async def enforce(key: str, rule: str) -> None:
+        return None
+
+    monkeypatch.setattr(jobs_module, "chat_with_usage", chat)
+    monkeypatch.setattr(jobs_module, "record_ai_usage", record)
+    monkeypatch.setattr(jobs_module.rate_limit, "enforce", enforce)
+
+    class Person:
+        id = "person-1"
+
+    assert await jobs_module._asker(_ready(), Person())("s", "u") == "[]"  # type: ignore[arg-type]
+    assert usage == []

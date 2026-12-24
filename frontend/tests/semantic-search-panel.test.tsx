@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -1109,5 +1109,101 @@ describe("SemanticSearchPanel when things go wrong", () => {
         screen.getByRole("button", { name: "Download & use" }),
       ).toBeEnabled(),
     );
+  });
+
+  it("goes back to the provider's models, and ignores the answer of the source just left", async () => {
+    let answerOllama: (value: EmbeddingModelsResult) => void = () => {};
+    let failProvider: (error: Error) => void = () => {};
+    let providerAsks = 0;
+    serve({ ollama: ollama({ state: "running" }) });
+    vi.mocked(api.post).mockImplementation(((_path: string, body: { source: string }) => {
+      if (body.source === "ollama")
+        return new Promise((resolve) => {
+          answerOllama = resolve;
+        });
+      providerAsks += 1;
+      if (providerAsks === 1)
+        return new Promise((_resolve, reject) => {
+          failProvider = reject;
+        });
+      return Promise.resolve(models(["provider/embed"]));
+    }) as never);
+    render(<SemanticSearchPanel initial={settings()} />);
+    await waitFor(() => expect(providerAsks).toBe(1));
+    await userEvent.click(screen.getByRole("radio", { name: /Self-hosted \(Ollama\)/ }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(MODELS, expect.objectContaining({ source: "ollama" })),
+    );
+    // The provider's request fails only now: that is no longer what is on screen.
+    await act(async () => failProvider(new Error("too late")));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await userEvent.click(screen.getAllByRole("radio")[0]!);
+    await waitFor(() => expect(providerAsks).toBe(2));
+    await act(async () => answerOllama(models(["ollama-only"])));
+
+    await userEvent.click(screen.getByRole("button", { name: "Embedding model" }));
+    expect(await screen.findByRole("menuitemradio", { name: "provider/embed" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: /ollama-only/ })).toBeNull();
+  });
+
+  it("gives a general reason when the source refuses without one", async () => {
+    serve({ models: { ok: false, models: [], error: null } });
+    render(<SemanticSearchPanel initial={settings()} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not list the models of this source.");
+  });
+
+  it("follows Ollama from its own card: trying again, then enabling it", async () => {
+    let state: OllamaStatus = ollama({ state: "docker_unavailable", error: "Docker did not answer." });
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path === "/api/v1/ai/ollama" ? state : index(),
+    );
+    vi.mocked(api.post).mockImplementation(async () => (state = ollama({ state: "starting" })));
+    vi.mocked(api.put).mockResolvedValue(settings({ source: "ollama" }));
+    render(<SemanticSearchPanel initial={settings({ source: "ollama" })} />);
+    expect(await screen.findByText("Docker did not answer.")).toBeInTheDocument();
+
+    state = ollama();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Enable and download" }));
+
+    expect(await screen.findByText("Starting")).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith("/api/v1/ai/ollama/enable", { model: "bge-m3" });
+    // The card sits inside the settings form, which its buttons must not save.
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [30, "· less than a minute left"],
+    [61, "· about 2 min left"],
+  ])("rounds %i seconds left up", async (eta_seconds, expected) => {
+    serve({ index: index({ indexed: 50, eta_seconds }), models: models(["m"]) });
+    render(<SemanticSearchPanel initial={settings({ model: "m" })} />);
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
+  it.each(["answered", "failed"])("stops asking about indexing when it %s after the page was left", async (outcome) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let settle: () => void = () => {};
+      serve({ models: models(["m"]) });
+      vi.mocked(api.get).mockReturnValue(
+        new Promise((resolve, reject) => {
+          settle = () => (outcome === "answered" ? resolve(index()) : reject(new Error("down")));
+        }),
+      );
+      const { unmount } = render(<SemanticSearchPanel initial={settings({ model: "m" })} />);
+      expect(api.get).toHaveBeenCalledTimes(1);
+
+      unmount();
+      settle();
+      await vi.advanceTimersByTimeAsync(180_000);
+
+      expect(api.get).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

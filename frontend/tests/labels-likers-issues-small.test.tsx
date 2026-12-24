@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LikersPopover } from "@/components/comments/likers-popover";
 import { IssueExportButton, issueExportUrl } from "@/components/issues/issue-export-button";
 import { IssueScreenshots } from "@/components/issues/issue-screenshots";
+import { LabelChip } from "@/components/issues/label-chip";
 import { PageLabelsDialog } from "@/components/pages/page-labels-dialog";
 import { api } from "@/lib/api-client";
 import type { IssueAttachment, PageLabel } from "@/types/api";
@@ -234,5 +235,12 @@ describe("issue export", () => {
     button.disabled = false;
     button.click();
     expect(click).not.toHaveBeenCalled();
+  });
+});
+
+describe("LabelChip", () => {
+  it("shows a label this build does not know under its own name", () => {
+    render(<LabelChip slug="legacy-label" />);
+    expect(screen.getByText("legacy-label")).toBeInTheDocument();
   });
 });

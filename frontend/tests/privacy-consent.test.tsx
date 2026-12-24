@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,6 +105,21 @@ describe("privacy consent at sign-in", () => {
     await actor.keyboard("{Escape}");
     expect(screen.getByTestId("privacy-consent-scroll")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  });
+
+  it("cannot be dismissed by pressing beside it", async () => {
+    mocked.post.mockRejectedValueOnce(consentError());
+    await signIn();
+    await screen.findByTestId("privacy-consent-scroll");
+    // Presses outside are listened for from the next turn on.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+
+    expect(screen.getByTestId("privacy-consent-scroll")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
+    expect(mocked.post).toHaveBeenCalledTimes(1);
   });
 
   it("closes the dialog and shows the error if the accepting sign-in fails", async () => {

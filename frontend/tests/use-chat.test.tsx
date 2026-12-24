@@ -463,4 +463,65 @@ describe("useChat", () => {
     expect(result.current.entries).toEqual([]);
     expect(result.current.busy).toBe(false);
   });
+
+  it("keeps a question the wiki has no answer to, with the reason and no words", async () => {
+    streamChat.mockResolvedValueOnce({
+      ...answer(""),
+      found: false,
+      answer: null,
+      reason: "not_found",
+    });
+    const onFirst = vi.fn();
+    const { result } = renderHook(() =>
+      useChat("u1", "normal", null, "t", onFirst),
+    );
+    await act(async () => void (await result.current.send("question")));
+
+    expect(result.current.entries[1]).toMatchObject({
+      status: "done",
+      found: false,
+      content: "",
+      reason: "not_found",
+    });
+    expect(onFirst).not.toHaveBeenCalled();
+  });
+
+  it("stops the reply under way when another person signs in", async () => {
+    streamChat.mockImplementationOnce(() => hangs());
+    const { result, rerender } = renderHook(({ user }) => useChat(user), {
+      initialProps: { user: "u1" },
+    });
+    await act(async () => void result.current.send("mine"));
+    const { signal } = streamChat.mock.calls[0]![1];
+    expect(signal.aborted).toBe(false);
+
+    await act(async () => rerender({ user: "u2" }));
+
+    expect(signal.aborted).toBe(true);
+    expect(result.current.entries).toEqual([]);
+    expect(result.current.running).toEqual([]);
+  });
+
+  it("does not send what waits while a reply is still being written", async () => {
+    streamChat.mockImplementation(() => hangs());
+    const { result } = await ready();
+    await act(async () => result.current.ask("first"));
+    act(() => result.current.ask("second"));
+
+    await act(async () => result.current.resume());
+
+    expect(streamChat).toHaveBeenCalledTimes(1);
+    expect(result.current.queue?.map((q) => q.content)).toEqual(["second"]);
+  });
+
+  it("calls a failure it knows nothing about just an error", async () => {
+    streamChat.mockRejectedValueOnce(new Error("socket closed"));
+    const { result } = await ready();
+    await act(async () => void (await result.current.send("question")));
+
+    expect(result.current.entries[1]).toMatchObject({
+      status: "error",
+      failure: "error",
+    });
+  });
 });

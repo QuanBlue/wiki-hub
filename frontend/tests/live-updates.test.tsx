@@ -304,3 +304,51 @@ describe("the Inbox follows new requests", () => {
     ).toBe(true);
   });
 });
+
+describe("what is no news", () => {
+  const lists = () =>
+    vi.mocked(api.get).mock.calls.filter(([path]) => String(path).includes("unread=true"));
+
+  function mountAt(latest_at: string, next: () => NotificationSummary, list: () => Promise<unknown>) {
+    vi.mocked(api.get).mockImplementation(
+      (path: string) =>
+        (path.includes("/notifications/summary") ? Promise.resolve(next()) : list()) as never,
+    );
+    return render(
+      <QueryClientProvider client={client()}>
+        <NotificationsProvider initial={{ unread_count: 1, latest_at }}>
+          <NotificationBell />
+        </NotificationsProvider>
+      </QueryClientProvider>,
+    );
+  }
+  const poll = () => act(async () => void (await vi.advanceTimersByTimeAsync(15_500)));
+
+  it("says nothing when the newest one was removed and an older one is now the latest", async () => {
+    mountAt(
+      T1,
+      () => ({ unread_count: 0, latest_at: T0 }),
+      async () => ({ items: [note()], total: 1, limit: 5, offset: 0 }),
+    );
+    await poll();
+
+    expect(await screen.findByRole("button", { name: "Notifications" })).toBeInTheDocument();
+    expect(lists()).toHaveLength(0);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("says nothing about news that arrives after the page was left", async () => {
+    let finish: (page: unknown) => void = () => undefined;
+    const { unmount } = mountAt(
+      T0,
+      () => ({ unread_count: 1, latest_at: T1 }),
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    await poll();
+    await waitFor(() => expect(lists()).toHaveLength(1));
+    unmount();
+    await act(async () => finish({ items: [note()], total: 1, limit: 5, offset: 0 }));
+
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});

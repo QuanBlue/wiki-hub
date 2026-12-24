@@ -226,3 +226,35 @@ describe("CommentComposer", () => {
     expect(mentionTrigger).toBeInTheDocument();
   });
 });
+
+describe("CommentComposer - look and fallbacks", () => {
+  it("scrolls inside the box only once the text outgrows it", () => {
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(300);
+    const { box } = setup({ initialValue: "a long comment" });
+    expect(box.style.height).toBe("240px");
+    expect(box.style.overflowY).toBe("auto");
+
+    height.mockReturnValue(60);
+    fireEvent.change(box, { target: { value: "short" } });
+    expect(box.style.height).toBe("60px");
+    expect(box.style.overflowY).toBe("hidden");
+  });
+
+  it("draws a mention over a compact box at the box's own text size", () => {
+    const { box } = setup({ compact: true, initialValue: "hi @ann", initialMentions: ["ann"] });
+    const overlay = box.parentElement!.querySelector('[aria-hidden="true"]')!;
+    expect(overlay).toHaveTextContent("hi @ann");
+    expect(overlay).toHaveClass("text-[13px]");
+    expect(box).toHaveClass("text-[13px]");
+  });
+
+  it("names a person without a full name by their username", async () => {
+    mocked.get.mockResolvedValue([
+      { username: "ops", full_name: "", avatar_url: null, can_view: true },
+    ]);
+    const { box } = setup();
+    await typeMention(userEvent.setup(), box);
+    const option = screen.getByRole("option");
+    expect(option.querySelector(".truncate")).toHaveTextContent(/^ops$/);
+  });
+});

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.modules.ai.skills import REASONING_RULES, answer_system_prompt
-from app.modules.search.query import needs_reasoning
+from app.modules.search.query import needs_reasoning, split_questions
 
 
 def test_counting_comparing_and_applying_a_rule_need_reasoning() -> None:
@@ -68,3 +68,9 @@ def test_a_pasted_test_is_split_into_its_numbered_questions() -> None:
     # One question, or a number in passing, is not a test.
     for message in ("Câu hỏi 1: Vai trò của Excel?", "Q3 doanh thu tăng bao nhiêu?", "VPN SSL"):
         assert split_questions(message) == [], message
+
+
+def test_a_question_number_with_nothing_after_it_is_no_question() -> None:
+    message = "Câu 1: Câu 2: Port nào mở? Câu 3: Ai trực?"
+
+    assert split_questions(message) == ["Port nào mở?", "Ai trực?"]

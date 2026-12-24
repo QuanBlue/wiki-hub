@@ -14,9 +14,15 @@ import {
   emptyLoginPanelCopy,
   resolveLoginPanel,
 } from "@/lib/login-panel";
+import { getPresetOrCustomPalette } from "@/lib/theme-presets";
 import type { LoginPanel, SiteSettings } from "@/types/api";
 
-const m = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
+const m = vi.hoisted(() => ({
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+  theme: undefined as string | undefined,
+}));
+vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: m.theme }) }));
 vi.mock("sonner", () => ({ toast: { success: m.toastSuccess, error: m.toastError } }));
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
@@ -264,5 +270,47 @@ describe("LoginPanelSettings", () => {
     const frame = preview();
     expect(frame.style.getPropertyValue("--wh-brand-600")).toBe("#16a34a");
     expect(frame.style.getPropertyValue("--primary")).toBe("#16a34a");
+  });
+
+  it("uses the lighter shade of the brand color in dark mode", () => {
+    m.theme = "dark";
+    try {
+      render(<Harness themeColor="emerald" />);
+      const lighter = getPresetOrCustomPalette("emerald")[400];
+      expect(lighter).not.toBe("#16a34a");
+      expect(preview().style.getPropertyValue("--primary")).toBe(lighter);
+    } finally {
+      m.theme = undefined;
+    }
+  });
+
+  it("edits the description and a blurb's title, and opens the file picker", async () => {
+    const actor = userEvent.setup();
+    render(<Harness />);
+
+    await actor.type(screen.getByLabelText("Description"), "Our wiki");
+    await actor.type(screen.getByLabelText("Blurb 1 title"), "Ask");
+    expect(state().en.subheading).toBe("Our wiki");
+    expect(state().en.features[0].title).toBe("Ask");
+    await actor.clear(screen.getByLabelText("Description"));
+    await actor.clear(screen.getByLabelText("Blurb 1 title"));
+    expect(state().en.subheading).toBeNull();
+    expect(state().en.features[0].title).toBeNull();
+
+    const opened = vi.fn();
+    screen.getByLabelText("Upload illustration").addEventListener("click", opened);
+    await actor.click(screen.getByRole("button", { name: "Upload image" }));
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("still sizes the preview in a browser that cannot watch it resize", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    try {
+      render(<Harness />);
+      expect(within(preview()).getByText(t("auth.headline"))).toBeInTheDocument();
+      expect(Number.parseFloat(preview().style.height)).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

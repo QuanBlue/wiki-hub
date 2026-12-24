@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
@@ -577,5 +577,57 @@ describe("RequestActions - last gaps", () => {
     const dialog = await screen.findByRole("dialog", { name: "Create a user" });
     expect(within(dialog).getByLabelText("First name")).toHaveValue("");
     expect(within(dialog).getByLabelText("Last name")).toHaveValue("");
+  });
+
+  it("never spells out a missing name or address as null or undefined", async () => {
+    const cases: [Partial<RequestActionPreview>, Partial<InboxItem>, RegExp][] = [
+      [{ auto_blocked: "email_mismatch", auto_action: "reset_password" }, {}, /not the one on the account “” \(\)/],
+      [{ auto_blocked: "account_inactive", auto_action: "reset_password" }, {}, /The account “” is disabled/],
+      [{ auto_allowed: true, auto_action: "reset_password" }, {}, /new password for “” and emails it to ,/],
+      [{ auto_allowed: true, auto_action: "create_account" }, {}, /Creates the account “” as a Member/],
+    ];
+    for (const [preview, request, expected] of cases) {
+      servePreview({ ...RESET_OK, auto_allowed: false, matched_account: null, ...preview });
+      const { unmount } = render(
+        <RequestActions item={item({ kind: "password_reset", ...request })} onChanged={vi.fn()} />,
+      );
+      expect(await screen.findByText(expected)).not.toHaveTextContent(/null|undefined/);
+      unmount();
+    }
+  });
+
+  it("names the person when a password reset gave no username, and leaves the username to be typed", async () => {
+    servePreview({ ...ACCOUNT_OK, kind: "password_reset", suggested_username: null });
+    const user = userEvent.setup();
+    render(
+      <RequestActions
+        item={item({ kind: "password_reset", requester_username: null, requester_name: "Alex Dev" })}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText(/No account named “Alex Dev” exists yet/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Create account manually" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Create a user" });
+    expect(within(dialog).getByLabelText("Username")).toHaveValue("");
+  });
+
+  it("names the account by its username when it has no full name, and refuses a short password", async () => {
+    servePreview({ ...RESET_OK, matched_account: { ...MATCHED, full_name: "" } });
+    const user = userEvent.setup();
+    render(<RequestActions item={item({ kind: "password_reset" })} onChanged={vi.fn()} />);
+    const manual = await screen.findByRole("button", { name: "Set password manually" });
+    await waitFor(() => expect(manual).toBeEnabled());
+    await user.click(manual);
+    const dialog = await screen.findByRole("dialog", { name: "Set a password for bob" });
+    expect(within(dialog).getByText("bob · bob@example.org")).toBeInTheDocument();
+
+    const field = within(dialog).getByLabelText("New password");
+    await user.type(field, "short");
+    fireEvent.submit(field.closest("form")!);
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(dialog).toBeInTheDocument();
   });
 });

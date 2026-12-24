@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as awarenessProtocol from "y-protocols/awareness";
@@ -676,5 +676,43 @@ describe("SpaceWorkspace real-time collaboration flow", () => {
     act(() => {
       result.current.requestCancelEditing();
     });
+  });
+
+  it("does not start editing where there is no page, as on a space overview", () => {
+    const { result } = renderHook(
+      () =>
+        usePageEditor({
+          space: SPACE,
+          currentPage: null,
+          canEdit: true,
+          onShareCurrentPage: async () => {},
+          onOpenLabelsDialog: () => {},
+        }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <LocaleProvider initialLocale="en">{children}</LocaleProvider>
+        ),
+      },
+    );
+
+    act(() => result.current.beginEditing("markdown"));
+    expect(result.current.editing).toBe(false);
+    expect(result.current.conversionMode).toBeNull();
+    act(() => result.current.openEditor("markdown"));
+    expect(result.current.editing).toBe(false);
+    expect(result.current.editMode).toBe("normal");
+  });
+
+  it("opens the shared rich editor from the edit shortcut, even for an HTML page", async () => {
+    renderWorkspace();
+    await screen.findByText("Unpublished collaborative draft");
+
+    fireEvent.keyDown(window, { key: "e", code: "KeyE", ctrlKey: true, altKey: true });
+
+    expect(await screen.findByTestId("collab-rich-editor")).toHaveAttribute(
+      "data-collab-ready",
+      "true",
+    );
+    expect(screen.queryByLabelText("html source editor")).toBeNull();
   });
 });

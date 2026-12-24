@@ -721,3 +721,38 @@ async def test_ai_conflict_detection_clean_when_no_contradiction(
 
     assert result.has_conflict is False
     assert "Không phát hiện mâu thuẫn" in result.result
+
+
+async def test_link_suggestions_name_a_page_once_and_only_from_this_space(
+    installed: AsyncSession,
+) -> None:
+    owner, space, pages = await _wiki(installed)
+    other_space = await SpaceService(installed).create(SpaceCreate(key="ELSE", name="Else"), owner)
+    far = await pages.create(other_space, PageCreate(title="Far", content="<p>vpn.</p>"), owner)
+    parent = await pages.create(space, PageCreate(title="Network", content="<p>vpn.</p>"), owner)
+    orphan = await pages.create(
+        space, PageCreate(title="VPN setup", content="<p>vpn1.</p>", parent_id=parent.id), owner
+    )
+    installed.add_all(
+        PageLink(source_page_id=orphan.id, target_page_id=target.id, kind="similar", weight=weight)
+        for target, weight in ((far, 0.9), (parent, 0.8))
+    )
+    await installed.commit()
+
+    report = await _report(installed, space, owner)
+
+    [found] = report.orphans
+    assert [(s.page.title, s.reason) for s in found.link_from] == [("Network", "similar")]
+
+
+async def test_titles_without_a_word_are_not_copies_of_each_other(installed: AsyncSession) -> None:
+    owner, space, pages = await _wiki(installed)
+    for title in ("!!!", "???", "Rota", "Rota"):
+        await pages.create(space, PageCreate(title=title, content=f"<p>{title}</p>"), owner)
+    await installed.commit()
+
+    report = await _report(installed, space, owner)
+
+    assert [[page.title for page in group.pages] for group in report.duplicates] == [
+        ["Rota", "Rota"]
+    ]

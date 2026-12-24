@@ -121,3 +121,14 @@ async def test_resolve_presence_handles_non_numeric_and_bad_timestamp(
     assert resolved[uid][0] is True
     assert resolved[uid][1] is not None
     assert resolved[uid][1].tzinfo == UTC
+
+
+@pytest.mark.asyncio
+async def test_without_redis_someone_never_seen_is_offline_with_no_last_seen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(presence, "get_redis", Mock(side_effect=RedisError("down")))
+    session = Mock(execute=AsyncMock(return_value=Mock(all=Mock(return_value=[]))))
+    stranger = uuid.uuid4()
+
+    assert await presence.resolve_presence(session, [stranger]) == {stranger: (False, None)}

@@ -17,6 +17,8 @@ vi.mock("@/lib/ai-chat", () => ({ openChat: ai.openChat }));
 import { searchGuides, fold, nodeText } from "@/components/help/help-data";
 import { sectionsEn } from "@/components/help/help-content.en";
 import { sectionsVi } from "@/components/help/help-content.vi";
+import { LocaleProvider } from "@/lib/i18n/context";
+import { translate } from "@/lib/i18n/core";
 import { HelpDetailPage, HelpPage } from "@/components/help/help-page";
 
 beforeEach(() => {
@@ -376,5 +378,71 @@ describe("Searching the guides", () => {
     expect(searchGuides(sectionsEn, "lỡ xoá trang, lấy lại", 6, sectionsVi)[0]!.section.id).toBe(
       "trash",
     );
+  });
+});
+
+describe("Help in Vietnamese", () => {
+  const viHome = () =>
+    render(
+      <LocaleProvider initialLocale="vi">
+        <HelpPage />
+      </LocaleProvider>,
+    );
+
+  it("finds a guide by its English words", async () => {
+    const user = userEvent.setup();
+    viHome();
+    await settle();
+
+    await user.type(screen.getAllByRole("searchbox")[0]!, "backup schedule");
+    const own = sectionsVi.find((section) => section.id === "backup-and-restore")!;
+    await user.click(await screen.findByRole("button", { name: new RegExp(own.title.slice(0, 12)) }));
+
+    expect(nav.push).toHaveBeenCalledWith("/help/administration#backup-and-restore");
+  });
+
+  it("asks with the button, and names the page to open in Vietnamese", async () => {
+    ai.post.mockResolvedValue({
+      found: true,
+      answer: "Mở trang sao lưu.",
+      guides: [],
+      actions: [
+        { id: "admin-backup", href: "/admin/backup", label_en: "Backup & import", label_vi: "Sao lưu & nhập" },
+      ],
+    });
+    const user = userEvent.setup();
+    viHome();
+    await settle();
+
+    await user.type(screen.getAllByRole("searchbox")[0]!, "sao lưu tự động");
+    await user.click(screen.getByRole("button", { name: translate("vi", "help.askButton") }));
+
+    expect(ai.post).toHaveBeenCalledWith("/api/v1/ai/help", {
+      question: "sao lưu tự động",
+      locale: "vi",
+    });
+    expect(await screen.findByRole("link", { name: /Sao lưu & nhập/ })).toHaveAttribute(
+      "href",
+      "/admin/backup",
+    );
+  });
+
+  it("shows the first guide of a topic when the address names none of them", async () => {
+    window.history.replaceState(null, "", "/help/workspace#pages");
+    const { rerender } = render(<HelpDetailPage topic="Workspace" />);
+    await settle();
+    const first = sectionsEn.find((section) => section.category === "Account")!;
+
+    // The address still names a guide of the topic left behind.
+    rerender(<HelpDetailPage topic="Account" />);
+
+    expect(screen.getByRole("heading", { level: 1, name: first.title })).toBeInTheDocument();
+  });
+
+  it("among other results, lists only the guides that go by the words typed", () => {
+    const named = searchGuides(sectionsEn, "backup", 20, [], true).map((m) => m.section.id);
+    const all = searchGuides(sectionsEn, "backup", 20).map((m) => m.section.id);
+    expect(named).toContain("backup-and-restore");
+    expect(all.length).toBeGreaterThan(named.length);
   });
 });

@@ -57,4 +57,11 @@ describe("Pagination", () => {
     const page2Link = screen.getByRole("link", { name: "2" });
     expect(page2Link).toHaveAttribute("href", "/items?page=2");
   });
+
+  it("only shows where you are when nothing handles a page change", async () => {
+    render(<Pagination page={2} pageCount={3} previousLabel="Previous" nextLabel="Next" />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "3" }));
+    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "3" })).not.toHaveAttribute("aria-current");
+  });
 });

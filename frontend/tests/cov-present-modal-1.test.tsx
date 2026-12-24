@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mermaidMock = vi.hoisted(() => ({
@@ -522,5 +523,111 @@ describe("PagePresentationModal — Layouts, AutoFit, Mermaid, Themes & Motion (
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Unknown Visual")).toBeInTheDocument();
     spyBuild.mockRestore();
+  });
+
+  it("removes what Mermaid leaves in the page after a failed render", async () => {
+    mermaidMock.render.mockImplementation(async (...args: unknown[]) => {
+      const id = String(args[0]);
+      for (const leftover of [`d${id}`, id]) {
+        const node = document.createElement("div");
+        node.id = leftover;
+        node.className = "mermaid-leftover";
+        document.body.appendChild(node);
+      }
+      throw new Error("Parse error");
+    });
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Broken diagram"
+        content={'<h2>Diagram</h2><div data-diagram-block data-code="graph TD; A--"></div>'}
+        spaceName="ENG"
+        spaceKey="ENG"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("graph TD; A--")).toBeInTheDocument();
+    expect(mermaidMock.render).toHaveBeenCalled();
+    expect(document.querySelectorAll(".mermaid-leftover")).toHaveLength(0);
+  });
+
+  it("gives tables and code less height on a slide that also has text", () => {
+    const table = "<table><tbody><tr><td>API</td><td>8000</td></tr></tbody></table>";
+    const code = "<pre><code>const x = 1;</code></pre>";
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Heights"
+        content={`<h2>Table only</h2>${table}<h2>Code only</h2>${code}<h2>Table and text</h2><p>One</p><p>Two</p>${table}<h2>Code and text</h2><p>One</p><p>Two</p>${code}`}
+        spaceName="ENG"
+        spaceKey="ENG"
+      />,
+    );
+    const heights = ["650px", "640px", "560px", "540px"].map((height) => {
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      return document.querySelector(`[style*="max-height: ${height}"]`) !== null;
+    });
+    expect(heights).toEqual([true, true, true, true]);
+  });
+
+  it("shows a page without sections as one finished slide", () => {
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Only a cover"
+        content="<p>Lead</p>"
+        spaceName="ENG"
+        spaceKey="ENG"
+      />,
+    );
+    expect(screen.getByText("1 / 1")).toBeInTheDocument();
+    expect(document.querySelector('[style*="width: 100%"]')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("falls back to the deck title and an empty alt when a slide has no words", () => {
+    window.localStorage.setItem(
+      "wikihub.present.deck:ENG:untitled",
+      JSON.stringify({ granularity: "standard", slideEdits: { "slide-1": { title: "" } } }),
+    );
+    render(
+      <PagePresentationModal
+        open={true}
+        onOpenChange={vi.fn()}
+        title="Deck title"
+        content={'<h2>Picture</h2><img src="https://example.com/no-alt.png" />'}
+        spaceName="ENG"
+        spaceKey="ENG"
+        pageSlug="untitled"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(document.querySelector('img[src$="no-alt.png"]')).toHaveAttribute("alt", "");
+    fireEvent.click(screen.getByTitle("Click to spotlight zoom"));
+    const overlay = screen.getByTitle("Zoom in (+)").closest(".z-30") as HTMLElement;
+    expect(within(overlay).getByText("Deck title")).toBeInTheDocument();
+    expect(overlay.querySelector("img")).toHaveAttribute("alt", "");
+  });
+
+  it("renders nothing on the server, where no motion preference can be read", () => {
+    const modal = (
+      <PagePresentationModal
+        open={false}
+        onOpenChange={vi.fn()}
+        title="Server"
+        content="<p>Lead</p>"
+        spaceName="ENG"
+        spaceKey="ENG"
+      />
+    );
+    vi.stubGlobal("window", undefined);
+    try {
+      expect(renderToString(modal)).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

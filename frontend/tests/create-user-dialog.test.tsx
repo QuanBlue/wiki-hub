@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -221,5 +221,46 @@ describe("CreateUserDialog", () => {
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(CREATED));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("CreateUserDialog username and notifications", () => {
+  it("ignores the answer for a username that has been changed since", async () => {
+    let answer!: (page: unknown) => void;
+    vi.mocked(api.get).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const user = await open();
+    await user.type(screen.getByLabelText("Username"), "jdoe");
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+
+    await user.type(screen.getByLabelText("Username"), "2");
+    answer({ items: [{ username: "jdoe" }], total: 1 });
+
+    expect(await screen.findByText("Username is available.")).toBeInTheDocument();
+    expect(screen.queryByText("This username is already in use.")).toBeNull();
+  });
+
+  it("creates nothing before the username is known to be free", async () => {
+    await open();
+    fireEvent.submit(screen.getByLabelText("Username").closest("form")!);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("can sign a new administrator up for the notification emails", async () => {
+    const user = await open();
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Role" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Administrator" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Receive administrator email notifications" }),
+    );
+    await screen.findByText("Username is available.");
+    await user.click(submit());
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        "/api/v1/users",
+        expect.objectContaining({ is_superuser: true, receive_admin_emails: true }),
+      ),
+    );
   });
 });

@@ -305,6 +305,10 @@ describe("image toolbar", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Align image left" }));
 
+    // Pressing a tool keeps the image selected in the document.
+    for (const name of ["Add image caption", "Image details"]) {
+      expect(fireEvent.pointerDown(screen.getByRole("button", { name }))).toBe(false);
+    }
     fireEvent.click(screen.getByRole("button", { name: "Add image caption" }));
     fireEvent.change(screen.getByLabelText("Caption"), {
       target: { value: "  First  " },
@@ -434,6 +438,43 @@ describe("images on a saved page", () => {
     fireEvent.mouseEnter(image);
     expect(screen.queryByRole("button", { name: /Resize image/ })).toBeNull();
     expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+});
+
+describe("saved image details", () => {
+  it("keeps the mark an earlier editor left on a finished crop", async () => {
+    const { image } = await renderImage(
+      `width="200" data-crop='${JSON.stringify({ x: 0, y: 0, width: 0.5, height: 0.5 })}' data-crop-final="true"`,
+    );
+    const { editor } = image.closest(".ProseMirror") as HTMLElement & {
+      editor: { getHTML: () => string };
+    };
+
+    expect(editor.getHTML()).toContain('data-crop-final="true"');
+  });
+
+  it("drops a resize that was still being drawn when the page was left", async () => {
+    const { image, onChange, unmount } = await renderImage();
+    showTools(image);
+    const handle = await screen.findByRole("button", { name: "Resize image from right" });
+    const frames = new Map<number, FrameRequestCallback>();
+    let next = 1000;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.set(++next, callback);
+      return next;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void frames.delete(id));
+
+    fireEvent(handle, pointer("pointerdown", { clientX: 400 }));
+    const before = new Set(frames.keys());
+    fireEvent(window, pointer("pointermove", { clientX: 340 }));
+    const drawn = [...frames.keys()].filter((id) => !before.has(id));
+    expect(drawn).toHaveLength(1);
+    unmount();
+
+    expect(frames.has(drawn[0])).toBe(false);
+    fireEvent(window, pointer("pointerup"));
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

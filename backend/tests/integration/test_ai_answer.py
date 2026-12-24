@@ -382,3 +382,20 @@ async def test_a_gateway_that_never_answers_is_given_up_on_and_nothing_is_cached
     monkeypatch.setattr(answer_module, "chat_with_usage", gateway)
     again = await ask(installed, owner, "billing server address")
     assert again.found and again.cached is False and len(gateway.calls) == 1
+
+
+async def test_an_answer_from_a_gateway_that_counts_no_tokens_is_still_shown(
+    installed: AsyncSession, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, space, pages = await _setup(installed)
+    await _page(pages, space, owner, "Billing server", "billing server address 10.0.0.5")
+
+    async def uncounted(config, messages, *, max_tokens: int = 2000) -> ChatReply:
+        return ChatReply(gateway.reply, None)
+
+    monkeypatch.setattr(answer_module, "chat_with_usage", uncounted)
+
+    result = await ask(installed, owner, "billing server address")
+
+    assert result.found and result.answer == gateway.reply
+    assert _usage == []

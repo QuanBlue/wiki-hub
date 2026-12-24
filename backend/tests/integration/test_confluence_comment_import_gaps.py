@@ -80,3 +80,32 @@ async def test_untidy_comments_and_likes_are_kept_where_they_can_be(
     assert job.counters == {"comments_imported": 2, "likes_imported": 2}
     assert await session.scalar(select(func.count()).select_from(PageLike)) == 1
     assert await session.scalar(select(func.count()).select_from(CommentLike)) == 1
+
+
+async def test_comments_and_likes_without_a_date_count_as_made_now(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, space, pages = await _wiki(session)
+    page = await pages.create(space, PageCreate(title="Guide", content="<p>x</p>"), owner)
+    started = await session.scalar(select(func.now()))
+    monkeypatch.setattr(import_service, "log", AsyncMock())
+    job = SimpleNamespace(counters={}, heartbeat_at=None)
+
+    await import_service._import_comments_and_likes(
+        session,
+        SimpleNamespace(_resolve_or_create_user=AsyncMock(return_value=owner.id)),  # type: ignore[arg-type]
+        job,  # type: ignore[arg-type]
+        ConfluenceSpaceList([], [], []),
+        {"p1": page},
+        [ConfluenceComment("c1", "p1", None, "someone", None, None)],
+        {"c1": "<p>undated</p>"},
+        [ConfluenceLike("c1", "someone", None)],
+        {},
+    )
+
+    comment = (await session.execute(select(PageComment))).scalar_one()
+    like = (await session.execute(select(CommentLike))).scalar_one()
+    await session.refresh(comment)
+    await session.refresh(like)
+    assert comment.body == "undated" and comment.edited_at is None
+    assert comment.created_at >= started and like.created_at >= started

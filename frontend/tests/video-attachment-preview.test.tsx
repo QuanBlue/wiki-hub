@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api-client";
@@ -569,6 +570,18 @@ describe("VideoAttachmentPreview in Picture-in-Picture", () => {
       expect(video().querySelector("source")).toHaveAttribute("src", "/nas/demo.mkv?compat=true");
       expect(video().querySelector("source")).toHaveAttribute("type", "video/mp4");
     });
+
+    // The fallback plays in a new element; the shortcuts and menus follow it.
+    const next = video();
+    expect(next).not.toBe(el);
+    Object.defineProperty(next, "duration", { configurable: true, value: 120 });
+    next.currentTime = 50;
+    fireEvent.keyDown(document, { key: "ArrowRight" });
+    expect(next.currentTime).toBe(55);
+    expect(el.currentTime).toBe(20);
+    next.playbackRate = 1.5;
+    fireEvent(next, new Event("ratechange"));
+    expect(await screen.findByText("1.5x")).toBeInTheDocument();
   });
 
   it("enables the converted WebVTT <track> element even when Chromium inserts an in-band MKV track at index 0", async () => {
@@ -603,5 +616,286 @@ describe("VideoAttachmentPreview in Picture-in-Picture", () => {
     expect(video().textTracks[0].mode).toBe("disabled");
     expect(video().textTracks[1].mode).toBe("showing");
     expect(button).toHaveTextContent("namhohe (vie)");
+  });
+});
+
+/** Gives a rendered `<track>` its own TextTrack, which jsdom does not. */
+function attachTextTrack(id: string, index: number, readyState = 0) {
+  const element = video().querySelector(`track[data-track-id="${id}"]`) as HTMLTrackElement;
+  Object.defineProperty(element, "track", { configurable: true, get: () => video().textTracks[index] });
+  Object.defineProperty(element, "readyState", { configurable: true, value: readyState });
+  return element;
+}
+
+describe("VideoAttachmentPreview tracks, keys and playback errors", () => {
+  it("turns off a track the browser finds inside the file, and shows ours", async () => {
+    pendingTextTracks = 3;
+    serveTracks();
+    mount();
+    await screen.findByTitle("Subtitles");
+    attachTextTrack("s1", 1);
+    attachTextTrack("s2", 2);
+    const list = textList(video());
+
+    await act(async () => {
+      list.items[0]!.mode = "showing";
+      list.items[2]!.mode = "showing";
+      list.dispatchEvent(new Event("addtrack"));
+      list.dispatchEvent(new Event("change"));
+    });
+    expect(list.items.map((track) => track.mode)).toEqual(["disabled", "disabled", "showing"]);
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("Vietnamese");
+
+    await act(async () => {
+      list.items[2]!.mode = "disabled";
+      list.dispatchEvent(new Event("change"));
+    });
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("Subtitles off");
+  });
+
+  it("shows progress while a chosen subtitle file is still loading", async () => {
+    serveTracks();
+    const user = userEvent.setup();
+    mount();
+    await screen.findByTitle("Subtitles");
+    attachTextTrack("s1", 0, 2);
+    attachTextTrack("s2", 1);
+    const busy = () => screen.getByTitle("Subtitles").querySelector(".animate-spin");
+
+    await user.click(screen.getByTitle("Subtitles"));
+    await user.click(await screen.findByRole("menuitem", { name: "Vietnamese" }));
+    expect(busy()).not.toBeNull();
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("Vietnamese");
+
+    // This one is there already.
+    await user.click(screen.getByTitle("Subtitles"));
+    await user.click(await screen.findByRole("menuitem", { name: "English" }));
+    expect(busy()).toBeNull();
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("English");
+  });
+
+  it.each(["load", "error"])(
+    "stops showing progress on the subtitle file's %s, but only for the chosen one",
+    async (settled) => {
+      serveTracks();
+      const user = userEvent.setup();
+      mount();
+      await screen.findByTitle("Subtitles");
+      attachTextTrack("s1", 0);
+      attachTextTrack("s2", 1);
+      const busy = () => screen.getByTitle("Subtitles").querySelector(".animate-spin");
+      const track = (id: string) =>
+        document.querySelector<HTMLTrackElement>(`track[data-track-id="${id}"]`)!;
+
+      await user.click(screen.getByTitle("Subtitles"));
+      await user.click(await screen.findByRole("menuitem", { name: "Vietnamese" }));
+      const chosen = ["s1", "s2"].find((id) => track(id).label === "Vietnamese")!;
+      const other = chosen === "s1" ? "s2" : "s1";
+
+      fireEvent(track(other), new Event(settled));
+      expect(busy()).not.toBeNull();
+      fireEvent(track(chosen), new Event(settled));
+      expect(busy()).toBeNull();
+    },
+  );
+
+  it("asks for no tracks when it does not know where they are", () => {
+    mount({ attachmentId: undefined });
+    expect(api.get).not.toHaveBeenCalled();
+    expect(video()).toBeInTheDocument();
+  });
+
+  it("pauses with K, and jumps with the number keys", () => {
+    mount();
+    const element = video();
+    Object.defineProperty(element, "paused", { configurable: true, value: false });
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(element.pause).toHaveBeenCalledTimes(1);
+
+    element.currentTime = 3;
+    fireEvent.keyDown(document.body, { key: "7" });
+    expect(element.currentTime).toBe(3); // The length is not known yet.
+    Object.defineProperty(element, "duration", { configurable: true, value: 200 });
+    fireEvent.keyDown(document.body, { key: "7" });
+    expect(element.currentTime).toBe(140);
+    fireEvent.keyDown(document.body, { key: "1", ctrlKey: true });
+    fireEvent.keyDown(screen.getByTitle("Playback speed"), { key: "1" });
+    expect(element.currentTime).toBe(140);
+  });
+
+  it("enters and leaves full screen with F, even when the browser refuses", async () => {
+    mount();
+    const request = vi.fn().mockRejectedValue(new Error("refused"));
+    const exit = vi.fn().mockRejectedValue(new Error("refused"));
+    Object.defineProperty(video(), "requestFullscreen", { configurable: true, value: request });
+    Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
+    try {
+      await act(async () => {
+        fireEvent.keyDown(document.body, { key: "f" });
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(exit).not.toHaveBeenCalled();
+
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: video() });
+      await act(async () => {
+        fireEvent.keyDown(document.body, { key: "F" });
+      });
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(document, "exitFullscreen");
+      Reflect.deleteProperty(document, "fullscreenElement");
+    }
+  });
+
+  it("explains a video that will not play, and offers another try and the download", async () => {
+    const user = userEvent.setup();
+    mount({
+      attachmentId: undefined,
+      contentUrl: "/nas/a.avi",
+      filename: "a.avi",
+      compatUrl: "/nas/a.avi?compat=true",
+      startInCompat: true,
+      downloadUrl: "/nas/a.avi?download=true",
+    });
+    expect(video().querySelector("source")).toHaveAttribute("src", "/nas/a.avi?compat=true");
+    expect(screen.getByText("Preparing video for browser playback…")).toBeInTheDocument();
+
+    fireEvent.error(video());
+    expect(screen.getByText("Could not play this video in the browser")).toBeInTheDocument();
+    expect(document.querySelector("video")).toBeNull();
+    const download = screen.getByRole("link", { name: "Download" });
+    expect(download).toHaveAttribute("href", "/nas/a.avi?download=true");
+    expect(download).toHaveAttribute("download", "a.avi");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(video().querySelector("source")).toHaveAttribute("src", "/nas/a.avi?compat=true");
+    expect(screen.getByText("Preparing video for browser playback…")).toBeInTheDocument();
+    fireEvent.canPlay(video());
+    expect(screen.queryByText("Preparing video for browser playback…")).toBeNull();
+  });
+
+  it("offers no download of a failed video to view-only readers", () => {
+    mount({ attachmentId: undefined, compatUrl: "/c", startInCompat: true, disableDownload: true });
+    expect(video()).toHaveAttribute("controlslist", "nodownload");
+    fireEvent.error(video());
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
+  });
+});
+
+describe("VideoAttachmentPreview when parts of it are missing", () => {
+  it("is drawn on the server without the floating-window button", () => {
+    installDocumentPip(fakePipWindow());
+    vi.stubGlobal("window", undefined);
+    try {
+      const html = renderToString(
+        <VideoAttachmentPreview contentUrl="/v.mp4" contentType="video/mp4" filename="demo.mp4" />,
+      );
+      expect(html).toContain('aria-label="Preview video: demo.mp4"');
+      expect(html).not.toContain("Picture in picture");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("names no subtitle for a showing track that is not one of ours", async () => {
+    pendingTextTracks = 3;
+    serveTracks([
+      SUBTITLE_TRACKS[0]!,
+      { ...SUBTITLE_TRACKS[1]!, language: null },
+    ] as typeof SUBTITLE_TRACKS);
+    mount();
+    await screen.findByTitle("Subtitles");
+    const elements = video().querySelectorAll("track");
+    expect(elements[0]).toHaveAttribute("srclang", "en");
+    expect(elements[1]).not.toHaveAttribute("srclang");
+    const list = textList(video());
+
+    await act(async () => {
+      list.items[0]!.mode = "showing";
+      list.dispatchEvent(new Event("change"));
+    });
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("English");
+    await act(async () => {
+      list.items[0]!.mode = "disabled";
+      list.items[2]!.mode = "showing";
+      list.dispatchEvent(new Event("change"));
+    });
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("Subtitles off");
+  });
+
+  it("offers the audio tracks even when none of them is playing", async () => {
+    pendingAudio = [
+      { mode: "", label: "Main", enabled: false },
+      { mode: "", label: "Commentary", enabled: false },
+    ];
+    mount();
+
+    expect((await screen.findByTitle("Audio track")).textContent).toBe("Audio");
+  });
+
+  it("seeks before the length of the video is known, but not to before its start", () => {
+    mount();
+    expect(video().duration).toBeNaN();
+
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(video().currentTime).toBe(5);
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(video().currentTime).toBe(0);
+  });
+
+  it("keeps the explanation when the address changes, and plays the new one on another try", async () => {
+    const props = { attachmentId: undefined, compatUrl: "/a?compat=true", startInCompat: true };
+    const { rerender } = mount({ ...props, contentUrl: "/a" });
+    fireEvent.error(video());
+    expect(screen.getByText("Could not play this video in the browser")).toBeInTheDocument();
+
+    rerender(
+      <VideoAttachmentPreview {...props} contentUrl="/b" compatUrl="/b?compat=true" filename="demo.mp4" />,
+    );
+    expect(screen.getByText("Could not play this video in the browser")).toBeInTheDocument();
+    expect(document.querySelector("video")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(video().querySelector("source")).toHaveAttribute("src", "/b?compat=true");
+    video().playbackRate = 2;
+    fireEvent(video(), new Event("ratechange"));
+    expect(screen.getByTitle("Playback speed")).toHaveTextContent("2x");
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(video().currentTime).toBe(5);
+  });
+
+  it("has nothing to resume when the reopened video fails before its tracks arrive", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pip = fakePipWindow();
+    installDocumentPip(pip);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const first = mount();
+    Object.defineProperty(video(), "paused", { configurable: true, value: false });
+    await user.click(screen.getByTitle("Picture in picture"));
+    await waitFor(() => expect(pip.addEventListener).toHaveBeenCalled());
+    first.unmount();
+    pip.fire("pagehide");
+    await act(async () => {
+      vi.advanceTimersByTime(301);
+    });
+    vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+    let arrive: (tracks: unknown) => void = () => {};
+    vi.mocked(api.get).mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+
+    mount({ compatUrl: "/v.mp4?compat=true", startInCompat: true });
+    fireEvent.error(video());
+    await act(async () => {
+      vi.advanceTimersByTime(5);
+    });
+    await act(async () => arrive({ subtitles: SUBTITLE_TRACKS, audio: [] }));
+
+    expect(screen.getByText("Could not play this video in the browser")).toBeInTheDocument();
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    // The tracks are there for the next try.
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(video().querySelectorAll("track")).toHaveLength(2);
+    expect(screen.getByTitle("Subtitles")).toHaveTextContent("Subtitles off");
   });
 });

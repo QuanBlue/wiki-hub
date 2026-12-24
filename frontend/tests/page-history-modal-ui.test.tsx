@@ -617,6 +617,49 @@ describe("PageHistoryModal", () => {
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(2));
   });
 
+  it("closes the AI summary from its own close button", async () => {
+    renderModal();
+    await userEvent.click(await screen.findByRole("button", { name: "AI Summary" }));
+    expect(await screen.findByText("Diff summary")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close AI diff summary" }));
+    expect(screen.queryByText("Diff summary")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "AI Summary" })).toBeInTheDocument();
+  });
+
+  it("asks for no AI summary when the page has no revisions", async () => {
+    revisionsApi.listPageRevisions.mockResolvedValue([]);
+    renderModal();
+    await userEvent.click(await screen.findByRole("button", { name: "AI Summary" }));
+    expect(screen.getByText(/AI Revision Diff Summary/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Refresh/ }));
+    expect(revisionsApi.getRevisionDiffSummary).not.toHaveBeenCalled();
+  });
+
+  it("names co-authors by full name, then username, then as the system", async () => {
+    const co_authors = [
+      { user_id: "u-1", username: "bob", full_name: "Bob Tran" },
+      { user_id: "u-2", username: "carol", full_name: null },
+      { user_id: null, username: null, full_name: "Former Colleague" },
+      { user_id: null, username: null, full_name: null },
+    ];
+    revisionsApi.listPageRevisions.mockResolvedValue([
+      revision({ version: 2, co_authors }),
+      revision({ version: 1 }),
+    ]);
+    renderModal();
+    expect(
+      await screen.findByTitle(/Bob Tran, carol, Former Colleague, System$/),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^\+?4 co-authors$/i }),
+    );
+    const list = (await screen.findByText("Former Colleague")).closest("ul")!;
+    expect(
+      Array.from(list.querySelectorAll("li")).map((item) => item.textContent),
+    ).toEqual(["bob", "carol", "Former Colleague", "System"]);
+  });
+
   it("marks a cached AI summary", async () => {
     revisionsApi.getRevisionDiffSummary.mockResolvedValue({
       summary: "Cached explanation",

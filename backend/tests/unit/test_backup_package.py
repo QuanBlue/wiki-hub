@@ -360,3 +360,25 @@ def test_list_spaces_counts_pages_per_space(tmp_path):
 
     counts = {space.key: space.page_count for space in list_backup_spaces(str(path))}
     assert counts == {"ENG": 2, "OPS": 1, "EMPTY": 0}
+
+def test_list_backup_spaces_counts_only_readable_page_entries(tmp_path: Path) -> None:
+    """The picker's count is a hint: a page entry it cannot read is not counted,
+    and does not stop the spaces from being listed."""
+    path = str(tmp_path / "pages.zip")
+    data = json.dumps(
+        {
+            "spaces": [{"key": "ENG", "name": "Engineering"}],
+            "pages": [{"space_key": "ENG"}, "not a page", {"space_key": 7}, {"space_key": "ENG"}],
+        }
+    ).encode()
+    entry = {
+        "path": DOCUMENT_PATH,
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size_bytes": len(data),
+    }
+    manifest = {"format": FULL_BACKUP_FORMAT, "version": FULL_BACKUP_VERSION, "entries": [entry]}
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(DOCUMENT_PATH, data)
+        archive.writestr(MANIFEST_PATH, json.dumps(manifest))
+
+    assert [(space.key, space.page_count) for space in list_backup_spaces(path)] == [("ENG", 2)]

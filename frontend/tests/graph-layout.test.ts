@@ -62,3 +62,24 @@ describe("apart", () => {
     expect(apart(5, 4, 0.001, 0)[0]).toBeCloseTo(0.02);
   });
 });
+
+describe("layoutGraph on large spaces", () => {
+  it.each([120, 320])("still draws a chain of %i pages with neighbours close", (count) => {
+    const ids = Array.from({ length: count }, (_, i) => `p${i}`);
+    const edges = ids.slice(1).map((target, i) => ({ source: ids[i], target }));
+
+    const points = layoutGraph(ids, edges, { size: 1000 });
+
+    const near =
+      edges.reduce((sum, edge) => sum + distance(points[edge.source], points[edge.target]), 0) /
+      edges.length;
+    const far =
+      ids.reduce((sum, id, i) => sum + distance(points[id], points[ids[(i + count / 2) % count]]), 0) /
+      count;
+    expect(near).toBeLessThan(far / 2);
+    for (const point of Object.values(points)) {
+      expect(Math.min(point.x, point.y)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(point.x, point.y)).toBeLessThanOrEqual(1000);
+    }
+  });
+});

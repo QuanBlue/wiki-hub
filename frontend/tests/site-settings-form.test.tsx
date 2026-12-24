@@ -747,7 +747,7 @@ describe("SiteSettingsForm font specimen", () => {
 });
 
 describe("SiteSettingsForm announcement tab", () => {
-  it("edits, previews, configures schedule and saves system announcement", async () => {
+  it("edits, previews and saves the system announcement", async () => {
     const actor = renderForm();
     await openTab(actor, /System Announcement/);
 
@@ -767,6 +767,43 @@ describe("SiteSettingsForm announcement tab", () => {
 
     // Change Tone / Level
     await actor.click(screen.getByRole("radio", { name: /Warning/ }));
+
+    // Toggle dismissible and showOnLogin
+    const dismissSwitch = screen.getByRole("switch", { name: "Allow users to dismiss (X)" });
+    await actor.click(dismissSwitch);
+    expect(dismissSwitch).not.toBeChecked();
+
+    const loginSwitch = screen.getByRole("switch", { name: /Sign-in page/ });
+    await actor.click(loginSwitch);
+    expect(loginSwitch).not.toBeChecked();
+
+    // Save
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+    expect(saveBtn).toBeEnabled();
+    await actor.click(saveBtn);
+
+    await waitFor(() => {
+      expect(mocked.patch).toHaveBeenCalledWith(
+        "/api/v1/settings",
+        expect.objectContaining({
+          announcement: expect.objectContaining({
+            enabled: true,
+            level: "warning",
+            title: "Scheduled Downtime",
+            dismissible: false,
+            show_on_login: false,
+          }),
+        }),
+      );
+    });
+  });
+
+  // Kept apart from the test above: every step re-renders the whole form, and
+  // together they ran past the time limit on a busy machine.
+  it("schedules the announcement and refuses an expiry before the start", async () => {
+    const actor = renderForm();
+    await openTab(actor, /System Announcement/);
+    await actor.click(screen.getByRole("switch", { name: "Enable system announcement" }));
 
     // Apply quick duration preset (e.g. 24 hours) without draftStartsIso
     await actor.click(screen.getByRole("button", { name: /\+24 hours/ }));
@@ -798,36 +835,8 @@ describe("SiteSettingsForm announcement tab", () => {
     // Fix schedule
     fireEvent.change(expiresInput, { target: { value: "2030-01-03T10:00" } });
     expect(screen.queryByText("Expiry time must be after the start time.")).toBeNull();
-
-    // Toggle dismissible and showOnLogin
-    const dismissSwitch = screen.getByRole("switch", { name: "Allow users to dismiss (X)" });
-    await actor.click(dismissSwitch);
-    expect(dismissSwitch).not.toBeChecked();
-
-    const loginSwitch = screen.getByRole("switch", { name: /Sign-in page/ });
-    await actor.click(loginSwitch);
-    expect(loginSwitch).not.toBeChecked();
-
-    // Save
-    const saveBtn = screen.getByRole("button", { name: "Save" });
-    expect(saveBtn).toBeEnabled();
-    await actor.click(saveBtn);
-
-    await waitFor(() => {
-      expect(mocked.patch).toHaveBeenCalledWith(
-        "/api/v1/settings",
-        expect.objectContaining({
-          announcement: expect.objectContaining({
-            enabled: true,
-            level: "warning",
-            title: "Scheduled Downtime",
-            dismissible: false,
-            show_on_login: false,
-          }),
-        }),
-      );
-    });
-  }, 30_000);
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
 
   it("handles status badges, clear button, and Vietnamese locale", async () => {
     // Expired announcement in Vietnamese
@@ -1013,5 +1022,105 @@ describe("SiteSettingsForm sign-in page tab", () => {
         ),
       );
     });
+  });
+
+  it("opens NAS sharing, which loads and saves on its own", async () => {
+    mocked.get.mockImplementation(async (path: string) =>
+      path === "/api/v1/admin/nas/settings"
+        ? {
+            enabled: true,
+            allowed_hosts: ["nas.local"],
+            public_links_enabled: true,
+            organization_links_enabled: true,
+            max_public_link_days: null,
+          }
+        : [],
+    );
+    const actor = renderForm();
+    expect(mocked.get).not.toHaveBeenCalledWith("/api/v1/admin/nas/settings");
+    await openTab(actor, /NAS sharing/);
+
+    const nas = await screen.findByRole("tabpanel", { name: "NAS sharing" });
+    await waitFor(() => expect(within(nas).getByDisplayValue("nas.local")).toBeInTheDocument());
+    expect(mocked.patch).not.toHaveBeenCalled();
+  });
+});
+
+describe("SiteSettingsForm with incomplete or unusual settings", () => {
+  it("shows the defaults for what an older server leaves out, with nothing to save", async () => {
+    const actor = renderForm(
+      makeSettings(
+        { announcement: { enabled: true, title: "Release tonight" } as never },
+        {
+          theme_color: undefined as never,
+          default_font: undefined as never,
+          logo_icon: undefined as never,
+          trash_retention_days: undefined as never,
+        },
+      ),
+    );
+    await openTab(actor, /General & Sessions/);
+    expect(within(panel("general-settings")).getByRole("button", { name: /Save General/ })).toBeDisabled();
+    expect(within(panel("general-settings")).getByText(/restorable for 30 days/i)).toBeInTheDocument();
+
+    await openTab(actor, /Theme & Branding/);
+    expect(screen.getByRole("button", { name: /Save Theme/ })).toBeDisabled();
+
+    await openTab(actor, /System Announcement/);
+    expect(screen.getByRole("radio", { name: /Info/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Allow users to dismiss (X)" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: /Sign-in page/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("starts from a custom colour set outside this page", async () => {
+    const actor = renderForm(makeSettings({}, { theme_color: "#123456" }));
+    await openTab(actor, /Theme & Branding/);
+
+    expect(screen.getByLabelText("Custom Hex Color:")).toHaveValue("#123456");
+    expect(screen.getByRole("button", { name: /Save Theme/ })).toBeDisabled();
+  });
+
+  it("marks a past announcement as expired, and ignores dates it cannot read", async () => {
+    const announcement = {
+      enabled: true,
+      level: "info" as const,
+      title: "Over",
+      content_html: "",
+      starts_at: "not a date",
+      expires_at: "2020-01-02T00:00:00Z",
+      dismissible: true,
+      show_on_login: true,
+      updated_at: null,
+    };
+    const actor = renderForm(makeSettings({ announcement }));
+    await openTab(actor, /System Announcement/);
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Start time/)).toHaveValue("");
+
+    // A year with too many digits, which a date field lets through: no expiry at all.
+    fireEvent.change(screen.getByLabelText(/End \/ Expiry time/), { target: { value: "275761-01-01T00:00" } });
+    expect(screen.queryByText("Expired")).toBeNull();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+  });
+
+  it("says in Vietnamese that it is saving", async () => {
+    let finish: (value: SiteSettings) => void = () => {};
+    mocked.patch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const actor = renderForm(makeSettings(), "vi");
+    await openTab(actor, /Phân quyền thanh bên/);
+    await actor.click(screen.getByLabelText("Member can access Pinned Pages"));
+    await actor.click(within(panel("sidebar-settings")).getByRole("button", { name: /^Lưu/ }));
+
+    expect(within(panel("sidebar-settings")).getByRole("button", { name: "Đang lưu..." })).toBeDisabled();
+    await openTab(actor, /Thông báo hệ thống/);
+    expect(within(panel("announcement-settings")).getByRole("button", { name: "Đang lưu..." })).toBeDisabled();
+
+    await act(async () => finish(makeSettings()));
+    expect(screen.queryByRole("button", { name: "Đang lưu..." })).toBeNull();
   });
 });

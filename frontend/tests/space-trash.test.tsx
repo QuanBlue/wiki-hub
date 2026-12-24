@@ -521,6 +521,31 @@ describe("SpaceTrash", () => {
       expect(preview).toHaveTextContent("Read-only");
     });
 
+    it("names nobody for a page nobody is known to have deleted, and closes with Escape", async () => {
+      const user = userEvent.setup();
+      serve([
+        item("p1", "Runbook", {
+          deleted_by_full_name: null,
+          deleted_by_username: null,
+        }),
+      ]);
+      const { onOpenChange } = renderTrash();
+
+      await user.click(await screen.findByRole("button", { name: /Runbook/ }));
+      const preview = await screen.findByRole("dialog", { name: "Runbook" });
+      await within(preview).findByTestId("preview-body");
+      expect(preview).toHaveTextContent("Previewing a deleted page");
+      expect(preview).not.toHaveTextContent("Deleted by");
+
+      await user.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Runbook" })).toBeNull(),
+      );
+      // Only the preview went: the Trash is still open behind it.
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: /Trash/ })).toBeInTheDocument();
+    });
+
     it("draws a Markdown page the way the page itself is drawn", async () => {
       const user = userEvent.setup();
       serve(

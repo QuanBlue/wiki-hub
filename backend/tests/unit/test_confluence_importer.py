@@ -518,3 +518,46 @@ def test_link_imported_attachments_view_file_matches_another_page_case_insensiti
     result = _link_imported_attachments(content, "p1", urls, {})
     assert 'href="/files/report-upper.pdf"' in result
     assert "#attachment-" not in result
+
+
+def test_a_macro_naming_a_file_that_was_not_imported_is_left_as_it_is():
+    content = (
+        '<ac:image><ri:attachment ri:filename="lost.png" /></ac:image>'
+        '<ac:link><ri:attachment ri:filename="lost.pdf" /></ac:link>'
+        '<ac:link><ri:attachment ri:filename="kept.pdf" /></ac:link>'
+    )
+
+    result = _link_imported_attachments(content, "1", {("1", "kept.pdf"): "/files/kept"}, {})
+
+    assert 'ri:filename="lost.png"' in result and 'ri:filename="lost.pdf"' in result
+    assert "<img" not in result
+    assert 'href="/files/kept"' in result and 'ri:filename="kept.pdf"' not in result
+
+
+def test_a_bare_task_and_a_single_column_layout_keep_their_text():
+    normalized = _normalize_confluence_html(
+        "<ac:task-list><ac:task>Call the vendor</ac:task></ac:task-list>"
+        '<ac:layout><ac:layout-section ac:type="single"><ac:layout-cell><p>One</p>'
+        "</ac:layout-cell></ac:layout-section></ac:layout>"
+    )
+
+    assert "Call the vendor" in normalized and 'data-checked="false"' in normalized
+    assert "grid grid-cols-1 gap-4" in normalized and "md:grid-cols" not in normalized
+    assert "<p>One</p>" in normalized
+
+
+def test_a_view_file_macro_that_names_no_file_becomes_a_card_without_one():
+    for parameter in ("", '<ac:parameter ac:name="filename"> </ac:parameter>'):
+        normalized = _normalize_confluence_html(
+            f'<ac:structured-macro ac:name="view-file">{parameter}</ac:structured-macro>'
+        )
+        assert 'data-macro="view-file"' in normalized
+        assert "data-filename" not in normalized
+
+
+def test_a_legacy_file_card_whose_file_has_no_name_is_removed():
+    normalized = _normalize_confluence_html(
+        '<p>Before</p><div class="confluence-macro-view-file"><a href="/x">Open</a></div>'
+    )
+
+    assert normalized == "<p>Before</p>"

@@ -67,6 +67,8 @@ describe("LoginForm", () => {
       ["//evil.example", "/"],
       ["/\\evil.example", "/"],
       ["/\t/evil.example", "/"],
+      // Not an address at all: a browser cannot resolve it.
+      ["//[", "/"],
       ["/spaces/ENG?tab=a#top", "/spaces/ENG?tab=a#top"],
     ] as const) {
       m.next = next;

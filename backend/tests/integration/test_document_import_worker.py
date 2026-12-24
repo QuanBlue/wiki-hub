@@ -899,6 +899,20 @@ class TestReaper:
         assert job.status == "running"
 
 
+async def test_a_lost_worker_does_not_undo_the_files_it_finished(session: AsyncSession) -> None:
+    storage = FakeStorage()
+    job, _, _ = await _make_job(session, storage, ["a.docx", "b.docx"])
+    job.status, job.phase = "running", "converting"
+    done, waiting = job.items
+    done.status = "complete"
+    await session.commit()
+
+    await reap_abandoned_document_imports(session, every_running_job=True)
+    await session.refresh(job)
+
+    assert job.status == "failed"
+    assert (done.status, waiting.status) == ("complete", "failed")
+
 class TestFinalizeRaces:
     """Both finalisers re-fetch the job row rather than trusting the
     in-memory instance - a rollback just before them (the cancelled path) or

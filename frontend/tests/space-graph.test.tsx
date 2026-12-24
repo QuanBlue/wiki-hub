@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -301,5 +301,98 @@ describe("SpaceGraphDialog", () => {
     expect(
       screen.queryByRole("button", { name: "This space" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("SpaceGraphDialog map and side panel", () => {
+  beforeEach(() => {
+    mocked.get.mockReset();
+  });
+
+  const viewOf = () =>
+    screen.getByRole("img").querySelector("g[transform]")!.getAttribute("transform");
+
+  it("shows a picked page from its top, fits the map again and closes the page", async () => {
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    try {
+      mocked.get.mockResolvedValue(graph);
+      open();
+      await screen.findByRole("img");
+      expect(viewOf()).toBe("translate(0 0) scale(1)");
+      scrollTo.mockClear();
+
+      await userEvent.click(
+        within(pageList()).getByRole("button", { name: "Deploy guide" }),
+      );
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+      expect(viewOf()).toMatch(/scale\(1\.5\)$/);
+
+      await userEvent.click(screen.getByRole("button", { name: "Fit to view" }));
+      expect(viewOf()).toBe("translate(0 0) scale(1)");
+      expect(
+        screen.getByRole("heading", { name: "Deploy guide" }),
+      ).toBeInTheDocument();
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close preview" }),
+      );
+      expect(
+        screen.queryByRole("heading", { name: "Deploy guide" }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("heading", { name: "Insights" }),
+      ).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollTo");
+    }
+  });
+
+  it("draws no line to a page that is not on the map", async () => {
+    mocked.get.mockResolvedValue({
+      ...graph,
+      edges: [
+        ...graph.edges,
+        { source: "a", target: "left-out", kind: "mention", weight: 1 },
+        { source: "left-out", target: "b", kind: "mention", weight: 1 },
+      ],
+    });
+    open();
+
+    const map = await screen.findByRole("img", { name: /Map of 4 pages/ });
+    expect(map.querySelectorAll("line")).toHaveLength(2);
+    expect(map.querySelectorAll("[data-node]")).toHaveLength(4);
+  });
+
+  it("goes back to the insights when the page picked during a redraw is gone from the new map", async () => {
+    let redrawn: (value: SpaceGraph) => void = () => {};
+    mocked.get
+      .mockResolvedValueOnce(graph)
+      .mockReturnValueOnce(new Promise((resolve) => (redrawn = resolve)));
+    open();
+    await screen.findByRole("img");
+    await userEvent.click(screen.getByRole("button", { name: "Redraw" }));
+    await userEvent.click(
+      within(pageList()).getByRole("button", { name: "Lonely notes" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Lonely notes" }),
+    ).toBeInTheDocument();
+
+    await act(async () =>
+      redrawn({
+        ...graph,
+        nodes: graph.nodes.filter((page) => page.id !== "d"),
+        insights: { ...graph.insights, orphans: [] },
+      }),
+    );
+
+    expect(
+      screen.getByRole("img", { name: /Map of 3 pages/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Lonely notes" })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Insights" }),
+    ).toBeInTheDocument();
   });
 });

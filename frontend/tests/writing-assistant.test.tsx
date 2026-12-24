@@ -1033,3 +1033,174 @@ describe("WritingAssistant dismissal", () => {
     expect(await screen.findByText("spec.md")).toBeInTheDocument();
   });
 });
+
+describe("WritingAssistant selections, files and second thoughts", () => {
+  /** Opens the box where the caret is, with the shortcut. */
+  async function openAt(instance: Editor, position: number) {
+    await act(async () => {
+      instance.commands.setTextSelection(position);
+      instance.view.dom.dispatchEvent(
+        new KeyboardEvent("keydown", { ctrlKey: true, code: "Space", bubbles: true }),
+      );
+    });
+    return screen.findByRole("dialog");
+  }
+
+  function cellsOf(instance: Editor): number[] {
+    const cells: number[] = [];
+    instance.state.doc.descendants((node, pos) => {
+      if (node.type.name === "tableCell" || node.type.name === "tableHeader") cells.push(pos);
+    });
+    return cells;
+  }
+
+  async function selectCells(instance: Editor, first: number, last: number) {
+    await act(async () => {
+      instance.view.dispatch(
+        instance.state.tr.setSelection(CellSelection.create(instance.state.doc, first, last)),
+      );
+    });
+  }
+
+  const trigger = () => screen.queryByRole("button", { name: "Writing assistant" });
+
+  it("ignores what was asked for an editor that has since been replaced", async () => {
+    const answers: ((status: { enabled: boolean; can_configure: boolean }) => void)[] = [];
+    vi.doMock("@/lib/ai-summary", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("@/lib/ai-summary")>()),
+      aiStatus: () => new Promise((resolve) => answers.push(resolve)),
+    }));
+    const { WritingAssistant } = await import("@/components/pages/writing-assistant");
+    const first = makeEditor("<p>The first page.</p>");
+    try {
+      const view = render(<WritingAssistant editor={first} spaceKey="ENG" />);
+      const second = makeEditor("<p>The second page.</p>");
+      view.rerender(<WritingAssistant editor={second} spaceKey="ENG" />);
+      expect(answers).toHaveLength(2);
+
+      await act(async () => answers[1]!({ enabled: false, can_configure: false }));
+      await act(async () => answers[0]!({ enabled: true, can_configure: false }));
+      await select(second, 1, 10);
+
+      expect(trigger()).toBeNull();
+    } finally {
+      vi.doUnmock("@/lib/ai-summary");
+      first.destroy();
+    }
+  });
+
+  it("sends the table's first row as part of the selection when it is selected too", async () => {
+    const { instance, api } = await mount(
+      "<table><tbody><tr><th>Name</th><th>Role</th></tr><tr><td>Ada</td><td>Eng</td></tr></tbody></table>",
+    );
+    api.post.mockResolvedValue({ result: "Reviewed." });
+    const cells = cellsOf(instance);
+    await selectCells(instance, cells[0]!, cells[3]!);
+    await userEvent.click(await screen.findByRole("button", { name: "Writing assistant" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask the AI" }), "Check{Enter}");
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        "/api/v1/ai/spaces/ENG/assist",
+        expect.objectContaining({ text: "| Name | Role |\n| Ada | Eng |", before: "" }),
+      ),
+    );
+  });
+
+  it("offers nothing for empty cells, or for paragraphs inside a single cell", async () => {
+    const { instance } = await mount(
+      "<table><tbody><tr><td>Ada</td><td>Eng</td></tr><tr><td></td><td></td></tr>" +
+        "<tr><td><p>One line</p><p>Another line</p></td><td>x</td></tr></tbody></table>",
+    );
+    const cells = cellsOf(instance);
+    await selectCells(instance, cells[0]!, cells[1]!);
+    expect(trigger()).not.toBeNull();
+
+    await selectCells(instance, cells[2]!, cells[3]!);
+    expect(trigger()).toBeNull();
+
+    await selectCells(instance, cells[0]!, cells[1]!);
+    expect(trigger()).not.toBeNull();
+    // From the middle of the cell's first paragraph to the middle of its second.
+    await select(instance, cells[4]! + 4, cells[4]! + 16);
+    expect(instance.state.selection.$from.sameParent(instance.state.selection.$to)).toBe(false);
+    expect(trigger()).toBeNull();
+  });
+
+  it("opens above a table selection near the bottom of the screen", async () => {
+    const original = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 40 });
+    try {
+      const { instance } = await mount(
+        "<table><tbody><tr><td>Ada</td><td>Eng</td></tr></tbody></table>",
+      );
+      const cells = cellsOf(instance);
+      await selectCells(instance, cells[0]!, cells[1]!);
+      await userEvent.click(await screen.findByRole("button", { name: "Writing assistant" }));
+
+      const box = await screen.findByRole("dialog");
+      // One line (24px) above the selection's bottom edge at 30px, and a 6px gap.
+      expect(box.style.bottom).toBe("40px");
+      expect(box.style.top).toBe("");
+    } finally {
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: original });
+    }
+  });
+
+  it("takes files dragged in while it waits for a prompt, but not text, nor files over a draft", async () => {
+    const { instance, api } = await mount("<p></p>");
+    const box = await openAt(instance, 1);
+    const text = { types: ["text/plain"], files: [], items: [{ kind: "string" }], dropEffect: "none" };
+    fireEvent.dragEnter(box, { dataTransfer: text });
+    expect(text.dropEffect).toBe("none");
+    expect(box).not.toHaveClass("ring-2");
+    // Left to the browser: dropping words into the prompt is ordinary editing.
+    expect(fireEvent.drop(box, { dataTransfer: text })).toBe(true);
+
+    const file = new File(["x"], "spec.md", { type: "text/markdown" });
+    const files = () => ({ types: ["Files"], files: [file], items: [], dropEffect: "none" });
+    const offered = files();
+    fireEvent.dragOver(box, { dataTransfer: offered });
+    expect(offered.dropEffect).toBe("copy");
+    expect(box).toHaveClass("ring-2");
+    fireEvent.dragLeave(box, { relatedTarget: document.body });
+    expect(box).not.toHaveClass("ring-2");
+    expect(api.post).not.toHaveBeenCalled();
+
+    api.post.mockResolvedValue({ result: "A draft.", html: null });
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask the AI" }), "Write{Enter}");
+    await screen.findByText("A draft.");
+    const refused = files();
+    fireEvent.dragEnter(box, { dataTransfer: refused });
+    expect(refused.dropEffect).toBe("none");
+    expect(box).not.toHaveClass("ring-2");
+    expect(fireEvent.drop(box, { dataTransfer: refused })).toBe(true);
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the file picker from the paperclip", async () => {
+    const { instance } = await mount("<p></p>");
+    await openAt(instance, 1);
+    const picker = vi.spyOn(screen.getByTestId("writing-assistant-file-input"), "click");
+
+    await userEvent.click(screen.getByRole("button", { name: /attach/i }));
+
+    expect(picker).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back to the draft when asking for a change is cancelled", async () => {
+    const { instance, api } = await mount("<p></p>");
+    api.post.mockResolvedValue({ result: "A draft.", html: null });
+    await openAt(instance, 1);
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask the AI" }), "Write{Enter}");
+    await screen.findByText("A draft.");
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("textbox", { name: "What should change?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("textbox", { name: "What should change?" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Insert below" })).toBeEnabled();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+});

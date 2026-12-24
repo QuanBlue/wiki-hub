@@ -254,4 +254,49 @@ describe("Toaster behaviours", () => {
       window.ResizeObserver = original;
     }
   });
+
+  it("closes a toast once its action has run", () => {
+    const onAction = vi.fn();
+    render(<Toaster />);
+    act(() => {
+      toast("Page deleted", { action: { label: "Undo", onClick: onAction } });
+    });
+    advance(10);
+    fireEvent.click(screen.getByText("Undo"));
+    advance(300);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Page deleted")).toBeNull();
+  });
+
+  it("follows the height of a toast as its content grows", () => {
+    const observers: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
+    try {
+      render(<Toaster />);
+      act(() => {
+        toast("Growing");
+      });
+      advance(10);
+      const item = screen.getByText("Growing").closest("li")!;
+      const shown = () => item.style.getPropertyValue("--h");
+      expect(shown()).toBe("42px");
+      act(() => observers.forEach((report) => report()));
+      expect(shown()).toBe("42px");
+      height.mockReturnValue(60);
+      act(() => observers.forEach((report) => report()));
+      expect(shown()).toBe("62px");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

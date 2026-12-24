@@ -331,3 +331,33 @@ def test_embedding_models_are_recognised_from_what_the_gateway_says_and_from_the
     assert embedding(id="BAAI/bge-m3")
     assert embedding(id="intfloat/multilingual-e5-large")
     assert not embedding(id="somebody/bgetter-chat")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_a_typed_key_is_tested_instead_of_the_saved_one(
+    client: AsyncClient, api_user: User, api_access_token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.ai import admin
+    from app.schemas.ai import AITestResult
+
+    seen: list[tuple[str, str]] = []
+
+    async def fake_probe(base_url: str, api_key: str) -> AITestResult:
+        seen.append((base_url, api_key))
+        return AITestResult(ok=True)
+
+    monkeypatch.setattr(admin, "probe", fake_probe)
+    client.cookies.set("wikihub_access", api_access_token)
+    created = (await client.post(URL, json=_body("typed"))).json()
+
+    await client.post(
+        f"{URL}/test",
+        json={
+            "connection_id": created["id"],
+            "base_url": "http://new.test/v1",
+            "api_key": "sk-typed",
+        },
+    )
+
+    assert seen[-1] == ("http://new.test/v1", "sk-typed")

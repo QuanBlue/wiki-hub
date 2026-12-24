@@ -15,3 +15,9 @@ describe("pageHref", () => {
     expect(pageHref("A B", "x/y")).toBe("/spaces/A%20B/pages/x%2Fy");
   });
 });
+
+describe("fold on a mark of its own", () => {
+  it("keeps one unit for one unit, so positions still match", () => {
+    expect(fold("e\u0301A")).toBe("e\u0301a");
+  });
+});

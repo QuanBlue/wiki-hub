@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import {
   createWelcomeRenderer,
   WelcomeEffectOverlay,
 } from "@/components/users/welcome-effect-overlay";
-import { DURATION_MS } from "@/components/users/welcome-effects/engine";
+import { DURATION_MS, FADE_START_MS } from "@/components/users/welcome-effects/engine";
 import { LocaleProvider } from "@/lib/i18n/context";
 import type { PlayableWelcomeEffect } from "@/types/api";
 
@@ -154,6 +154,18 @@ describe("WelcomeEffectOverlay canvas renderers and lifecycle", () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
+  it("draws nothing where the browser gives no canvas context", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const raf = vi.spyOn(window, "requestAnimationFrame");
+    render(
+      <LocaleProvider>
+        <WelcomeEffectOverlay effect="aurora" ownerName="Alice" onComplete={vi.fn()} />
+      </LocaleProvider>,
+    );
+    expect(document.querySelector("canvas")).toBeInTheDocument();
+    expect(raf).not.toHaveBeenCalled();
+  });
+
   it("drives all 15 classic renderers and tet tree cache across full timeline", () => {
     const ctx = createFastCanvasContext();
     const getCtxSpy = vi
@@ -187,6 +199,7 @@ describe("WelcomeEffectOverlay canvas renderers and lifecycle", () => {
     expect(drawImageSpy).toHaveBeenCalledTimes(2);
 
     expect(createWelcomeRenderer("non-existent" as PlayableWelcomeEffect, 400, 300)).toBeNull();
+    expect(createWelcomeRenderer("", 400, 300)).toBeNull();
     getCtxSpy.mockRestore();
   });
 
@@ -341,5 +354,77 @@ describe("WelcomeEffectOverlay canvas renderers and lifecycle", () => {
     parentSized.remove();
     if (offW) Object.defineProperty(HTMLElement.prototype, "offsetWidth", offW);
     if (offH) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offH);
+  });
+
+  it("draws far snowflakes as soft dots and near ones as crystals", () => {
+    const discs = (depth: number) => {
+      vi.spyOn(Math, "random").mockReturnValue(depth);
+      const drawFrame = createWelcomeRenderer("snow", 800, 500)!;
+      const ctx = createFastCanvasContext();
+      const arcs = vi.spyOn(ctx, "arc");
+      drawFrame(ctx, 800, 500, 1000);
+      return arcs.mock.calls.length;
+    };
+    // Seventy flakes, each dot at least one disc more than a crystal.
+    expect(discs(0)).toBeGreaterThanOrEqual(discs(0.99) + 70);
+  });
+
+  it("stops drawing sky lanterns that have risen out of sight", () => {
+    // Small lanterns that start low and rise fast, on a tall narrow canvas.
+    let n = 0;
+    vi.spyOn(Math, "random").mockImplementation(() => (n++ % 4 === 0 ? 0.99 : 0));
+    const drawFrame = createWelcomeRenderer("lantern", 100, 1000)!;
+    const ctx = createFastCanvasContext();
+    const bodies = vi.spyOn(ctx, "createLinearGradient");
+    drawFrame(ctx, 100, 1000, 1000);
+    expect(bodies.mock.calls.length).toBeGreaterThanOrEqual(16);
+    bodies.mockClear();
+    drawFrame(ctx, 100, 1000, DURATION_MS);
+    expect(bodies).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["keeps the glow where the browser does not tell its memory", 8, 8],
+    ["drops the costly glow on a weak machine", 2, 0],
+  ])("%s", (_name, cores, blur) => {
+    const ctx = createFastCanvasContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ctx as never);
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
+    vi.stubGlobal("devicePixelRatio", undefined);
+    Reflect.deleteProperty(navigator, "deviceMemory");
+    Object.defineProperty(navigator, "hardwareConcurrency", { configurable: true, value: cores });
+
+    const { container } = render(
+      <LocaleProvider>
+        <WelcomeEffectOverlay effect="neon" ownerName="Alice" onComplete={vi.fn()} />
+      </LocaleProvider>,
+    );
+    ctx.shadowBlur = 8;
+    expect(ctx.shadowBlur).toBe(blur);
+    // One canvas pixel per CSS pixel when the screen's density is unknown.
+    expect(container.querySelector("canvas")!.width).toBe(window.innerWidth);
+  });
+
+  it("fades the greeting out before it ends", () => {
+    vi.useFakeTimers();
+    vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList);
+    try {
+      render(
+        <LocaleProvider>
+          <WelcomeEffectOverlay effect="aurora" ownerName="Alice" message="Hi" onComplete={vi.fn()} />
+        </LocaleProvider>,
+      );
+      const overlay = screen.getByRole("status");
+      const card = overlay.firstElementChild!;
+      expect(overlay).toHaveClass("opacity-100");
+      expect(card).toHaveClass("scale-100");
+      act(() => {
+        vi.advanceTimersByTime(FADE_START_MS);
+      });
+      expect(overlay).toHaveClass("opacity-0");
+      expect(card).toHaveClass("scale-95");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

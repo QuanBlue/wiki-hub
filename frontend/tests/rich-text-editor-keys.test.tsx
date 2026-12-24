@@ -81,6 +81,15 @@ describe("toggle keyboard behaviour", () => {
     expect(editor.getHTML()).toContain("Body");
   });
 
+  it("opens and closes from its arrow without moving the selection", async () => {
+    await renderEditor(TOGGLE);
+    const arrow = await screen.findByRole("button", { expanded: true, name: /collapse/i });
+
+    expect(fireEvent.mouseDown(arrow)).toBe(false);
+    fireEvent.click(arrow);
+    expect(await screen.findByRole("button", { expanded: false, name: /expand/i })).toBeInTheDocument();
+  });
+
   it("drops an empty body when the toggle unwraps", async () => {
     const { caretIn, press, editor } = await renderEditor(
       '<div data-type="toggle"><div data-type="toggle-summary">Only</div><div data-type="toggle-content"><p></p></div></div>',
@@ -104,7 +113,7 @@ describe("toggle keyboard behaviour", () => {
   });
 
   it("opens a toggle when '> ' is typed on an empty line", async () => {
-    const { editor, caretIn, dom } = await renderEditor("<p>&gt;</p>");
+    const { editor, caretIn } = await renderEditor("<p>&gt;</p>");
 
     caretIn(">", 1);
     const { from } = editor.state.selection;
@@ -112,6 +121,20 @@ describe("toggle keyboard behaviour", () => {
     await waitFor(() =>
       expect(editor.getHTML()).toContain('data-type="toggle"'),
     );
+  });
+});
+
+describe("underline shortcut", () => {
+  it.each(["u", "U"])("underlines the selection on Ctrl+%s, and undoes it again", async (key) => {
+    const { editor, caretIn, press } = await renderEditor("<p>word</p>");
+    caretIn("word");
+    const { from } = editor.state.selection;
+    editor.commands.setTextSelection({ from, to: from + 4 });
+
+    press(key, { ctrlKey: true });
+    expect(editor.getHTML()).toContain("<u>word</u>");
+    press(key, { ctrlKey: true });
+    expect(editor.getHTML()).not.toContain("<u>");
   });
 });
 
@@ -133,6 +156,24 @@ describe("table of contents", () => {
     fireEvent.click(entry);
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Sub/ })).toBeInTheDocument();
+  });
+
+  it("numbers skipped levels and names an empty heading, without taking the focus", async () => {
+    render(
+      <RichTextContent
+        content={
+          '<div data-type="tableOfContents"></div><h1>Intro</h1><h3>Deep</h3><h2></h2>'
+        }
+      />,
+    );
+
+    const deep = await screen.findByRole("button", { name: /Deep/ });
+    expect(deep).toHaveTextContent("1.1.1.Deep");
+    expect(
+      screen.getByRole("button", { name: /Untitled section/ }),
+    ).toHaveTextContent("1.2.Untitled section");
+    // A press does not move the selection out of the document.
+    expect(fireEvent.mouseDown(deep)).toBe(false);
   });
 
   it("invites you to add headings when there are none", async () => {
@@ -177,6 +218,11 @@ describe("code block indentation of several lines", () => {
     expect(editor.getHTML()).toContain("  one\n  two\n  three");
     press("Tab", { shiftKey: true });
     expect(editor.getHTML()).toContain("<code>one\ntwo\nthree</code>");
+    // A selection that ends where the next line begins does not reach into it.
+    editor.commands.setTextSelection({ from, to: from + 4 });
+    press("Tab");
+    expect(editor.getHTML()).toContain("<code>  one\ntwo\nthree</code>");
+    press("Tab", { shiftKey: true });
     // Nothing left to remove: the document stays as it is.
     press("Tab", { shiftKey: true });
     expect(editor.getHTML()).toContain("<code>one\ntwo\nthree</code>");

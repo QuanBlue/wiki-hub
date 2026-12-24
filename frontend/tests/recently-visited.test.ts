@@ -104,3 +104,30 @@ describe("recently-visited", () => {
     setItem.mockRestore();
   });
 });
+
+describe("recently-visited without a usable store", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it("keeps and reads nothing on the server", () => {
+    recordVisit(entry());
+    vi.stubGlobal("window", undefined);
+
+    expect(readRecentlyVisited()).toEqual([]);
+    recordVisit(entry({ slug: "on-the-server" }));
+    const stop = subscribeRecentlyVisited(vi.fn());
+    expect(stop).not.toThrow();
+
+    vi.unstubAllGlobals();
+    expect(readRecentlyVisited().map((page) => page.slug)).toEqual(["runbook"]);
+  });
+
+  it("starts afresh from a stored value that is not a list", () => {
+    window.localStorage.setItem(STORAGE_KEY, '{"slug":"runbook"}');
+    expect(readRecentlyVisited()).toEqual([]);
+    recordVisit(entry());
+    expect(readRecentlyVisited()).toHaveLength(1);
+  });
+});

@@ -123,4 +123,24 @@ describe("QuickShortcutsModal", () => {
 
     window.removeEventListener(SEARCH_OPEN_EVENT, searchListener);
   });
+
+  it("goes back to the shortcuts, and closes when it leads to the guides", () => {
+    render(<QuickShortcutsModal />);
+    act(() => openCheatSheet({ initialTab: "search" }));
+    const tab = screen.getByRole("button", { name: /Keyboard shortcuts|Shortcuts/i });
+    expect(tab.className).not.toContain("text-primary");
+    fireEvent.click(tab);
+    expect(tab.className).toContain("text-primary");
+
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay, true);
+    try {
+      fireEvent.click(
+        screen.getAllByRole("link").find((link) => link.getAttribute("href") === "/help")!,
+      );
+    } finally {
+      document.removeEventListener("click", stay, true);
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

@@ -1432,5 +1432,137 @@ describe("floating-menus complete coverage", () => {
   });
 });
 
+describe("toolbars in less common conditions", () => {
+  it("undoes and redoes from the toolbar of a browser without ResizeObserver", async () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    try {
+      const user = userEvent.setup();
+      const editor = createEditor("<p>Hello</p>");
+      const toolbar = () => (
+        <RichTextToolbar editor={editor} wrapText={false} onToggleWrap={vi.fn()} />
+      );
+      const { rerender } = render(toolbar());
+      act(() => void editor.commands.insertContentAt(6, " there"));
+      rerender(toolbar());
+      expect(editor.getText()).toBe("Hello there");
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      expect(editor.getText()).toBe("Hello");
+      rerender(toolbar());
+      await user.click(screen.getByRole("button", { name: "Redo" }));
+      expect(editor.getText()).toBe("Hello there");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("places the quick-select handles of a table that has no scroll wrapper", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const editor = new Editor({
+      element: host,
+      extensions: [
+        StarterKit,
+        Table.configure({ View: null }),
+        TableRow,
+        TableHeader,
+        TableCell,
+      ],
+      content: "<table><tbody><tr><td><p>M1</p></td><td><p>M2</p></td></tr></tbody></table>",
+    });
+    editorsToDestroy.push(editor);
+    expect(editor.view.dom.querySelector(".tableWrapper")).toBeNull();
+    const cell = editor.view.dom.querySelector("td")!;
+    rect(editor.view.dom, 0, 600, 0, 400);
+    rect(editor.view.dom.querySelector("table")!, 100, 400, 100, 80);
+    rect(cell, 100, 200, 100, 80);
+    render(<TableSelectionHandles editor={editor} />);
+
+    fireEvent.mouseMove(cell, { clientX: 150, clientY: 120 });
+    const handle = screen.getByRole("button", { name: "Quick-select column" });
+    expect(handle.style.left).toBe("186px");
+    expect(handle.style.top).toBe("92px");
+
+    // Some browsers report the text itself as the target: nothing changes.
+    fireEvent.mouseMove(cell.querySelector("p")!.firstChild!, { clientX: 900 });
+    expect(handle).toBeInTheDocument();
+  });
+
+  it("keeps the caret where it is when the table size grid is pressed", async () => {
+    const user = userEvent.setup();
+    const editor = createEditor(
+      "<table><tbody><tr><td><p>A</p></td></tr></tbody></table>",
+    );
+    editor.commands.setTextSelection(4);
+    render(
+      <TooltipProvider>
+        <TableActionsMenu editor={editor} />
+      </TooltipProvider>,
+    );
+    fireEvent.contextMenu(editor.view.dom.querySelector("td")!, {
+      clientX: 100,
+      clientY: 100,
+    });
+    await user.click(await screen.findByRole("button", { name: /^Add$/ }));
+    await user.hover(await screen.findByRole("menuitem", { name: "Add table" }));
+    // fireEvent returns false once the default action was prevented.
+    expect(
+      fireEvent.pointerDown(await screen.findByRole("grid", { name: "Table size" })),
+    ).toBe(false);
+  });
+
+  it("offers links saved without a target or with an unsafe address", async () => {
+    const editor = createEditor("<p></p>");
+    const link = (text: string, href: string) => ({
+      type: "text",
+      text,
+      marks: [{ type: "link", attrs: { href, target: null } }],
+    });
+    editor.commands.setContent({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            link("Safe", "https://example.org"),
+            { type: "text", text: " and " },
+            link("Unsafe", "javascript:alert(1)"),
+          ],
+        },
+      ],
+    });
+    vi.spyOn(editor.view, "coordsAtPos").mockReturnValue({
+      left: 10,
+      right: 10,
+      top: 10,
+      bottom: 20,
+    });
+    const pressed = vi.fn();
+    render(
+      <div onMouseDown={pressed}>
+        <LinkFloatingToolbar editor={editor} onEditLink={vi.fn()} />
+      </div>,
+    );
+    const current = "Open link in current window (https://example.org)";
+
+    // The caret moving into the link, then a click on it.
+    act(() => void editor.commands.setTextSelection(3));
+    expect(screen.getByTitle(current)).toBeInTheDocument();
+    const [safe, unsafe] = Array.from(editor.view.dom.querySelectorAll("a"));
+    expect(safe).not.toHaveAttribute("target");
+    fireEvent.click(safe!);
+    expect(screen.getByTitle(current)).toBeInTheDocument();
+
+    // Pressing the toolbar is not a press on the page behind it.
+    fireEvent.mouseDown(screen.getByTitle(current));
+    expect(pressed).not.toHaveBeenCalled();
+
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    fireEvent.mouseOver(unsafe!);
+    expect(screen.getByTitle("Open link in current window ()")).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Copy link URL"));
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
 // Keep reference to activateFormatPainter to confirm clean import usage
 void activateFormatPainter;

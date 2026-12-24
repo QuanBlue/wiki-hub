@@ -12,6 +12,14 @@ const mail = vi.hoisted(() => ({
   summary: { has_inbox: false, unread_count: 0 } as { has_inbox: boolean; unread_count: number },
 }));
 
+const chat = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/components/messages/messages-provider", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/components/messages/messages-provider")>();
+  return {
+    ...original,
+    useMessages: () => ({ ...original.useMessages(), chatEnabled: chat.enabled }),
+  };
+});
 vi.mock("next/navigation", () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -419,5 +427,23 @@ describe("Sidebar drawer and resizing", () => {
     expect(screen.queryByText("Favorite spaces")).not.toBeInTheDocument();
     await actor.click(screen.getByText("open-mobile"));
     expect(screen.getByText("Favorite spaces")).toBeInTheDocument();
+  });
+});
+
+describe("Messages in the sidebar", () => {
+  it("is offered while chat is on, but not when viewing as someone else", () => {
+    chat.enabled = true;
+    try {
+      const own = renderSidebar();
+      expect(screen.getByRole("link", { name: "Messages" })).toHaveAttribute("href", "/messages");
+      own.unmount();
+
+      renderSidebar({
+        user: makeUser({ impersonator: { id: "u0", username: "root" } } as unknown as Partial<Me>),
+      });
+      expect(screen.queryByRole("link", { name: "Messages" })).toBeNull();
+    } finally {
+      chat.enabled = false;
+    }
   });
 });

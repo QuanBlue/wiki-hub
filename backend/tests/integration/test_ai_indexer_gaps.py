@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ai_embedding_settings import AiEmbeddingSettings
+from app.models.page import WikiPage
 from app.modules.ai.config import AIConfig
 from app.modules.ai.embeddings import EmbeddingError
 from app.modules.search import indexer
@@ -136,3 +139,34 @@ async def test_pausing_with_no_settings_yet_creates_them(installed: AsyncSession
     await indexer.set_indexing_paused(installed, True)
 
     assert await indexer.indexing_paused(installed) is True
+
+
+async def test_a_page_with_no_words_at_all_is_handled_without_asking_the_gateway(
+    installed: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, space, pages = await _wiki(installed)
+    config = await _connect(installed)
+    page = await pages.create(space, PageCreate(title="Blank", content="<p>x</p>"), owner)
+    await indexer.index_pending(installed, config)
+    await installed.execute(
+        update(WikiPage)
+        .where(WikiPage.id == page.id)
+        .values(title="", content="", updated_at=WikiPage.updated_at + timedelta(minutes=1))
+    )
+    await installed.commit()
+    asked: list[list[str]] = []
+
+    async def embed(_config: AIConfig, texts: list[str]) -> list[list[float]]:
+        asked.append(texts)
+        return [fake_vector(text) for text in texts]
+
+    monkeypatch.setattr(indexer, "embed", embed)
+
+    assert await indexer.index_pending(installed, config) == 1
+    assert asked == []
+    # Its old passage is gone, and it is not taken up again until it is edited.
+    left = await installed.scalar(
+        text("SELECT count(*) FROM page_chunks WHERE page_id = :page"), {"page": page.id}
+    )
+    assert left == 0
+    assert await indexer.index_pending(installed, config) == 0

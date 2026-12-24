@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SeasonalThemeSettingsPanel } from "@/components/admin/seasonal-theme-settings";
 import { ThemeColorProvider } from "@/components/theme-color-provider";
@@ -12,6 +12,7 @@ import {
   SeasonalShowcaseFoot,
 } from "@/components/seasonal/seasonal-login-decor";
 import { SeasonalPreviewMock } from "@/components/seasonal/seasonal-preview-mock";
+import { DURATION_MS } from "@/components/users/welcome-effects/engine";
 import { LocaleProvider } from "@/lib/i18n/context";
 import type { SeasonalEffectPresetId, SeasonalThemeSettings } from "@/types/api";
 
@@ -70,6 +71,34 @@ describe("SeasonalPreviewMock", () => {
     expect(
       screen.getByTestId("seasonal-preview-frame").querySelector('[role="status"]'),
     ).not.toBeNull();
+  });
+
+  it("clears the welcome effect away once it has played", () => {
+    vi.useFakeTimers();
+    try {
+      withLocale(<SeasonalPreviewMock preset="valentine" />);
+      const frame = screen.getByTestId("seasonal-preview-frame");
+      expect(frame.querySelector('[role="status"]')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(DURATION_MS);
+      });
+      expect(frame.querySelector('[role="status"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("scales the picture to its frame, also where resizes cannot be watched", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(320);
+    try {
+      withLocale(<SeasonalPreviewMock preset="none" />);
+      const picture = screen.getByTestId("seasonal-preview-frame").firstElementChild;
+      // Laid out 1280 px wide, shown 320 px wide.
+      expect(picture).toHaveStyle({ transform: "scale(0.25)" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("offers no replay button for a pack without a welcome scene", () => {

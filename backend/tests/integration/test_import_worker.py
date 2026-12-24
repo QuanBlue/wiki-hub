@@ -9,16 +9,33 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.import_job import ImportArchive, ImportJob, ImportLog
-from app.models.space import Space
+from app.models.page import WikiPage
+from app.models.permission import Group, GroupMember, SpaceGroupPermission
+from app.models.restriction import (
+    PageGroupRestriction,
+    PageRestrictionPermission,
+    PageUserRestriction,
+)
+from app.models.space import Space, SpaceMember, SpaceRole, SpaceVisibility
+from app.models.user import User
 from app.modules.auth.service import AuthService
 from app.modules.import_export import service as import_module
-from app.modules.import_export.confluence import ConfluencePage, ConfluenceSpace
+from app.modules.import_export.confluence import (
+    ConfluenceAttachment,
+    ConfluenceGroup,
+    ConfluencePage,
+    ConfluencePageRestriction,
+    ConfluencePermission,
+    ConfluenceSpace,
+    ConfluenceSpaceList,
+)
 from app.modules.import_export.service import (
     STALE_IMPORT_AFTER,
     ConfluenceImportService,
     reap_abandoned_confluence_imports,
     run_import,
 )
+from app.modules.permissions.service import ROLE_PERMISSIONS
 from app.repositories.space import SpaceRepository
 from app.schemas.user import UserCreate
 
@@ -541,3 +558,148 @@ async def test_confluence_import_brings_comments_replies_and_likes(
     assert comment_like.user_id == bob.id
     assert comment_like.created_at == datetime(2021, 3, 13, 10, 0, tzinfo=UTC)
     assert job.counters["comments_imported"] == 2 and job.counters["likes_imported"] == 2
+
+
+class _FilesStorage:
+    """An archive with two attachments, downloaded in one small step."""
+
+    def __init__(self) -> None:
+        self.stored: dict[str, bytes] = {}
+
+    async def download_to_file(self, _key: str, destination: str, on_progress) -> None:
+        with zipfile.ZipFile(destination, "w") as archive:
+            archive.writestr("entities.xml", "<root />")
+            archive.writestr("attachments/a1", b"one")
+            archive.writestr("attachments/a2", b"three")
+        await on_progress(5)
+
+    async def put(self, key: str, data, *, content_type: str, metadata: dict) -> None:
+        self.stored[key] = data.read()
+
+
+async def test_grants_named_twice_or_of_nobody_are_imported_once_or_not_at_all(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    importer = await AuthService(session).create_user(
+        UserCreate(
+            username=f"worker{uuid.uuid4().hex[:8]}",
+            email=f"worker{uuid.uuid4().hex[:8]}@example.com",
+            password="password-1234",
+        )
+    )
+    archive = ImportArchive(
+        object_key=f"imports/{uuid.uuid4()}.zip",
+        filename="export.zip",
+        size_bytes=100,
+        sha256=uuid.uuid4().hex * 2,
+        status="scanned",
+        created_by_id=importer.id,
+        spaces=[],
+    )
+    session.add(archive)
+    await session.flush()
+    job = ImportJob(
+        archive_id=archive.id,
+        created_by_id=importer.id,
+        import_all=True,
+        space_keys=[],
+        overwrite_existing=False,
+        status="queued",
+        phase="queued",
+        counters={},
+    )
+    session.add(job)
+    await session.flush()
+
+    internal_id = "8a9e2ef3775bd448017765ec6a120000"  # an id Confluence wrote instead of a name
+    closed = ConfluenceSpace(
+        source_id="s1",
+        key="CLOSED",
+        name="Closed",
+        pages=[ConfluencePage("p1", "s1", None, "Closed", "current", None, None)],
+        permissions=[
+            ConfluencePermission("ADMINISTERSPACE", user_name="alice"),
+            # What comes after never takes the higher role away, nor does what is no role.
+            ConfluencePermission("EDITSPACE", user_name="alice"),
+            ConfluencePermission("VIEWSPACE", user_name="alice"),
+            ConfluencePermission("EXPORTSPACE", user_name="alice"),
+            ConfluencePermission("ADMINISTERSPACE", group_name="Ops"),
+            ConfluencePermission("EDITSPACE", group_name="Ops"),
+            ConfluencePermission("EXPORTSPACE", group_name="Ops"),
+        ],
+        restrictions=[
+            ConfluencePageRestriction("p1", "view", user_name=internal_id),
+            ConfluencePageRestriction("p1", "view", user_name="alice"),
+            ConfluencePageRestriction("p1", "view", user_name="Alice"),
+            ConfluencePageRestriction("p1", "view", group_name="Nobody"),
+            ConfluencePageRestriction("p1", "view", group_name="Ops"),
+            ConfluencePageRestriction("p1", "view", group_name="ops"),
+        ],
+    )
+    public = ConfluenceSpace(
+        source_id="s2",
+        key="PUBLIC",
+        name="Public",
+        permissions=[
+            ConfluencePermission("VIEWSPACE"),  # neither a user nor a group: anyone
+            ConfluencePermission("EDITSPACE", user_name="alice"),
+        ],
+    )
+    scanned = ConfluenceSpaceList(
+        [closed, public], [ConfluenceGroup("Ops", ["alice", "Alice", internal_id])]
+    )
+    monkeypatch.setattr(import_module, "scan_archive", lambda _path: scanned)
+    monkeypatch.setattr(
+        import_module,
+        "iter_page_bodies",
+        lambda _path: [("p1", "<p>Body</p>"), ("not-imported", "<p>Other</p>")],
+    )
+    monkeypatch.setattr(
+        import_module,
+        "iter_attachments",
+        lambda _path: [
+            (ConfluenceAttachment(f"a{n}", "p1", f"{n}.pdf", "application/pdf"), f"attachments/a{n}")
+            for n in (1, 2)
+        ],
+    )
+    storage = _FilesStorage()
+
+    await run_import(session, storage, job.id)
+
+    assert job.status == "completed", job.error
+    alice = (await session.scalars(select(User).where(User.username == "alice"))).one()
+    ops = (await session.scalars(select(Group).where(Group.name == "Ops"))).one()
+    members = await session.scalars(select(GroupMember.user_id).where(GroupMember.group_id == ops.id))
+    assert members.all() == [alice.id]
+    assert await session.scalar(select(User).where(User.username == internal_id)) is None
+
+    spaces = {space.key: space for space in await session.scalars(select(Space))}
+    assert spaces["CLOSED"].visibility == SpaceVisibility.restricted
+    assert spaces["PUBLIC"].visibility == SpaceVisibility.open
+    role = await session.scalar(
+        select(SpaceMember.role).where(
+            SpaceMember.space_id == spaces["CLOSED"].id, SpaceMember.user_id == alice.id
+        )
+    )
+    assert role == SpaceRole.admin
+    granted = await session.scalars(
+        select(SpaceGroupPermission.permission).where(
+            SpaceGroupPermission.space_id == spaces["CLOSED"].id,
+            SpaceGroupPermission.group_id == ops.id,
+        )
+    )
+    assert sorted(granted.all()) == sorted(ROLE_PERMISSIONS[SpaceRole.admin])
+
+    page = (await session.scalars(select(WikiPage).where(WikiPage.title == "Closed"))).one()
+    assert page.content.startswith("<p>Body</p>") and "Other" not in page.content
+    by_user = await session.scalars(select(PageUserRestriction))
+    by_group = await session.scalars(select(PageGroupRestriction))
+    view = PageRestrictionPermission.view
+    assert [(r.page_id, r.user_id, r.permission) for r in by_user] == [(page.id, alice.id, view)]
+    assert [(r.page_id, r.group_id, r.permission) for r in by_group] == [(page.id, ops.id, view)]
+
+    assert sorted(storage.stored.values()) == [b"one", b"three"]
+    assert job.counters["attachments_processed"] == job.counters["attachments_total"] == 2
+    # The first report was of 5%; the log moves in steps of ten.
+    messages = (await session.scalars(select(ImportLog.message))).all()
+    assert "Downloading archive to worker scratch space: 0%." in messages

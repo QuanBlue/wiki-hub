@@ -367,3 +367,33 @@ describe("automatic backups history order", () => {
     expect(ascending).not.toEqual(descending);
   });
 });
+
+describe("automatic backups, less common states", () => {
+  it("loads again on request after a failure", async () => {
+    let broken = true;
+    const user = await openPanel([
+      settingsRoute(() =>
+        broken
+          ? { status: 500, body: { error: { code: "x", message: "Settings are unavailable." } } }
+          : { body: settings() },
+      ),
+      jobsRoute([]),
+    ]);
+    const retry = await section().findByRole("button", { name: "Retry" });
+    broken = false;
+    await user.click(retry);
+    expect(await section().findByLabelText(/keep backups/i)).toBeInTheDocument();
+  });
+
+  it("keeps at least one backup, and shows a run that is already stopping", async () => {
+    const user = await openPanel([
+      settingsRoute({}),
+      jobsRoute([job("a", { status: "running", download_url: null, cancel_requested: true })]),
+    ]);
+    expect(await section().findByRole("button", { name: "Cancelling…" })).toBeDisabled();
+    await user.click(section().getByRole("button", { name: /edit/i }));
+    const keep = section().getByLabelText(/keep backups/i);
+    fireEvent.change(keep, { target: { value: "" } });
+    expect(keep).toHaveValue(1);
+  });
+});

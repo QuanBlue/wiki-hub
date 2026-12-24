@@ -254,6 +254,24 @@ class TestCreateEndpoint:
                 conflict_mode="ask",
             )
 
+    @pytest.mark.asyncio
+    async def test_a_chosen_way_to_settle_conflicts_is_not_asked_about_again(self, monkeypatch):
+        _stub_services(monkeypatch)
+        conflicts = AsyncMock(return_value=[{"filename": "a.docx", "title": "a"}])
+        monkeypatch.setattr(f"{MODULE}._find_filename_conflicts", conflicts)
+
+        await create_document_import(
+            "ENG",
+            Mock(),
+            AsyncMock(),
+            [_upload("a.docx", _zip_bytes())],
+            None,
+            conflict_mode="replace",
+        )
+
+        conflicts.assert_not_awaited()
+        assert _job_args(monkeypatch)["conflict_mode"] == "replace"
+
     def test_html_conflicts_use_the_filename_title(self):
         # Every import is titled after its filename - see `title_from_filename`
         # - so an HTML document's own heading plays no part in the conflict
@@ -483,6 +501,20 @@ class TestReadAndCancel:
         assert item.status == "cancelled"
 
     @pytest.mark.asyncio
+    async def test_cancelling_keeps_what_was_already_imported(self, monkeypatch):
+        done, waiting = Mock(status="complete"), Mock(status="running")
+        job = Mock(status="running", phase="converting", items=[done, waiting])
+        job.space_id = uuid.uuid4()
+        monkeypatch.setattr(f"{MODULE}.get_job_for_user", AsyncMock(return_value=job))
+        monkeypatch.setattr(f"{MODULE}.worker_is_gone", lambda _job: True)
+        monkeypatch.setattr(f"{MODULE}.to_job_read", lambda j, *, space_key: {"ok": True})
+
+        await cancel_document_import(uuid.uuid4(), Mock(), AsyncMock())
+
+        assert (done.status, waiting.status) == ("complete", "cancelled")
+
+    @pytest.mark.asyncio
+
     async def test_cancelling_a_live_job_only_raises_the_flag(self, monkeypatch):
         # A live worker finalises the job itself, after it has actually stopped.
         job = Mock()

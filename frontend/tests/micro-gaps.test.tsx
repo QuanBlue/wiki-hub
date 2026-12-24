@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,13 +9,25 @@ import {
   type CommentThreadContext,
 } from "@/components/comments/comment-item";
 import { viewToQuery } from "@/components/comments/comment-filters";
-import { Quote } from "@/components/help/help-ui";
+import { Callout, Quote } from "@/components/help/help-ui";
 import {
   MailSummaryProvider,
   useMailSummary,
 } from "@/components/layout/mail-summary-provider";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TimezoneCombobox } from "@/components/ui/timezone-combobox";
+import { literalRanges, SearchHighlightText } from "@/components/ui/search-highlight-text";
+import { Avatar, getUserAvatarColor } from "@/components/ui/avatar";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ThemeColorProvider } from "@/components/theme-color-provider";
 import type { PageComment } from "@/types/api";
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -76,6 +88,14 @@ describe("TimezoneCombobox", () => {
     await userEvent.click(screen.getByRole("button"));
     await userEvent.type(await screen.findByRole("searchbox"), "zzzzzz");
     expect(screen.getByText("No matching time zone.")).toBeInTheDocument();
+  });
+
+  it("asks for a time zone while none is chosen", () => {
+    const { rerender } = render(<TimezoneCombobox value="" onValueChange={vi.fn()} />);
+    expect(screen.getByText("Select timezone…")).toHaveClass("text-muted-foreground");
+    rerender(<TimezoneCombobox value="UTC" onValueChange={vi.fn()} />);
+    expect(screen.queryByText("Select timezone…")).toBeNull();
+    expect(screen.getByText(/UTC/)).not.toHaveClass("text-muted-foreground");
   });
 });
 
@@ -199,5 +219,143 @@ describe("Wordmark", () => {
       "hidden",
       "sm:inline",
     );
+  });
+});
+
+describe("Wordmark's name", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it.each([
+    ["Site name", "Prop name", "Site name"],
+    ["", "Prop name", "Prop name"],
+    ["", undefined, "WikiHub"],
+  ])("with %j in the settings and %j given is %j", async (setting, given, shown) => {
+    window.localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+    const { container } = render(
+      <ThemeColorProvider initialSiteName={setting}>
+        <Wordmark siteName={given} />
+      </ThemeColorProvider>,
+    );
+    await act(async () => {});
+    expect(container).toHaveTextContent(new RegExp(`^${shown}$`));
+  });
+});
+
+describe("Callout", () => {
+  it("is headed by its kind unless it has a title of its own", () => {
+    render(
+      <>
+        <Callout>Plain</Callout>
+        <Callout variant="tip">Clever</Callout>
+        <Callout variant="warning" title="Careful">
+          Hot
+        </Callout>
+      </>,
+    );
+    expect(screen.getByText("NOTE")).toBeInTheDocument();
+    expect(screen.getByText("PRO TIP")).toBeInTheDocument();
+    expect(screen.getByText("Careful")).toBeInTheDocument();
+    expect(screen.queryByText("WARNING")).toBeNull();
+  });
+});
+
+describe("Avatar", () => {
+  it("keeps a person's colour when only their name is known, and has one for nobody", () => {
+    const { container, rerender } = render(<Avatar name="Ann Lee" />);
+    const avatar = () => container.firstElementChild!;
+    expect(avatar()).toHaveTextContent("AL");
+    expect(avatar()).toHaveClass(...getUserAvatarColor("Ann Lee").split(" "));
+    rerender(<Avatar />);
+    expect(avatar()).toHaveClass(...getUserAvatarColor("").split(" "));
+  });
+});
+
+describe("ConfirmDialog", () => {
+  it.each([
+    [true, [[false]]],
+    [false, []],
+  ])("closes on a click outside only when that is harmless (%s)", (harmless, calls) => {
+    const onOpenChange = vi.fn();
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Leave?"
+        description="Changes are kept."
+        dismissOnOutsideClick={harmless}
+        onConfirm={vi.fn()}
+      />,
+    );
+    const backdrop = screen.getByRole("alertdialog").previousElementSibling!;
+    fireEvent.click(backdrop);
+    expect(onOpenChange.mock.calls).toEqual(calls);
+  });
+});
+
+describe("DialogContent", () => {
+  it("leaves out its close button when asked to", () => {
+    const { rerender } = render(
+      <Dialog open>
+        <DialogContent title="Steps">Body</DialogContent>
+      </Dialog>,
+    );
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    rerender(
+      <Dialog open>
+        <DialogContent title="Steps" hideClose>
+          Body
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+});
+
+describe("DropdownMenuSubTrigger", () => {
+  it("lines up with items that carry an icon when inset", () => {
+    render(
+      <DropdownMenu open>
+        <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger inset>More</DropdownMenuSubTrigger>
+          </DropdownMenuSub>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Plain</DropdownMenuSubTrigger>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    expect(screen.getByRole("menuitem", { name: "More" })).toHaveClass("pl-8");
+    expect(screen.getByRole("menuitem", { name: "Plain" })).not.toHaveClass("pl-8");
+  });
+});
+
+describe("SearchHighlightText", () => {
+  const marks = () => [...document.querySelectorAll("mark")].map((m) => m.textContent);
+
+  it("marks nothing for an empty text or query", () => {
+    const { container } = render(<SearchHighlightText text="" query="vpn" />);
+    expect(container).toBeEmptyDOMElement();
+    expect(literalRanges("VPN client", "")).toEqual([]);
+  });
+
+  it("does not misplace marks in a text whose length changes in lower case", () => {
+    expect("İ".toLowerCase()).toHaveLength(2);
+    expect(literalRanges("İstanbul office", "office")).toEqual([]);
+    render(<SearchHighlightText text="İstanbul office" query="office" />);
+    expect(marks()).toEqual(["office"]);
+  });
+
+  it("marks matches that lie inside one another once", () => {
+    const { container } = render(
+      <SearchHighlightText text="VPN client" query="" ranges={[[0, 7], [4, 6], [5, 10]]} />,
+    );
+    expect(marks()).toEqual(["VPN cli", "ent"]);
+    expect(container).toHaveTextContent("VPN client");
   });
 });

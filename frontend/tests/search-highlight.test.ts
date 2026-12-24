@@ -91,3 +91,10 @@ describe("highlighting a name typed with other breaks", () => {
     expect(compactRanges("dms1.0", "billing")).toEqual([]);
   });
 });
+
+describe("foldText on a mark of its own", () => {
+  it("keeps the length, so a match is marked where it stands", () => {
+    expect(foldText("e\u0301A")).toBe("e\u0301a");
+    expect(marked("e\u0301 Server", ["server"])).toEqual(["Server"]);
+  });
+});

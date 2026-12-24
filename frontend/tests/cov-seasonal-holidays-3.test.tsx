@@ -391,6 +391,40 @@ describe("SeasonalThemeSettingsPanel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("saves an event whose dates are blank as the first of January, one day off", async () => {
+    const onCommit = vi.fn();
+    const zero = {
+      event_month: 0, event_day: 0, start_month: 0, start_day: 0, end_month: 0, end_day: 0,
+      holiday_days: 0,
+    };
+    render(
+      <LocaleProvider initialLocale="en">
+        <SeasonalThemeSettingsPanel
+          value={makeSettings({ events: [makeEvent({ ...zero, is_public_holiday: true })] })}
+          onChange={vi.fn()}
+          onCommit={onCommit}
+          onResetDefaults={vi.fn()}
+          pending={false}
+        />
+      </LocaleProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(onCommit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        events: [
+          expect.objectContaining({
+            event_month: 1, event_day: 1, start_month: 1, start_day: 1, end_month: 1, end_day: 1,
+            holiday_days: 1,
+          }),
+        ],
+      }),
+    );
+  });
+
   it("handles adding a custom lunar event with public holiday options", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const onChange = vi.fn();

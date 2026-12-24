@@ -131,3 +131,34 @@ def test_a_help_copy_that_is_missing_is_left_out(monkeypatch, tmp_path) -> None:
         assert help_knowledge._index() == ([], {})
     finally:
         help_knowledge._index.cache_clear()
+
+
+def test_help_passages_are_all_given_when_they_fit(tmp_path, monkeypatch) -> None:
+    import json
+
+    from app.modules.ai import help_knowledge
+
+    sections = [
+        {
+            "id": name,
+            "title": f"{name} zebras",
+            "category": "Guides",
+            "text": text,
+        }
+        for name, text in (
+            ("feeding", "Zebras eat grass."),
+            ("housing", "Zebras need room."),
+            ("empty", "<>\n</>"),
+        )
+    ]
+    (tmp_path / "help_en.json").write_text(json.dumps(sections), encoding="utf-8")
+    help_knowledge._index.cache_clear()
+    monkeypatch.setattr(help_knowledge, "_ASSETS", tmp_path)
+    monkeypatch.setattr(help_knowledge, "MIN_SCORE", 0.1)
+    try:
+        found = help_knowledge.search("zebras")
+    finally:
+        help_knowledge._index.cache_clear()
+
+    # The section with nothing but empty markup has no passage to offer.
+    assert [passage.section_id for passage in found] == ["feeding", "housing"]

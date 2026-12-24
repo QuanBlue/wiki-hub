@@ -58,6 +58,12 @@ async def test_page_watch_get_and_set() -> None:
     assert res_unwatch.watching is False
     session.delete.assert_called_with(existing_watch)
 
+    # 4. Stop watching a page that is not watched: nothing to remove
+    session.scalar.return_value = None
+    res_again = await page_service.set_watch(page, user, PageWatchUpdate(watching=False))
+    assert res_again.watching is False
+    assert session.delete.await_count == 1
+
 
 @pytest.mark.asyncio
 async def test_space_watch_get_set_and_remove() -> None:
@@ -250,3 +256,37 @@ async def test_presence_service_memory_expiration_and_publish_failure() -> None:
         assert presence_module._memory_presence[key] == {}
         await PresenceService.broadcast_page_saved(page_id, user, datetime.now(UTC), "Runbook")
     presence_module._memory_presence.pop(key, None)
+
+
+@pytest.mark.asyncio
+async def test_a_page_nobody_has_open_has_nothing_to_clean_up() -> None:
+    redis = AsyncMock()
+    redis.hgetall.return_value = {}
+
+    with patch("app.modules.presence.service.get_redis", return_value=redis):
+        assert await PresenceService.get_active_users(uuid.uuid4()) == []
+
+    redis.hdel.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_without_redis_two_people_share_a_page_and_a_stranger_leaving_changes_nothing() -> None:
+    page_id, other_page = uuid.uuid4(), uuid.uuid4()
+    ann, bob = (
+        SimpleNamespace(id=uuid.uuid4(), username=name, full_name=name, avatar_url="/a")
+        for name in ("ann", "bob")
+    )
+
+    with patch("app.modules.presence.service.get_redis", side_effect=RuntimeError("offline")):
+        await PresenceService.heartbeat(page_id, ann)
+        active = await PresenceService.heartbeat(page_id, bob, editing=True)
+        await PresenceService.leave(other_page, ann.id)
+        after = await PresenceService.get_active_users(page_id)
+
+    presence_module._memory_presence.pop(str(page_id), None)
+    assert [(user.username, user.state) for user in active] == [
+        ("ann", "viewing"),
+        ("bob", "editing"),
+    ]
+    assert [user.username for user in after] == ["ann", "bob"]
+    assert str(other_page) not in presence_module._memory_presence

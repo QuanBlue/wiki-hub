@@ -312,3 +312,40 @@ async def test_revision_api_wrappers_authorize_and_delegate() -> None:
     assert revisions_api.get_space_service(Mock())
     assert space_service.require_view.await_count == 3
     assert page_service.require_page_view.await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_a_diff_skips_empty_blocks_and_marks_a_letter_that_was_only_removed() -> None:
+    service = _service()
+    service.list_revisions = AsyncMock(
+        return_value=[_revision(2, "<p>cat</p>"), _revision(1, "<p></p><p>cats</p><p> </p>")]
+    )
+
+    diff = await service.calculate_diff(Mock(), from_version=1, to_version=2)
+
+    [line] = diff.lines
+    assert (line.operation, line.old_line_number, line.new_line_number) == ("replace", 1, 1)
+    assert [(s.operation, s.text) for s in line.old_segments] == [("equal", "cat"), ("delete", "s")]
+    assert [(s.operation, s.text) for s in line.new_segments] == [("equal", "cat")]
+
+
+@pytest.mark.asyncio
+async def test_a_long_page_that_was_emptied_or_filled_is_only_removed_or_only_added(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.modules.pages.service.MAX_DIFF_LINES", 1)
+    full, empty = "<p>one</p><p>two</p>", ""
+    service = _service()
+    service.list_revisions = AsyncMock(
+        return_value=[_revision(3, full), _revision(2, empty), _revision(1, full)]
+    )
+
+    emptied = await service.calculate_diff(Mock(), from_version=1, to_version=2)
+    filled = await service.calculate_diff(Mock(), from_version=2, to_version=3)
+
+    assert [(c.operation, c.text) for c in emptied.chunks] == [("delete", "one\ntwo")]
+    assert (emptied.added_count, emptied.deleted_count) == (0, 2)
+    assert [line.operation for line in emptied.lines] == ["delete", "delete"]
+    assert [(c.operation, c.text) for c in filled.chunks] == [("add", "one\ntwo")]
+    assert (filled.added_count, filled.deleted_count) == (2, 0)
+    assert [line.operation for line in filled.lines] == ["add", "add"]

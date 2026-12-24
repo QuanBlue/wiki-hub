@@ -647,3 +647,12 @@ def test_a_protocol_relative_result_address_is_made_https() -> None:
 async def test_a_search_that_is_not_set_up_is_refused_before_any_request() -> None:
     with pytest.raises(ServiceUnavailableError):
         await websearch._configured_search(websearch.OFF, "anything")
+
+
+def test_a_feed_with_a_single_story_gives_that_one() -> None:
+    feed = (
+        "<rss><channel><item><title>Only story</title><link>https://news.example/1</link></item>"
+        "</channel></rss>"
+    )
+
+    assert [story.url for story in websearch.parse_news(feed)] == ["https://news.example/1"]

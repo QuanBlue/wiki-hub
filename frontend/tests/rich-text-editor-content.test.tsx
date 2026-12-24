@@ -55,6 +55,18 @@ describe("imported styles round-trip through the document", () => {
   });
 });
 
+describe("headings and lists", () => {
+  it("keeps a heading's own anchor, and writes none for the others", async () => {
+    const { container } = render(
+      <RichTextContent content='<h2 id="setup">Setup</h2><h2>Next</h2>' />,
+    );
+
+    await screen.findByText("Setup");
+    expect(container.querySelector("h2#setup")).toHaveTextContent("Setup");
+    expect(screen.getByText("Next").closest("h2")).not.toHaveAttribute("id");
+  });
+});
+
 describe("code block details", () => {
   it("previews a title with no language, and a blank line in the snippet", async () => {
     const user = userEvent.setup();
@@ -80,6 +92,40 @@ describe("code block details", () => {
 
     await screen.findByRole("button", { name: "Code block options" });
     expect(container.querySelector("pre")).not.toBeNull();
+  });
+
+  it("closes the language list with a second click on its button", async () => {
+    const user = userEvent.setup();
+    render(
+      <RichTextEditor
+        content='<pre><code class="language-bash">echo hi</code></pre>'
+        onChange={vi.fn()}
+      />,
+    );
+    await openCodeBlockDetails(user);
+    const trigger = await screen.findByRole("button", { name: "Code language" });
+
+    await user.click(trigger);
+    expect(await screen.findByRole("combobox")).toBeInTheDocument();
+    await user.click(trigger);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("names a language it has no label for by its own key", async () => {
+    const user = userEvent.setup();
+    render(
+      <RichTextEditor
+        content='<pre><code class="language-cobol">DISPLAY "HI".</code></pre>'
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText("cobol")).toBeInTheDocument();
+    await openCodeBlockDetails(user);
+    expect(
+      await screen.findByRole("button", { name: "Code language" }),
+    ).toHaveTextContent("cobol");
   });
 
   it("opens the language list from the keyboard and closes it on Enter", async () => {

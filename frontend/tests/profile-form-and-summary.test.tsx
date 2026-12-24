@@ -29,15 +29,18 @@ vi.mock("@/components/account/image-crop-dialog", () => ({
 vi.mock("@/components/users/welcome-effect-dialog", () => ({
   WelcomeEffectDialog: ({
     open,
+    targetName,
     onSaved,
     onOpenChange,
   }: {
     open: boolean;
+    targetName: string;
     onSaved: (effect: string, message: string) => void;
     onOpenChange: (open: boolean) => void;
   }) =>
     open ? (
       <div role="dialog" aria-label="Welcome effect dialog">
+        <p>Welcome for {targetName}</p>
         <label htmlFor="custom-greeting">Custom greeting (optional)</label>
         <input id="custom-greeting" defaultValue="Hello" />
         <button type="button" onClick={() => onSaved("phoenix", "Hello")}>
@@ -130,6 +133,7 @@ describe("ProfileForm", () => {
     expect(screen.getByText("Lunar New Year")).toBeInTheDocument();
     await actor.click(screen.getByRole("button", { name: "Welcome effect" }));
     expect(await screen.findByLabelText("Custom greeting (optional)")).toBeInTheDocument();
+    expect(screen.getByText("Welcome for Ann Lee")).toBeInTheDocument();
     await actor.click(screen.getByRole("button", { name: "Save welcome" }));
     expect(onWelcomeSaved).toHaveBeenCalledWith("phoenix", "Hello");
   });
@@ -383,9 +387,50 @@ describe("ProfileForm", () => {
     expect(reset).toBeDisabled();
   });
 
-  it("falls back to initials, then an icon, when there is no picture", () => {
-    renderForm(me({ full_name: "", username: "bob" }));
+  it("goes by the username when there is no display name", async () => {
+    renderForm(me({ full_name: "", username: "bob", is_superuser: true }));
     expect(screen.getByText("B")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Welcome effect" }));
+    expect(await screen.findByText("Welcome for bob")).toBeInTheDocument();
+  });
+
+  it("shows initials instead of a picture that cannot be loaded", () => {
+    renderForm(me({ avatar_url: "/gone.png" }));
+    fireEvent.error(document.querySelector('img[src="/gone.png"]')!);
+    expect(screen.getByText("AL")).toBeInTheDocument();
+    expect(document.querySelector('img[src="/gone.png"]')).toBeNull();
+    // There is nothing to reposition any more: a click goes straight to the file picker.
+    expect(screen.queryByRole("button", { name: "Picture options" })).toBeNull();
+  });
+
+  it("opens the picker of the picture that is to be replaced", async () => {
+    const actor = userEvent.setup();
+    renderForm(me({ avatar_url: "/me.png", cover_url: "/cover.png" }));
+    const picked: string[] = [];
+    const click = vi
+      .spyOn(HTMLInputElement.prototype, "click")
+      .mockImplementation(function (this: HTMLInputElement) {
+        picked.push(this === coverInput() ? "cover" : this === fileInput() ? "avatar" : "other");
+      });
+    const upload = async (index: number) => {
+      await actor.click(screen.getAllByRole("button", { name: "Picture options" })[index]);
+      await actor.click(await screen.findByRole("menuitem", { name: "Upload new picture" }));
+    };
+
+    await upload(0);
+    await upload(1);
+    await actor.click(screen.getByRole("button", { name: /change.*cover/i }));
+
+    expect(picked).toEqual(["cover", "avatar", "cover"]);
+    click.mockRestore();
+  });
+
+  it("changes nothing when the cover's file picker is closed without a choice", async () => {
+    renderForm(me({ cover_url: "/cover.png" }));
+    fireEvent.change(coverInput(), { target: { files: [] } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(toastError).not.toHaveBeenCalled();
+    expect(document.querySelector('img[src="/cover.png"]')).toBeInTheDocument();
   });
 
   it("opens the file picker from the Change button", async () => {
@@ -470,6 +515,15 @@ describe("ProfileSummary", () => {
     expect(screen.getByText("Member")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change profile cover" })).not.toBeInTheDocument();
     expect(screen.queryByText("Social links")).not.toBeInTheDocument();
+  });
+
+  it("shows the username and initials when there is no name and no picture to show", () => {
+    render(<ProfileSummary user={me({ full_name: "", username: "bob", avatar_url: "/gone.png" })} onEdit={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "bob" })).toBeInTheDocument();
+
+    fireEvent.error(document.querySelector('img[src^="/gone.png"]')!);
+    expect(screen.getByText("B")).toBeInTheDocument();
+    expect(document.querySelector('img[src^="/gone.png"]')).toBeNull();
   });
 
   it("shows everything for a full profile", async () => {
@@ -617,6 +671,19 @@ describe("ProfileForm reposition", () => {
     expect((body.get("file") as File).type).toBe("image/gif");
     expect(body.get("original")).toBeNull();
     expect(JSON.parse(body.get("crop") as string)).toEqual({ zoom: 2, x: 0.1, y: 0.2 });
+    vi.unstubAllGlobals();
+  });
+
+  it("repositions the cover from the menu on the picture itself", async () => {
+    const actor = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Blob(["x"], { type: "image/png" }))));
+    renderForm(me({ cover_url: "/cover.png", cover_has_original: true }));
+
+    await actor.click(screen.getByRole("button", { name: "Picture options" }));
+    await actor.click(await screen.findByRole("menuitem", { name: "Reposition" }));
+
+    expect(await screen.findByRole("dialog", { name: "Position image" })).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith("/api/v1/users/me/cover/original", expect.anything());
     vi.unstubAllGlobals();
   });
 

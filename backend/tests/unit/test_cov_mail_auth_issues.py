@@ -1181,3 +1181,42 @@ async def test_backup_importer_restorer_and_exporter_edge_cases(tmp_path) -> Non
     manifest = await export_svc.export_full_package(export_zip, storage)
     avatar_entries = [e for e in manifest["entries"] if e["path"].startswith("objects/avatars/")]
     assert len(avatar_entries) == 1
+
+
+async def test_bulk_assigning_counts_only_the_people_who_were_emailed() -> None:
+    actor = _make_user(is_superuser=True)
+    person = IssuePerson(id=uuid.uuid4(), username="triager", full_name="Triager")
+    issues = [_make_issue_read(assignee=person), _make_issue_read(assignee=person)]
+    service = Mock(bulk=AsyncMock(return_value=(issues, [], [], issues)))
+    with (
+        patch("app.api.v1.issues.IssueService", return_value=service),
+        patch("app.api.v1.issues._email_assignee", AsyncMock(side_effect=["skipped", "sent"])),
+    ):
+        result = await issues_api.bulk_update_issues(
+            IssueBulkRequest(
+                ids=[issue.id for issue in issues], action="assign", assignee_id=person.id
+            ),
+            actor,
+            _make_session(),
+        )
+    assert (result.updated, result.emailed) == (2, 1)
+
+
+async def test_an_assignee_without_a_real_address_is_emailed_through_their_mailbox() -> None:
+    session = _make_session()
+    assignee = _make_user(email="triager@wikihub.local")
+    session.get = AsyncMock(return_value=assignee)
+    issue = _make_issue_read(
+        assignee=IssuePerson(id=assignee.id, username="triager", full_name="Triager")
+    )
+    mail = Mock(
+        send_issue_assigned_email=AsyncMock(return_value=AccountEmailResult(email_sent=True))
+    )
+    mail.repo.get_mailbox_for_user = AsyncMock(
+        return_value=(_make_mailbox(email="triager@company.com"), assignee)
+    )
+    with patch("app.api.v1.issues.AdminMailService", return_value=mail):
+        outcome = await issues_api._email_assignee(session, _make_user(), issue)
+
+    assert outcome == "sent"
+    mail.send_issue_assigned_email.assert_awaited_once()

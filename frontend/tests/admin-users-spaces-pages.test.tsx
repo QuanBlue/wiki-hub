@@ -310,6 +310,28 @@ describe("AdminUsersPage", () => {
     expect(screen.getByTestId("pager")).toHaveTextContent("5/10/0");
   });
 
+  it("shows who uses two-factor sign-in and when they accepted the privacy notice", async () => {
+    m.listUsers.mockResolvedValue({
+      items: [
+        makeUser(1, { totp_enabled: true, privacy_accepted_at: "2026-02-03T04:05:06Z" } as Partial<User>),
+        makeUser(3),
+      ],
+      total: 2,
+      limit: 10,
+      offset: 0,
+    });
+    await renderUsers({ tab: "people" });
+
+    const [accepted, pending] = ["u1@example.com", "u3@example.com"].map(
+      (email) => screen.getByText(email).closest("tr")!,
+    );
+    expect(accepted).toHaveTextContent("adminUsers.twoFactorBadge");
+    expect(accepted).toHaveTextContent("adminUsers.privacyAccepted");
+    expect(accepted).toHaveTextContent(/Feb 3, 2026/);
+    expect(pending).not.toHaveTextContent("adminUsers.twoFactorBadge");
+    expect(pending).not.toHaveTextContent("adminUsers.privacyAccepted");
+  });
+
   it("lets the protected administrator select other administrators", async () => {
     m.getCurrentUser.mockResolvedValue(admin({ is_protected: true } as Partial<Me>));
     await renderUsers();

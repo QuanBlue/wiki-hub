@@ -5,7 +5,12 @@ import zipfile
 import pytest
 
 from app.core.exceptions import BadRequestError
-from app.modules.import_export.confluence import iter_attachments, iter_page_bodies, scan_archive
+from app.modules.import_export.confluence import (
+    iter_attachments,
+    iter_page_bodies,
+    read_comments_and_likes,
+    scan_archive,
+)
 
 XML_USER_CONTACT_INFO = """<root>
 <object class="ConfluenceUserImpl">
@@ -326,3 +331,54 @@ def test_scan_confluence_page_creation_and_last_modified_date(tmp_path):
     assert p2.updated_at.month == 6
     assert p2.updated_at.day == 2
 
+
+XML_UNTIDY = """<root>
+<object class="Space"><id>s1</id><property name="key">ENG</property><property name="name">Engineering</property></object>
+<object class="Space"><id>s2</id><property name="creatorName">nobody</property></object>
+<object class="InternalUser"><id>u1</id><property name="name">alice</property><property name="email">alice@example.com</property></object>
+<object class="InternalUser"><id>u2</id><property name="email">ghost@example.com</property></object>
+<object class="InternalGroup"><id>g1</id><property name="name">Developers</property></object>
+<object class="InternalGroup"><id>g2</id></object>
+<object class="HibernateMembership"><property name="parentName">Developers</property></object>
+<object class="HibernateMembership"><property name="parentGroup"><id>g-gone</id></property><property name="userMember"><id>u-gone</id></property></object>
+<object class="HibernateMembership"><property name="parentName">Auditors</property><property name="childName">alice</property></object>
+<object class="Page"><id>p1</id><property name="title">Guide</property><property name="space"><id>s1</id></property><property name="contentStatus">current</property></object>
+<object class="Page"><id>p2</id><property name="title">Elsewhere</property><property name="space"><id>s-gone</id></property><property name="contentStatus">current</property></object>
+<object class="Attachment"><id>a1</id><property name="title">a.pdf</property><property name="containerContent"><id>p1</id></property></object>
+<object class="Attachment"><id>a2</id><property name="title">b.pdf</property><property name="containerContent"><id>p2</id></property></object>
+<object class="SpacePermission"><property name="space"><id>s1</id></property><property name="type">VIEWSPACE</property><property name="userName">alice</property></object>
+<object class="SpacePermission"><property name="space"><id>s1</id></property></object>
+<object class="SpacePermission"><property name="space"><id>s-gone</id></property><property name="type">VIEWSPACE</property><property name="userName">alice</property></object>
+<object class="ContentPermissionSet"><id>c1</id><property name="type">View</property><property name="owningContent"><id>p1</id></property></object>
+<object class="ContentPermissionSet"><id>c2</id><property name="type">View</property></object>
+<object class="ContentPermissionSet"><id>c3</id><property name="type">View</property><property name="owningContent"><id>p2</id></property></object>
+<object class="ContentPermission"><property name="owningSet"><id>c1</id></property><property name="userName">alice</property></object>
+<object class="ContentPermission"><property name="userName">alice</property></object>
+<object class="ContentPermission"><property name="owningSet"><id>c2</id></property><property name="userName">alice</property></object>
+<object class="ContentPermission"><property name="owningSet"><id>c3</id></property><property name="userName">alice</property></object>
+<object class="Like"><property name="content"><id>p1</id></property><property name="username">alice</property></object>
+<object class="Like"><property name="content"><id>p1</id></property></object>
+</root>"""
+
+
+def test_records_that_name_nothing_or_something_not_exported_are_left_out(tmp_path):
+    path = tmp_path / "untidy.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("entities.xml", XML_UNTIDY)
+
+    spaces = scan_archive(path)
+    _, likes = read_comments_and_likes(path)
+
+    assert [space.key for space in spaces] == ["ENG"]
+    engineering = spaces[0]
+    assert [page.title for page in engineering.pages] == ["Guide"]
+    assert engineering.attachment_count == 1
+    assert [(p.perm_type, p.user_name) for p in engineering.permissions] == [("VIEWSPACE", "alice")]
+    assert [(r.page_id, r.restriction_type) for r in engineering.restrictions] == [("p1", "view")]
+    assert [user.username for user in spaces.users] == ["alice"]
+    # A group known only from a membership is kept; a membership of nobody, or of nothing, is not.
+    assert {group.name: group.members for group in spaces.groups} == {
+        "Developers": [],
+        "Auditors": ["alice"],
+    }
+    assert [(like.content_id, like.user) for like in likes] == [("p1", "alice")]

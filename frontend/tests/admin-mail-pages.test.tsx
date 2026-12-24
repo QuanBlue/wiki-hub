@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,6 +55,32 @@ describe("ContactAdminForm", () => {
     await user.type(screen.getByLabelText(/^Your email/u), "alice@example.org");
     // No message needed.
     expect(send).toBeEnabled();
+  });
+
+  it("sends nothing when an incomplete form is submitted all the same", () => {
+    vi.mocked(api.post).mockClear();
+    render(<ContactAdminForm />);
+
+    fireEvent.submit(screen.getByRole("button", { name: "Send request" }).closest("form")!);
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Send request" })).toBeInTheDocument();
+  });
+
+  it("passes on what only a bot fills in, for the server to turn away", async () => {
+    vi.mocked(api.post).mockResolvedValue({ delivery: "sent" });
+    const user = userEvent.setup();
+    render(<ContactAdminForm />);
+    await fill(user);
+    fireEvent.change(screen.getByLabelText("Website"), { target: { value: "http://spam.example" } });
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenLastCalledWith(
+        "/api/v1/contact-admin",
+        expect.objectContaining({ website: "http://spam.example" }),
+      ),
+    );
   });
 
   it("marks what is required with a red asterisk, and the message as optional", () => {
@@ -1209,5 +1235,189 @@ describe("MailboxPanel port validation", () => {
 
     expect(screen.getByText(/port/i, { selector: "p" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+});
+
+describe("InboxList changes to one request", () => {
+  function serve(items: InboxItem[], total = items.length) {
+    vi.mocked(api.get).mockImplementation(async (path: string) =>
+      path.includes("/inbox/counts")
+        ? { all: total, unread: 0, open: 0, resolved: 0 }
+        : { items, total, limit: 10, offset: 0 },
+    );
+  }
+
+  it("updates only that request, and stays closed when it was closed meanwhile", async () => {
+    serve([request(), request({ id: "req-2", requester_name: "Bob Tran" })]);
+    let answer!: (item: InboxItem) => void;
+    vi.mocked(api.patch).mockImplementation(
+      () => new Promise((resolve) => (answer = resolve as never)),
+    );
+    const user = userEvent.setup();
+    render(<InboxList />);
+    const row = async (name: string) =>
+      within((await screen.findByText(name)).closest("tr") as HTMLElement);
+    await user.click((await row("Alice Nguyen")).getByRole("button", { name: /View details/ }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    answer(request({ read_at: "2026-09-28T10:00:00Z" }));
+    await waitFor(async () =>
+      expect((await row("Alice Nguyen")).queryByRole("img", { name: "Unread" })).toBeNull(),
+    );
+    expect((await row("Bob Tran")).getByRole("img", { name: "Unread" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("reopens a resolved request and marks it unread", async () => {
+    const read = { read_at: "2026-09-28T09:00:00Z" };
+    serve([request({ ...read, resolved_at: "2026-09-28T11:00:00Z" })]);
+    vi.mocked(api.patch)
+      .mockResolvedValueOnce(request(read))
+      .mockResolvedValueOnce(request());
+    const user = userEvent.setup();
+    render(<InboxList />);
+    await user.click(await screen.findByRole("button", { name: /View details/ }));
+
+    await user.click(await screen.findByRole("button", { name: "Reopen" }));
+    expect(api.patch).toHaveBeenLastCalledWith("/api/v1/admin-mail/inbox/req-1", {
+      resolved: false,
+    });
+    expect(await screen.findByRole("button", { name: "Mark resolved" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mark as unread" }));
+    expect(api.patch).toHaveBeenLastCalledWith("/api/v1/admin-mail/inbox/req-1", { read: false });
+    expect(await screen.findByRole("img", { name: "Unread", hidden: true })).toBeInTheDocument();
+  });
+
+  it("goes back to the previous page, and to every type", async () => {
+    serve([request()], 25);
+    const user = userEvent.setup();
+    render(<InboxList />);
+    await screen.findByText("Alice Nguyen");
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+
+    const type = () => screen.getByRole("button", { name: "Request type" });
+    await user.click(type());
+    await user.click(await screen.findByRole("menuitemradio", { name: "Password reset" }));
+    expect(type()).toHaveTextContent("Password reset");
+    vi.mocked(api.get).mockClear();
+    await user.click(type());
+    await user.click(await screen.findByRole("menuitemradio", { name: "All types" }));
+    expect(type()).toHaveTextContent("All types");
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/api/v1/admin-mail/inbox?status=all&limit=10&offset=0"),
+    );
+  });
+});
+
+describe("MailboxPanel with accounts that have no full name", () => {
+  const nameless = mailbox({ user_full_name: "" });
+  const other = mailbox({
+    id: "mb-2",
+    user_id: "u-2",
+    username: "grace",
+    user_full_name: "Grace Admin",
+    email: "grace@example.test",
+  });
+  const rowOf = (email: string) =>
+    within(screen.getByText(email).closest("tr") as HTMLElement);
+
+  it("names the account by its username, also when only it may manage the mailbox", () => {
+    render(
+      <MailboxPanel
+        administrators={ADMINS}
+        initialMailboxes={[nameless]}
+        currentUserId="u-2"
+        currentUserIsProtected={false}
+      />,
+    );
+    expect(rowOf("ada@example.test").getByText("ada")).toBeInTheDocument();
+    expect(rowOf("ada@example.test").getByRole("button", { name: "Edit" })).toHaveAttribute(
+      "title",
+      "Only ada or the built-in super administrator can manage this mailbox.",
+    );
+  });
+
+  it("changes one mailbox's sign-in name and switch, leaving the others alone", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      ...nameless,
+      smtp_username: "relay",
+      is_enabled: false,
+      effective_enabled: false,
+    });
+    const user = userEvent.setup();
+    render(<MailboxPanel administrators={ADMINS} initialMailboxes={[nameless, other]} />);
+
+    await user.click(rowOf("ada@example.test").getByRole("button", { name: "Edit" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("@ada").parentElement).toHaveTextContent(/^ada @ada$/);
+    await user.type(dialog.getByLabelText(/Username/), "relay");
+    await user.click(dialog.getByRole("checkbox", { name: "Receive requests" }));
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.patch).toHaveBeenCalledWith(
+      "/api/v1/admin-mail/mailboxes/mb-1",
+      expect.objectContaining({ smtp_username: "relay", is_enabled: false }),
+    );
+    expect(rowOf("ada@example.test").getByText("Switched off")).toBeInTheDocument();
+    expect(rowOf("grace@example.test").getByText("Working")).toBeInTheDocument();
+
+    // The same goes for the switch in the row itself.
+    vi.mocked(api.patch).mockResolvedValue(nameless);
+    await user.click(rowOf("ada@example.test").getByRole("button", { name: "Switch on" }));
+    expect(await rowOf("ada@example.test").findByText("Working")).toBeInTheDocument();
+    expect(rowOf("grace@example.test").getByText("Working")).toBeInTheDocument();
+  });
+
+  it("offers such an account by its username, and keeps typed settings under Other", async () => {
+    const user = userEvent.setup();
+    render(
+      <MailboxPanel
+        administrators={[{ id: "u-3", username: "lin", full_name: "" }] as unknown as AdminAccount[]}
+        initialMailboxes={[]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Add mailbox/ }));
+    await user.click(screen.getByRole("button", { name: "Administrator account" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "lin (@lin)" }));
+    expect(screen.getByRole("button", { name: "Administrator account" })).toHaveTextContent(
+      "lin (@lin)",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Provider" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Gmail" }));
+    await user.click(screen.getByRole("button", { name: "Provider" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Other / custom" }));
+    expect(screen.getByLabelText("SMTP server")).toHaveValue("smtp.gmail.com");
+
+    // The mail server refused it without saying why.
+    vi.mocked(api.post).mockRejectedValue(new ApiError(400, "mail_unreachable", "No."));
+    await user.type(screen.getByLabelText("Mailbox address"), "lin@example.test");
+    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The mail server reported a problem.",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("sends nothing when an unfinished form is submitted anyway", async () => {
+    const user = userEvent.setup();
+    render(<MailboxPanel administrators={ADMINS} initialMailboxes={[nameless]} />);
+    await user.click(screen.getByRole("button", { name: /Add mailbox/ }));
+    fireEvent.submit(screen.getByLabelText("Mailbox address").closest("form")!);
+    expect(api.post).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    fireEvent.submit(screen.getByLabelText("New password").closest("form")!);
+    expect(api.put).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

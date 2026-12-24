@@ -355,6 +355,27 @@ class TestResetPassword:
         (envelope,) = smtp_server.envelopes
         assert envelope.rcpt_tos == [member.email]
 
+    async def test_a_mistyped_address_in_the_username_box_falls_back_to_the_requesters_own(
+        self,
+        session: AsyncSession,
+        smtp_server: _Server,  # noqa: F811
+    ) -> None:
+        admin, actions = await _setup(session, smtp_server)
+        member = await _member(session)
+        request_id = await _submit(
+            session,
+            admin,
+            kind="password_reset",
+            requester_email=member.email,
+            requester_username="typo@example.org",
+        )
+
+        preview = await actions.preview(request_id)
+
+        assert preview.auto_action == "reset_password"
+        assert preview.matched_account is not None
+        assert preview.matched_account.username == member.username
+
     async def test_a_password_reset_for_no_known_account_offers_to_create_one(
         self,
         session: AsyncSession,

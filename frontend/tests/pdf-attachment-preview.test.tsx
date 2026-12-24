@@ -247,4 +247,80 @@ describe("PdfAttachmentPreview", () => {
     expect(await screen.findByLabelText("PDF page 3")).toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(2);
   });
+
+  it("draws at the page's own size when the browser reports no pixel ratio", async () => {
+    vi.stubGlobal("devicePixelRatio", 0);
+    const context = stubCanvas();
+    stubFetch();
+    const page = fakePage();
+    openDocument(fakeDocument([page]));
+    render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
+    await screen.findByLabelText("PDF page 1");
+    await waitFor(() => expect(context.drawImage).toHaveBeenCalled());
+    expect(page.getViewport.mock.calls.every(([options]) => options.scale > 0)).toBe(true);
+  });
+
+  it("fetches nothing for a preview that was closed at once", async () => {
+    const spy = stubFetch();
+    render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />).unmount();
+    await settle();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("does not open a file that finished downloading after the preview was closed", async () => {
+    let finish: (value: ArrayBuffer) => void = () => {};
+    const arrayBuffer = vi.fn(() => new Promise<ArrayBuffer>((resolve) => (finish = resolve)));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, arrayBuffer })));
+    const { unmount } = render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
+    await waitFor(() => expect(arrayBuffer).toHaveBeenCalled());
+    unmount();
+    await act(async () => finish(new ArrayBuffer(8)));
+    expect(pdf.getDocument).not.toHaveBeenCalled();
+  });
+
+  it("does not draw a page that was read after the preview was closed", async () => {
+    stubCanvas();
+    stubFetch();
+    const page = fakePage();
+    const waiting: ((page: FakePage) => void)[] = [];
+    const doc = fakeDocument([page]);
+    doc.getPage.mockImplementation(() => new Promise((resolve) => waiting.push(resolve)));
+    openDocument(doc);
+    const { unmount } = render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+
+    unmount();
+    await act(async () => waiting.forEach((resolve) => resolve(page)));
+
+    expect(page.getViewport).not.toHaveBeenCalled();
+    expect(page.render).not.toHaveBeenCalled();
+  });
+
+  it("drops a page that was drawn or measured after the preview was closed", async () => {
+    const context = stubCanvas();
+    stubFetch();
+    let drawn: () => void = () => {};
+    const page = fakePage(() => ({ promise: new Promise<void>((resolve) => (drawn = resolve)) }));
+    const measured: (() => void)[] = [];
+    const doc = fakeDocument([page]);
+    // The canvas asks for the page first; the fit-to-width measurement asks after it.
+    doc.getPage.mockImplementationOnce(async () => page);
+    doc.getPage.mockImplementation(
+      () => new Promise((resolve) => measured.push(() => resolve(page))),
+    );
+    openDocument(doc);
+    const { unmount } = render(<PdfAttachmentPreview contentUrl="/a.pdf" filename="a.pdf" />);
+    await waitFor(() => expect(page.render).toHaveBeenCalled());
+    await waitFor(() => expect(measured).toHaveLength(1));
+    const viewports = page.getViewport.mock.calls.length;
+
+    unmount();
+    await act(async () => {
+      drawn();
+      measured[0]();
+    });
+
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(page.getViewport).toHaveBeenCalledTimes(viewports);
+  });
 });

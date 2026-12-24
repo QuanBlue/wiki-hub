@@ -362,4 +362,19 @@ describe("MovePageDialog", () => {
     expect(within(dialog).queryByRole("listbox")).toBeNull();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  it("starts a top-level page at the top level", async () => {
+    const actor = userEvent.setup();
+    render(<MovePageDialog space={SPACE} page={ROOT} pages={PAGES} />);
+    const dialog = await openUncontrolled(actor);
+
+    expect(within(dialog).getByRole("combobox")).toHaveValue("");
+    await actor.click(within(dialog).getByRole("button", { name: "Move page" }));
+    await waitFor(() =>
+      expect(mocked.post).toHaveBeenCalledWith("/api/v1/spaces/ENG/pages/handbook/move", {
+        destination_space_key: "ENG",
+        parent_id: null,
+      }),
+    );
+  });
 });

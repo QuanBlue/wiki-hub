@@ -423,3 +423,67 @@ async def test_unfurl_message_link_preview_guards_and_broadcast(
     monkeypatch.setattr(lp, "get_session_factory", factory_for(s4))
     await lp.unfurl_message_link_preview(msg_id, "https://example.com")
     pub.assert_awaited_once()
+
+
+def test_metadata_passes_over_empty_tags_and_links_that_are_no_icon() -> None:
+    preview = lp._parse_html_metadata(
+        '<meta property="og:title" content=" "><meta name="twitter:title" content="Real title">'
+        '<link rel="stylesheet" href="/style.css"><link rel="icon" href=" ">'
+        '<link rel="icon" href="/real.ico">',
+        "https://site.example/page",
+        "https://site.example/page",
+    )
+
+    assert preview is not None
+    assert preview["title"] == "Real title"
+    assert preview["favicon_url"] == "https://site.example/real.ico"
+
+
+@pytest.mark.asyncio
+async def test_the_first_of_several_public_addresses_is_the_one_connected_to(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    addresses = [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
+        for ip in ("93.184.216.34", "93.184.216.35")
+    ]
+    monkeypatch.setattr(
+        asyncio.get_running_loop(), "getaddrinfo", AsyncMock(return_value=addresses)
+    )
+
+    target = await lp._resolve_public_target("https://site.example/page")
+
+    assert target is not None
+    assert target[0] == "https://93.184.216.34/page"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("html", "title"), [("<p>nothing about itself</p>", None), ("<title>Plain</title>", "Plain")]
+)
+async def test_a_page_needs_a_title_to_be_previewed_but_no_picture(
+    monkeypatch: pytest.MonkeyPatch, html: str, title: str | None
+) -> None:
+    requests: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(str(request.url))
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=html.encode())
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        lp.httpx, "AsyncClient", lambda **_kw: real_client(transport=httpx.MockTransport(answer))
+    )
+    monkeypatch.setattr(
+        lp,
+        "_resolve_public_target",
+        AsyncMock(return_value=("https://93.184.216.34/", "site.example", "site.example")),
+    )
+
+    preview = await lp.fetch_link_preview("https://site.example/")
+    again = await lp.fetch_link_preview("https://site.example/")
+
+    assert preview == again and len(requests) == 1  # remembered either way
+    assert (preview and preview["title"]) == title
+    if preview:
+        assert preview["image_url"] is None

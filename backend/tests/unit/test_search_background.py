@@ -372,3 +372,20 @@ async def test_the_daily_trash_purge_deletes_what_is_past_its_retention() -> Non
         await tasks.purge_expired_trash({})
 
     purge.assert_awaited_once()
+
+
+async def test_a_file_reading_pass_with_no_time_left_reads_nothing_and_frees_its_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    redis = _redis(acquired=True)
+    read = AsyncMock(return_value=3)
+    monkeypatch.setattr(tasks, "_ATTACHMENT_TEXT_BUDGET_SECONDS", 0)
+    with (
+        patch.object(tasks, "get_redis", return_value=redis),
+        patch.object(tasks, "session_scope", _scope),
+        patch.object(tasks, "extract_attachment_pending", read),
+    ):
+        assert await tasks.extract_attachment_texts({}) == 0
+
+    read.assert_not_awaited()
+    redis.eval.assert_awaited_once()

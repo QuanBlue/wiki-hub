@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  UserStatusBadge,
   UserStatusBubble,
   UserStatusDialog,
-  isUserStatusActive,
 } from "@/components/account/status-dialog";
 import { api } from "@/lib/api-client";
 
@@ -18,6 +18,67 @@ vi.mock("@/lib/api-client", () => ({
     patch: vi.fn(),
   },
 }));
+
+const RECENT_KEY = "wikihub:recent-statuses";
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.mocked(api.patch).mockReset();
+});
+
+describe("a status with only an emoji or only words", () => {
+  it("opens what it stands for when pressed, if it leads anywhere", async () => {
+    const onClick = vi.fn();
+    render(
+      <UserStatusBadge
+        user={{ status_emoji: "☕", status_text: "Coffee", status_expires_at: null }}
+        onClick={onClick}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Coffee" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows what there is of it", () => {
+    const { container, rerender } = render(<UserStatusBadge user={{ status_emoji: "🎯" }} />);
+    expect(container).toHaveTextContent(/^🎯$/);
+    rerender(<UserStatusBadge user={{ status_text: "Focusing" }} />);
+    expect(container).toHaveTextContent(/^Focusing$/);
+    rerender(<UserStatusBubble user={{ status_emoji: "🎯" }} />);
+    expect(container).toHaveTextContent(/^🎯$/);
+    rerender(<UserStatusBubble user={{ status_text: "Focusing" }} />);
+    expect(container).toHaveTextContent(/^Focusing$/);
+  });
+
+  it("is saved as it is, and only words are remembered as recent", async () => {
+    const onOpenChange = vi.fn();
+    vi.mocked(api.patch).mockResolvedValue({ id: "u1", username: "alice" } as never);
+    const emojiOnly = render(
+      <UserStatusDialog open onOpenChange={onOpenChange} user={{ status_emoji: "🎯" }} />,
+    );
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: /save status/i }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(api.patch).toHaveBeenLastCalledWith(
+      "/api/v1/users/me",
+      expect.objectContaining({ status_emoji: "🎯", status_text: "" }),
+    );
+    expect(window.localStorage.getItem(RECENT_KEY)).toBeNull();
+    emojiOnly.unmount();
+
+    onOpenChange.mockClear();
+    render(<UserStatusDialog open onOpenChange={onOpenChange} user={{ status_text: "Focusing" }} />);
+    await userEvent.click(screen.getByRole("button", { name: /save status/i }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(api.patch).toHaveBeenLastCalledWith(
+      "/api/v1/users/me",
+      expect.objectContaining({ status_emoji: "", status_text: "Focusing" }),
+    );
+    expect(JSON.parse(window.localStorage.getItem(RECENT_KEY)!)).toEqual([
+      { emoji: "💬", text: "Focusing" },
+    ]);
+  });
+});
 
 describe("UserStatusBubble", () => {
   it("renders null for non-owner when user has no status", () => {
@@ -170,6 +231,36 @@ describe("UserStatusDialog", () => {
       });
     });
     expect(handleClose).toHaveBeenCalledWith(false);
+  });
+
+  it("hands over the member as they are once the status is cleared", async () => {
+    const user = userEvent.setup();
+    const cleared = { id: "u1", username: "alice", status_emoji: null, status_text: null };
+    vi.mocked(api.patch).mockResolvedValueOnce(cleared);
+    const onUpdated = vi.fn();
+    render(
+      <UserStatusDialog
+        open
+        onOpenChange={vi.fn()}
+        user={{ status_emoji: "☕", status_text: "Grabbing coffee", status_expires_at: null }}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /delete status/i }));
+
+    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(cleared));
+  });
+
+  it("reads the status again each time it is opened", () => {
+    const dialog = (open: boolean, text: string) => (
+      <UserStatusDialog open={open} onOpenChange={vi.fn()} user={{ status_emoji: "☕", status_text: text }} />
+    );
+    const { rerender } = render(dialog(false, "Before"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(dialog(false, "After"));
+    rerender(dialog(true, "After"));
+    expect(screen.getByRole("textbox")).toHaveValue("After");
   });
 
   it("clears text with quick X clear button", async () => {

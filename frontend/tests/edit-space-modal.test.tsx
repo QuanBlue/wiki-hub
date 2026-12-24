@@ -793,3 +793,40 @@ describe("EditSpaceModal edge states", () => {
     expect(mocked.get).not.toHaveBeenCalled();
   });
 });
+
+describe("EditSpaceModal remaining states", () => {
+  it("lets someone with the System administrator permission manage a space they do not own", async () => {
+    serve({ me: { id: "sys", is_superuser: false, global_permissions: ["system_admin"] } });
+    renderModal(makeSpace({ is_owner: false }));
+
+    expect(await screen.findByRole("button", { name: /Add another owner/ })).toBeInTheDocument();
+  });
+
+  it("saves nothing from the prompt while the name is invalid, and shows why", async () => {
+    const { actor, onOpenChange } = renderModal();
+    await settle();
+    await openAccess(actor);
+    await actor.click(screen.getByRole("button", { name: /General/ }));
+    await actor.clear(screen.getByLabelText("Space Name"));
+    await actor.click(screen.getByRole("button", { name: "Cancel" }));
+    const prompt = await screen.findByRole("dialog", { name: "Unsaved changes" });
+    await actor.click(within(prompt).getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Space name cannot be empty.")).toBeInTheDocument();
+    expect(mocked.patch).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("shows the id of an owner nobody can name any more", async () => {
+    const space = makeSpace({
+      owners: [{ user_id: "gone-1", username: "gone", full_name: "Gone Person" }] as Space["owners"],
+    });
+    const { view } = renderModal(space);
+    await settle();
+    expect(screen.getByText("Gone Person")).toBeInTheDocument();
+
+    // The page behind it was refreshed: the account is no longer an owner.
+    view.rerender(<EditSpaceModal space={makeSpace()} open onOpenChange={vi.fn()} />);
+    expect(screen.getByText("gone-1")).toBeInTheDocument();
+  });
+});

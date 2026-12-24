@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SourceRow } from "@/components/layout/answer-sources";
 import { SearchModal } from "@/components/layout/search-modal";
 import type { AnswerResult } from "@/lib/ai-answer";
 import { resetAiStatus } from "@/lib/ai-summary";
@@ -471,5 +472,42 @@ describe("asking the AI from the search box", () => {
     } finally {
       window.removeEventListener("wikihub:chat-open", listener);
     }
+  });
+});
+
+describe("asking on the edges", () => {
+  it("does not ask with Ctrl+Enter while the assistant is off", async () => {
+    serve({ ai: false });
+    const actor = await typeQuestion();
+    await screen.findByText("Pages (1)");
+
+    await actor.keyboard("{Control>}{Enter}{/Control}");
+
+    expect(mocked.post).not.toHaveBeenCalledWith("/api/v1/ai/answer", expect.anything());
+    expect(screen.getByText("Pages (1)")).toBeInTheDocument();
+  });
+
+  it("says nothing of a failure that comes after the question was changed", async () => {
+    let fail: (error: Error) => void = () => {};
+    serve({ answer: () => new Promise<AnswerResult>((_resolve, reject) => (fail = reject)) });
+    const actor = await typeQuestion();
+    await actor.click(await screen.findByRole("button", { name: /Ask AI/ }));
+    await screen.findByText("Reading your pages…");
+
+    await actor.type(screen.getByPlaceholderText("Search WikiHub..."), " now");
+    await act(async () => fail(new ApiError(503, "off", "Off")));
+
+    expect(await screen.findByText("Pages (1)")).toBeInTheDocument();
+    expect(screen.queryByText("AI answer")).toBeNull();
+  });
+
+  it("shows a source's title on hover when nothing was quoted from it", () => {
+    const page = { ...source(1, "Billing server"), excerpt: "" };
+    render(
+      <ul>
+        <SourceRow source={page} onOpen={vi.fn()} numbered />
+      </ul>,
+    );
+    expect(screen.getByRole("button")).toHaveAttribute("title", "Billing server");
   });
 });

@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as Y from "yjs";
 
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
 import {
+  buildEditorExtensions,
   renderCollabCaretElement,
   renderCollabSelectionAttrs,
 } from "@/components/pages/editor/extensions";
@@ -157,6 +159,27 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
     await waitFor(() => {
       expect(onHtmlApplied).toHaveBeenCalledWith(2);
     });
+
+    // The same request seen again (a new callback re-renders the editor) is not applied twice.
+    const onHtmlAppliedLater = vi.fn();
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content="<p>Updated from markdown</p>"
+          onChange={onChange}
+          collaboration={{
+            ...baseSession,
+            onHtmlApplied: onHtmlAppliedLater,
+            pendingApplyHtml: { html: "<p>Applied twice</p>", token: 2 },
+            editable: false,
+          }}
+        />
+      </LocaleProvider>,
+    );
+    expect(onHtmlAppliedLater).not.toHaveBeenCalled();
+    expect(container.querySelector(".ProseMirror")).toHaveTextContent(
+      "Updated from markdown",
+    );
     awareness.destroy();
     doc.destroy();
   });
@@ -536,6 +559,78 @@ describe("collaboration editor extensions & RichTextEditor session", () => {
     awarenessB.destroy();
     docA.destroy();
     docB.destroy();
+  });
+
+  it("shows a peer that has not said who it is, and lets go when the editor closes on a peer's news", async () => {
+    const doc = new Y.Doc();
+    const awareness = new awarenessProtocol.Awareness(doc);
+    let close: (() => void) | null = null;
+    // Registered before the editor's own listeners, so it runs first.
+    awareness.on("change", () => close?.());
+    const view = render(
+      <LocaleProvider initialLocale="en">
+        <RichTextEditor
+          content=""
+          onChange={vi.fn()}
+          collaboration={{
+            config: {
+              document: doc,
+              provider: { awareness } as unknown as WikiHubCollabProvider,
+              user: { id: "u-me", name: "Me", slot: 1, color: "#216fc0" },
+            },
+            pendingSeed: { html: "<p>Shared text</p>", token: 1 },
+            pendingApplyHtml: null,
+            onSeedApplied: vi.fn(),
+            onHtmlApplied: vi.fn(),
+            editable: true,
+          }}
+        />
+      </LocaleProvider>,
+    );
+    await screen.findByText("Shared text");
+    const text = (doc.getXmlFragment("prosemirror").get(0) as Y.XmlElement).get(0);
+    const at = Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(text, 2));
+    const announce = () =>
+      awareness.emit("change", [{ added: [777], updated: [], removed: [] }, "remote"]);
+
+    awareness.states.set(777, { lastCursor: { anchor: at, head: at } });
+    act(announce);
+    await waitFor(() => expect(view.container).toHaveTextContent("User: 777"));
+
+    close = () => view.unmount();
+    expect(() => act(announce)).not.toThrow();
+    expect(view.container).toBeEmptyDOMElement();
+    awareness.destroy();
+    doc.destroy();
+  });
+
+  it("ignores a peer's news that destroyed the editor on its way", async () => {
+    const doc = new Y.Doc();
+    const awareness = new awarenessProtocol.Awareness(doc);
+    let destroy: (() => void) | null = null;
+    awareness.on("change", () => destroy?.());
+    const host = document.createElement("div");
+    const editor = new Editor({
+      element: host,
+      extensions: buildEditorExtensions({
+        placeholder: "",
+        collaboration: {
+          document: doc,
+          provider: { awareness } as unknown as WikiHubCollabProvider,
+          user: { id: "u-me", name: "Me", slot: 1, color: "#216fc0" },
+        },
+      }),
+    });
+    const { view } = editor;
+    destroy = () => editor.destroy();
+
+    expect(() =>
+      awareness.emit("change", [{ added: [777], updated: [], removed: [] }, "remote"]),
+    ).not.toThrow();
+    expect(view.isDestroyed).toBe(true);
+    expect(host).toBeEmptyDOMElement();
+    awareness.destroy();
+    doc.destroy();
   });
 
   it("tracks per-user Y.UndoManager local edits and discards only local edits while preserving peer edits", async () => {
@@ -1004,7 +1099,10 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
     expect(setOpen).toHaveBeenCalledWith(false);
   });
 
-  it("uses per-user Discard my edits confirmation when isCoEditingDiscard is true", async () => {
+  it.each([
+    ["beside the shared draft's own discard", true],
+    ["where the shared draft cannot be discarded", false],
+  ])("uses per-user Discard my edits confirmation when isCoEditingDiscard is true, %s", async (_where, shared) => {
     const actor = userEvent.setup();
     const setOpen = vi.fn();
     const onDiscard = vi.fn(async () => {});
@@ -1086,7 +1184,7 @@ describe("WorkspaceDialogs shared draft discard modal", () => {
           discardCollabPending={false}
           collabOtherEditorsCount={2}
           isCoEditingDiscard
-          onDiscardCollabDraft={onDiscard}
+          onDiscardCollabDraft={shared ? onDiscard : undefined}
           onDiscardMyCollabEdits={onDiscardMyEdits}
         />
       </LocaleProvider>,

@@ -116,5 +116,10 @@ describe("welcome effect renderers", () => {
   it("steps aside when the avatar is in the middle", () => {
     const l = mascotLayout({ x: 360, y: 220, r: 40 }, 720, 400);
     expect(Math.abs(l.x - 360)).toBeGreaterThan(40 * 1.75);
+    expect(l.facing).toBe(1);
+    // Left of the middle: Hubby goes to the right instead, still looking at it.
+    const r = mascotLayout({ x: 340, y: 220, r: 40 }, 720, 400);
+    expect(r.x - 340).toBeGreaterThan(40 * 1.75);
+    expect(r.facing).toBe(-1);
   });
 });

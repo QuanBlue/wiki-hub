@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -78,6 +78,13 @@ describe("AuditLogsFilterBar", () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/admin/audit-logs?q=draft"));
     view.rerender(filters({ searchValue: "other" }));
     expect(screen.getByRole("textbox", { name: /Search actor or target/i })).toHaveValue("other");
+  });
+
+  it("drops the term from the address once the box is emptied", async () => {
+    nav.query = "q=alice&offset=50";
+    render(filters({ searchValue: "alice" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Search actor or target/i }), { target: { value: "" } });
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/admin/audit-logs"));
   });
 
   it("selects target and action filters, including unknown current values", async () => {
@@ -196,5 +203,46 @@ describe("audit log actions", () => {
     await user.click(screen.getByRole("button", { name: /Inspect: Maintenance/i }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Maintenance");
     expect(screen.queryByText(/Structured payload/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("audit log details and filters, more values", () => {
+  it("names the chosen target and action, and limits the log to a last day", () => {
+    nav.replace.mockClear();
+    nav.query = "";
+    render(filters({ entityTypeValue: "page", actionValue: "page_updated" }));
+    expect(screen.getByRole("button", { name: "Target type" })).toHaveTextContent("Target type: Page");
+    expect(screen.getByRole("button", { name: "Action" })).toHaveTextContent("Action: Page updated");
+    fireEvent.change(screen.getByLabelText(/To date/i), { target: { value: "2026-11-30" } });
+    expect(nav.replace).toHaveBeenCalledWith("/admin/audit-logs?until=2026-11-30");
+  });
+
+  it("shows a value switched off and a nested value", async () => {
+    const entry = {
+      id: "a4",
+      created_at: "2026-11-02T01:00:00Z",
+      actor_id: null,
+      actor_username: "system",
+      action: "settings_updated",
+      entity_type: "settings",
+      entity_id: null,
+      entity_label: "Settings",
+      details: {
+        changes: {
+          enabled: { from: true, to: false },
+          policy: { from: { limits: { hourly: 5 } }, to: "none" },
+        },
+      },
+    } as unknown as AuditLogEntry;
+    render(
+      <LocaleProvider initialLocale="en">
+        <AuditLogDetailsDialog entry={entry} actionLabel="Settings updated" entityTypeLabel="Settings" />
+      </LocaleProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Inspect: Settings updated/i }));
+    const row = within(screen.getByRole("dialog")).getByText("enabled").closest("tr")!;
+    expect(within(row).getByText("true")).toBeInTheDocument();
+    expect(within(row).getByText("false")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent('limits: {"hourly":5}');
   });
 });

@@ -18,7 +18,9 @@
  */
 
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   FAVORITE_SIDEBAR_STORAGE_KEY,
@@ -247,5 +249,35 @@ describe("useSidebarShortcuts edge cases", () => {
 
     expect(result.current.sidebarFavoriteIds).toHaveLength(SIDEBAR_SHORTCUT_LIMIT);
     expect(result.current.sidebarFavoriteIds).not.toContain("f");
+  });
+});
+
+describe("useSidebarShortcuts beyond the ordinary", () => {
+  it("shows the first favourites in the page the server sends", async () => {
+    vi.resetModules();
+    vi.stubGlobal("window", undefined);
+    try {
+      const server = await import("@/lib/sidebar-shortcuts");
+      const spaces = ["a", "b", "c", "d", "e", "f"].map(space);
+      const Probe = () =>
+        createElement("p", null, server.useSidebarShortcuts(spaces, []).sidebarFavoriteIds.join());
+
+      expect(renderToString(createElement(Probe))).toBe("<p>a,b,c,d,e</p>");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+
+  it("does not hand back removed favourites when the record of known ones is damaged", async () => {
+    window.localStorage.setItem(FAVORITE_SIDEBAR_STORAGE_KEY, JSON.stringify(["a"]));
+    const seenKey = "wikihub:sidebar-favourite-space-seen-ids";
+    window.localStorage.setItem(seenKey, "{}");
+
+    const spaces = ["a", "b"].map(space);
+    const { result } = renderHook(() => useSidebarShortcuts(spaces, []));
+
+    await waitFor(() => expect(result.current.sidebarFavoriteIds).toEqual(["a"]));
+    expect(JSON.parse(window.localStorage.getItem(seenKey)!)).toEqual(["a", "b"]);
   });
 });

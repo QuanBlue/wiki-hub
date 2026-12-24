@@ -264,6 +264,8 @@ describe("table column resize drag", () => {
 
     fireEvent.mouseDown(cellsOf(table)[0]!, { button: 0, clientX: 198 });
     unmount();
+    // The editor is torn down a moment after its component.
+    await waitFor(() => expect(document.body.style.cursor).toBe(""));
     fireEvent.mouseMove(window, { clientX: 230 });
   });
 });
@@ -1519,17 +1521,17 @@ describe("multi-row spanned header rows and sticky header columns", () => {
         writable: true,
         value: 60,
       });
-      act(() => {
+      // The frame that measures the table runs inside act(), so the overlay's own scroll
+      // listener (a passive effect) is attached before the wrapper is scrolled below.
+      await act(async () => {
         window.dispatchEvent(new Event("scroll"));
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
       });
 
-      const overlay = await waitFor(() => {
-        const el = view.container.querySelector(
-          '[data-sticky-table-overlay="true"]',
-        );
-        expect(el).not.toBeNull();
-        return el as HTMLElement;
-      });
+      const overlay = view.container.querySelector(
+        '[data-sticky-table-overlay="true"]',
+      ) as HTMLElement;
+      expect(overlay).not.toBeNull();
       expect(
         overlay.querySelector("[data-table-col-header-badge]"),
       ).toBeNull();
@@ -1599,5 +1601,77 @@ describe("multi-row spanned header rows and sticky header columns", () => {
       window.requestAnimationFrame = origRaf;
       window.cancelAnimationFrame = origCancelRaf;
     }
+  });
+});
+
+describe("table resize while someone else edits the page", () => {
+  type EditorDom = HTMLElement & { editor: Editor };
+  const editorOf = (table: HTMLElement) =>
+    table.closest<EditorDom>(".ProseMirror")!.editor;
+  /** What a co-editor's change does: a new paragraph above the table. */
+  const addAbove = (table: HTMLElement) =>
+    act(() => {
+      editorOf(table).commands.insertContentAt(0, "<p>Added above by Ann</p>");
+    });
+  const removeTable = (table: HTMLElement) =>
+    act(() => {
+      const { editor } = table.closest<EditorDom>(".ProseMirror")!;
+      editor.commands.setContent("<p>No table any more</p>");
+    });
+
+  it("saves a column's width on the table that moved down", async () => {
+    const { table } = await renderTable(GRID);
+    layOut(table);
+    const editor = editorOf(table);
+
+    fireEvent.mouseDown(cellsOf(table)[0]!, { button: 0, clientX: 198 });
+    fireEvent.mouseMove(window, { clientX: 218 });
+    addAbove(table);
+    fireEvent.mouseUp(window);
+
+    expect(document.body.style.cursor).toBe("");
+    expect(editor.getHTML()).toContain("Added above by Ann");
+    expect(editor.getHTML()).toContain('colwidth="220"');
+  });
+
+  it("saves a row's height on the row that moved down", async () => {
+    const { table } = await renderTable(GRID);
+    layOut(table);
+    const editor = editorOf(table);
+    const first = cellsOf(table)[0]!;
+    rect(first, 0, 200, 0, 40);
+
+    fireEvent.mouseDown(first, { button: 0, clientX: 100, clientY: 39 });
+    expect(document.body.style.cursor).toBe("row-resize");
+    fireEvent.mouseMove(window, { clientY: 139 });
+    addAbove(table);
+    fireEvent.mouseUp(window);
+
+    expect(document.body.style.cursor).toBe("");
+    const heights: unknown[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "tableRow") heights.push(node.attrs.height ?? null);
+    });
+    expect(heights[0]).toBeGreaterThan(100);
+    expect(heights.slice(1).every((height) => height === null)).toBe(true);
+  });
+
+  it.each([
+    ["column", { clientX: 198, clientY: 20 }, { clientX: 218, clientY: 20 }],
+    ["row", { clientX: 100, clientY: 39 }, { clientX: 100, clientY: 139 }],
+  ])("lets go of a %s when its table was deleted", async (_what, from, to) => {
+    const { table } = await renderTable(GRID);
+    layOut(table);
+    const editor = editorOf(table);
+    rect(cellsOf(table)[0]!, 0, 200, 0, 40);
+
+    fireEvent.mouseDown(cellsOf(table)[0]!, { button: 0, ...from });
+    expect(document.body.style.cursor).not.toBe("");
+    fireEvent.mouseMove(window, to);
+    removeTable(table);
+    fireEvent.mouseUp(window);
+
+    expect(document.body.style.cursor).toBe("");
+    expect(editor.getHTML()).toBe("<p>No table any more</p>");
   });
 });

@@ -60,3 +60,9 @@ describe("applyMarkdownFormat", () => {
     expect(applyMarkdownFormat("tasks", "- [x] done", 0, 10).value).toBe("done");
   });
 });
+
+describe("a line in the middle of the text", () => {
+  it("is the only one that becomes a heading", () => {
+    expect(apply("heading", "before\n[title]\nafter").value).toBe("before\n### title\nafter");
+  });
+});

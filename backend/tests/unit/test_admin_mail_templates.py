@@ -408,3 +408,15 @@ class TestTwoFactorOtpEmail:
         )
 
         assert "IP address:" not in text
+
+
+def test_a_quote_without_a_label_is_shown_on_its_own() -> None:
+    content = templates.EmailContent(
+        preheader="p", title="Hello", paragraphs=["Intro."], quote="Their own words"
+    )
+
+    text, html = templates.render(Brand(), content)
+
+    assert "Hello\n\nIntro.\n\nTheir own words\n" in text
+    assert "Their own words" in html
+    assert "None" not in text and "None" not in html
