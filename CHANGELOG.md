@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.4.2] - 2026-12-25
+## [0.4.3] - 2026-12-25
+
+Replaces 0.4.2, whose release build failed and was never published in full.
 
 ### Security
 - **Container Images**: The backend and frontend images are now built on Wolfi instead of Debian. A Trivy scan reports no known vulnerabilities in either, down from about 2,000 in 0.4.0, most of which Debian had not fixed. Release builds also no longer reuse system packages cached on an earlier day.
@@ -318,8 +320,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.4.2...HEAD
-[0.4.2]: https://github.com/QuanBlue/wikihub/compare/v0.4.1...v0.4.2
+[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/QuanBlue/wikihub/compare/v0.4.1...v0.4.3
 [0.4.1]: https://github.com/QuanBlue/wikihub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/QuanBlue/wikihub/compare/v0.3.18...v0.4.0
 [0.3.18]: https://github.com/QuanBlue/wikihub/compare/v0.3.17...v0.3.18

@@ -1,6 +1,6 @@
 {
   "name": "wikihub-frontend",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "scripts": {
     "postinstall": "node node_modules/@lamberl-lee/file-preview/scripts/copy-pdf-worker.mjs && node -e \"require('node:fs').existsSync('scripts/copy-pdfjs-module.mjs')&&require('node:child_process').execFileSync(process.execPath,['scripts/copy-pdfjs-module.mjs'],{stdio:'inherit'})\"",
@@ -96,7 +96,7 @@
     "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.50.0",
     "@tailwindcss/postcss": "^4",
-    "@testing-library/dom": "^10.4.2",
+    "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@testing-library/user-event": "^14.6.1",
