@@ -124,6 +124,10 @@ jobs:
             type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
             type=sha
 
+      # Keeps cached layers from bringing back yesterday's unpatched packages.
+      - id: date
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - id: push
         uses: docker/build-push-action@v6
         with:
@@ -135,7 +139,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: ${{ matrix.build-args }}
+          pull: true
+          build-args: |
+            PACKAGES_DATE=${{ steps.date.outputs.today }}
+            ${{ matrix.build-args }}
           # Layer cache is what keeps the Chromium/pip layers from being
           # rebuilt on every push.
           cache-from: type=gha,scope=${{ matrix.name }}

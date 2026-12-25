@@ -3,14 +3,14 @@
 # WikiHub web frontend (Next.js standalone output)
 # =============================================================================
 
-FROM node:20-trixie-slim AS deps
+FROM node:26-trixie-slim AS deps
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci \
     && sha256sum package-lock.json | awk '{print $1}' > /app/node_modules/.wikihub-package-lock
 
 # --- build ------------------------------------------------------------------
-FROM node:20-trixie-slim AS builder
+FROM node:26-trixie-slim AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -48,7 +48,7 @@ RUN npm run build \
 # Hot-reload stage used by docker-compose.dev.yml. Source is bind-mounted over
 # /app at runtime, so what matters here is node_modules plus the Next.js dev
 # server; the COPY only seeds the image for a standalone run.
-FROM node:20-trixie-slim AS dev
+FROM node:26-trixie-slim AS dev
 WORKDIR /app
 
 ENV NODE_ENV=development \
@@ -73,7 +73,8 @@ HEALTHCHECK --interval=15s --timeout=10s --start-period=120s --retries=10 \
 CMD ["npm", "run", "dev"]
 
 # --- runtime ----------------------------------------------------------------
-FROM node:20-trixie-slim AS runtime
+# Wolfi, not Debian: see backend.Dockerfile.
+FROM cgr.dev/chainguard/wolfi-base AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \
@@ -81,15 +82,16 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-# Pick up base-image security patches, install curl for the healthcheck, then
-# delete npm: the standalone server runs with plain `node`, and npm's bundled
-# dependency tree (tar, minimatch, cross-spawn, ...) is pure attack surface here.
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && rm -rf /usr/local/lib/node_modules/npm \
-              /usr/local/bin/npm /usr/local/bin/npx /opt/yarn-*
+# CI passes today's date, so a layer cached on an earlier day cannot bring old,
+# unpatched packages back into a new image.
+ARG PACKAGES_DATE=unset
+
+# Only what the server needs: `node` itself (no npm), curl for the healthcheck,
+# and GNU grep, whose -Z the entrypoint uses.
+RUN echo "packages as of ${PACKAGES_DATE}" \
+    && apk upgrade --no-cache \
+    && apk add --no-cache nodejs-26 curl grep \
+    && adduser -D -u 1000 -s /sbin/nologin node
 
 # `output: "standalone"` emits a self-contained server with only the modules it
 # actually imports - a much smaller attack surface than shipping node_modules.

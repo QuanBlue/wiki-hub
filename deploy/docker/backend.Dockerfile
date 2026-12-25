@@ -5,10 +5,14 @@
 # One image, two entrypoints: `uvicorn app.main:app` and
 # `arq app.workers.settings.WorkerSettings`. The worker is part of the modular
 # monolith, so it must never drift from the API's code or dependencies.
+#
+# Built on Wolfi, not Debian: Debian leaves many known CVEs in its stable
+# packages unfixed for months, and Wolfi ships the upstream fix within days. It
+# uses glibc, so the ordinary manylinux wheels install.
 # =============================================================================
 
 # --- build stage: compile wheels so the runtime image needs no toolchain -----
-FROM python:3.12-slim-trixie AS builder
+FROM cgr.dev/chainguard/wolfi-base AS builder
 
 # Unlike the runtime stage, this one deliberately does NOT set
 # PIP_NO_CACHE_DIR: downloads go into the BuildKit cache mount on the pip step
@@ -23,9 +27,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_RETRIES=10 \
     PIP_TIMEOUT=120
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache build-base python-3.12 python-3.12-dev py3.12-pip
 
 WORKDIR /build
 COPY backend/pyproject.toml backend/README.md ./
@@ -34,7 +36,7 @@ COPY backend/pyproject.toml backend/README.md ./
 # every source change and only re-runs when dependencies actually move.
 RUN mkdir -p app && touch app/__init__.py
 
-RUN python -m venv /opt/venv
+RUN python3.12 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 # `--resume-retries` is the one that matters on a lossy link: PIP_RETRIES only
 # covers failures to *establish* a request, so a transfer that dies part-way
@@ -60,11 +62,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     && pip uninstall -y wikihub
 
 # --- runtime stage -----------------------------------------------------------
-FROM python:3.12-slim-trixie AS runtime
+FROM cgr.dev/chainguard/wolfi-base AS runtime
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
+    LANG=C.UTF-8 \
     PATH="/opt/venv/bin:$PATH" \
     # Page export launches a real Chromium to render the app's real CSS
     # instead of a second, hand-maintained stylesheet (see
@@ -75,56 +77,56 @@ ENV PYTHONUNBUFFERED=1 \
     # user below.
     PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 
-# Base-image security patches, then:
-#   - libpq + curl: asyncpg fallback / container healthcheck (unchanged)
-#   - fonts-*: Chromium needs real fonts to render text at all; emoji in page
-#     content would render as tofu without fonts-noto-color-emoji
+# CI passes today's date, so a layer cached on an earlier day cannot bring old,
+# unpatched packages back into a new image.
+ARG PACKAGES_DATE=unset
+
+# Security patches for the base image, then:
+#   - curl: container healthcheck
+#   - lib*, mesa-gbm: what Playwright's Chromium links against
+#   - font-*, ttf-dejavu: Chromium needs real fonts to render text at all; emoji
+#     in page content would render as tofu without font-noto-emoji
 #   - ffmpeg: reads the subtitle and audio tracks embedded in a video
 #     attachment and converts a chosen subtitle stream to WebVTT for the
 #     preview player. Browsers expose neither on their own.
-# WeasyPrint's native libs (libcairo2/libpango/libgdk-pixbuf/libffi/libjpeg)
-# are gone along with the WeasyPrint-based PDF export they existed for.
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends \
-        libpq5 curl ffmpeg fonts-dejavu-core fonts-liberation2 fonts-noto-color-emoji \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin wikihub
+RUN echo "packages as of ${PACKAGES_DATE}" \
+    && apk upgrade --no-cache \
+    && apk add --no-cache \
+        python-3.12 tzdata curl ffmpeg \
+        fontconfig ttf-dejavu font-liberation font-noto-emoji \
+        libstdc++ libgcc libatomic glib libnss libnspr dbus-libs libatk-1.0 libatk-bridge-2.0 \
+        libexpat1 libudev libx11 libxcb libxcomposite libxdamage libxext \
+        libxfixes libxrandr libxkbcommon mesa-gbm alsa-lib \
+    && adduser -D -u 10001 -s /sbin/nologin wikihub
 
 COPY --from=builder /opt/venv /opt/venv
 
-# Chromium + its OS-level dependencies, for page export. Must run as root
-# (installs system packages), and must come before the pip-strip block below
-# needs `playwright` importable, which it already is via the copied venv.
+# Playwright's own Chromium (the headless build, all that page export uses), so
+# the browser always matches the Playwright version driving it.
 ARG PANDOC_VERSION=3.5
-RUN /opt/venv/bin/playwright install --with-deps chromium \
+RUN /opt/venv/bin/playwright install --only-shell chromium \
     && chmod -R a+rX /opt/playwright \
     # Word export converts the captured page snapshot with pandoc. The
-    # official .deb (pinned + checksummed) over Debian's apt package: it is
-    # self-contained, needs no Haskell runtime pulled in from apt, and is a
-    # current release with better HTML-reader/skylighting behaviour.
+    # official static build is self-contained and needs no Haskell runtime.
     # --retry for the same reason pip gets PIP_RETRIES above; --retry-all-errors
     # because a truncated transfer is not one of the statuses --retry covers.
     && curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-        -o /tmp/pandoc.deb \
-        "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb" \
-    && dpkg -i /tmp/pandoc.deb \
-    && rm -f /tmp/pandoc.deb \
-    && rm -rf /var/lib/apt/lists/*
+        -o /tmp/pandoc.tar.gz \
+        "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz" \
+    && tar -xzf /tmp/pandoc.tar.gz -C /tmp \
+    && mkdir -p /usr/local/bin \
+    && mv "/tmp/pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc \
+    && rm -rf /tmp/pandoc*
 
 # Strip the packaging toolchain from the runtime image. It is not needed to run
 # the app, and leaving it in ships pip's vendored dependencies plus setuptools
 # into production - a steady source of scanner findings and a way for an
 # attacker with code execution to install more software.
-RUN python -m pip uninstall -y pip setuptools wheel 2>/dev/null || true \
-    && /opt/venv/bin/python -m pip uninstall -y pip setuptools wheel 2>/dev/null || true \
-    && rm -rf /opt/venv/lib/python3.12/site-packages/pip* \
-              /opt/venv/lib/python3.12/site-packages/setuptools* \
-              /opt/venv/lib/python3.12/site-packages/pkg_resources \
-              /usr/local/lib/python3.12/site-packages/pip* \
-              /usr/local/lib/python3.12/site-packages/setuptools* \
-              /usr/local/lib/python3.12/site-packages/pkg_resources \
-              /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12
+RUN rm -rf /opt/venv/lib/python3.12/site-packages/pip* \
+           /opt/venv/lib/python3.12/site-packages/setuptools* \
+           /opt/venv/lib/python3.12/site-packages/wheel* \
+           /opt/venv/lib/python3.12/site-packages/pkg_resources \
+           /opt/venv/bin/pip* /opt/venv/bin/wheel
 
 WORKDIR /app
 COPY --chown=wikihub:wikihub backend/ /app/

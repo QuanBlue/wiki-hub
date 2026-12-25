@@ -66,7 +66,6 @@ dependencies = [
   "openpyxl>=3.1,<4",
   # --- observability ---
   "structlog>=24.4",
-  "orjson>=3.10",
   # --- page export (headless-browser render, replaces the old WeasyPrint-
   # based PDF export - see app/modules/pages/export_service.py) ---
   "playwright>=1.49,<2",
