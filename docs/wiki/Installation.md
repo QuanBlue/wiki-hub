@@ -13,7 +13,7 @@
 
 | Tag | Meaning |
 |---|---|
-| `0.4.0` / `latest` | Published on `vX.Y.Z` release tags (`latest` updates on stable releases only) |
+| `0.4.1` / `latest` | Published on `vX.Y.Z` release tags (`latest` updates on stable releases only) |
 | `edge` / `sha-<short>` | Follows `master` commits (`edge` moves with the branch tip) |
 
 On a server without a source checkout, download [`docker-compose.release.yml`](https://github.com/QuanBlue/wikihub/blob/master/docker-compose.release.yml) and [`.env.example`](https://github.com/QuanBlue/wikihub/blob/master/.env.example) (also attached to every [GitHub Release](https://github.com/QuanBlue/wikihub/releases)):
@@ -29,7 +29,7 @@ cp .env.example .env
 #   WIKIHUB_ONLYOFFICE_JWT_SECRET=<48+ char random string>
 #   WIKIHUB_CORS_ORIGINS=https://wiki.example.com
 #   WIKIHUB_PUBLIC_URL=https://wiki.example.com
-#   WIKIHUB_IMAGE_TAG=0.4.0   # `latest` follows the latest stable release; `edge` follows master
+#   WIKIHUB_IMAGE_TAG=0.4.1   # `latest` follows the latest stable release; `edge` follows master
 
 docker compose -f docker-compose.release.yml pull
 docker compose -f docker-compose.release.yml up -d
@@ -47,7 +47,7 @@ Installs Backend, Worker, Migrate Job, Frontend, PostgreSQL 16 (`pgvector`), Red
 
 ```bash
 helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \
-  --version 0.4.0 \
+  --version 0.4.1 \
   -n wikihub --create-namespace
 ```
 
@@ -55,7 +55,7 @@ helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \
 
 ```bash
 helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \
-  --version 0.4.0 \
+  --version 0.4.1 \
   -n wikihub --create-namespace \
   --set ingress.enabled=true \
   --set ingress.className=nginx \
@@ -140,7 +140,7 @@ The Helm chart pushed to GHCR and attached to GitHub Releases is signed keyless 
 cosign verify \
   --certificate-identity-regexp '^https://github\.com/QuanBlue/wikihub/\.github/workflows/chart\.yml@refs/(tags/v.*|heads/master)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/quanblue/charts/wikihub:0.4.0
+  ghcr.io/quanblue/charts/wikihub:0.4.1
 ```
 
 ---

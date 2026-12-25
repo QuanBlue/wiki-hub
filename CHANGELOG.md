@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
 ### Upgrade notes
 - The repository is now `QuanBlue/wikihub`. Images and the Helm chart of later releases are published as `ghcr.io/quanblue/wikihub-backend`, `ghcr.io/quanblue/wikihub-frontend` and `oci://ghcr.io/quanblue/charts/wikihub`. Versions up to 0.4.0 stay under the old `wiki-hub` names; to run one with the new `docker-compose.release.yml`, set `WIKIHUB_IMAGE_PREFIX=ghcr.io/quanblue/wiki-hub`.
 - **Helm**: when upgrading a release installed from the old `wiki-hub` chart, add `--set nameOverride=wiki-hub`. Without it, resources get new names and WikiHub starts with an empty database.
@@ -310,7 +312,18 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.3.9...HEAD
+[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/QuanBlue/wikihub/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/QuanBlue/wikihub/compare/v0.3.18...v0.4.0
+[0.3.18]: https://github.com/QuanBlue/wikihub/compare/v0.3.17...v0.3.18
+[0.3.17]: https://github.com/QuanBlue/wikihub/compare/v0.3.16...v0.3.17
+[0.3.16]: https://github.com/QuanBlue/wikihub/compare/v0.3.15...v0.3.16
+[0.3.15]: https://github.com/QuanBlue/wikihub/compare/v0.3.14...v0.3.15
+[0.3.14]: https://github.com/QuanBlue/wikihub/compare/v0.3.13...v0.3.14
+[0.3.13]: https://github.com/QuanBlue/wikihub/compare/v0.3.12...v0.3.13
+[0.3.12]: https://github.com/QuanBlue/wikihub/compare/v0.3.11...v0.3.12
+[0.3.11]: https://github.com/QuanBlue/wikihub/compare/v0.3.10...v0.3.11
+[0.3.10]: https://github.com/QuanBlue/wikihub/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/QuanBlue/wikihub/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/QuanBlue/wikihub/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/QuanBlue/wikihub/compare/v0.3.6...v0.3.7
