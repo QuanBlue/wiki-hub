@@ -71,7 +71,7 @@ Unlike Confluence, Notion, Outline, and BookStack—which treat communication as
 ### 6. Bilingual English / Vietnamese Experience & Operations
 
 - **Instant EN/VI Switching**: Change languages in the top bar without reloading or losing unsaved edits; enjoy accent-insensitive Vietnamese full-text search (`tai khoan` matches *tài khoản*), EN/VI synonym expansion, 18 bilingual templates, and 35+ seasonal festival packs.
-- **Production-Ready Packaging**: Start in minutes with Docker Compose and prebuilt GHCR images, or deploy on Kubernetes using the official Cosign-signed OCI Helm chart on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) with external PostgreSQL, Redis, and S3 support. See [Installation](Installation).
+- **Production-Ready Packaging**: Start in minutes with Docker Compose and prebuilt GHCR images, or deploy on Kubernetes using the official Cosign-signed OCI Helm chart on [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub) with external PostgreSQL, Redis, and S3 support. See [Installation](Installation).
 
 ---
 

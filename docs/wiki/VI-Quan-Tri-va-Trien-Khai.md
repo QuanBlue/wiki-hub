@@ -63,7 +63,7 @@ docker compose -f docker-compose.release.yml up -d
 
 ## Triển khai Kubernetes (Helm Chart / Artifact Hub)
 
-Chart chính thức được phát hành qua OCI trên GHCR và niêm yết trên [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub), mặc định đóng gói sẵn Backend, Worker, Migrate Job, Frontend, PostgreSQL (`pgvector`), Redis và MinIO:
+Chart chính thức được phát hành qua OCI trên GHCR và niêm yết trên [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub), mặc định đóng gói sẵn Backend, Worker, Migrate Job, Frontend, PostgreSQL (`pgvector`), Redis và MinIO:
 
 ```bash
 helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \

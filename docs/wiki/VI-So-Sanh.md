@@ -59,7 +59,7 @@ WikiHub sử dụng **Yjs CRDT** (`yjs` + `pycrdt`) trên FastAPI WebSockets và
 ### 6. Trải nghiệm Tiếng Việt tự nhiên & Triển khai chuẩn DevOps
 
 - **Bản địa hóa đầy đủ EN/VI**: Chuyển ngôn ngữ tức thì không tải lại trang, tìm kiếm không phân biệt dấu tiếng Việt (`tai khoan` tìm ra *tài khoản*) ưu tiên tiêu đề, 18 mẫu trang song ngữ dựng sẵn và 35+ gói hiệu ứng lễ hội (Tết, Trung Thu, 20/11, Giáng Sinh...).
-- **Đóng gói sẵn sàng cho Production**: Cài nhanh qua Docker Compose với ảnh GHCR hoặc triển khai cụm Kubernetes bằng **Helm Chart ký Cosign** trên [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub).
+- **Đóng gói sẵn sàng cho Production**: Cài nhanh qua Docker Compose với ảnh GHCR hoặc triển khai cụm Kubernetes bằng **Helm Chart ký Cosign** trên [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub).
 
 ---
 

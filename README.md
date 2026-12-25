@@ -13,14 +13,14 @@ No per-seat pricing. No vendor lock-in.
 [![Release](https://img.shields.io/github/v/release/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/releases/latest)
 [![Last Commit](https://img.shields.io/github/last-commit/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/commits/master)
 [![License](https://img.shields.io/badge/license-Apache--2.0-0a64d8)](LICENSE)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wiki-hub)](https://artifacthub.io/packages/search?repo=wiki-hub)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wikihub)](https://artifacthub.io/packages/search?repo=wikihub)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688?logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-**English** · [Tiếng Việt](README.vi.md) · **[Website](https://wikihub.thanhquan.dev/)** · **[Wiki](https://github.com/QuanBlue/wikihub/wiki)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Screenshots](docs/demo) · [Issues](https://github.com/QuanBlue/wikihub/issues)<br>
+**English** · [Tiếng Việt](README.vi.md) · **[Website](https://wikihub.thanhquan.dev/)** · **[Wiki](https://github.com/QuanBlue/wikihub/wiki)** · [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub) · [Demo & Screenshots](docs/demo) · [Issues](https://github.com/QuanBlue/wikihub/issues)<br>
 [Compare](https://wikihub.thanhquan.dev/compare/) · [Confluence Alternative](https://wikihub.thanhquan.dev/confluence-alternative/) · [Notion Alternative](https://wikihub.thanhquan.dev/notion-alternative/)
 
 <p align="center">
@@ -182,7 +182,7 @@ docker compose -f docker-compose.release.yml up -d
 
 ### Deploy on Kubernetes (Helm & Artifact Hub)
 
-A self-contained Helm chart (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, and MinIO, with external DB/Redis/S3 overrides) is published to GHCR and listed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub):
+A self-contained Helm chart (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, and MinIO, with external DB/Redis/S3 overrides) is published to GHCR and listed on [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub):
 
 ```bash
 helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \

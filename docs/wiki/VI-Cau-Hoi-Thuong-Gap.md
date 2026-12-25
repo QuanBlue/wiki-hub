@@ -34,7 +34,7 @@ Yêu cầu **Docker 24+** và **Docker Compose v2**, hoặc cụm Kubernetes dù
 
 ### Nên triển khai bằng Docker Compose hay Kubernetes Helm?
 - Chọn **Docker Compose** (`docker-compose.release.yml` dùng ảnh dựng sẵn trên GHCR) nếu bạn vận hành trên một máy chủ/VM duy nhất, muốn triển khai nhanh và bảo trì đơn giản.
-- Chọn **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wikihub`, niêm yết trên [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) và ký xác thực Cosign) nếu hệ thống đã chạy Kubernetes, cần cấu hình sẵn Ingress HTTPS (tự định tuyến `/api/v1` cho WebSocket và SSE) hoặc muốn nối sang PostgreSQL, Redis, S3 quản lý sẵn bên ngoài.
+- Chọn **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wikihub`, niêm yết trên [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub) và ký xác thực Cosign) nếu hệ thống đã chạy Kubernetes, cần cấu hình sẵn Ingress HTTPS (tự định tuyến `/api/v1` cho WebSocket và SSE) hoặc muốn nối sang PostgreSQL, Redis, S3 quản lý sẵn bên ngoài.
 
 ### Có thể dùng PostgreSQL, Redis và S3/MinIO có sẵn ngoài cụm thay cho container đi kèm không?
 Hoàn toàn được. Cả Docker Compose lẫn Helm Chart đều cho phép tắt dịch vụ đi kèm (`postgres.enabled=false`, `redis.enabled=false`, `minio.enabled=false`) và kết nối tới hạ tầng sẵn có. Lưu ý PostgreSQL bên ngoài cần hỗ trợ tiện ích `unaccent` (tìm kiếm không dấu tiếng Việt) và `vector` (`pgvector`) nếu bạn bật Tìm kiếm ngữ nghĩa.

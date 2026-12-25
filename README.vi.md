@@ -13,14 +13,14 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 [![Release](https://img.shields.io/github/v/release/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/releases/latest)
 [![Last Commit](https://img.shields.io/github/last-commit/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/commits/master)
 [![License](https://img.shields.io/badge/license-Apache--2.0-0a64d8)](LICENSE)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wiki-hub)](https://artifacthub.io/packages/search?repo=wiki-hub)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wikihub)](https://artifacthub.io/packages/search?repo=wikihub)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688?logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[English](README.md) · **Tiếng Việt** · **[Website](https://wikihub.thanhquan.dev/vi/)** · **[Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wikihub/issues)<br>
+[English](README.md) · **Tiếng Việt** · **[Website](https://wikihub.thanhquan.dev/vi/)** · **[Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu)** · [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub) · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wikihub/issues)<br>
 [So sánh](https://wikihub.thanhquan.dev/vi/so-sanh/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/) · [Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)
 
 <p align="center">
@@ -182,7 +182,7 @@ docker compose -f docker-compose.release.yml up -d
 
 ### Triển khai trên Kubernetes (Helm & Artifact Hub)
 
-Helm chart đóng gói sẵn toàn bộ hệ thống (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, MinIO và hỗ trợ dùng DB/Redis/S3 ngoài) được phát hành lên GHCR và [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub):
+Helm chart đóng gói sẵn toàn bộ hệ thống (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, MinIO và hỗ trợ dùng DB/Redis/S3 ngoài) được phát hành lên GHCR và [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub):
 
 ```bash
 helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \

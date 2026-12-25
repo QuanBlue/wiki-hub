@@ -39,7 +39,7 @@ The `migrate` one-shot container runs `alembic upgrade head && python -m scripts
 
 ## Kubernetes Helm Chart (Artifact Hub)
 
-WikiHub's Helm chart is published as an OCI artifact to GHCR and indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub).
+WikiHub's Helm chart is published as an OCI artifact to GHCR and indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub).
 
 ### Default self-contained install
 

@@ -38,5 +38,5 @@ WikiHub is built with Python 3.12 (FastAPI, WebSockets, pycrdt), Next.js 16 (Rea
 - [GitHub Repository](https://github.com/QuanBlue/wikihub): Source code, releases, and issue tracker (Apache-2.0).
 - [GitHub Wiki](https://github.com/QuanBlue/wikihub/wiki): Installation, Backup & Migration, Permissions, AI Assistant & RAG, and Comparison docs.
 - [Vietnamese Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu): Hướng dẫn sử dụng và triển khai bằng Tiếng Việt.
-- [Artifact Hub Helm Chart](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub): Official Kubernetes Helm chart package.
+- [Artifact Hub Helm Chart](https://artifacthub.io/packages/helm/wikihub/wikihub): Official Kubernetes Helm chart package.
 - [Demo & Screenshots](https://github.com/QuanBlue/wikihub/tree/master/docs/demo): Live production screenshots and feature walkthrough.

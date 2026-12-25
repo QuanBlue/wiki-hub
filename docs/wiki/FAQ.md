@@ -34,7 +34,7 @@ Requires **Docker 24+** and **Docker Compose v2** (or Kubernetes with **Helm 3.1
 
 ### Should we deploy with Docker Compose or Kubernetes Helm?
 - Choose **Docker Compose** (`docker-compose.release.yml` with prebuilt GHCR images) for a single VM/server setup that is fast to operate and upgrade.
-- Choose the **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wikihub`, indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) and keyless-signed with Cosign) when you already run Kubernetes, want automated TLS Ingress routing (including `/api/v1` WebSockets & SSE), or want to attach managed external PostgreSQL, Redis, and S3 services.
+- Choose the **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wikihub`, indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wikihub/wikihub) and keyless-signed with Cosign) when you already run Kubernetes, want automated TLS Ingress routing (including `/api/v1` WebSockets & SSE), or want to attach managed external PostgreSQL, Redis, and S3 services.
 
 ### Can WikiHub use external managed PostgreSQL, Redis, and S3 instead of bundled containers?
 Yes. Both Docker Compose and the Helm chart support disabling bundled PostgreSQL, Redis, and MinIO and pointing WikiHub to your managed database, Redis instance, and S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Ceph, etc.). Note that external PostgreSQL should have the `unaccent` extension (for accent-insensitive search) and `vector` (`pgvector`) if you enable Semantic Search. See [Installation](Installation#using-external-postgresql-redis--s3).
