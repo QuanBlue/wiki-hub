@@ -118,7 +118,7 @@ The Helm chart on GHCR and GitHub Releases is signed keyless with [Cosign](https
 cosign verify \
   --certificate-identity-regexp '^https://github\.com/QuanBlue/wikihub/\.github/workflows/chart\.yml@refs/(tags/v.*|heads/master)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/quanblue/charts/wikihub:0.4.1
+  ghcr.io/quanblue/charts/wikihub:0.4.2
 ```
 
 ---
