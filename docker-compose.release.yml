@@ -151,7 +151,7 @@ services:
   # and neither runs here - so without this step nobody can log in. The seed is
   # idempotent, and re-syncs the admin's password whenever .env changes.
   migrate:
-    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wiki-hub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
+    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wikihub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
     restart: "no"
     command: ["sh", "-c", "alembic upgrade head && python -m scripts.seed"]
     env_file: [.env]
@@ -160,7 +160,7 @@ services:
         condition: service_healthy
 
   backend:
-    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wiki-hub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
+    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wikihub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: [.env]
     environment:
@@ -197,7 +197,7 @@ services:
     shm_size: "512mb"
 
   worker:
-    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wiki-hub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
+    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wikihub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
     restart: unless-stopped
     command: ["arq", "app.workers.settings.WorkerSettings"]
     env_file: [.env]
@@ -237,7 +237,7 @@ services:
   # Ollama itself is NOT part of this file: it exists only while it is enabled, so
   # an unused install costs just this small process.
   ollama-controller:
-    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wiki-hub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
+    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wikihub}-backend:${WIKIHUB_IMAGE_TAG:-latest}
     restart: unless-stopped
     command: ["python", "-m", "app.ollama_controller"]
     user: "0:0"
@@ -257,7 +257,7 @@ services:
       start_period: 10s
 
   frontend:
-    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wiki-hub}-frontend:${WIKIHUB_IMAGE_TAG:-latest}
+    image: ${WIKIHUB_IMAGE_PREFIX:-ghcr.io/quanblue/wikihub}-frontend:${WIKIHUB_IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       # The API proxy destination itself is fixed inside the image as

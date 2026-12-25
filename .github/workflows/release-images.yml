@@ -9,7 +9,7 @@
 #   workflow_dispatch   -> publishes only from main/master or a v*.*.* tag
 #
 # A server then runs `docker-compose.release.yml` (pull, no build) or the
-# Helm chart `oci://ghcr.io/<owner>/charts/wiki-hub`.
+# Helm chart `oci://ghcr.io/<owner>/charts/wikihub`.
 #
 # Authentication is the workflow's own GITHUB_TOKEN; no secret needs adding.
 # =============================================================================
@@ -49,9 +49,9 @@ jobs:
       - name: Lint and render Helm chart
         run: |
           set -euo pipefail
-          helm lint deploy/helm/wiki-hub
-          helm template wiki-hub deploy/helm/wiki-hub >/dev/null
-          helm template wiki-hub deploy/helm/wiki-hub --set ingress.enabled=true --set onlyoffice.enabled=true >/dev/null
+          helm lint deploy/helm/wikihub
+          helm template wikihub deploy/helm/wikihub >/dev/null
+          helm template wikihub deploy/helm/wikihub --set ingress.enabled=true --set onlyoffice.enabled=true >/dev/null
       - name: Tag matches the chart and CHANGELOG
         if: startsWith(github.ref, 'refs/tags/v')
         run: bash scripts/release-notes.sh "${GITHUB_REF_NAME#v}" >/dev/null

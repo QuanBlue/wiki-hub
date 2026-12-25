@@ -1,11 +1,11 @@
 {{- if .Values.redis.enabled }}
-{{- $fullname := include "wiki-hub.fullname" . }}
+{{- $fullname := include "wikihub.fullname" . }}
 apiVersion: v1
 kind: Service
 metadata:
   name: {{ $fullname }}-redis
   labels:
-    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 4 }}
+    {{- include "wikihub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 4 }}
 spec:
   type: ClusterIP
   ports:
@@ -14,24 +14,24 @@ spec:
       targetPort: redis
       protocol: TCP
   selector:
-    {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 4 }}
+    {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: {{ $fullname }}-redis
   labels:
-    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 4 }}
+    {{- include "wikihub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 4 }}
 spec:
   serviceName: {{ $fullname }}-redis
   replicas: 1
   selector:
     matchLabels:
-      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 6 }}
+      {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 8 }}
+        {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "redis") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

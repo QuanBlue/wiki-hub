@@ -16,8 +16,8 @@ Please review our [Code of Conduct](CODE_OF_CONDUCT.md) before participating. Fo
 1. Fork and clone the repository, then create a feature branch from `master`:
 
    ```bash
-   git clone https://github.com/<your-username>/wiki-hub.git
-   cd wiki-hub
+   git clone https://github.com/<your-username>/wikihub.git
+   cd wikihub
    cp .env.example .env
    ```
 

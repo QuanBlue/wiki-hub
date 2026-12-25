@@ -9,8 +9,8 @@
 Requires **Docker 24+** and **Docker Compose v2**.
 
 ```bash
-git clone https://github.com/QuanBlue/wiki-hub.git
-cd wiki-hub
+git clone https://github.com/QuanBlue/wikihub.git
+cd wikihub
 
 ./scripts/run.sh --dev   # development with hot reload
 # or
@@ -64,15 +64,15 @@ make dev-frontend      # http://localhost:3000
 With a local Kubernetes cluster (`kind`, `k3d`, `minikube`) and Helm 3.12+:
 
 ```bash
-helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \
   -n wikihub --create-namespace
 
 # Retrieve the auto-generated admin password:
-kubectl -n wikihub get secret wiki-hub-secrets \
+kubectl -n wikihub get secret wikihub-secrets \
   -o jsonpath='{.data.WIKIHUB_ADMIN_PASSWORD}' | base64 -d && echo
 
 # Forward the web UI:
-kubectl -n wikihub port-forward svc/wiki-hub-frontend 3000:3000
+kubectl -n wikihub port-forward svc/wikihub-frontend 3000:3000
 ```
 
 Open `http://localhost:3000` and sign in as `admin` with the password printed above.

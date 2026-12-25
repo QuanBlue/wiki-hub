@@ -2,9 +2,9 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "wiki-hub.backupsClaimName" . }}
+  name: {{ include "wikihub.backupsClaimName" . }}
   labels:
-    {{- include "wiki-hub.labels" . | nindent 4 }}
+    {{- include "wikihub.labels" . | nindent 4 }}
 spec:
   accessModes:
     - {{ .Values.backups.persistence.accessMode }}

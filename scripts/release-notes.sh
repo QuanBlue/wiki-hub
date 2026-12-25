@@ -8,12 +8,12 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 version="${1:?usage: scripts/release-notes.sh <version, without the v>}"
-chart="$root/deploy/helm/wiki-hub/Chart.yaml"
+chart="$root/deploy/helm/wikihub/Chart.yaml"
 
 for key in version appVersion; do
   have="$(sed -n "s/^$key: *\"\\{0,1\\}\\([^\" ]*\\)\"\\{0,1\\} *$/\\1/p" "$chart")"
   if [ "$have" != "$version" ]; then
-    echo "error: $key of deploy/helm/wiki-hub/Chart.yaml is '$have', the release is '$version'" >&2
+    echo "error: $key of deploy/helm/wikihub/Chart.yaml is '$have', the release is '$version'" >&2
     exit 1
   fi
 done

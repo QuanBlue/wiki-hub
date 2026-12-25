@@ -1,12 +1,12 @@
 {{- if .Values.postgres.enabled }}
-{{- $fullname := include "wiki-hub.fullname" . }}
-{{- $secretName := include "wiki-hub.secretName" . }}
+{{- $fullname := include "wikihub.fullname" . }}
+{{- $secretName := include "wikihub.secretName" . }}
 apiVersion: v1
 kind: Service
 metadata:
   name: {{ $fullname }}-postgres
   labels:
-    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 4 }}
+    {{- include "wikihub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 4 }}
 spec:
   type: ClusterIP
   ports:
@@ -15,24 +15,24 @@ spec:
       targetPort: postgres
       protocol: TCP
   selector:
-    {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 4 }}
+    {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: {{ $fullname }}-postgres
   labels:
-    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 4 }}
+    {{- include "wikihub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 4 }}
 spec:
   serviceName: {{ $fullname }}-postgres
   replicas: 1
   selector:
     matchLabels:
-      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 6 }}
+      {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 8 }}
+        {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "postgres") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

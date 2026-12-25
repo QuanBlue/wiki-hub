@@ -8,10 +8,10 @@
 Spaces, hierarchical pages, real-time collaborative editing, a rich editor with revision history, attachments, Confluence migration, offline export, real-time team messaging, and an optional AI assistant — all on infrastructure you control.<br>
 No per-seat pricing. No vendor lock-in.
 
-[![Stars](https://img.shields.io/github/stars/QuanBlue/wiki-hub?color=f6cf8f)](https://github.com/QuanBlue/wiki-hub/stargazers)
-[![Forks](https://img.shields.io/github/forks/QuanBlue/wiki-hub)](https://github.com/QuanBlue/wiki-hub/network/members)
-[![Release](https://img.shields.io/github/v/release/QuanBlue/wiki-hub)](https://github.com/QuanBlue/wiki-hub/releases/latest)
-[![Last Commit](https://img.shields.io/github/last-commit/QuanBlue/wiki-hub)](https://github.com/QuanBlue/wiki-hub/commits/master)
+[![Stars](https://img.shields.io/github/stars/QuanBlue/wikihub?color=f6cf8f)](https://github.com/QuanBlue/wikihub/stargazers)
+[![Forks](https://img.shields.io/github/forks/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/network/members)
+[![Release](https://img.shields.io/github/v/release/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/releases/latest)
+[![Last Commit](https://img.shields.io/github/last-commit/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/commits/master)
 [![License](https://img.shields.io/badge/license-Apache--2.0-0a64d8)](LICENSE)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wiki-hub)](https://artifacthub.io/packages/search?repo=wiki-hub)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -20,7 +20,7 @@ No per-seat pricing. No vendor lock-in.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-**English** · [Tiếng Việt](README.vi.md) · **[Website](https://wikihub.thanhquan.dev/)** · **[Wiki](https://github.com/QuanBlue/wiki-hub/wiki)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Screenshots](docs/demo) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)<br>
+**English** · [Tiếng Việt](README.vi.md) · **[Website](https://wikihub.thanhquan.dev/)** · **[Wiki](https://github.com/QuanBlue/wikihub/wiki)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Screenshots](docs/demo) · [Issues](https://github.com/QuanBlue/wikihub/issues)<br>
 [Compare](https://wikihub.thanhquan.dev/compare/) · [Confluence Alternative](https://wikihub.thanhquan.dev/confluence-alternative/) · [Notion Alternative](https://wikihub.thanhquan.dev/notion-alternative/)
 
 <p align="center">
@@ -111,7 +111,7 @@ No per-seat pricing. No vendor lock-in.
 | Optional BYO AI / Ollama (air-gapped) | **Yes (zero overhead if off)** | Cloud AI add-on | Cloud AI add-on | No built-in RAG | No |
 | Deployment | **Docker Compose & K8s Helm** | Managed / DC | Managed only | Docker | Docker / PHP |
 
-See the full breakdown on **[wikihub.thanhquan.dev/compare](https://wikihub.thanhquan.dev/compare/)**, the **[Confluence Alternative](https://wikihub.thanhquan.dev/confluence-alternative/)** and **[Notion Alternative](https://wikihub.thanhquan.dev/notion-alternative/)** guides, or the **[GitHub Wiki comparison](https://github.com/QuanBlue/wiki-hub/wiki/Comparison)**.
+See the full breakdown on **[wikihub.thanhquan.dev/compare](https://wikihub.thanhquan.dev/compare/)**, the **[Confluence Alternative](https://wikihub.thanhquan.dev/confluence-alternative/)** and **[Notion Alternative](https://wikihub.thanhquan.dev/notion-alternative/)** guides, or the **[GitHub Wiki comparison](https://github.com/QuanBlue/wikihub/wiki/Comparison)**.
 
 ## FAQ
 
@@ -148,10 +148,10 @@ Yes. AI is 100% optional and has zero overhead when disabled. When enabled, you 
 <details>
 <summary><strong>How do I deploy WikiHub in production?</strong></summary>
 
-Run `./scripts/run.sh` (or `docker compose -f docker-compose.release.yml up -d` using prebuilt GHCR images) on a single host, or deploy on Kubernetes with the signed Helm chart (`oci://ghcr.io/quanblue/charts/wiki-hub`) using either bundled or external PostgreSQL, Redis, and S3.
+Run `./scripts/run.sh` (or `docker compose -f docker-compose.release.yml up -d` using prebuilt GHCR images) on a single host, or deploy on Kubernetes with the signed Helm chart (`oci://ghcr.io/quanblue/charts/wikihub`) using either bundled or external PostgreSQL, Redis, and S3.
 </details>
 
-More answers in the **[full GitHub Wiki FAQ](https://github.com/QuanBlue/wiki-hub/wiki/FAQ)**.
+More answers in the **[full GitHub Wiki FAQ](https://github.com/QuanBlue/wikihub/wiki/FAQ)**.
 
 ## Quick start
 
@@ -173,7 +173,7 @@ Run `./scripts/run.sh --help` for all flags (`--fresh`, `--rebuild`, `--no-build
 
 ### Deploy with prebuilt images
 
-Prebuilt `linux/amd64` images are published to GHCR (`ghcr.io/quanblue/wiki-hub-backend` and `ghcr.io/quanblue/wiki-hub-frontend`): `vX.Y.Z` release tags publish versioned tags and `latest` (stable releases only), while commits to `master` publish `edge` and `sha-<short>`. On a server without the source tree, copy [`docker-compose.release.yml`](docker-compose.release.yml) and `.env` (from [`.env.example`](.env.example)), set your secrets, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS`, and `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, then run:
+Prebuilt `linux/amd64` images are published to GHCR (`ghcr.io/quanblue/wikihub-backend` and `ghcr.io/quanblue/wikihub-frontend`): `vX.Y.Z` release tags publish versioned tags and `latest` (stable releases only), while commits to `master` publish `edge` and `sha-<short>`. On a server without the source tree, copy [`docker-compose.release.yml`](docker-compose.release.yml) and `.env` (from [`.env.example`](.env.example)), set your secrets, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS`, and `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, then run:
 
 ```bash
 docker compose -f docker-compose.release.yml pull
@@ -185,11 +185,11 @@ docker compose -f docker-compose.release.yml up -d
 A self-contained Helm chart (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, and MinIO, with external DB/Redis/S3 overrides) is published to GHCR and listed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub):
 
 ```bash
-helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \
   -n wikihub --create-namespace
 ```
 
-See the [Installation wiki](https://github.com/QuanBlue/wiki-hub/wiki/Installation) and [`deploy/helm/wiki-hub/README.md`](deploy/helm/wiki-hub/README.md) for Ingress, TLS, ONLYOFFICE, and external database options.
+See the [Installation wiki](https://github.com/QuanBlue/wikihub/wiki/Installation) and [`deploy/helm/wikihub/README.md`](deploy/helm/wikihub/README.md) for Ingress, TLS, ONLYOFFICE, and external database options.
 
 ## Development
 
@@ -234,8 +234,8 @@ make e2e                            # Playwright end-to-end tests
 
 | Document | Contents |
 |---|---|
-| [GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki) | Full user & operator wiki (source in [`docs/wiki/`](docs/wiki/)) |
-| [`deploy/helm/wiki-hub/`](deploy/helm/wiki-hub/README.md) | Kubernetes Helm chart & Artifact Hub values |
+| [GitHub Wiki](https://github.com/QuanBlue/wikihub/wiki) | Full user & operator wiki (source in [`docs/wiki/`](docs/wiki/)) |
+| [`deploy/helm/wikihub/`](deploy/helm/wikihub/README.md) | Kubernetes Helm chart & Artifact Hub values |
 | [`docs/demo/`](docs/demo) | Full feature tour with screenshots and GIFs |
 | [`docs/architecture.md`](docs/architecture.md) | System design and module layout |
 | [`docs/knowledge-graph-and-rag.md`](docs/knowledge-graph-and-rag.md) | Search, knowledge graph, and AI retrieval |
@@ -263,11 +263,11 @@ If WikiHub saves your team time, a ⭐ on GitHub helps a lot!
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=QuanBlue%2Fwiki-hub&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=QuanBlue%2Fwikihub&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wiki-hub&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wiki-hub&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=QuanBlue/wiki-hub&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wikihub&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wikihub&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=QuanBlue/wikihub&type=date&legend=top-left" />
  </picture>
 </a>
 

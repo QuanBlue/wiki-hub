@@ -84,7 +84,7 @@
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "url": "https://wikihub.thanhquan.dev/",
-      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "codeRepository": "https://github.com/QuanBlue/wikihub",
       "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
       "inLanguage": ["en", "vi"]
     },
@@ -157,14 +157,14 @@
       <a href="/#start">Install</a>
       <a href="/compare/" aria-current="page">Compare</a>
       <a href="/#faq">FAQ</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
     </nav>
     <div class="right">
       <nav class="lang-switch" aria-label="Language">
         <a href="/compare/" aria-current="page" lang="en">EN</a>
         <a href="/vi/so-sanh/" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub on GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wikihub" title="WikiHub on GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
@@ -185,7 +185,7 @@
       <div class="actions">
         <a class="btn primary" href="#matrix">Jump to comparison table <span class="arr">→</span></a>
         <a class="btn" href="#choose">When to choose each</a>
-        <a class="btn" href="https://github.com/QuanBlue/wiki-hub/wiki/Comparison">GitHub Wiki comparison</a>
+        <a class="btn" href="https://github.com/QuanBlue/wikihub/wiki/Comparison">GitHub Wiki comparison</a>
       </div>
     </div>
   </section>
@@ -412,7 +412,7 @@
           <p>Tiptap 3 slash commands, 18 EN/VI templates, Yjs co-editing, offline export, and Ollama AI.</p>
           <span class="go">Read Notion guide →</span>
         </a>
-        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/Comparison">
+        <a class="card-link" href="https://github.com/QuanBlue/wikihub/wiki/Comparison">
           <span class="label">GitHub Wiki</span>
           <h3>Extended Technical Comparison</h3>
           <p>Detailed notes on architecture, storage, deployment topologies, and community feedback.</p>
@@ -425,7 +425,7 @@
         <p>Free, Apache-2.0 open source, and ready to test on Docker Compose or Kubernetes Helm.</p>
         <div class="actions">
           <a class="btn primary" href="/#start">Docker quick start <span class="arr">→</span></a>
-          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wikihub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
         </div>
       </div>
     </div>
@@ -441,8 +441,8 @@
       <a href="/confluence-alternative/">Confluence Alternative</a>
       <a href="/notion-alternative/">Notion Alternative</a>
       <a href="/compare/" aria-current="page">Compare</a>
-      <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub">Repository</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
       <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
     </nav>
   </div>
@@ -459,7 +459,7 @@
     }
     try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
     if (n !== null) { show(n); return; }
-    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+    fetch("https://api.github.com/repos/QuanBlue/wikihub", { headers: { Accept: "application/vnd.github+json" } })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});

@@ -1,4 +1,4 @@
-# Default values for wiki-hub.
+# Default values for wikihub.
 # Bundled PostgreSQL (pgvector), Redis, and MinIO are enabled by default for a
 # self-contained installation, and can each be swapped for external services.
 
@@ -7,9 +7,9 @@ fullnameOverride: ""
 
 image:
   backend:
-    repository: ghcr.io/quanblue/wiki-hub-backend
+    repository: ghcr.io/quanblue/wikihub-backend
   frontend:
-    repository: ghcr.io/quanblue/wiki-hub-frontend
+    repository: ghcr.io/quanblue/wikihub-frontend
   # Defaults to Chart.appVersion when empty (e.g. "0.1.0").
   tag: ""
   pullPolicy: IfNotPresent

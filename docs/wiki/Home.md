@@ -7,10 +7,10 @@
 <p><b>The open-source, self-hosted alternative to Confluence and Notion.</b></p>
 
 <p>
-<a href="https://github.com/QuanBlue/wiki-hub/releases/latest"><img src="https://img.shields.io/github/v/release/QuanBlue/wiki-hub" alt="Latest release"></a>
-<a href="https://github.com/QuanBlue/wiki-hub/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0a64d8" alt="License: Apache-2.0"></a>
+<a href="https://github.com/QuanBlue/wikihub/releases/latest"><img src="https://img.shields.io/github/v/release/QuanBlue/wikihub" alt="Latest release"></a>
+<a href="https://github.com/QuanBlue/wikihub/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0a64d8" alt="License: Apache-2.0"></a>
 <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub"><img src="https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wiki-hub" alt="Artifact Hub"></a>
-<a href="https://github.com/QuanBlue/wiki-hub/actions/workflows/release-images.yml"><img src="https://github.com/QuanBlue/wiki-hub/actions/workflows/release-images.yml/badge.svg?branch=master" alt="Release images workflow"></a>
+<a href="https://github.com/QuanBlue/wikihub/actions/workflows/release-images.yml"><img src="https://github.com/QuanBlue/wikihub/actions/workflows/release-images.yml/badge.svg?branch=master" alt="Release images workflow"></a>
 </p>
 
 <p><b>English</b> &nbsp;·&nbsp; <a href="VI-Trang-Chu"><b>Tiếng Việt</b></a> &nbsp;·&nbsp; <a href="https://wikihub.thanhquan.dev/"><b>Website</b></a></p>

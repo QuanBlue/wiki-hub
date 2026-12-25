@@ -53,8 +53,8 @@ jobs:
       - name: Package the Helm chart
         run: |
           set -euo pipefail
-          helm lint deploy/helm/wiki-hub
-          helm package deploy/helm/wiki-hub --destination "$RUNNER_TEMP/chart"
+          helm lint deploy/helm/wikihub
+          helm package deploy/helm/wikihub --destination "$RUNNER_TEMP/chart"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 

@@ -3,7 +3,7 @@
 ## Setup
 
 ```bash
-git clone <repo> && cd wiki-hub
+git clone <repo> && cd wikihub
 cp .env.example .env
 ```
 

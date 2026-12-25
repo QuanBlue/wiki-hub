@@ -71,7 +71,7 @@ AI providers, models, and web search keys are configured dynamically in **Admini
 
 ## Helm Values Reference
 
-All Helm chart values are documented in [`deploy/helm/wiki-hub/values.yaml`](https://github.com/QuanBlue/wiki-hub/blob/master/deploy/helm/wiki-hub/values.yaml) and validated by [`values.schema.json`](https://github.com/QuanBlue/wiki-hub/blob/master/deploy/helm/wiki-hub/values.schema.json).
+All Helm chart values are documented in [`deploy/helm/wikihub/values.yaml`](https://github.com/QuanBlue/wikihub/blob/master/deploy/helm/wikihub/values.yaml) and validated by [`values.schema.json`](https://github.com/QuanBlue/wikihub/blob/master/deploy/helm/wikihub/values.schema.json).
 
 Key sections:
 - `image`: repository overrides, `tag` (defaults to `Chart.appVersion`), `pullPolicy`, `imagePullSecrets`

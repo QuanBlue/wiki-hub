@@ -8,10 +8,10 @@
 Spaces, trang phân cấp, đồng chỉnh sửa thời gian thực, trình soạn thảo phong phú có lịch sử phiên bản, tệp đính kèm, nhập dữ liệu từ Confluence, xuất tài liệu ngoại tuyến, nhắn tin nội bộ thời gian thực và trợ lý AI tùy chọn — tất cả trên hạ tầng do bạn kiểm soát.<br>
 Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 
-[![Stars](https://img.shields.io/github/stars/QuanBlue/wiki-hub?color=f6cf8f)](https://github.com/QuanBlue/wiki-hub/stargazers)
-[![Forks](https://img.shields.io/github/forks/QuanBlue/wiki-hub)](https://github.com/QuanBlue/wiki-hub/network/members)
-[![Release](https://img.shields.io/github/v/release/QuanBlue/wiki-hub)](https://github.com/QuanBlue/wiki-hub/releases/latest)
-[![Last Commit](https://img.shields.io/github/last-commit/QuanBlue/wiki-hub)](https://github.com/QuanBlue/wiki-hub/commits/master)
+[![Stars](https://img.shields.io/github/stars/QuanBlue/wikihub?color=f6cf8f)](https://github.com/QuanBlue/wikihub/stargazers)
+[![Forks](https://img.shields.io/github/forks/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/network/members)
+[![Release](https://img.shields.io/github/v/release/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/releases/latest)
+[![Last Commit](https://img.shields.io/github/last-commit/QuanBlue/wikihub)](https://github.com/QuanBlue/wikihub/commits/master)
 [![License](https://img.shields.io/badge/license-Apache--2.0-0a64d8)](LICENSE)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/wiki-hub)](https://artifacthub.io/packages/search?repo=wiki-hub)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -20,7 +20,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[English](README.md) · **Tiếng Việt** · **[Website](https://wikihub.thanhquan.dev/vi/)** · **[Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wiki-hub/issues)<br>
+[English](README.md) · **Tiếng Việt** · **[Website](https://wikihub.thanhquan.dev/vi/)** · **[Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu)** · [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) · [Demo & Ảnh chụp](docs/demo) · [Hướng dẫn sử dụng](docs/user-guide.md) · [Issues](https://github.com/QuanBlue/wikihub/issues)<br>
 [So sánh](https://wikihub.thanhquan.dev/vi/so-sanh/) · [Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/) · [Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)
 
 <p align="center">
@@ -111,7 +111,7 @@ Không tính phí theo người dùng. Không bị ràng buộc nhà cung cấp.
 | AI tùy chọn / Ollama nội bộ | **Có (không tốn tài nguyên khi tắt)** | Gói AI Cloud trả phí | Gói AI Cloud trả phí | Không tích hợp RAG | Không |
 | Triển khai | **Docker Compose & K8s Helm** | Cloud / DC | Chỉ Cloud | Docker | Docker / PHP |
 
-Xem bảng so sánh đầy đủ tại **[wikihub.thanhquan.dev/vi/so-sanh](https://wikihub.thanhquan.dev/vi/so-sanh/)**, trang **[Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/)**, **[Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)**, hoặc **[So sánh trên GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh)**.
+Xem bảng so sánh đầy đủ tại **[wikihub.thanhquan.dev/vi/so-sanh](https://wikihub.thanhquan.dev/vi/so-sanh/)**, trang **[Thay thế Confluence](https://wikihub.thanhquan.dev/vi/thay-the-confluence/)**, **[Thay thế Notion](https://wikihub.thanhquan.dev/vi/thay-the-notion/)**, hoặc **[So sánh trên GitHub Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-So-Sanh)**.
 
 ## Câu hỏi thường gặp (FAQ)
 
@@ -148,10 +148,10 @@ Có. Trợ lý AI hoàn toàn tùy chọn và không tốn tài nguyên khi tắ
 <details>
 <summary><strong>Triển khai WikiHub bằng Docker Compose hay Kubernetes Helm như thế nào?</strong></summary>
 
-Chạy `./scripts/run.sh` (hoặc `docker compose -f docker-compose.release.yml up -d` với image dựng sẵn trên GHCR) trên một máy chủ, hoặc cài đặt trên Kubernetes bằng Helm chart đã ký số (`oci://ghcr.io/quanblue/charts/wiki-hub`) với PostgreSQL, Redis và S3/MinIO đi kèm hoặc dùng dịch vụ ngoài.
+Chạy `./scripts/run.sh` (hoặc `docker compose -f docker-compose.release.yml up -d` với image dựng sẵn trên GHCR) trên một máy chủ, hoặc cài đặt trên Kubernetes bằng Helm chart đã ký số (`oci://ghcr.io/quanblue/charts/wikihub`) với PostgreSQL, Redis và S3/MinIO đi kèm hoặc dùng dịch vụ ngoài.
 </details>
 
-Xem thêm tại **[Câu hỏi thường gặp trên GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-Cau-Hoi-Thuong-Gap)**.
+Xem thêm tại **[Câu hỏi thường gặp trên GitHub Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-Cau-Hoi-Thuong-Gap)**.
 
 ## Bắt đầu nhanh
 
@@ -173,7 +173,7 @@ Chạy `./scripts/run.sh --help` để xem toàn bộ cờ hỗ trợ (`--fresh`
 
 ### Triển khai bằng image dựng sẵn
 
-Image `linux/amd64` được phát hành lên GHCR (`ghcr.io/quanblue/wiki-hub-backend` và `ghcr.io/quanblue/wiki-hub-frontend`): các tag release `vX.Y.Z` xuất bản các tag phiên bản cùng `latest` (chỉ bản ổn định), còn các commit lên `master` xuất bản `edge` và `sha-<short>`. Trên máy chủ không cần mã nguồn, chỉ cần sao chép [`docker-compose.release.yml`](docker-compose.release.yml) và `.env` (từ [`.env.example`](.env.example)), cấu hình các khóa bí mật, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS` và `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, rồi chạy:
+Image `linux/amd64` được phát hành lên GHCR (`ghcr.io/quanblue/wikihub-backend` và `ghcr.io/quanblue/wikihub-frontend`): các tag release `vX.Y.Z` xuất bản các tag phiên bản cùng `latest` (chỉ bản ổn định), còn các commit lên `master` xuất bản `edge` và `sha-<short>`. Trên máy chủ không cần mã nguồn, chỉ cần sao chép [`docker-compose.release.yml`](docker-compose.release.yml) và `.env` (từ [`.env.example`](.env.example)), cấu hình các khóa bí mật, `WIKIHUB_ENV=production`, `WIKIHUB_CORS_ORIGINS` và `NEXT_PUBLIC_ONLYOFFICE_DOCUMENT_SERVER_URL`, rồi chạy:
 
 ```bash
 docker compose -f docker-compose.release.yml pull
@@ -185,11 +185,11 @@ docker compose -f docker-compose.release.yml up -d
 Helm chart đóng gói sẵn toàn bộ hệ thống (Backend, Worker, Migrate Job, Frontend, PostgreSQL `pgvector`, Redis, MinIO và hỗ trợ dùng DB/Redis/S3 ngoài) được phát hành lên GHCR và [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub):
 
 ```bash
-helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+helm install wikihub oci://ghcr.io/quanblue/charts/wikihub \
   -n wikihub --create-namespace
 ```
 
-Xem thêm hướng dẫn Ingress, TLS, ONLYOFFICE và DB ngoài tại [Wiki Tiếng Việt](https://github.com/QuanBlue/wiki-hub/wiki/VI-Quan-Tri-va-Trien-Khai) hoặc [`deploy/helm/wiki-hub/README.md`](deploy/helm/wiki-hub/README.md).
+Xem thêm hướng dẫn Ingress, TLS, ONLYOFFICE và DB ngoài tại [Wiki Tiếng Việt](https://github.com/QuanBlue/wikihub/wiki/VI-Quan-Tri-va-Trien-Khai) hoặc [`deploy/helm/wikihub/README.md`](deploy/helm/wikihub/README.md).
 
 ## Phát triển cục bộ
 
@@ -234,8 +234,8 @@ make e2e                            # kiểm thử end-to-end với Playwright
 
 | Tài liệu | Nội dung |
 |---|---|
-| [GitHub Wiki (EN & VI)](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu) | Bộ tài liệu Wiki đầy đủ (mã nguồn tại [`docs/wiki/`](docs/wiki/)) |
-| [`deploy/helm/wiki-hub/`](deploy/helm/wiki-hub/README.md) | Helm chart Kubernetes & cấu hình Artifact Hub |
+| [GitHub Wiki (EN & VI)](https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu) | Bộ tài liệu Wiki đầy đủ (mã nguồn tại [`docs/wiki/`](docs/wiki/)) |
+| [`deploy/helm/wikihub/`](deploy/helm/wikihub/README.md) | Helm chart Kubernetes & cấu hình Artifact Hub |
 | [`docs/demo/`](docs/demo) | Tham quan toàn bộ tính năng qua ảnh chụp và GIF |
 | [`docs/user-guide.md`](docs/user-guide.md) | Hướng dẫn sử dụng WikiHub chi tiết (Tiếng Việt) |
 | [`docs/architecture.md`](docs/architecture.md) | Thiết kế hệ thống và cấu trúc module |
@@ -263,11 +263,11 @@ Nếu WikiHub giúp ích cho đội ngũ của bạn, hãy tặng một ⭐ trê
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=QuanBlue%2Fwiki-hub&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=QuanBlue%2Fwikihub&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wiki-hub&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wiki-hub&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=QuanBlue/wiki-hub&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wikihub&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=QuanBlue/wikihub&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=QuanBlue/wikihub&type=date&legend=top-left" />
  </picture>
 </a>
 

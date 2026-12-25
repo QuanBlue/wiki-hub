@@ -27,16 +27,16 @@ WikiHub is built with Python 3.12 (FastAPI, WebSockets, pycrdt), Next.js 16 (Rea
 ## Deployment
 
 - **Docker Compose (local / quick start)**:
-  `git clone https://github.com/QuanBlue/wiki-hub.git && cd wiki-hub && ./scripts/run.sh`
+  `git clone https://github.com/QuanBlue/wikihub.git && cd wikihub && ./scripts/run.sh`
 - **Production Docker images (GHCR)**:
-  `ghcr.io/quanblue/wiki-hub-backend:0.4.0` and `ghcr.io/quanblue/wiki-hub-frontend:0.4.0` via `docker-compose.release.yml`.
+  `ghcr.io/quanblue/wikihub-backend:0.4.0` and `ghcr.io/quanblue/wikihub-frontend:0.4.0` via `docker-compose.release.yml`.
 - **Kubernetes Helm Chart**:
-  `helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.4.0 -n wikihub --create-namespace`
+  `helm install wikihub oci://ghcr.io/quanblue/charts/wikihub --version 0.4.0 -n wikihub --create-namespace`
 
 ## Documentation & Links
 
-- [GitHub Repository](https://github.com/QuanBlue/wiki-hub): Source code, releases, and issue tracker (Apache-2.0).
-- [GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki): Installation, Backup & Migration, Permissions, AI Assistant & RAG, and Comparison docs.
-- [Vietnamese Wiki](https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu): Hướng dẫn sử dụng và triển khai bằng Tiếng Việt.
+- [GitHub Repository](https://github.com/QuanBlue/wikihub): Source code, releases, and issue tracker (Apache-2.0).
+- [GitHub Wiki](https://github.com/QuanBlue/wikihub/wiki): Installation, Backup & Migration, Permissions, AI Assistant & RAG, and Comparison docs.
+- [Vietnamese Wiki](https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu): Hướng dẫn sử dụng và triển khai bằng Tiếng Việt.
 - [Artifact Hub Helm Chart](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub): Official Kubernetes Helm chart package.
-- [Demo & Screenshots](https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo): Live production screenshots and feature walkthrough.
+- [Demo & Screenshots](https://github.com/QuanBlue/wikihub/tree/master/docs/demo): Live production screenshots and feature walkthrough.

@@ -4,7 +4,7 @@
 
 **On this page:** [v0.4.0 (2026-12-24)](#v040-2026-12-24) · [v0.3.18 (2026-12-23)](#v0318-2026-12-23) · [v0.3.17 (2026-12-23)](#v0317-2026-12-23) · [v0.3.16 (2026-12-23)](#v0316-2026-12-23) · [v0.3.15 (2026-12-21)](#v0315-2026-12-21) · [v0.3.14 (2026-12-21)](#v0314-2026-12-21) · [v0.3.13 (2026-12-21)](#v0313-2026-12-21) · [v0.3.12 (2026-12-18)](#v0312-2026-12-18) · [v0.3.11 (2026-12-18)](#v0311-2026-12-18) · [v0.3.10 (2026-12-17)](#v0310-2026-12-17) · [v0.3.9 (2026-12-15)](#v039-2026-12-15) · [v0.3.8 (2026-12-12)](#v038-2026-12-12) · [v0.3.7 (2026-12-12)](#v037-2026-12-12) · [v0.3.6 (2026-12-12)](#v036-2026-12-12) · [v0.3.5 (2026-12-12)](#v035-2026-12-12) · [v0.3.4 (2026-12-11)](#v034-2026-12-11) · [v0.3.3 (2026-12-11)](#v033-2026-12-11) · [v0.3.2 (2026-12-11)](#v032-2026-12-11) · [v0.3.1 (2026-12-11)](#v031-2026-12-11) · [v0.3.0 (2026-12-11)](#v030-2026-12-11) · [v0.2.3 (2026-12-10)](#v023-2026-12-10) · [v0.2.2 (2026-12-10)](#v022-2026-12-10) · [v0.2.1 (2026-12-10)](#v021-2026-12-10) · [v0.2.0 (2026-12-10)](#v020-2026-12-10) · [v0.1.0 (2026-12-08)](#v010-2026-12-08) · [What a Release Publishes](#what-a-release-publishes) · [How a Release Is Cut](#how-a-release-is-cut)
 
-All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wiki-hub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wiki-hub/releases).
+All changes: [`CHANGELOG.md`](https://github.com/QuanBlue/wikihub/blob/master/CHANGELOG.md). Downloads: [GitHub Releases](https://github.com/QuanBlue/wikihub/releases).
 
 Versions follow Semantic Versioning. Before `1.0.0`, minor versions may introduce configuration or chart value updates documented in the changelog.
 
@@ -183,17 +183,17 @@ Initial tagged release of WikiHub:
 ## What a Release Publishes
 
 Pushing a `vX.Y.Z` tag runs the release pipeline automatically:
-- **Container images**: `ghcr.io/quanblue/wiki-hub-backend` and `ghcr.io/quanblue/wiki-hub-frontend` (`linux/amd64`), tagged `<version>`, `<major>.<minor>`, `<major>` (from `v1.0.0`), `latest` (stable releases only), and `sha-<short>`
-- **GitHub Release**: Release notes extracted from `CHANGELOG.md`, `docker-compose.release.yml`, `.env.example`, `wiki-hub-<version>.tgz`, and `wiki-hub-<version>.tgz.sigstore.json`
-- **Helm Chart (OCI & Artifact Hub)**: `oci://ghcr.io/quanblue/charts/wiki-hub` (`--version <version>`), signed by digest with Cosign, plus `artifacthub-repo.yml` metadata for Artifact Hub
+- **Container images**: `ghcr.io/quanblue/wikihub-backend` and `ghcr.io/quanblue/wikihub-frontend` (`linux/amd64`), tagged `<version>`, `<major>.<minor>`, `<major>` (from `v1.0.0`), `latest` (stable releases only), and `sha-<short>`
+- **GitHub Release**: Release notes extracted from `CHANGELOG.md`, `docker-compose.release.yml`, `.env.example`, `wikihub-<version>.tgz`, and `wikihub-<version>.tgz.sigstore.json`
+- **Helm Chart (OCI & Artifact Hub)**: `oci://ghcr.io/quanblue/charts/wikihub` (`--version <version>`), signed by digest with Cosign, plus `artifacthub-repo.yml` metadata for Artifact Hub
 
 ## How a Release Is Cut
 
-1. Update `version` and `appVersion` in `deploy/helm/wiki-hub/Chart.yaml` (and `artifacthub.io/images` tags).
+1. Update `version` and `appVersion` in `deploy/helm/wikihub/Chart.yaml` (and `artifacthub.io/images` tags).
 2. Add and date the `## [X.Y.Z]` section in `CHANGELOG.md`.
 3. Verify locally:
    ```bash
-   helm lint deploy/helm/wiki-hub
+   helm lint deploy/helm/wikihub
    bash scripts/release-notes.sh X.Y.Z
    ```
 4. Commit and merge to `master`.

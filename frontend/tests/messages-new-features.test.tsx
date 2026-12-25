@@ -1008,7 +1008,7 @@ describe("Chat v2 new features & Messenger UI", () => {
       },
       {
         message_id: "m-l2",
-        url: "https://github.com/QuanBlue/wiki-hub",
+        url: "https://github.com/QuanBlue/wikihub",
         title: null,
         description: null,
         image_url: null,
@@ -1075,7 +1075,7 @@ describe("Chat v2 new features & Messenger UI", () => {
     expect(within(infoAside).getByAltText("Reel Video")).toBeInTheDocument();
     expect(
       within(infoAside).getByRole("link", { name: /github\.com/ }),
-    ).toHaveAttribute("href", "https://github.com/QuanBlue/wiki-hub");
+    ).toHaveAttribute("href", "https://github.com/QuanBlue/wikihub");
     expect(
       within(infoAside).getByRole("link", { name: /plain\.example\.com/ }),
     ).toBeInTheDocument();

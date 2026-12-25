@@ -1,6 +1,6 @@
 # Wiki source
 
-This folder is the source of the [WikiHub GitHub Wiki](https://github.com/QuanBlue/wiki-hub/wiki).
+This folder is the source of the [WikiHub GitHub Wiki](https://github.com/QuanBlue/wikihub/wiki).
 The `wiki` workflow (`.github/workflows/wiki.yml`) publishes it to the wiki on every change
 merged to `master`; edits made on the wiki's web page are overwritten by the next run.
 

@@ -1,7 +1,7 @@
 name: Chart
 
 # Pushes the Helm chart of a release to GHCR as an OCI artifact,
-# oci://ghcr.io/<owner>/charts/wiki-hub, so `helm install` and Artifact Hub can use it.
+# oci://ghcr.io/<owner>/charts/wikihub, so `helm install` and Artifact Hub can use it.
 # It downloads the chart attached to the GitHub release and verifies its cosign bundle first.
 # The pushed OCI artifact is signed by digest with cosign (keyless), and
 # deploy/helm/artifacthub-repo.yml is pushed under tag "artifacthub.io" via ORAS.
@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "not a release tag: $TAG"; exit 1; }
           mkdir -p "$RUNNER_TEMP/chart"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wiki-hub-*.tgz*' --dir "$RUNNER_TEMP/chart"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wikihub-*.tgz*' --dir "$RUNNER_TEMP/chart"
           ls -l "$RUNNER_TEMP/chart"
 
       - name: Verify the release signature of the chart
@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/chart"
-          chart="wiki-hub-${TAG#v}.tgz"
+          chart="wikihub-${TAG#v}.tgz"
           test -f "$chart"
           test -f "$chart.sigstore.json"
           cosign verify-blob "$chart" --bundle "$chart.sigstore.json" \
@@ -77,7 +77,7 @@ jobs:
           # Print helm's output on failure too: `set -e` would otherwise exit before the echo.
           pushed=0
           for attempt in 1 2 3; do
-            if out="$(helm push "$RUNNER_TEMP/chart/wiki-hub-${TAG#v}.tgz" "oci://ghcr.io/$owner/charts" 2>&1)"; then
+            if out="$(helm push "$RUNNER_TEMP/chart/wikihub-${TAG#v}.tgz" "oci://ghcr.io/$owner/charts" 2>&1)"; then
               echo "$out"
               pushed=1
               break
@@ -93,7 +93,7 @@ jobs:
           cosign signing-config create --with-default-rekor-v2 --out "$RUNNER_TEMP/signing-config.json"
           signed=0
           for attempt in 1 2 3; do
-            if cosign sign --yes --signing-config "$RUNNER_TEMP/signing-config.json" "ghcr.io/$owner/charts/wiki-hub@$digest"; then
+            if cosign sign --yes --signing-config "$RUNNER_TEMP/signing-config.json" "ghcr.io/$owner/charts/wikihub@$digest"; then
               signed=1
               break
             fi
@@ -105,7 +105,7 @@ jobs:
           {
             echo "### Chart pushed"
             echo '```'
-            echo "helm install wiki-hub oci://ghcr.io/$owner/charts/wiki-hub --version ${TAG#v}"
+            echo "helm install wikihub oci://ghcr.io/$owner/charts/wikihub --version ${TAG#v}"
             echo "digest: $digest"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -132,6 +132,6 @@ jobs:
           tar -xzf oras.tar.gz oras
           cp "$GITHUB_WORKSPACE/deploy/helm/artifacthub-repo.yml" artifacthub-repo.yml
           printf '%s' "$REGISTRY_TOKEN" | ./oras login ghcr.io --username "$REGISTRY_USER" --password-stdin
-          ./oras push "ghcr.io/$OWNER/charts/wiki-hub:artifacthub.io" \
+          ./oras push "ghcr.io/$OWNER/charts/wikihub:artifacthub.io" \
             --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
             artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml

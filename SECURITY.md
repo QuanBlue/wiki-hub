@@ -16,7 +16,7 @@ Security updates are provided for the latest minor release series:
 If you discover a security vulnerability in WikiHub, report it privately using one of the following channels:
 
 1. **GitHub Security Advisories (preferred):**
-   [https://github.com/QuanBlue/wiki-hub/security/advisories/new](https://github.com/QuanBlue/wiki-hub/security/advisories/new)
+   [https://github.com/QuanBlue/wikihub/security/advisories/new](https://github.com/QuanBlue/wikihub/security/advisories/new)
 2. **Direct email:**
    [quannguyenthanh558@gmail.com](mailto:quannguyenthanh558@gmail.com)
 

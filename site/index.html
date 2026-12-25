@@ -62,7 +62,7 @@
         "priceCurrency": "USD"
       },
       "url": "https://wikihub.thanhquan.dev/",
-      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "codeRepository": "https://github.com/QuanBlue/wikihub",
       "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
       "inLanguage": ["en", "vi"],
       "featureList": [
@@ -560,14 +560,14 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       <a href="#start">Install</a>
       <a href="/compare/">Compare</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
     </nav>
     <div class="right">
       <nav class="lang-switch" aria-label="Language">
         <a href="/" aria-current="page" lang="en">EN</a>
         <a href="/vi/" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub on GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wikihub" title="WikiHub on GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
@@ -757,7 +757,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:11"><span class="n">12</span><h3>Admin mail &amp; delivery logs</h3><p>Connect outbound SMTP mailboxes, reply to user requests from the inbox, send broadcasts, and inspect grouped, sortable delivery logs (including 2FA email OTPs).</p></div>
         </div>
       </div>
-      <p class="fnote">Every screen is documented in the <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo">walkthrough</a>, and in the app's own Help centre.</p>
+      <p class="fnote">Every screen is documented in the <a href="https://github.com/QuanBlue/wikihub/tree/master/docs/demo">walkthrough</a>, and in the app's own Help centre.</p>
     </div>
   </section>
 
@@ -806,7 +806,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           </div>
         </div>
       </div>
-      <p class="rv" style="margin:40px 0 0"><a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo">Read the full walkthrough →</a></p>
+      <p class="rv" style="margin:40px 0 0"><a href="https://github.com/QuanBlue/wikihub/tree/master/docs/demo">Read the full walkthrough →</a></p>
     </div>
   </section>
 
@@ -828,7 +828,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <span class="label"><svg><use href="#i-server"/></svg>Your team</span>
           <h3>A server or Kubernetes cluster, no build step.</h3>
           <ul><li>Prebuilt GHCR images (<code>latest</code> on releases, <code>edge</code> on <code>master</code>) and Kubernetes Helm chart on Artifact Hub</li><li>Copy one compose file and a <code>.env</code>, or run <code>helm install</code></li><li>Pin an <code>X.Y.Z</code> tag when you want stability</li></ul>
-          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub/wiki/Installation">Deployment notes <span class="arr">→</span></a>
+          <a class="btn sm" href="https://github.com/QuanBlue/wikihub/wiki/Installation">Deployment notes <span class="arr">→</span></a>
         </div>
         <div class="tier">
           <span class="label"><svg><use href="#i-import"/></svg>Migrate</span>
@@ -850,15 +850,15 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         <div class="terminal rv" id="term">
           <div class="term-bar">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="title" aria-hidden="true"><svg><use href="#i-term"/></svg>wiki-hub <span>— bash</span></span>
+            <span class="title" aria-hidden="true"><svg><use href="#i-term"/></svg>wikihub <span>— bash</span></span>
             <button class="copy-btn" id="copy" type="button" aria-label="Copy install commands">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span>Copy</span>
             </button>
           </div>
-          <pre id="termOut" aria-label="git clone https://github.com/QuanBlue/wiki-hub.git, cd wiki-hub, ./scripts/run.sh"><span class="c"># get the code</span>
-<span class="ps">$ </span><span class="cmd">git</span> <span class="sub">clone</span> <span class="url">https://github.com/QuanBlue/wiki-hub.git</span>
-<span class="ps">$ </span><span class="cmd">cd</span> <span class="path">wiki-hub</span>
+          <pre id="termOut" aria-label="git clone https://github.com/QuanBlue/wikihub.git, cd wikihub, ./scripts/run.sh"><span class="c"># get the code</span>
+<span class="ps">$ </span><span class="cmd">git</span> <span class="sub">clone</span> <span class="url">https://github.com/QuanBlue/wikihub.git</span>
+<span class="ps">$ </span><span class="cmd">cd</span> <span class="path">wikihub</span>
 
 <span class="c"># start everything</span>
 <span class="ps">$ </span><span class="cmd">./scripts/run.sh</span></pre>
@@ -956,8 +956,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         <h2>Your documentation, on your terms.</h2>
         <p>Free, open source and yours to run. If it's useful, a star helps other teams find it.</p>
         <div class="actions">
-          <a class="btn primary gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
-          <a class="btn" href="https://github.com/QuanBlue/wiki-hub/issues">Report a bug or request a feature</a>
+          <a class="btn primary gh" href="https://github.com/QuanBlue/wikihub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="https://github.com/QuanBlue/wikihub/issues">Report a bug or request a feature</a>
         </div>
         <div class="stackline">
           <span><b>Backend</b> Python 3.12, FastAPI, WebSockets</span><span><b>Frontend</b> Next.js 16, React 19, Tiptap 3, Yjs</span>
@@ -976,11 +976,11 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       <a href="/confluence-alternative/">Confluence Alternative</a>
       <a href="/notion-alternative/">Notion Alternative</a>
       <a href="/compare/">Compare</a>
-      <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub">Repository</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
       <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs">Documentation</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/issues">Issues</a>
+      <a href="https://github.com/QuanBlue/wikihub/tree/master/docs">Documentation</a>
+      <a href="https://github.com/QuanBlue/wikihub/issues">Issues</a>
     </nav>
   </div>
 </footer>
@@ -1000,7 +1000,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
     }
     try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
     if (n !== null) { show(n); return; }
-    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+    fetch("https://api.github.com/repos/QuanBlue/wikihub", { headers: { Accept: "application/vnd.github+json" } })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});
@@ -1051,8 +1051,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
   var out = $("#termOut"), PROMPT = '<span class="ps">$ </span>';
   var lines = [
     { t: [["c", "# get the code"]] },
-    { p: PROMPT, t: [["cmd", "git"], ["", " "], ["sub", "clone"], ["", " "], ["url", "https://github.com/QuanBlue/wiki-hub.git"]] },
-    { p: PROMPT, t: [["cmd", "cd"], ["", " "], ["path", "wiki-hub"]] },
+    { p: PROMPT, t: [["cmd", "git"], ["", " "], ["sub", "clone"], ["", " "], ["url", "https://github.com/QuanBlue/wikihub.git"]] },
+    { p: PROMPT, t: [["cmd", "cd"], ["", " "], ["path", "wikihub"]] },
     { t: [] },
     { t: [["c", "# start everything"]] },
     { p: PROMPT, t: [["cmd", "./scripts/run.sh"]] }
@@ -1087,7 +1087,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
   /* copy button */
   var copy = $("#copy"), copyLabel = copy.querySelector("span");
   copy.addEventListener("click", function () {
-    var txt = "git clone https://github.com/QuanBlue/wiki-hub.git\ncd wiki-hub\n./scripts/run.sh";
+    var txt = "git clone https://github.com/QuanBlue/wikihub.git\ncd wikihub\n./scripts/run.sh";
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
       .then(function () { copyLabel.textContent = "Copied"; copy.classList.add("done"); }, function () { copyLabel.textContent = "Copy failed"; })
       .then(function () { setTimeout(function () { copyLabel.textContent = "Copy"; copy.classList.remove("done"); }, 1600); });

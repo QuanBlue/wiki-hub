@@ -1,5 +1,5 @@
-{{- $fullname := include "wiki-hub.fullname" . }}
-{{- $imageTag := include "wiki-hub.imageTag" . }}
+{{- $fullname := include "wikihub.fullname" . }}
+{{- $imageTag := include "wikihub.imageTag" . }}
 {{- $onlyofficeUrl := "" }}
 {{- if .Values.onlyoffice.enabled }}
   {{- $onlyofficeUrl = .Values.onlyoffice.publicUrl }}
@@ -9,16 +9,16 @@ kind: Deployment
 metadata:
   name: {{ $fullname }}-frontend
   labels:
-    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 4 }}
+    {{- include "wikihub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 4 }}
 spec:
   replicas: {{ .Values.frontend.replicaCount }}
   selector:
     matchLabels:
-      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 6 }}
+      {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 8 }}
+        {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "frontend") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

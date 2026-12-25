@@ -84,7 +84,7 @@
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "url": "https://wikihub.thanhquan.dev/vi/",
-      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "codeRepository": "https://github.com/QuanBlue/wikihub",
       "screenshot": "https://wikihub.thanhquan.dev/img/vi/screenshot-page.png",
       "inLanguage": ["en", "vi"]
     },
@@ -157,14 +157,14 @@
       <a href="/vi/#start">Cài đặt</a>
       <a href="/vi/so-sanh/" aria-current="page">So sánh</a>
       <a href="/vi/#faq">Hỏi đáp</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu">Wiki</a>
     </nav>
     <div class="right">
       <nav class="lang-switch" aria-label="Ngôn ngữ">
         <a href="/compare/" lang="en">EN</a>
         <a href="/vi/so-sanh/" aria-current="page" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub trên GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wikihub" title="WikiHub trên GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
@@ -185,7 +185,7 @@
       <div class="actions">
         <a class="btn primary" href="#matrix">Xem bảng so sánh <span class="arr">→</span></a>
         <a class="btn" href="#choose">Khi nào nên chọn từng nền tảng</a>
-        <a class="btn" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh">So sánh trên GitHub Wiki</a>
+        <a class="btn" href="https://github.com/QuanBlue/wikihub/wiki/VI-So-Sanh">So sánh trên GitHub Wiki</a>
       </div>
     </div>
   </section>
@@ -412,7 +412,7 @@
           <p>Trình soạn thảo lệnh <code>/</code> Tiptap 3, 18 mẫu EN/VI, đồng chỉnh sửa Yjs, xuất ngoại tuyến và Ollama AI.</p>
           <span class="go">Đọc hướng dẫn Notion →</span>
         </a>
-        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-So-Sanh">
+        <a class="card-link" href="https://github.com/QuanBlue/wikihub/wiki/VI-So-Sanh">
           <span class="label">GitHub Wiki</span>
           <h3>Phân tích kỹ thuật mở rộng</h3>
           <p>Chi tiết sâu hơn về kiến trúc, lưu trữ, mô hình triển khai và lộ trình chuyển đổi trên GitHub Wiki.</p>
@@ -425,7 +425,7 @@
         <p>Miễn phí, mã nguồn mở Apache-2.0 và sẵn sàng triển khai trên Docker Compose hoặc Kubernetes Helm.</p>
         <div class="actions">
           <a class="btn primary" href="/vi/#start">Cài nhanh với Docker <span class="arr">→</span></a>
-          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wikihub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
         </div>
       </div>
     </div>
@@ -441,8 +441,8 @@
       <a href="/vi/thay-the-confluence/">Thay thế Confluence</a>
       <a href="/vi/thay-the-notion/">Thay thế Notion</a>
       <a href="/vi/so-sanh/" aria-current="page">So sánh</a>
-      <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
+      <a href="https://github.com/QuanBlue/wikihub">Mã nguồn</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
       <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
     </nav>
   </div>
@@ -459,7 +459,7 @@
     }
     try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
     if (n !== null) { show(n); return; }
-    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+    fetch("https://api.github.com/repos/QuanBlue/wikihub", { headers: { Accept: "application/vnd.github+json" } })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});

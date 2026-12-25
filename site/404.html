@@ -33,14 +33,14 @@
       <a href="/#start">Install</a>
       <a href="/compare/">Compare</a>
       <a href="/#faq">FAQ</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
     </nav>
     <div class="right">
       <nav class="lang-switch" aria-label="Language">
         <a href="/" lang="en">EN</a>
         <a href="/vi/" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub on GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wikihub" title="WikiHub on GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
@@ -57,7 +57,7 @@
       <div class="actions">
         <a class="btn primary" href="/">Go to WikiHub Home <span class="arr">→</span></a>
         <a class="btn" href="/vi/" lang="vi">Trang chủ Tiếng Việt</a>
-        <a class="btn" href="https://github.com/QuanBlue/wiki-hub">GitHub Repository</a>
+        <a class="btn" href="https://github.com/QuanBlue/wikihub">GitHub Repository</a>
       </div>
     </div>
   </section>
@@ -116,8 +116,8 @@
       <a href="/notion-alternative/">Notion Alternative</a>
       <a href="/compare/">Compare</a>
       <a href="/vi/so-sanh/" lang="vi">So sánh (VI)</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
-      <a href="https://github.com/QuanBlue/wiki-hub">GitHub</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub">GitHub</a>
     </nav>
   </div>
 </footer>
@@ -133,7 +133,7 @@
     }
     try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
     if (n !== null) { show(n); return; }
-    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+    fetch("https://api.github.com/repos/QuanBlue/wikihub", { headers: { Accept: "application/vnd.github+json" } })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});

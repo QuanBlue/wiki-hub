@@ -8,7 +8,7 @@ WikiHub's AI features are completely optional. When no AI connection is configur
 
 ## How Retrieval Works
 
-Full architecture notes live in [`docs/knowledge-graph-and-rag.md`](https://github.com/QuanBlue/wiki-hub/blob/master/docs/knowledge-graph-and-rag.md).
+Full architecture notes live in [`docs/knowledge-graph-and-rag.md`](https://github.com/QuanBlue/wikihub/blob/master/docs/knowledge-graph-and-rag.md).
 
 ```text
 Question

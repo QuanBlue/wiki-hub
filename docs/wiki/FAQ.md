@@ -11,7 +11,7 @@
 ## Licensing & Cost
 
 ### Is WikiHub completely free for commercial and enterprise teams?
-Yes. WikiHub is open-source software licensed under the **Apache License 2.0** ([LICENSE](https://github.com/QuanBlue/wiki-hub/blob/master/LICENSE)). There are **no per-seat fees**, no user caps, and no enterprise paywalls—real-time Yjs co-editing, granular RBAC, 2FA, Confluence migration, team messaging, and AI/Ollama RAG are all included out of the box.
+Yes. WikiHub is open-source software licensed under the **Apache License 2.0** ([LICENSE](https://github.com/QuanBlue/wikihub/blob/master/LICENSE)). There are **no per-seat fees**, no user caps, and no enterprise paywalls—real-time Yjs co-editing, granular RBAC, 2FA, Confluence migration, team messaging, and AI/Ollama RAG are all included out of the box.
 
 ### Can we customize branding, logos, and sign-in copy?
 Yes. Under **Administration → Settings**, administrators can upload custom logos, pick brand colour palettes, edit bilingual EN/VI sign-in page copy, schedule System Announcements, and toggle seasonal festival effects without modifying source code.
@@ -34,7 +34,7 @@ Requires **Docker 24+** and **Docker Compose v2** (or Kubernetes with **Helm 3.1
 
 ### Should we deploy with Docker Compose or Kubernetes Helm?
 - Choose **Docker Compose** (`docker-compose.release.yml` with prebuilt GHCR images) for a single VM/server setup that is fast to operate and upgrade.
-- Choose the **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wiki-hub`, indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) and keyless-signed with Cosign) when you already run Kubernetes, want automated TLS Ingress routing (including `/api/v1` WebSockets & SSE), or want to attach managed external PostgreSQL, Redis, and S3 services.
+- Choose the **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wikihub`, indexed on [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) and keyless-signed with Cosign) when you already run Kubernetes, want automated TLS Ingress routing (including `/api/v1` WebSockets & SSE), or want to attach managed external PostgreSQL, Redis, and S3 services.
 
 ### Can WikiHub use external managed PostgreSQL, Redis, and S3 instead of bundled containers?
 Yes. Both Docker Compose and the Helm chart support disabling bundled PostgreSQL, Redis, and MinIO and pointing WikiHub to your managed database, Redis instance, and S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Ceph, etc.). Note that external PostgreSQL should have the `unaccent` extension (for accent-insensitive search) and `vector` (`pgvector`) if you enable Semantic Search. See [Installation](Installation#using-external-postgresql-redis--s3).
@@ -122,7 +122,7 @@ Under **Administration → Backup** (`:backup`), you can export a **Full WikiHub
 ### How do we upgrade WikiHub safely?
 Always take a backup before upgrading, then update the image tag or Helm chart version:
 - **Docker Compose**: Update `WIKIHUB_IMAGE_TAG` in `.env` and run `docker compose -f docker-compose.release.yml pull && docker compose -f docker-compose.release.yml up -d`. The one-shot `migrate` service automatically runs `alembic upgrade head` before `backend` and `worker` start.
-- **Kubernetes Helm**: Run `helm upgrade wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version <new-version> -n wikihub -f values-prod.yaml`.
+- **Kubernetes Helm**: Run `helm upgrade wikihub oci://ghcr.io/quanblue/charts/wikihub --version <new-version> -n wikihub -f values-prod.yaml`.
 
 Still evaluating WikiHub against other tools? Read the [Comparison](Comparison) guide, the [Notion Alternative overview](https://wikihub.thanhquan.dev/notion-alternative/), or jump straight to [Getting Started](Getting-Started).
 

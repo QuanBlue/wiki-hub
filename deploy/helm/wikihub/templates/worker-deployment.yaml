@@ -1,21 +1,21 @@
-{{- $fullname := include "wiki-hub.fullname" . }}
-{{- $secretName := include "wiki-hub.secretName" . }}
-{{- $imageTag := include "wiki-hub.imageTag" . }}
+{{- $fullname := include "wikihub.fullname" . }}
+{{- $secretName := include "wikihub.secretName" . }}
+{{- $imageTag := include "wikihub.imageTag" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $fullname }}-backend
+  name: {{ $fullname }}-worker
   labels:
-    {{- include "wiki-hub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "backend") | nindent 4 }}
+    {{- include "wikihub.componentLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "worker") | nindent 4 }}
 spec:
-  replicas: {{ .Values.backend.replicaCount }}
+  replicas: {{ .Values.worker.replicaCount }}
   selector:
     matchLabels:
-      {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "backend") | nindent 6 }}
+      {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "worker") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "wiki-hub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "backend") | nindent 8 }}
+        {{- include "wikihub.componentSelectorLabels" (dict "Chart" .Chart "Release" .Release "Values" .Values "component" "worker") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -53,13 +53,10 @@ spec:
                           print(f"Waiting for {name} at {host}:{port}: {exc}")
                           time.sleep(2)
       containers:
-        - name: backend
+        - name: worker
           image: {{ printf "%s:%s" .Values.image.backend.repository $imageTag | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          ports:
-            - name: http
-              containerPort: 8000
-              protocol: TCP
+          command: ["arq", "app.workers.settings.WorkerSettings"]
           envFrom:
             - configMapRef:
                 name: {{ $fullname }}-config
@@ -70,22 +67,13 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           livenessProbe:
-            httpGet:
-              path: /health
-              port: http
+            exec:
+              command: ["arq", "app.workers.settings.WorkerSettings", "--check"]
             initialDelaySeconds: 20
-            periodSeconds: 15
-            timeoutSeconds: 5
-            failureThreshold: 5
-          readinessProbe:
-            httpGet:
-              path: /ready
-              port: http
-            initialDelaySeconds: 15
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 6
-          {{- with .Values.backend.resources }}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          {{- with .Values.worker.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -100,9 +88,9 @@ spec:
         - name: dshm
           emptyDir:
             medium: Memory
-            sizeLimit: {{ .Values.backend.shmSize }}
+            sizeLimit: {{ .Values.worker.shmSize }}
         {{- if .Values.backups.persistence.enabled }}
         - name: backups
           persistentVolumeClaim:
-            claimName: {{ include "wiki-hub.backupsClaimName" . }}
+            claimName: {{ include "wikihub.backupsClaimName" . }}
         {{- end }}

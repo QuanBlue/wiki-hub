@@ -1,11 +1,11 @@
 {{- if .Values.ingress.enabled }}
-{{- $fullname := include "wiki-hub.fullname" . }}
+{{- $fullname := include "wikihub.fullname" . }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ $fullname }}
   labels:
-    {{- include "wiki-hub.labels" . | nindent 4 }}
+    {{- include "wikihub.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}

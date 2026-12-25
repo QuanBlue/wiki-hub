@@ -84,7 +84,7 @@
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "url": "https://wikihub.thanhquan.dev/",
-      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "codeRepository": "https://github.com/QuanBlue/wikihub",
       "screenshot": "https://wikihub.thanhquan.dev/img/screenshot-page.png",
       "inLanguage": ["en", "vi"]
     },
@@ -158,14 +158,14 @@
       <a href="/#start">Install</a>
       <a href="/compare/">Compare</a>
       <a href="/#faq">FAQ</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
     </nav>
     <div class="right">
       <nav class="lang-switch" aria-label="Language">
         <a href="/notion-alternative/" aria-current="page" lang="en">EN</a>
         <a href="/vi/thay-the-notion/" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub on GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wikihub" title="WikiHub on GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
@@ -285,20 +285,20 @@
         <div class="code-box">
           <div class="code-head">
             <span>Docker Compose (local / quick start)</span>
-            <button class="copy-btn" type="button" data-copy="git clone https://github.com/QuanBlue/wiki-hub.git&#10;cd wiki-hub&#10;./scripts/run.sh">Copy</button>
+            <button class="copy-btn" type="button" data-copy="git clone https://github.com/QuanBlue/wikihub.git&#10;cd wikihub&#10;./scripts/run.sh">Copy</button>
           </div>
 <pre><span class="c"># Requires Docker 24+ and Compose v2</span>
-<span class="cmd">git</span> clone https://github.com/QuanBlue/wiki-hub.git
-<span class="cmd">cd</span> wiki-hub
+<span class="cmd">git</span> clone https://github.com/QuanBlue/wikihub.git
+<span class="cmd">cd</span> wikihub
 <span class="cmd">./scripts/run.sh</span></pre>
         </div>
         <div class="code-box">
           <div class="code-head">
             <span>Kubernetes Helm Chart (v0.4.0)</span>
-            <button class="copy-btn" type="button" data-copy="helm install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version 0.4.0 -n wikihub --create-namespace">Copy</button>
+            <button class="copy-btn" type="button" data-copy="helm install wikihub oci://ghcr.io/quanblue/charts/wikihub --version 0.4.0 -n wikihub --create-namespace">Copy</button>
           </div>
 <pre><span class="c"># Deploy directly from GHCR OCI chart</span>
-<span class="cmd">helm</span> install wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub \
+<span class="cmd">helm</span> install wikihub oci://ghcr.io/quanblue/charts/wikihub \
   --version 0.4.0 \
   -n wikihub --create-namespace</pre>
         </div>
@@ -352,7 +352,7 @@
           <p>Objective 5-way comparison covering licenses, co-editing, hierarchy, chat, and AI.</p>
           <span class="go">View 5-way comparison →</span>
         </a>
-        <a class="card-link" href="https://github.com/QuanBlue/wiki-hub/wiki/AI-Assistant-and-RAG">
+        <a class="card-link" href="https://github.com/QuanBlue/wikihub/wiki/AI-Assistant-and-RAG">
           <span class="label">Documentation</span>
           <h3>AI Assistant &amp; Ollama RAG</h3>
           <p>Configure private OpenAI-compatible endpoints or self-hosted Ollama embeddings.</p>
@@ -364,7 +364,7 @@
         <h2>Move your wiki off SaaS for good.</h2>
         <p>Apache-2.0 open source, zero per-seat fees, and complete control over your team's data.</p>
         <div class="actions">
-          <a class="btn dark gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn dark gh" href="https://github.com/QuanBlue/wikihub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Star on GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
           <a class="btn" href="/">Back to WikiHub overview</a>
         </div>
       </div>
@@ -381,8 +381,8 @@
       <a href="/confluence-alternative/">Confluence Alternative</a>
       <a href="/notion-alternative/" aria-current="page">Notion Alternative</a>
       <a href="/compare/">Compare</a>
-      <a href="https://github.com/QuanBlue/wiki-hub">Repository</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub">Repository</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki">Wiki</a>
       <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
     </nav>
   </div>
@@ -399,7 +399,7 @@
     }
     try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
     if (n !== null) { show(n); return; }
-    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+    fetch("https://api.github.com/repos/QuanBlue/wikihub", { headers: { Accept: "application/vnd.github+json" } })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});

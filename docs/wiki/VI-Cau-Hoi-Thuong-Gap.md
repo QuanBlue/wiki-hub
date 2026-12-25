@@ -11,7 +11,7 @@
 ## Giấy phép & Chi phí
 
 ### WikiHub có hoàn toàn miễn phí cho doanh nghiệp và mục đích thương mại không?
-Có. WikiHub phát hành dưới giấy phép mã nguồn mở **Apache-2.0** ([LICENSE](https://github.com/QuanBlue/wiki-hub/blob/master/LICENSE)). Không có phí theo từng người dùng (per-seat), không giới hạn số lượng tài khoản hay Space, và không khóa tính năng nâng cao — toàn bộ đồng chỉnh sửa thời gian thực, phân quyền RBAC chi tiết, 2FA, nhập Confluence, chat nội bộ và AI/Ollama RAG đều có sẵn miễn phí.
+Có. WikiHub phát hành dưới giấy phép mã nguồn mở **Apache-2.0** ([LICENSE](https://github.com/QuanBlue/wikihub/blob/master/LICENSE)). Không có phí theo từng người dùng (per-seat), không giới hạn số lượng tài khoản hay Space, và không khóa tính năng nâng cao — toàn bộ đồng chỉnh sửa thời gian thực, phân quyền RBAC chi tiết, 2FA, nhập Confluence, chat nội bộ và AI/Ollama RAG đều có sẵn miễn phí.
 
 ### Doanh nghiệp có thể gắn logo, bảng màu và nội dung trang đăng nhập riêng không?
 Có. Trong **Quản trị → Cài đặt**, quản trị viên có thể tải lên logo riêng, chọn bảng màu thương hiệu, chỉnh sửa lời giới thiệu trang đăng nhập riêng cho tiếng Anh và tiếng Việt, đăng thông báo hệ thống có lịch hẹn giờ và bật/tắt gói hiệu ứng lễ hội mà không cần sửa mã nguồn.
@@ -34,7 +34,7 @@ Yêu cầu **Docker 24+** và **Docker Compose v2**, hoặc cụm Kubernetes dù
 
 ### Nên triển khai bằng Docker Compose hay Kubernetes Helm?
 - Chọn **Docker Compose** (`docker-compose.release.yml` dùng ảnh dựng sẵn trên GHCR) nếu bạn vận hành trên một máy chủ/VM duy nhất, muốn triển khai nhanh và bảo trì đơn giản.
-- Chọn **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wiki-hub`, niêm yết trên [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) và ký xác thực Cosign) nếu hệ thống đã chạy Kubernetes, cần cấu hình sẵn Ingress HTTPS (tự định tuyến `/api/v1` cho WebSocket và SSE) hoặc muốn nối sang PostgreSQL, Redis, S3 quản lý sẵn bên ngoài.
+- Chọn **Kubernetes Helm Chart** (`oci://ghcr.io/quanblue/charts/wikihub`, niêm yết trên [Artifact Hub](https://artifacthub.io/packages/helm/wiki-hub/wiki-hub) và ký xác thực Cosign) nếu hệ thống đã chạy Kubernetes, cần cấu hình sẵn Ingress HTTPS (tự định tuyến `/api/v1` cho WebSocket và SSE) hoặc muốn nối sang PostgreSQL, Redis, S3 quản lý sẵn bên ngoài.
 
 ### Có thể dùng PostgreSQL, Redis và S3/MinIO có sẵn ngoài cụm thay cho container đi kèm không?
 Hoàn toàn được. Cả Docker Compose lẫn Helm Chart đều cho phép tắt dịch vụ đi kèm (`postgres.enabled=false`, `redis.enabled=false`, `minio.enabled=false`) và kết nối tới hạ tầng sẵn có. Lưu ý PostgreSQL bên ngoài cần hỗ trợ tiện ích `unaccent` (tìm kiếm không dấu tiếng Việt) và `vector` (`pgvector`) nếu bạn bật Tìm kiếm ngữ nghĩa.
@@ -122,7 +122,7 @@ Trong **Quản trị → Sao lưu** (`:backup`), bạn có thể tải **Bản s
 ### Nâng cấp lên phiên bản WikiHub mới như thế nào?
 Hãy tạo bản sao lưu trước khi nâng cấp, sau đó cập nhật phiên bản image hoặc Helm Chart:
 - **Docker Compose**: Đổi `WIKIHUB_IMAGE_TAG` trong tệp `.env` rồi chạy `docker compose -f docker-compose.release.yml pull && docker compose -f docker-compose.release.yml up -d`. Container `migrate` sẽ tự động chạy `alembic upgrade head` trước khi khởi động `backend` và `worker`.
-- **Kubernetes Helm**: Chạy `helm upgrade wiki-hub oci://ghcr.io/quanblue/charts/wiki-hub --version <phiên-bản-mới> -n wikihub -f values-prod.yaml`.
+- **Kubernetes Helm**: Chạy `helm upgrade wikihub oci://ghcr.io/quanblue/charts/wikihub --version <phiên-bản-mới> -n wikihub -f values-prod.yaml`.
 
 Bạn muốn đối chiếu WikiHub với các nền tảng khác? Xem ngay [So sánh đối thủ](VI-So-Sanh), [Hướng dẫn sử dụng](VI-Huong-Dan-Su-Dung) hoặc [Quản trị & Triển khai](VI-Quan-Tri-va-Trien-Khai).
 

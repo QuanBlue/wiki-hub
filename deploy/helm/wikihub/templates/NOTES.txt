@@ -4,7 +4,7 @@ WikiHub has been installed into namespace {{ .Release.Namespace }}.
 {{- if .Values.ingress.enabled }}
    {{ ternary "https" "http" .Values.ingress.tls.enabled }}://{{ .Values.ingress.host }}
 {{- else }}
-   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "wiki-hub.fullname" . }}-frontend 3000:{{ .Values.frontend.service.port }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "wikihub.fullname" . }}-frontend 3000:{{ .Values.frontend.service.port }}
    Then visit http://localhost:3000
 {{- end }}
 
@@ -16,10 +16,10 @@ WikiHub has been installed into namespace {{ .Release.Namespace }}.
    Password: (the value configured in auth.adminPassword)
 {{- else }}
    Password: run the command below to inspect the generated password:
-   kubectl -n {{ .Release.Namespace }} get secret {{ include "wiki-hub.secretName" . }} -o jsonpath='{.data.WIKIHUB_ADMIN_PASSWORD}' | base64 -d && echo
+   kubectl -n {{ .Release.Namespace }} get secret {{ include "wikihub.secretName" . }} -o jsonpath='{.data.WIKIHUB_ADMIN_PASSWORD}' | base64 -d && echo
 {{- end }}
 
 3. Check readiness once pods are running:
    kubectl -n {{ .Release.Namespace }} get pods
-   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "wiki-hub.fullname" . }}-backend 8000:{{ .Values.backend.service.port }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "wikihub.fullname" . }}-backend 8000:{{ .Values.backend.service.port }}
    curl -s http://localhost:8000/ready

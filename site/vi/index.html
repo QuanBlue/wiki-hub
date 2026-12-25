@@ -62,7 +62,7 @@
         "priceCurrency": "USD"
       },
       "url": "https://wikihub.thanhquan.dev/vi/",
-      "codeRepository": "https://github.com/QuanBlue/wiki-hub",
+      "codeRepository": "https://github.com/QuanBlue/wikihub",
       "screenshot": "https://wikihub.thanhquan.dev/img/vi/screenshot-page.png",
       "inLanguage": ["en", "vi"],
       "featureList": [
@@ -551,14 +551,14 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       <a href="#start">Cài đặt</a>
       <a href="/vi/so-sanh/">So sánh</a>
       <a href="#faq">Hỏi đáp</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu">Wiki</a>
     </nav>
     <div class="right">
       <nav class="lang-switch" aria-label="Ngôn ngữ">
         <a href="/" lang="en">EN</a>
         <a href="/vi/" aria-current="page" lang="vi">VI</a>
       </nav>
-      <a class="btn sm gh" href="https://github.com/QuanBlue/wiki-hub" title="WikiHub trên GitHub">
+      <a class="btn sm gh" href="https://github.com/QuanBlue/wikihub" title="WikiHub trên GitHub">
         <span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span>
       </a>
     </div>
@@ -748,7 +748,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <div class="card" style="--k:11"><span class="n">12</span><h3>Mail SMTP &amp; nhật ký gửi</h3><p>Kết nối hộp thư SMTP, trả lời yêu cầu người dùng, gửi thông báo hàng loạt và theo dõi trạng thái gửi OTP 2FA.</p></div>
         </div>
       </div>
-      <p class="fnote">Xem toàn bộ ảnh chụp màn hình trong <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs/demo">tài liệu demo</a> và Trung tâm Trợ giúp tích hợp.</p>
+      <p class="fnote">Xem toàn bộ ảnh chụp màn hình trong <a href="https://github.com/QuanBlue/wikihub/tree/master/docs/demo">tài liệu demo</a> và Trung tâm Trợ giúp tích hợp.</p>
     </div>
   </section>
 
@@ -797,7 +797,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           </div>
         </div>
       </div>
-      <p class="rv" style="margin:40px 0 0"><a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Huong-Dan-Su-Dung">Đọc hướng dẫn sử dụng chi tiết →</a></p>
+      <p class="rv" style="margin:40px 0 0"><a href="https://github.com/QuanBlue/wikihub/wiki/VI-Huong-Dan-Su-Dung">Đọc hướng dẫn sử dụng chi tiết →</a></p>
     </div>
   </section>
 
@@ -819,7 +819,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
           <span class="label"><svg><use href="#i-server"/></svg>Đội ngũ</span>
           <h3>Máy chủ hoặc Kubernetes, không cần build.</h3>
           <ul><li>Image GHCR dựng sẵn (<code>latest</code> cho release, <code>edge</code> trên <code>master</code>) và Helm chart trên Artifact Hub</li><li>Chép một tệp compose cùng <code>.env</code> hoặc chạy <code>helm install</code></li><li>Ghim phiên bản <code>X.Y.Z</code> để vận hành ổn định</li></ul>
-          <a class="btn sm" href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Quan-Tri-va-Trien-Khai">Tài liệu triển khai <span class="arr">→</span></a>
+          <a class="btn sm" href="https://github.com/QuanBlue/wikihub/wiki/VI-Quan-Tri-va-Trien-Khai">Tài liệu triển khai <span class="arr">→</span></a>
         </div>
         <div class="tier">
           <span class="label"><svg><use href="#i-import"/></svg>Di chuyển</span>
@@ -841,15 +841,15 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         <div class="terminal rv" id="term">
           <div class="term-bar">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="title" aria-hidden="true"><svg><use href="#i-term"/></svg>wiki-hub <span>— bash</span></span>
+            <span class="title" aria-hidden="true"><svg><use href="#i-term"/></svg>wikihub <span>— bash</span></span>
             <button class="copy-btn" id="copy" type="button" aria-label="Sao chép lệnh cài đặt">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span>Sao chép</span>
             </button>
           </div>
-          <pre id="termOut" aria-label="git clone https://github.com/QuanBlue/wiki-hub.git, cd wiki-hub, ./scripts/run.sh"><span class="c"># tải mã nguồn</span>
-<span class="ps">$ </span><span class="cmd">git</span> <span class="sub">clone</span> <span class="url">https://github.com/QuanBlue/wiki-hub.git</span>
-<span class="ps">$ </span><span class="cmd">cd</span> <span class="path">wiki-hub</span>
+          <pre id="termOut" aria-label="git clone https://github.com/QuanBlue/wikihub.git, cd wikihub, ./scripts/run.sh"><span class="c"># tải mã nguồn</span>
+<span class="ps">$ </span><span class="cmd">git</span> <span class="sub">clone</span> <span class="url">https://github.com/QuanBlue/wikihub.git</span>
+<span class="ps">$ </span><span class="cmd">cd</span> <span class="path">wikihub</span>
 
 <span class="c"># khởi chạy toàn bộ hệ thống</span>
 <span class="ps">$ </span><span class="cmd">./scripts/run.sh</span></pre>
@@ -947,8 +947,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
         <h2>Tri thức của đội ngũ, theo cách bạn kiểm soát.</h2>
         <p>Miễn phí, mã nguồn mở và thuộc toàn quyền vận hành của bạn. Nếu thấy hữu ích, hãy tặng một ngôi sao trên GitHub nhé.</p>
         <div class="actions">
-          <a class="btn primary gh" href="https://github.com/QuanBlue/wiki-hub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
-          <a class="btn" href="https://github.com/QuanBlue/wiki-hub/issues">Báo lỗi hoặc đề xuất tính năng</a>
+          <a class="btn primary gh" href="https://github.com/QuanBlue/wikihub"><span class="gh-label"><svg aria-hidden="true"><use href="#i-gh"/></svg>Gắn sao trên GitHub</span><span class="stars" data-stars hidden><svg aria-hidden="true"><use href="#i-star"/></svg><span></span></span></a>
+          <a class="btn" href="https://github.com/QuanBlue/wikihub/issues">Báo lỗi hoặc đề xuất tính năng</a>
         </div>
         <div class="stackline">
           <span><b>Backend</b> Python 3.12, FastAPI, WebSockets</span><span><b>Frontend</b> Next.js 16, React 19, Tiptap 3, Yjs</span>
@@ -967,11 +967,11 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
       <a href="/vi/thay-the-confluence/">Thay thế Confluence</a>
       <a href="/vi/thay-the-notion/">Thay thế Notion</a>
       <a href="/vi/so-sanh/">So sánh</a>
-      <a href="https://github.com/QuanBlue/wiki-hub">Mã nguồn</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
+      <a href="https://github.com/QuanBlue/wikihub">Mã nguồn</a>
+      <a href="https://github.com/QuanBlue/wikihub/wiki/VI-Trang-Chu">Wiki Tiếng Việt</a>
       <a href="https://artifacthub.io/packages/helm/wiki-hub/wiki-hub">Artifact Hub</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/tree/master/docs">Tài liệu</a>
-      <a href="https://github.com/QuanBlue/wiki-hub/issues">Issues</a>
+      <a href="https://github.com/QuanBlue/wikihub/tree/master/docs">Tài liệu</a>
+      <a href="https://github.com/QuanBlue/wikihub/issues">Issues</a>
     </nav>
   </div>
 </footer>
@@ -990,7 +990,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
     }
     try { var c = JSON.parse(localStorage.getItem(CK)); if (c && Date.now() - c.t < 3600e3) n = c.n; } catch (e) {}
     if (n !== null) { show(n); return; }
-    fetch("https://api.github.com/repos/QuanBlue/wiki-hub", { headers: { Accept: "application/vnd.github+json" } })
+    fetch("https://api.github.com/repos/QuanBlue/wikihub", { headers: { Accept: "application/vnd.github+json" } })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { show(d.stargazers_count); try { localStorage.setItem(CK, JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {} })
       .catch(function () {});
@@ -1036,8 +1036,8 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
   var out = $("#termOut"), PROMPT = '<span class="ps">$ </span>';
   var lines = [
     { t: [["c", "# tải mã nguồn"]] },
-    { p: PROMPT, t: [["cmd", "git"], ["", " "], ["sub", "clone"], ["", " "], ["url", "https://github.com/QuanBlue/wiki-hub.git"]] },
-    { p: PROMPT, t: [["cmd", "cd"], ["", " "], ["path", "wiki-hub"]] },
+    { p: PROMPT, t: [["cmd", "git"], ["", " "], ["sub", "clone"], ["", " "], ["url", "https://github.com/QuanBlue/wikihub.git"]] },
+    { p: PROMPT, t: [["cmd", "cd"], ["", " "], ["path", "wikihub"]] },
     { t: [] },
     { t: [["c", "# khởi chạy toàn bộ hệ thống"]] },
     { p: PROMPT, t: [["cmd", "./scripts/run.sh"]] }
@@ -1071,7 +1071,7 @@ footer a { color: var(--muted); } footer a:hover { color: var(--fg); }
 
   var copy = $("#copy"), copyLabel = copy.querySelector("span");
   copy.addEventListener("click", function () {
-    var txt = "git clone https://github.com/QuanBlue/wiki-hub.git\ncd wiki-hub\n./scripts/run.sh";
+    var txt = "git clone https://github.com/QuanBlue/wikihub.git\ncd wikihub\n./scripts/run.sh";
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
       .then(function () { copyLabel.textContent = "Đã chép"; copy.classList.add("done"); }, function () { copyLabel.textContent = "Lỗi sao chép"; })
       .then(function () { setTimeout(function () { copyLabel.textContent = "Sao chép"; copy.classList.remove("done"); }, 1600); });

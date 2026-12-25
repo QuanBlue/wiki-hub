@@ -1,14 +1,14 @@
 {{/*
 Expand the name of the chart.
 */}}
-{{- define "wiki-hub.name" -}}
+{{- define "wikihub.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
 Create a default fully qualified app name.
 */}}
-{{- define "wiki-hub.fullname" -}}
+{{- define "wikihub.fullname" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
 {{- else }}
@@ -24,16 +24,16 @@ Create a default fully qualified app name.
 {{/*
 Create chart name and version as used by the chart label.
 */}}
-{{- define "wiki-hub.chart" -}}
+{{- define "wikihub.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
 Common labels
 */}}
-{{- define "wiki-hub.labels" -}}
-helm.sh/chart: {{ include "wiki-hub.chart" . }}
-{{ include "wiki-hub.selectorLabels" . }}
+{{- define "wikihub.labels" -}}
+helm.sh/chart: {{ include "wikihub.chart" . }}
+{{ include "wikihub.selectorLabels" . }}
 {{- if .Chart.AppVersion }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
@@ -43,57 +43,57 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{/*
 Selector labels
 */}}
-{{- define "wiki-hub.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "wiki-hub.name" . }}
+{{- define "wikihub.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "wikihub.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
 Component labels
 */}}
-{{- define "wiki-hub.componentLabels" -}}
-{{ include "wiki-hub.labels" . }}
+{{- define "wikihub.componentLabels" -}}
+{{ include "wikihub.labels" . }}
 app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
-{{- define "wiki-hub.componentSelectorLabels" -}}
-{{ include "wiki-hub.selectorLabels" . }}
+{{- define "wikihub.componentSelectorLabels" -}}
+{{ include "wikihub.selectorLabels" . }}
 app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
 {{/*
 Shared image tag
 */}}
-{{- define "wiki-hub.imageTag" -}}
+{{- define "wikihub.imageTag" -}}
 {{- default .Chart.AppVersion .Values.image.tag }}
 {{- end }}
 
 {{/*
 Secret name
 */}}
-{{- define "wiki-hub.secretName" -}}
+{{- define "wikihub.secretName" -}}
 {{- if .Values.auth.existingSecret }}
 {{- .Values.auth.existingSecret }}
 {{- else }}
-{{- printf "%s-secrets" (include "wiki-hub.fullname" .) }}
+{{- printf "%s-secrets" (include "wikihub.fullname" .) }}
 {{- end }}
 {{- end }}
 
 {{/*
 Backups PVC name
 */}}
-{{- define "wiki-hub.backupsClaimName" -}}
+{{- define "wikihub.backupsClaimName" -}}
 {{- if .Values.backups.persistence.existingClaim }}
 {{- .Values.backups.persistence.existingClaim }}
 {{- else }}
-{{- printf "%s-backups" (include "wiki-hub.fullname" .) }}
+{{- printf "%s-backups" (include "wikihub.fullname" .) }}
 {{- end }}
 {{- end }}
 
 {{/*
 Public URL and CORS origins
 */}}
-{{- define "wiki-hub.publicUrl" -}}
+{{- define "wikihub.publicUrl" -}}
 {{- if .Values.config.publicUrl -}}
 {{- .Values.config.publicUrl -}}
 {{- else if .Values.ingress.enabled -}}
@@ -102,7 +102,7 @@ Public URL and CORS origins
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.corsOrigins" -}}
+{{- define "wikihub.corsOrigins" -}}
 {{- if and .Values.ingress.enabled (eq .Values.config.corsOrigins "http://localhost:3000") -}}
 {{- $scheme := ternary "https" "http" .Values.ingress.tls.enabled -}}
 {{- printf "%s://%s" $scheme .Values.ingress.host -}}
@@ -114,15 +114,15 @@ Public URL and CORS origins
 {{/*
 PostgreSQL connection helpers
 */}}
-{{- define "wiki-hub.postgresHost" -}}
+{{- define "wikihub.postgresHost" -}}
 {{- if .Values.postgres.enabled -}}
-{{- printf "%s-postgres" (include "wiki-hub.fullname" .) -}}
+{{- printf "%s-postgres" (include "wikihub.fullname" .) -}}
 {{- else -}}
 {{- required "externalDatabase.host is required when postgres.enabled=false" .Values.externalDatabase.host -}}
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.postgresPort" -}}
+{{- define "wikihub.postgresPort" -}}
 {{- if .Values.postgres.enabled -}}
 5432
 {{- else -}}
@@ -130,7 +130,7 @@ PostgreSQL connection helpers
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.postgresUser" -}}
+{{- define "wikihub.postgresUser" -}}
 {{- if .Values.postgres.enabled -}}
 {{- .Values.postgres.auth.user -}}
 {{- else -}}
@@ -138,7 +138,7 @@ PostgreSQL connection helpers
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.postgresDatabase" -}}
+{{- define "wikihub.postgresDatabase" -}}
 {{- if .Values.postgres.enabled -}}
 {{- .Values.postgres.auth.database -}}
 {{- else -}}
@@ -149,9 +149,9 @@ PostgreSQL connection helpers
 {{/*
 Redis connection helper
 */}}
-{{- define "wiki-hub.redisUrl" -}}
+{{- define "wikihub.redisUrl" -}}
 {{- if .Values.redis.enabled -}}
-{{- printf "redis://%s-redis:6379/0" (include "wiki-hub.fullname" .) -}}
+{{- printf "redis://%s-redis:6379/0" (include "wikihub.fullname" .) -}}
 {{- else -}}
 {{- required "externalRedis.url is required when redis.enabled=false" .Values.externalRedis.url -}}
 {{- end -}}
@@ -160,15 +160,15 @@ Redis connection helper
 {{/*
 Object storage helpers
 */}}
-{{- define "wiki-hub.s3EndpointUrl" -}}
+{{- define "wikihub.s3EndpointUrl" -}}
 {{- if .Values.minio.enabled -}}
-{{- printf "http://%s-minio:9000" (include "wiki-hub.fullname" .) -}}
+{{- printf "http://%s-minio:9000" (include "wikihub.fullname" .) -}}
 {{- else -}}
 {{- .Values.externalS3.endpointUrl -}}
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.s3Region" -}}
+{{- define "wikihub.s3Region" -}}
 {{- if .Values.minio.enabled -}}
 us-east-1
 {{- else -}}
@@ -176,7 +176,7 @@ us-east-1
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.s3Bucket" -}}
+{{- define "wikihub.s3Bucket" -}}
 {{- if .Values.minio.enabled -}}
 {{- .Values.minio.bucket -}}
 {{- else -}}
@@ -184,7 +184,7 @@ us-east-1
 {{- end -}}
 {{- end }}
 
-{{- define "wiki-hub.s3UsePathStyle" -}}
+{{- define "wikihub.s3UsePathStyle" -}}
 {{- if .Values.minio.enabled -}}
 true
 {{- else -}}

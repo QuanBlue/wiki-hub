@@ -1,4 +1,4 @@
-# Artifact Hub repository metadata for oci://ghcr.io/quanblue/charts/wiki-hub.
+# Artifact Hub repository metadata for oci://ghcr.io/quanblue/charts/wikihub.
 # .github/workflows/chart.yml pushes it to that repository under the tag "artifacthub.io";
 # the ID proves to Artifact Hub that the publisher controls the registry (Verified Publisher).
 repositoryID: df27f96e-9d82-4a71-b2e2-a25e94e717cd

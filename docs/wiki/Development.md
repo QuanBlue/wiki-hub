@@ -4,7 +4,7 @@
 
 **On this page:** [System Architecture](#system-architecture) · [Local Tooling & Commands](#local-tooling--commands) · [Quality Gates & Tests](#quality-gates--tests) · [Migrations & Help Knowledge](#migrations--help-knowledge) · [CI/CD Workflows](#cicd-workflows)
 
-Full contributor notes live in [`docs/architecture.md`](https://github.com/QuanBlue/wiki-hub/blob/master/docs/architecture.md), [`docs/development.md`](https://github.com/QuanBlue/wiki-hub/blob/master/docs/development.md), and [`AGENTS.md`](https://github.com/QuanBlue/wiki-hub/blob/master/AGENTS.md).
+Full contributor notes live in [`docs/architecture.md`](https://github.com/QuanBlue/wikihub/blob/master/docs/architecture.md), [`docs/development.md`](https://github.com/QuanBlue/wikihub/blob/master/docs/development.md), and [`AGENTS.md`](https://github.com/QuanBlue/wikihub/blob/master/AGENTS.md).
 
 ## System Architecture
 
@@ -56,8 +56,8 @@ make e2e                 # Playwright end-to-end suite
 Helm chart verification:
 
 ```bash
-helm lint deploy/helm/wiki-hub
-helm template wiki-hub deploy/helm/wiki-hub >/dev/null
+helm lint deploy/helm/wikihub
+helm template wikihub deploy/helm/wikihub >/dev/null
 ```
 
 ## Migrations & Help Knowledge
@@ -79,9 +79,9 @@ python scripts/build_help_knowledge.py --check
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `release-images.yml` | Push to `main`/`master`, `v*.*.*` tag, manual | Lints Helm chart, builds & pushes `wiki-hub-backend` and `wiki-hub-frontend` to GHCR (`:edge` + `:sha-<short>` on `main`/`master`; semver + `:latest` on stable `v*.*.*` tags), triggers `release.yml` & `chart.yml` on tags |
-| `release.yml` | Called by `release-images.yml` on `v*.*.*` tag, manual | Validates `CHANGELOG.md` & `Chart.yaml`, packages & keyless-signs `wiki-hub-<ver>.tgz`, creates GitHub Release |
-| `chart.yml` | Called after `release.yml`, manual | Verifies release chart signature, pushes OCI chart to `ghcr.io/quanblue/charts/wiki-hub`, signs digest with Cosign, pushes `artifacthub-repo.yml` metadata |
+| `release-images.yml` | Push to `main`/`master`, `v*.*.*` tag, manual | Lints Helm chart, builds & pushes `wikihub-backend` and `wikihub-frontend` to GHCR (`:edge` + `:sha-<short>` on `main`/`master`; semver + `:latest` on stable `v*.*.*` tags), triggers `release.yml` & `chart.yml` on tags |
+| `release.yml` | Called by `release-images.yml` on `v*.*.*` tag, manual | Validates `CHANGELOG.md` & `Chart.yaml`, packages & keyless-signs `wikihub-<ver>.tgz`, creates GitHub Release |
+| `chart.yml` | Called after `release.yml`, manual | Verifies release chart signature, pushes OCI chart to `ghcr.io/quanblue/charts/wikihub`, signs digest with Cosign, pushes `artifacthub-repo.yml` metadata |
 | `wiki.yml` | Push to `docs/wiki/**` on `master`, manual | Mirrors `docs/wiki/` to `<repo>.wiki.git` |
 | `pages.yml` | Push to `site/**` on `master`, manual | Deploys static landing page (`site/`) to GitHub Pages |
 
